@@ -40,4 +40,4 @@ Small fixes (typos, dependency bumps, one-line bugs) can skip OpenSpec and go st
 - `openspec/specs/`: current, agreed behaviour of the site.
 - `openspec/changes/`: in-flight proposals, one folder per change.
 - `openspec/config.yaml`: project context and rules OpenSpec gives every artifact.
-- `.agents/skills/` and `.claude/skills/`: OpenSpec workflow skills (same files; rerun `openspec update` to refresh both).
+- `.agents/skills/` and `.claude/skills/`: OpenSpec workflow skills (the `.claude` entries link to `.agents`; run `openspec update` after upgrading OpenSpec).
