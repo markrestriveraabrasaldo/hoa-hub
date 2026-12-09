@@ -25,7 +25,7 @@ Small fixes (typos, dependency bumps, one-line bugs) can skip OpenSpec and go st
 
 ## Tracking work: OpenSpec plans, beads tracks
 
-We are four people running different agents (Claude Code, Codex, Cursor and others), so live work is tracked in [beads](https://github.com/gastownhall/beads) (`bd`). Install it once per machine: `brew install beads` or `npm install -g @beads/bd`. After cloning, run `bd bootstrap` to pull the shared issue database.
+We are four people running different agents (Claude Code, Codex, Cursor and others), so live work is tracked in [beads](https://github.com/gastownhall/beads) (`bd`). Install it once per machine: `brew install beads` or `npm install -g @beads/bd`. After cloning, run `git config beads.role maintainer`, `chmod 700 .beads`, `bd bootstrap` and `bd hooks install`. The full walkthrough is in [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md).
 
 - **`tasks.md` is the plan; beads is the source of truth once work starts.** When a proposal is approved and you start applying it, create one epic for the change and one bead per task, e.g. `bd create "dues-payments: add payment form" -t task --parent <epic-id>`. Put the change name in the epic title.
 - **From then on, update beads, not `tasks.md`.** Claim with `bd update <id> --claim`, close with `bd close <id>`. Only tick `tasks.md` boxes at the end, so the archived change records what was done.
@@ -47,6 +47,7 @@ We are four people running different agents (Claude Code, Codex, Cursor and othe
 
 - `AGENTS.md`: this file, the shared rules.
 - `CLAUDE.md`: imports this file for Claude Code.
+- `docs/TEAM-WORKFLOW.md`: the human walkthrough of this setup.
 - `openspec/specs/`: current, agreed behaviour of the site.
 - `openspec/changes/`: in-flight proposals, one folder per change.
 - `openspec/config.yaml`: project context and rules OpenSpec gives every artifact.
