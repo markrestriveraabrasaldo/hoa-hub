@@ -5,8 +5,9 @@ This is the walkthrough for the four of us. [AGENTS.md](../AGENTS.md) holds the 
 ## The setup in one picture
 
 ```
- idea ──► OpenSpec proposal ──► PR review ──► beads tasks ──► agent builds ──► PR review ──► merge ──► archive
-          (openspec/changes/)   (teammate)    (bd create)     (bd claim/close)  (teammate)             (specs updated)
+ idea ──► /grill ──► OpenSpec proposal ──► PR review ──► beads tasks ──► agent builds ──► PR review ──► merge ──► archive
+          (bigger    (openspec/changes/)    (teammate)    (bd create)     (bd claim/close)  (teammate)             (specs updated)
+           features)
 ```
 
 There are four pieces:
@@ -53,6 +54,16 @@ bd dolt pull        # get everyone's latest task updates
 bd ready            # what's free to pick up
 ```
 
+### 0. Grill the idea (bigger features)
+
+For anything touching payments, logins, permissions or resident data, start with:
+
+> /grill "Residents can pay monthly dues online"
+
+Your agent turns into a skeptical reviewer: it asks one question at a time about who it's for, failures, bad input, permissions, misuse, privacy, edge cases, money and testing, and won't move on from a vague answer. It ends with a decision log (decisions, open risks, negative scenarios) and offers to hand it to `/openspec-propose`. Skip it for small changes; the rules below still apply.
+
+Even without a grill, `openspec/config.yaml` makes every proposal include a **What can go wrong** section and every spec include at least one failure scenario.
+
 ### 1. Have an idea → propose it
 
 Ask your agent:
@@ -69,7 +80,7 @@ Read it, edit what's wrong, then commit it on a branch like `feat/dues-payments`
 
 ### 2. A teammate reviews the proposal
 
-No code is written until someone else approves the proposal PR. This is the cheapest place to catch a wrong idea. Merge it once approved.
+No code is written until someone else approves the proposal PR. This is the cheapest place to catch a wrong idea. Read the **What can go wrong** section critically and add anything the agent missed. Merge it once approved.
 
 ### 3. Turn the tasks into beads
 

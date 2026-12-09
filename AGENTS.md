@@ -16,8 +16,9 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
 
 All non-trivial work goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec). Install the CLI once per machine: `npm install -g @fission-ai/openspec@latest`.
 
+0. **Grill (bigger features).** For anything touching payments, logins, permissions or resident data, run `/grill "<idea>"` first. It questions the idea one point at a time and produces a decision log for the proposal. Optional for small changes.
 1. **Propose.** Run `/openspec-propose "<idea>"` (or ask your agent to "openspec propose"). This creates `openspec/changes/<change-name>/` with `proposal.md`, `design.md`, `tasks.md` and spec deltas.
-2. **Review.** Open a pull request with only the proposal. A teammate approves it before any code is written. OpenSpec does not enforce this, so we do.
+2. **Review.** Open a pull request with only the proposal. A teammate approves it before any code is written, and challenges its "What can go wrong" section. OpenSpec does not enforce this, so we do. (`openspec/config.yaml` makes every proposal include that section and every spec include failure scenarios.)
 3. **Apply.** Create beads for the tasks (see below), then run `/openspec-apply-change` to implement them on the same branch.
 4. **Archive.** After the code is merged, run `/openspec-archive-change`. This merges the spec deltas into `openspec/specs/` (the source of truth for how the site behaves) and moves the change to `openspec/changes/archive/`.
 
