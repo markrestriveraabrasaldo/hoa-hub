@@ -8,8 +8,16 @@ context: |
 rules:
   proposal:
     - State who it is for (resident, board member, admin) and what is out of scope
+    - "Include a 'What can go wrong' section covering: failures (network, payment, email, bad input), misuse and abuse, permissions (who must NOT be able to do this), resident privacy, and edge cases (empty, duplicate, concurrent, very large). For each, say how the change handles it or mark it as an accepted risk"
+    - If a /grill session was run, link or paste its decision log and list any open risks it left
+  specs:
+    - Every requirement has at least one failure or negative scenario (invalid input, missing permission, external service down) next to the happy path
+    - Any requirement touching resident data or payments has a scenario proving another user cannot see or change it
+  design:
+    - Explain how each item in the proposal's 'What can go wrong' section is handled, or why it is accepted
   tasks:
     - Every task that changes behaviour includes writing or updating a test
+    - Negative scenarios from the specs get tests too, not only the happy path
 
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.

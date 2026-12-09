@@ -10,6 +10,8 @@
 
 ## Checklist
 
+- [ ] Proposal PRs: the "What can go wrong" section is filled in and the reviewer has challenged it
+- [ ] Specs include failure / negative scenarios, not only the happy path
 - [ ] Tests and lint pass locally
 - [ ] No secrets or real resident data committed
 - [ ] `tasks.md` updated (if this implements a change)
