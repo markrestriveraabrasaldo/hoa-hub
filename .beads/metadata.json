@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "hoa",
+  "project_id": "f349c8a3-79f3-4e16-a58b-f1c323b93e8d"
+}
