@@ -4,4 +4,4 @@ Website for our homeowners association.
 
 ## Working with AI agents
 
-Read [AGENTS.md](AGENTS.md) first. It has the team rules every AI agent and teammate follows, and explains how we plan work with OpenSpec: each change gets its own folder in `openspec/changes/`, is reviewed in a PR, then implemented and archived.
+Start with [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md), the walkthrough of how we plan work with OpenSpec, track it with beads and review it in PRs. [AGENTS.md](AGENTS.md) has the rules every AI agent and teammate follows.
