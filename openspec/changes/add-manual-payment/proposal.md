@@ -28,7 +28,7 @@ This change builds on `add-auth` ([PR 5](https://github.com/markrestriveraabrasa
 - When paying more than they owe, the member chooses "Keep as credit" (default) or "Refund me". A member can also ask for a refund of existing credit at any time.
 - Refunds happen outside the app. The admin records each refund with its GCash or bank reference number, and the member is notified.
 - Approved payments can't be edited or deleted. An admin reverses one with a required reason, and both entries stay in the history.
-- When a payment is approved, its receipt photo is deleted. The app keeps the payment details and a fingerprint of the image, so a reused receipt is still caught.
+- When a payment is approved, its receipt photo is deleted. The app keeps the payment details and two fingerprints of the image: an exact one that catches the identical file, and a visual one that also catches the same receipt cropped, resized or re-screenshotted. So a reused receipt is still caught after the photo is gone.
 - After the due date an unpaid bill is marked "overdue" and the lot gets a reminder email. There are no automatic late fees.
 - Members get emails when a payment is approved, rejected, adjusted or reversed, and when a refund is recorded. Admins see a queue of payments waiting for review.
 - Admins can download a CSV of payments and lot balances.
@@ -37,6 +37,7 @@ This change builds on `add-auth` ([PR 5](https://github.com/markrestriveraabrasa
 ## Out of scope
 
 - Card, online banking or e-wallet payments processed by hoa-hub, and automatic matching with GCash or bank statements.
+- Reading the reference number from a receipt photo automatically (text recognition). In this change the admin types it in while reviewing. **Planned as a later change**: text recognition would only pre-fill the field, and the admin would still confirm it, because GCash and bank screenshots vary.
 - Automatic late fees or interest. Admins add penalties by hand as one-off charges.
 - Official receipts or tax documents. The app shows a payment confirmation only.
 - More than one currency per HOA.
@@ -78,7 +79,7 @@ Each item says how the change handles it, or marks it as an accepted risk. The d
 ### Misuse and abuse
 
 - **Fake or edited receipt photo**: the admin must check their own GCash or bank records before approving. **Accepted risk**: hoa-hub can't verify a receipt by itself.
-- **Reusing an old receipt**: the same reference number is blocked, and a photo whose fingerprint matches an earlier one is flagged to the admin, even after the earlier photo was deleted. Handled.
+- **Reusing an old receipt**: the same reference number is blocked. A photo that matches an earlier one, either as the identical file or visually (cropped, resized or re-screenshotted), is flagged to the admin, even after the earlier photo was deleted. Handled.
 - **Spam submissions**: a lot can have at most 10 payments waiting for review at once. Handled.
 - **Admin approving a fake payment for a friend, or hiding a real one**: every approval, rejection, adjustment, reversal and refund is in the audit trail with who did it, when and why. **Accepted risk**: an admin can still misuse their own HOA's access; the board is responsible for choosing admins.
 - **Malicious file upload**: files are stored privately, never run, and served only through short-lived signed links. Handled.
@@ -132,7 +133,8 @@ The `/grill` session was run with Mark on 2026-12-09.
 - Accidents: members can edit or cancel a payment until it is reviewed. The admin approves the amount actually received, and the member is told of any difference. An accidental short payment is recorded even when partials are off. Extra money becomes credit, and the member can ask for it back at any time.
 - Late fees: none automatic. Bills are marked overdue with a reminder, and admins add penalties by hand.
 - Mistakes: approved payments are never edited or deleted, only reversed with a reason. The app never moves money: a wrong-lot payment is reversed and re-applied, a bounced one goes back to owed, and real refunds are sent outside the app and recorded with their reference number.
-- Duplicates: the same reference number is blocked within an HOA, and look-alike images are flagged.
+- Duplicates: the same reference number is blocked within an HOA, and look-alike images are flagged using an exact and a visual image fingerprint (visual chosen so cropped or re-screenshotted receipts are caught).
+- Photo-only payments: the system doesn't read the reference number. The admin types it in while reviewing. Text recognition that pre-fills it is a later change.
 - Files: JPG, PNG or PDF, up to 10 MB.
 - Receipt privacy: only that lot's members and HOA Admins. Never Security, never public links.
 - Review conflicts: the first admin decision wins.

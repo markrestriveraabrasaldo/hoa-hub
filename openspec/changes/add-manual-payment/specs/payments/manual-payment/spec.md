@@ -74,7 +74,7 @@ The system SHALL let any active member of a lot, owner or tenant, submit a payme
 - **THEN** it is refused with a message to wait for the admin to review the others
 
 ### Requirement: No reused reference numbers
-The system SHALL refuse a payment whose reference number, ignoring spaces, dashes and letter case, matches another payment in the same HOA that is waiting for review or approved. A receipt photo that closely matches an earlier photo in the same HOA SHALL be flagged to the reviewing admin.
+The system SHALL refuse a payment whose reference number, ignoring spaces, dashes and letter case, matches another payment in the same HOA that is waiting for review or approved. The system SHALL keep an exact and a visual fingerprint of every receipt photo, even after the photo is deleted, and SHALL flag to the reviewing admin a new photo that is the identical file or visually matches an earlier photo in the same HOA.
 
 #### Scenario: Same reference twice
 - **WHEN** a member submits reference "gc 77812234" and "GC-7781 2234" was already approved in the same HOA
@@ -87,6 +87,14 @@ The system SHALL refuse a payment whose reference number, ignoring spaces, dashe
 #### Scenario: Reused photo
 - **WHEN** a member uploads a photo matching the fingerprint of a receipt approved earlier in the same HOA, even one already deleted
 - **THEN** the payment is saved but the admin sees a "possible reused receipt" warning when reviewing it
+
+#### Scenario: Re-screenshotted or cropped receipt
+- **WHEN** a member uploads a screenshot of an earlier receipt from the same HOA that was cropped, resized or re-captured
+- **THEN** the visual fingerprint matches and the admin sees a "possible reused receipt" warning with a link to the earlier payment
+
+#### Scenario: Different receipts that look alike
+- **WHEN** a member uploads a genuine new GCash receipt for a different amount and reference number than any earlier one
+- **THEN** the payment is not blocked, and any look-alike warning only asks the admin to compare
 
 ### Requirement: Edit or cancel while waiting
 The system SHALL let an active member of the lot edit or cancel a payment while it is waiting for review. Once it is approved or rejected, it SHALL NOT be edited or cancelled by a member.
@@ -163,7 +171,7 @@ The system SHALL let an HOA Admin record a payment directly for a lot in their H
 - **THEN** it is refused
 
 ### Requirement: Receipt photos deleted after review
-The system SHALL delete a payment's receipt photo once the payment is approved, keeping the amount, date paid, method, reference number, submitter, reviewer and an image fingerprint. If an approved payment has no reference number, the admin SHALL enter one (or "CASH" with a note) when approving. Photos of rejected or cancelled payments SHALL be deleted 30 days after the decision.
+The system SHALL delete a payment's receipt photo once the payment is approved, keeping the amount, date paid, method, reference number, submitter, reviewer and the image fingerprints. The system SHALL NOT read the reference number from the photo; if an approved payment has no reference number, the admin SHALL type one in (or "CASH" with a note) when approving. Photos of rejected or cancelled payments SHALL be deleted 30 days after the decision.
 
 #### Scenario: Photo deleted on approval
 - **WHEN** an HOA Admin approves a payment that has a receipt photo

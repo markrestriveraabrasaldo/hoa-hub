@@ -23,7 +23,7 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 - [ ] 3.1 Implement the HOA payment details on the payment page; verify tests for showing them, the "not set up yet" message and another HOA's page being "not found"
 - [ ] 3.2 Implement payment submission with photo or reference, method, date and the credit-or-refund choice (Decisions 7 and 9); verify tests for each valid case, neither photo nor reference, bad amount, bad date, a renamed non-image file, a file over 10 MB, a double submit, a failed upload, another lot, inactive accounts, Security and the 10-waiting limit
 - [ ] 3.3 Enforce the partial-payment switch on submission (Decision 4); verify tests for partial allowed, partial blocked and an advance payment when nothing is owed
-- [ ] 3.4 Implement reference number normalisation and image fingerprints (Decision 8); verify tests for a duplicate with different spacing and case, the same reference in another HOA being accepted, and a reused photo warning after the original was deleted
+- [ ] 3.4 Implement reference number normalisation and the exact and visual image fingerprints, rendering a PDF's first page for the visual one (Decision 8); tune the visual match threshold with fake sample receipts; verify tests for a duplicate reference with different spacing and case, the same reference in another HOA being accepted, the identical file re-uploaded, a cropped, resized and re-screenshotted copy being flagged after the original was deleted, and a different look-alike receipt not being blocked
 - [ ] 3.5 Implement edit and cancel while waiting; verify tests for editing, cancelling, editing after review being refused and another lot's payment being "not found"
 
 ## 4. Review and records

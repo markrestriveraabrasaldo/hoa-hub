@@ -62,7 +62,7 @@ There is no edit or delete for approved payments or recorded refunds. A `Reversa
 
 Uploads go to private object storage, under a random name, never the original file name. The server checks the real file type from its contents (JPG, PNG or PDF only) and the size (10 MB). Files are only served through short-lived signed links, after the HOA scope and role checks pass, and with a download header so they are never shown as a web page.
 
-On upload the server stores a perceptual fingerprint of the image (and a plain content hash for PDFs). When a payment is approved:
+On upload the server stores two fingerprints (see Decision 8). When a payment is approved:
 
 1. If it has no reference number, the admin must enter one (or "CASH" plus a note) in the approve form.
 2. The approval transaction saves the payment details and marks the file for deletion.
@@ -75,7 +75,17 @@ Photos on rejected or cancelled payments are deleted the same way 30 days later.
 
 ### 8. Duplicate detection
 
-Reference numbers are normalised (trimmed, upper-cased, spaces and dashes removed) and unique per HOA among non-cancelled, non-rejected payments, enforced by a database constraint. Image fingerprints are compared against the HOA's earlier fingerprints; a close match does not block the member, but shows a warning on the admin's review screen.
+Reference numbers are normalised (trimmed, upper-cased, spaces and dashes removed) and unique per HOA among non-cancelled, non-rejected payments, enforced by a database constraint.
+
+Each uploaded receipt gets two fingerprints, both short codes computed from the file and kept after the file is deleted:
+
+- **Exact fingerprint:** a cryptographic hash (for example SHA-256) of the file bytes. It only matches the identical file re-uploaded.
+- **Visual fingerprint:** a perceptual hash (for example pHash or dHash) of the image, reduced to a small greyscale grid so it stays the same, or nearly the same, when the image is resized, recompressed, lightly cropped or re-screenshotted. Two images are a match when their visual fingerprints differ in only a few bits (a threshold tuned during build with sample receipts). For PDFs, the first page is rendered to an image first.
+
+New uploads are compared against the HOA's earlier fingerprints, including those of deleted photos. An exact match or a close visual match does not block the member, but shows a "possible reused receipt" warning, with a link to the earlier payment, on the admin's review screen. Neither fingerprint can be turned back into the photo, so keeping them doesn't keep the personal data on it.
+
+- **Why visual as well as exact:** reusing a screenshot is the most likely trick, and a re-screenshot or crop changes every byte of the file, so an exact hash alone would miss it.
+- **Alternative considered:** reading the text on the receipt (OCR) and comparing reference numbers. Planned later as a pre-fill for the admin, not as the duplicate check.
 
 ### 9. Repeat-safe submission
 
@@ -158,7 +168,7 @@ The CSV export is built on the server from the same scoped queries, for the admi
 
 - [Deleting the photo on approval removes evidence for later disputes] → Keep reference number, amounts, reviewer and fingerprint; admins check their own GCash or bank history. Accepted by Mark.
 - [Computing balances from history gets slower as years pass] → Add a cached total per lot, rebuilt from the rows, if it becomes slow.
-- [Image fingerprints can miss heavily edited copies, or flag two genuinely different receipts that look alike] → It only warns, never blocks; the reference number check is the hard rule.
+- [Visual fingerprints can miss heavily edited copies, or flag two genuinely different receipts that look alike, since GCash receipts share one layout] → It only warns, never blocks, and the admin sees both payments side by side; the match threshold is tuned with fake sample receipts during build. The reference number check is the hard rule.
 - [Member-typed reference numbers may have typos, letting a duplicate slip past] → Admin compares the photo and their own records while reviewing.
 - [Members only see payments from their own membership period, so a new owner can't see why an old balance exists] → They see the charges and balance; the admin can explain or export the history.
 
@@ -172,3 +182,4 @@ Rollback: hide the payment pages behind a per-HOA setting. Records stay in the d
 
 - Which file storage service, and whether it supports server-side deletion confirmations. Doesn't change specs or tasks.
 - Whether HOAs need to import opening balances in bulk from a spreadsheet. Treated as manual entry for now.
+- Later change: read the reference number from a photo with text recognition to pre-fill the admin's field. The admin still confirms it.
