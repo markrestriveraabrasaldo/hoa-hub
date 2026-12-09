@@ -1,7 +1,69 @@
 # hoa-hub
 
-Website for our homeowners association.
+Website for our homeowners association: announcements, dues, documents and requests for residents and the HOA board.
 
-## Working with AI agents
+> **Status:** setting up. The tech stack isn't chosen yet, so there is no app code. This README describes how the four of us and our AI agents will work together. **Please review it and comment on the PR.**
 
-Start with [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md), the walkthrough of how we plan work with OpenSpec, track it with beads and review it in PRs. [AGENTS.md](AGENTS.md) has the rules every AI agent and teammate follows.
+## How we build with AI agents
+
+Each of us uses a different AI coding agent (Claude Code, Codex, Cursor and others). To keep everyone's agents consistent and avoid stepping on each other, the repo has four parts:
+
+| Part | What it does | Where |
+| --- | --- | --- |
+| **AGENTS.md** | Shared rules every agent reads first: workflow, branches, tests, no secrets or resident data. `CLAUDE.md` imports it. | [AGENTS.md](AGENTS.md) |
+| **OpenSpec** | Planning. Every feature gets its own folder with a proposal, design, task list and spec changes, reviewed before code is written. | [openspec/](openspec/) |
+| **/grill** | Stress-tests an idea before it's proposed: failures, permissions, misuse, resident privacy, edge cases. | [.agents/skills/grill/](.agents/skills/grill/SKILL.md) |
+| **beads (`bd`)** | Live task tracking: who (or which agent) is working on what, and what is blocked. | `.beads/` + `bd` CLI |
+
+## The workflow
+
+```
+ idea ──► /grill ──► proposal ──► review ──► beads tasks ──► build ──► review ──► merge ──► archive
+```
+
+0. **Grill** bigger ideas (payments, logins, permissions, resident data): `/grill "Residents can pay dues online"`.
+1. **Propose**: `/openspec-propose "<idea>"` writes `openspec/changes/<name>/` (proposal, design, tasks, specs). Every proposal must include a **What can go wrong** section, and every spec a failure scenario.
+2. **Review the proposal** in a PR. A teammate approves it before any code is written.
+3. **Create beads** for the tasks, then `bd ready` → `bd update <id> --claim` so no two agents take the same task.
+4. **Build**: `/openspec-apply-change <name>`. Tests are required, including for failure cases.
+5. **Review the code** in a PR. Nobody merges their own PR.
+6. **Archive**: `/openspec-archive-change <name>` folds the change into `openspec/specs/`, the agreed description of how the site works.
+
+Small fixes (typos, dependency bumps, one-line bugs) skip steps 0–3.
+
+## Getting started
+
+```sh
+# Tools (once per machine)
+npm install -g @fission-ai/openspec@latest
+brew install beads                  # or: npm install -g @beads/bd
+
+# Repo
+git clone git@github.com:markrestriveraabrasaldo/hoa-hub.git
+cd hoa-hub
+git config beads.role maintainer
+chmod 700 .beads
+bd bootstrap
+bd hooks install
+```
+
+Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
+
+## Ground rules
+
+- Never push to `main`; never merge your own PR.
+- Claim a bead before you start work.
+- Every behaviour change gets a test, including failure cases.
+- No `.env` files, API keys or real resident data in the repo. Use fake data.
+- No third-party memory or indexing tools that send our code or resident data elsewhere.
+
+## More detail
+
+- [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md): the full step-by-step walkthrough, with commands
+- [AGENTS.md](AGENTS.md): the rules our agents follow
+- [openspec/config.yaml](openspec/config.yaml): the rules OpenSpec applies to every proposal and spec
+
+## Still to decide
+
+- Tech stack, hosting and database
+- Linters, tests and CI checks (added once the stack is chosen)
