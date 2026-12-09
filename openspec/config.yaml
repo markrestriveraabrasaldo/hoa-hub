@@ -1,0 +1,43 @@
+schema: spec-driven
+
+context: |
+  hoa-hub is a website for a homeowners association, used by residents and the HOA board.
+  Treat resident personal data and payments as sensitive: call out privacy and access-control impact in every design.
+  Several teammates and their AI agents work in parallel; keep each change small and independent.
+
+rules:
+  proposal:
+    - State who it is for (resident, board member, admin) and what is out of scope
+  tasks:
+    - Every task that changes behaviour includes writing or updating a test
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
