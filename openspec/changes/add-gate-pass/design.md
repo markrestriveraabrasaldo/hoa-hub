@@ -1,0 +1,158 @@
+# Design: add-gate-pass
+
+## Context
+
+There is no app code yet and the tech stack is not chosen (see `AGENTS.md`). This design describes approaches and names only free, open-source browser libraries where a choice matters. It builds on `add-auth` (accounts, roles, HOA-scoped data layer, lots, email service, audit trail, audited Product Owner access) and on `add-map` (the "show this lot" view, routes from a gate, gate places, and the `MapVisitorAccess` interface for the visitor view).
+
+See `proposal.md` for why, who it is for and what is out of scope. Behaviour is defined in `specs/gate-pass/estates/spec.md`, `specs/gate-pass/passes/spec.md` and `specs/gate-pass/gate-check/spec.md`.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Fit real Philippine village layouts: estates with outer gates, villages with one or two gates, gates that serve specific phases, and villages with one HOA or many.
+- A guard can check a visitor in within seconds on a cheap phone.
+- Guards, Estate Admins and visitors never learn who lives where.
+- No paid services.
+
+**Non-Goals:**
+
+- Offline scanning, resident vehicle access, ID storage, SMS.
+
+## Decisions
+
+### 1. Areas: one tree, with ownership on top
+
+New entities:
+
+- `Estate`: name.
+- `Area`: a village or phase, with `kind` (`village` or `phase`), `parent_id` (the village for a phase) and an optional `estate_id` (villages only).
+- `HoaArea`: links an HOA to an area it owns. A unique index on `area_id` makes each area owned by at most one HOA. Owning a village means owning all its phases.
+- `Lot.area_id`: added to `add-auth`'s `Lot`. Required when the village has phases.
+
+**Why:** Mark described both a single HOA per village (Westwood) and many HOA bodies per village (WC 1 to 29), inside estates with perimeter gates. A tree of areas with HOA ownership on top handles both without special cases, and estates stay optional.
+
+**Alternative considered:** making each phase its own HOA. It breaks villages like Westwood, where one HOA runs all phases and one set of admins should see everything.
+
+### 2. Gates and coverage
+
+- `Gate`: name, owner (`hoa_id` or `estate_id`, exactly one), `kind` (`outer` or `village`), and an optional link to a `MapPlace` of type gate from `add-map`.
+- `GateCoverage`: gate to area. An HOA-owned gate may only cover areas its HOA owns. An outer gate usually covers whole villages, so new phases are included automatically.
+- `GuardAssignment`: Security user to gate, managed by the gate's owner.
+
+A pass is **valid at a gate** when the lot's area, or any area above it, is in the gate's coverage. The check walks at most two levels (phase, village), so it is a cheap lookup. When the gate doesn't cover the lot, the server finds the gates of the same kind that do and returns "Wrong gate, use the South Gate".
+
+The visitor link and the guard's map route pick the starting gate the same way: the village gate that covers the lot (or the main gate place on the map if several do).
+
+### 3. Estate Admin role
+
+`add-auth`'s accounts belong to exactly one HOA. Estate Admins belong to one estate instead, through an `EstateMembership` with the same invite, removal, lockout and session rules as HOA Admins (12-hour idle sign-out). The HOA-scoped data layer gains an estate scope that can only read estate-owned gates, their guard assignments, and visits with a gate event at those gates. Guards hired by the estate are Security accounts attached to the estate the same way.
+
+### 4. Passes
+
+`Pass`: `hoa_id`, `lot_id`, `created_by`, visitor name, type, note, people count, plate number, `starts_at`, `ends_at`, `multi_day` flag, status (`waiting_approval`, `active`, `rejected`, `not_approved`, `cancelled`, `ended`), approval fields, and a `code_hash`.
+
+- **Codes:** each pass gets 128 bits of randomness. The QR encodes a URL with that token; the 8-character backup code is derived from a separate random value using an alphabet without look-alike characters. Only hashes are stored, so a database leak doesn't expose working codes. Codes contain no names or lot numbers.
+- **Status changes** are done by a small state machine on the server. A scheduled job ends passes, expires unapproved ones as `not_approved`, and closes forgotten visits.
+- **Active limit:** counted per lot creator as passes in `waiting_approval` or `active` with `ends_at` in the future. `LotPassLimit` lets an admin raise it for one lot.
+- **Approval settings:** `HoaPassSettings` lists types that need approval; Construction is always included.
+- **Removed members:** `add-auth`'s removal step cancels that member's passes with no check-in, in the same transaction.
+
+### 5. Visits, gate events and ID checks
+
+- `Visit`: one per pass per day (one for a single-entry pass), with status `in`, `out` or `closed_no_checkout`.
+- `GateEvent`: visit, gate, guard, `kind` (`check_in`, `check_out`, `refused`), reason, and time. A unique index on (visit, gate, kind = check_in) makes check-in happen once per gate, and a retry with the same request key returns the first result.
+- **Two gates at once:** check-in at a village gate locks the visit row; the second check-in at another village gate finds a check-in already there and returns "Already checked in at North Gate". Outer and village check-ins don't conflict.
+- `IdCheck`: gate event, ID type. The count must equal `Pass.people` before the server accepts a check-in. There are no columns for ID numbers or images.
+
+### 6. The gate app
+
+A page in the same web app, made for phones, used by Security after choosing an on-duty gate. It uses a free, open-source browser QR scanner (for example `zxing-js` or `html5-qrcode`, both free) and has a large text box for the backup code. Every scan is a server call; the result screen shows only the fields in the spec. If the call fails for lack of connection, the page shows "No connection, call the resident" and nothing else. The page uses no offline storage for passes.
+
+**Why:** Mark chose calling the resident over an offline pass list, which also means no visitor data sits on gate phones.
+
+### 7. The visitor link
+
+The QR URL opens a public page that shows the pass from its token. It implements `add-map`'s `MapVisitorAccess`: a valid token returns `{hoa_id, lot_id, gate_id, expires_at}` with the starting gate from Decision 2 and `expires_at` = the pass end. This change switches the visitor view on. Expired, cancelled or unknown tokens all get the same "this pass has ended" page. The page and the map share `add-map`'s rate limit (30 requests a minute per token and per IP address). QR images are generated in the browser with a free library (for example `qrcode`).
+
+### 8. Guessing protection
+
+The server counts "Pass not found" results per guard device and gate in a 5-minute window. Over 10, scanning on that device pauses for 5 minutes and the gate's admin gets an in-app and email alert. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
+
+### 9. Notifications
+
+A `Notification` table for in-app messages, plus `add-auth`'s email service. Notifications are written in the same transaction as the event and emailed by a background job with retries, so a slow or failed email never delays a check-in.
+
+### 10. Gate log queries
+
+One query layer applies the rules in the spec:
+
+| Caller | Visits returned |
+| --- | --- |
+| HOA Admin | Visits to lots their HOA owns, with every gate event, outer gates included. |
+| Estate Admin | Visits with a gate event at one of their estate's gates, with only those gate events. |
+| Security | Today's gate events at their on-duty gate. |
+| Member | Visits for passes on their own lot. |
+| Product Owner | Any, through `add-auth`'s audited support access. |
+
+At a shared estate gate, an HOA Admin still only sees visits to their own lots.
+
+### 11. Retention jobs
+
+A daily job erases visitor name, note and plate number 90 days after `ends_at` (the visit then shows "Visitor") and deletes passes, visits, gate events and ID checks 1 year after `ends_at`. Audit entries keep their own retention from `add-auth` and never contain visitor names.
+
+### 12. Time
+
+All times are stored in UTC and shown and validated in the HOA's time zone (Philippine time by default). "One entry per day" uses midnight in that time zone.
+
+### 13. Audit trail
+
+Approvals, rejections, admin cancellations, approval-setting and limit changes, logbook entries, refusals, area links, gate and coverage changes and guard assignments are written to the owning HOA's audit trail, or a new estate audit trail for estate gates, with who and when.
+
+## How each "What can go wrong" item is handled
+
+| Item | How |
+| --- | --- |
+| Guard's phone offline | Decision 6: "No connection, call the resident"; logbook entries later. Accepted risk. |
+| Server fails during check-in | Decision 5: one transaction, request key, unique index. |
+| Email down | Decision 9: in-app first, email retried in the background. |
+| Map fails to load | Decision 7 and the gate app show pass details without the map. |
+| QR won't scan | Decision 4: backup code. |
+| Bad input | Spec limits, checked on the server. |
+| Screenshot reuse | Decision 5: one check-in per gate per visit. |
+| More people than the pass | Decision 5: ID check count must equal people. |
+| Guessing codes | Decisions 4 and 8. |
+| Stolen account, selling passes | Decision 4: active limit; admin cancel and audit. Accepted risk. |
+| Guard checks in a friend | Check-in needs a valid pass and ID checks under the guard's account. Accepted risk for physical wave-throughs. |
+| Guard looking up residents | Decision 6: scan response has "Village, Lot" only. |
+| Admin misuse | Decision 13: audit. Accepted risk. |
+| Cross-lot, cross-HOA and cross-estate access | Decisions 3 and 10: scoped queries; "not found" otherwise. |
+| Guard at an unassigned gate | Decision 2: `GuardAssignment` checked on every scan. |
+| Visitor link shows more | Decision 7: the page only gets the pass and the three map items. |
+| Visitor data in logs | Logging filters drop pass fields; a test checks it. |
+| Retention | Decision 11. |
+| Forwarded link | Accepted risk; it ends with the pass. |
+| No estate, one or several gates, outer then village | Decisions 1 and 2. |
+| Two gates at once | Decision 5. |
+| Early, late, unapproved, forgotten check-out | Decision 4: state machine and scheduled job. |
+| Removed member | Decision 4. |
+| Lot changes area | Validity is computed from the lot's current area at scan time. |
+| Time zones | Decision 12. |
+| A party | Decision 4: per-lot limit. |
+
+## Risks / Trade-offs
+
+- **No offline mode.** Gate work depends on the connection; the fallback is today's process. Revisit if outages are common.
+- **Estate Admin adds a second kind of tenant** beside HOAs. Kept small: estates own only gates, guards and gate events.
+- **Phone-camera scanning** varies by phone and light; the backup code covers it.
+- **Repeated ID checks at outer and village gates** slow visitors slightly, but each gate has its own guard who must see the IDs.
+
+## Migration Plan
+
+New tables, plus `Lot.area_id` and the Estate Admin role on `add-auth`'s data. Existing HOAs get one village area each, and their lots are assigned to it. Gate pass ships behind a per-HOA switch, and switching it on also switches on `add-map`'s visitor view for that HOA. Rolling back means switching it off; data stays until retention removes it.
+
+## Open Questions
+
+- Which tech stack the team picks (affects the scanner and QR libraries).
+- Whether to add standing approvals for regular contractors, and recurring passes for household staff.
+- Whether SMS notifications are worth their cost later.
