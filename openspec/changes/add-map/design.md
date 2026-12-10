@@ -1,0 +1,175 @@
+# Design: add-map
+
+## Context
+
+There is no app code yet and the app's tech stack is not chosen (see `AGENTS.md`). Mark asked for a free map stack, so this design names the map libraries but not the rest of the stack. It builds on `add-auth` (every request knows the user's account, HOA, lot, role and membership status; data access goes through the HOA-scoped layer; the audit trail and audited Product Owner access exist) and on `add-manual-payment` (lot balances and overdue status, private file storage).
+
+See `proposal.md` for why, who it is for and what is out of scope. The behaviour is defined in `specs/map/viewing/spec.md` and `specs/map/editing/spec.md`.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A map that looks polished and feels smooth on a mid-range phone, with up to 2,000 lots.
+- No paid map services, and no lock-in to one free provider.
+- An editor simple enough for an HOA board member with no mapping experience.
+- Members never learn who lives where from the map.
+- Ready-made views that Gate Pass can open, without this change knowing how passes work.
+
+**Non-Goals:**
+
+- Satellite imagery, turn-by-turn navigation, offline maps, 3D buildings or GIS imports.
+- Live updates of dues colors.
+
+## Decisions
+
+### 1. Map stack: MapLibre GL JS, OpenFreeMap and Terra Draw
+
+- **Map engine: MapLibre GL JS.** Free and open source (BSD). It draws with the device's graphics chip (WebGL), so zoom, pan and rotate stay smooth, and it supports custom styles, fills, outlines, icons, labels that appear by zoom level, and animated camera moves.
+- **Street map tiles: OpenFreeMap.** Free, no account or key, commercial use allowed, and it serves vector tiles and styles made for MapLibre. The tile style URL is one setting, so we can switch to self-hosted tiles (the same OpenStreetMap-based files in a single PMTiles file on cheap storage) or a paid provider later without code changes.
+- **Drawing: Terra Draw.** Free and open source, works with MapLibre, and supports polygons, points, lines, selecting, moving and editing vertices, and snapping.
+- **Storage: GeoJSON** geometry in our own database. If the team picks Postgres, PostGIS adds overlap checks and spatial indexes; otherwise the checks run in app code with a geometry library (for example Turf).
+- **Why:** Mark asked for free tech because HOAs will pay a monthly fee later and the map must not add a per-view cost.
+- **Alternatives considered:** MapTiler (good, but its free plan is non-commercial) and Mapbox (very polished, free up to a usage limit, then paid per map load). Leaflet is free too, but it draws with images rather than WebGL and doesn't look or feel as smooth with thousands of shapes.
+
+### 2. Styling for "beautiful and interactive"
+
+A custom MapLibre style on top of OpenFreeMap's base: muted base colors so HOA content stands out, lots as soft filled shapes with a clear outline, a highlighted "Your home" lot, rounded place icons, and labels that appear from zoom 17. Tapping a lot or place opens a bottom sheet on phones and a side panel on desktop, with a smooth camera move to it. The style supports light and dark mode. Colors in the dues view always come with a pattern or text label, so they don't rely on color alone.
+
+### 3. Data model: versioned map snapshots
+
+Entities, all carrying `hoa_id`:
+
+- `MapVersion`: one HOA's map at a point in time: a number, a status (`draft`, `published`, `superseded`), who published it and when, and whether a Product Owner made it.
+- `MapLot`: in one version, links one `Lot` from the lot list to a shape (polygon) or a pin (point), plus an optional street name.
+- `MapPlace`: in one version, a pin with a type (gate, guardhouse, clubhouse, pool, park, court, chapel, playground, parking, other), name, optional photo reference, opening hours text, note, and for gates a "main gate" flag.
+- `MapRoad`: in one version, a line for an internal road.
+- `PlanImage`: in one version, a file reference and its four corner positions on the map, plus an opacity.
+- `MapEditLock`: the HOA's current editor and when they were last active.
+
+Each HOA has at most one `draft` and at most one `published` version. Publishing copies nothing: the draft becomes `published` and the previous published version becomes `superseded`, in one transaction. A new draft starts as a copy of the published version. Restoring a superseded version copies it into a new published version, so history only grows.
+
+- **Why:** members must never see a half-traced map, and admins must be able to go back. Whole-version snapshots make both simple and make "what did the map look like on date X" easy to answer.
+- **Alternative considered:** editing live rows with a change log. Smaller, but members would see half-finished edits, and undo would mean replaying the log.
+
+### 4. Validation before publishing
+
+The draft can be saved in any state. Publishing runs these checks on the server and refuses with a list of problems if any fail:
+
+- Every lot shape is a valid polygon that doesn't cross itself.
+- No two lot shapes overlap (touching edges are fine; a tiny tolerance absorbs tracing wobble).
+- Each map lot links to a lot in this HOA's lot list, and each lot appears at most once.
+- Every place has a name of 1 to 60 characters, and notes are at most 300.
+- Nothing is more than 2 km from the middle of the HOA's other shapes (a warning the admin must confirm, not a hard block).
+
+The editor runs the same checks as you draw and highlights problems, so the publish check rarely fails.
+
+### 5. Plan images and place photos
+
+Uploads use the private file storage from `add-manual-payment`: random file names, the real file type checked from the contents (JPG, PNG or PDF for plans; JPG or PNG for place photos), size limits of 20 MB for plans and 5 MB for photos. A PDF plan's first page is turned into an image on the server. Files are served only through short-lived signed links after the HOA and role checks pass. Plan images are shown only in the editor and to signed-in active members; never to visitors.
+
+The admin lines up the plan by dragging, resizing and rotating it over the street map. The four corner positions are saved and MapLibre draws it as an image layer at the chosen opacity.
+
+### 6. Role-based map responses
+
+The server builds the map response for each request from the published version and the caller's role:
+
+| Caller | Gets |
+| --- | --- |
+| Active HOA Member | Lot shapes or pins with lot number and street, places, roads, plan image link, and which lot is theirs (from their own membership). |
+| Security | Same as a member, without "Your home", plus lot search. |
+| HOA Admin | Same as a member, plus the draft for editing, plus the dues view and lot panel on request. |
+| Product Owner | Any HOA's map and editor, through the audited support access from `add-auth`. |
+| Visitor token | Only the gate, the route line and the destination lot's shape and number (Decision 9). |
+| Anyone else | "Not found". |
+
+No response to members, Security or visitors includes member names, member counts or payment status. "Your home" is computed per request and never stored on the map.
+
+### 7. Dues view
+
+A separate admin-only request returns one status per lot, computed from `add-manual-payment`'s ledger when the map is opened or reloaded:
+
+- **Paid up**: balance is zero or in credit.
+- **Due**: balance above zero, nothing overdue.
+- **Partly paid**: at least one overdue charge has some money allocated to it.
+- **Overdue**: at least one overdue charge with nothing allocated.
+- **No bills**: the lot has no charges yet.
+
+Tapping a lot in the dues view opens the lot panel: active members (name, owner or tenant), the balance, and a link to the lot's bills. If the payment data can't be loaded, the map shows with neutral colors and a "dues status unavailable" note.
+
+### 8. Routes from the gate
+
+Admins draw internal roads as lines. On publish, the roads are turned into a simple graph (road ends and crossings become points). The "show this lot" view finds the shortest path from the starting gate to the road point nearest the lot, inside hoa-hub with no outside routing service. The starting gate is the one passed in (Gate Pass will pass the scanning gate) or the main gate. Without roads, or if the roads don't connect, the view shows a straight dashed line with a direction arrow and says "route not available".
+
+- **Why:** free public routing services don't allow production use and often don't know a subdivision's internal streets. The admin knows them.
+
+### 9. Visitor view: a token interface for Gate Pass
+
+This change defines a small interface: a `MapVisitorAccess` check that takes a token and returns either "invalid" or `{hoa_id, lot_id, gate_id, expires_at}`. Gate Pass will provide the real implementation. This change ships a test-only implementation and keeps the public visitor page switched off until Gate Pass is ready.
+
+The visitor page loads with no sign-in, calls the check, and shows only the published version's gate, route and destination lot on the street map. Expired or invalid tokens get one plain "this link has expired" page with no HOA details. The endpoint is rate-limited to 30 requests a minute per token and per IP address. Tokens are never logged.
+
+### 10. One editor at a time
+
+Opening the editor takes the HOA's `MapEditLock` if it is free or if the holder has been idle for 15 minutes. The editor sends a heartbeat every minute. A second admin or Product Owner sees "<name> is editing" and a read-only view of the draft. Every draft save also checks the caller still holds the lock, so a stale tab can't overwrite someone else's work. The lock is released on publish or when the editor is closed.
+
+### 11. Draft saving and offline safety
+
+The editor saves the draft to the server every few seconds after a change. If a save fails, the change stays in the browser's local storage (for up to 7 days) and the editor retries with a visible "not saved yet" note. On reopening, unsaved local changes are offered back to the admin if they still hold the lock.
+
+### 12. Audit trail
+
+Publishing, restoring a version, taking over a stale lock, and any Product Owner edit or publish are written to the HOA's audit trail from `add-auth`, with who, when and the version number. Product Owner changes are also shown to the HOA's admins as "edited by hoa-hub support".
+
+### 13. Performance
+
+The published map is sent as one compact GeoJSON response, cached per HOA and version, and only the small "Your home" or dues data is per user. MapLibre draws lots as one layer, which stays smooth with thousands of shapes. Labels only appear from zoom 17. A test checks a seeded HOA with 2,000 lots loads and pans within budget on a throttled mobile profile.
+
+## How each "What can go wrong" item is handled
+
+| Item | How |
+| --- | --- |
+| Tiles fail to load | MapLibre's style has a plain background layer under the tiles; HOA layers come from our server, so they still draw. A tile error shows the "map details unavailable" note. |
+| OpenFreeMap goes away | Decision 1: the style URL is one setting; self-hosted PMTiles is the fallback. Accepted risk. |
+| Draft save fails | Decision 11: local storage and retry. |
+| Publish fails halfway | Decision 3: one transaction swaps the statuses. |
+| Plan upload fails | Decision 5: the draft only points to a file once it's fully stored. |
+| Payment data unavailable | Decision 7: neutral colors and a note. |
+| Bad files | Decision 5: real type and size checks. |
+| Overlaps, self-crossing, duplicate or foreign lots | Decision 4: editor highlights, publish refuses. |
+| Long or empty place text | Decision 4. |
+| Far-away shapes | Decision 4: warning to confirm. |
+| Scraping | Decision 6: signed-in active members only; plan images by signed link. |
+| Guessing visitor links | Decision 9: random tokens, expiry, rate limits. |
+| Vandalised map | Decisions 3 and 12: versions and audit. Accepted risk. |
+| Product Owner edits | Decision 12. |
+| Malicious uploads | Decision 5. |
+| Cross-HOA access | Decision 6: HOA-scoped data layer; "not found" for other HOAs. |
+| Members or guards editing or seeing dues | Decision 6. |
+| Inactive accounts | `add-auth` blocks them; Decision 6 returns "not found". |
+| Visitor seeing more | Decision 9: the response only has three items. |
+| Personal data | Decision 6: no names, counts or status outside the admin lot panel. |
+| Tile provider sees IPs | Accepted; no personal data in tile requests. |
+| Untraced lots | Editor lists lots from the lot list with no `MapLot`. |
+| Two editors | Decision 10. |
+| Removed lot | The editor flags `MapLot`s whose lot was removed; the publish response leaves them out. |
+| 2,000 lots | Decision 13. |
+| Nothing published | "Coming soon" message. |
+| No roads, several gates | Decision 8. |
+| Member with no lot, sold or vacant lot | Decision 6: "Your home" comes from the caller's active membership. |
+
+## Risks / Trade-offs
+
+- **OpenFreeMap has no uptime guarantee.** Mitigated by the plain-background fallback and the option to self-host.
+- **New subdivisions may be missing from street maps.** The plan image and admin-drawn roads cover it.
+- **Snapshot versions use more storage** than a change log. At 2,000 lots a version is a few hundred KB, which is fine.
+- **The visitor page depends on Gate Pass.** Built and tested now, switched on later.
+
+## Migration Plan
+
+New tables only. No existing data changes. The map can ship behind a per-HOA switch, and the dues view can be hidden if `add-manual-payment` isn't live yet. Rolling back means switching the map off; map data stays.
+
+## Open Questions
+
+- Which tech stack and database the team picks (affects whether PostGIS is used).
+- Whether to add an optional satellite layer later, and with which provider.
