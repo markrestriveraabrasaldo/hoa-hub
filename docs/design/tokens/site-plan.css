@@ -1,0 +1,75 @@
+/* hoa-hub design tokens: Site plan direction.
+   Values taken from the reference screens in docs/design/reference. See docs/design/site-plan.md for how each token is used.
+   Fonts: https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap */
+:root, [data-theme="site-plan"] {
+  /* color */
+  --color-brand: #173B2D; /* Pine. Main buttons, links, active tab, your lot on the map, title text in the top bar. */
+  --color-ink: #1B211D; /* Body text and every structural rule and border. */
+  --color-muted: #5E6259; /* Helper text and mono labels. */
+  --color-bg: #F7F4EC; /* Page background (cream). */
+  --color-surface: #FBF9F2; /* Panels, top bar, bottom tabs, inputs, lots on the map (paper). */
+  --color-hairline: #D5CFBF; /* Light rule between rows inside a panel. */
+  --color-control-border: #6F6E64; /* Border of a secondary button. */
+  --color-tint: #E4EADF; /* Clubhouse and other places on the map. */
+  --color-map-ground: #EFEBDD; /* Map background under the drafting grid. */
+  --color-map-road: #FFFFFF; /* Roads on the map. */
+  --color-route: #8A6A1F; /* Brass. The dashed route line on the map only. */
+  --color-on-brand: #FFFFFF; /* Text on Pine, on ink and on status fills. */
+  --color-on-dark-muted: #C9C9C4; /* Sub line in the dark guard top bar. */
+  /* status colors: the same in every direction and every color theme */
+  --color-status-paid: #1F6B3A; /* Paid, Valid, Approved, Active. Text, tag outline and result banner fill. */
+  --color-status-review: #8A6200; /* Due, In review, Reminder sent. Text and tag outline. */
+  --color-status-overdue: #A33A1E; /* Overdue, Refused, Wrong gate, errors. Text, tag outline and result banner fill. */
+  --color-status-waiting: #24508F; /* Waiting, Pending, Needs approval, Invited. */
+  --color-danger-text: #9A3B12; /* Label of a destructive button (Reject, Cancel payment, Sign out). */
+  --color-danger-border: #E2B9A6; /* Border of a destructive button. */
+  --color-map-paid: #CFE8D6; /* Dues map: lot is paid. */
+  --color-map-due: #F6E7B8; /* Dues map: lot has a bill due. */
+  --color-map-partial: #F2B98F; /* Dues map: partly paid. Always with the dot pattern, dots #9A4F1F. */
+  --color-map-overdue: #D9704F; /* Dues map: overdue. Always with the stripe pattern, stripes #8E3A1F. */
+  /* fonts */
+  --font-sans: 'Barlow Semi Condensed', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* type scale: size, weight, line height, letter spacing */
+  --text-label-size: 10.5px; --text-label-weight: 500; --text-label-line: 1.3; --text-label-tracking: .12em; --text-label-font: var(--font-mono); --text-label-case: uppercase;
+  --text-label-small-size: 9.5px; --text-label-small-weight: 400; --text-label-small-line: 1.3; --text-label-small-tracking: .12em; --text-label-small-font: var(--font-mono); --text-label-small-case: uppercase;
+  --text-tag-size: 10.5px; --text-tag-weight: 600; --text-tag-line: 1; --text-tag-tracking: .06em; --text-tag-font: var(--font-mono); --text-tag-case: uppercase;
+  --text-caption-size: 13px; --text-caption-weight: 400; --text-caption-line: 1.45; --text-caption-tracking: 0; --text-caption-font: var(--font-sans); --text-caption-case: none;
+  --text-body-small-size: 14px; --text-body-small-weight: 400; --text-body-small-line: 1.45; --text-body-small-tracking: 0; --text-body-small-font: var(--font-sans); --text-body-small-case: none;
+  --text-body-size: 16px; --text-body-weight: 400; --text-body-line: 1.45; --text-body-tracking: 0; --text-body-font: var(--font-sans); --text-body-case: none;
+  --text-button-size: 15px; --text-button-weight: 600; --text-button-line: 1; --text-button-tracking: 0; --text-button-font: var(--font-sans); --text-button-case: none;
+  --text-row-title-size: 16px; --text-row-title-weight: 700; --text-row-title-line: 1.25; --text-row-title-tracking: 0; --text-row-title-font: var(--font-sans); --text-row-title-case: none;
+  --text-bar-title-size: 17px; --text-bar-title-weight: 700; --text-bar-title-line: 1.2; --text-bar-title-tracking: .08em; --text-bar-title-font: var(--font-sans); --text-bar-title-case: uppercase;
+  --text-cell-value-size: 20px; --text-cell-value-weight: 700; --text-cell-value-line: 1.2; --text-cell-value-tracking: 0; --text-cell-value-font: var(--font-sans); --text-cell-value-case: none;
+  --text-code-size: 23px; --text-code-weight: 600; --text-code-line: 1.15; --text-code-tracking: 0; --text-code-font: var(--font-mono); --text-code-case: none;
+  --text-banner-title-size: 27px; --text-banner-title-weight: 700; --text-banner-title-line: 1.05; --text-banner-title-tracking: .05em; --text-banner-title-font: var(--font-sans); --text-banner-title-case: uppercase;
+  --text-state-title-size: 28px; --text-state-title-weight: 700; --text-state-title-line: 1.2; --text-state-title-tracking: .05em; --text-state-title-font: var(--font-sans); --text-state-title-case: none;
+  --text-page-title-size: 30px; --text-page-title-weight: 700; --text-page-title-line: 1.05; --text-page-title-tracking: .05em; --text-page-title-font: var(--font-sans); --text-page-title-case: uppercase;
+  --text-amount-size: 40px; --text-amount-weight: 700; --text-amount-line: 1.05; --text-amount-tracking: 0; --text-amount-font: var(--font-sans); --text-amount-case: none;
+  --text-count-size: 44px; --text-count-weight: 700; --text-count-line: 1; --text-count-tracking: 0; --text-count-font: var(--font-sans); --text-count-case: none;
+  /* radius */
+  --radius-panel: 0;
+  --radius-button: 4px;
+  --radius-control: 0;
+  --radius-small: 2px;
+  --radius-pill: 0;
+  /* border */
+  --border-structure: 1.5px solid #1B211D;
+  --border-panel: 1px solid #1B211D;
+  --border-row: 1px solid #D5CFBF;
+  --border-tag: 1.5px solid currentColor;
+  /* shadow */
+  --shadow-sheet: none;
+  /* size */
+  --size-tap-min: 44px;
+  --size-button-height: 48px;
+  --size-button-height-main: 52px;
+  --size-button-height-small: 40px;
+  --size-input-height: 46px;
+  --size-topbar-height: 60px;
+  --size-tabs-height: 64px;
+  --size-tag-height: 22px;
+  --size-page-padding: 16px;
+  --size-stack-gap: 16px;
+  --size-panel-padding: 16px;
+}
