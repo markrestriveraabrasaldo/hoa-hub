@@ -4,10 +4,13 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
+import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { ConfigModule } from '../config/config.module.js';
 import type { Database } from '../database/database.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { ForbiddenError, NotFoundError } from '../errors/app-errors.js';
+import { EmailSender } from '../email/email-sender.js';
+import { EmailModule } from '../email/email.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { AuthModule } from './auth.module.js';
 import { accounts, auditEntries, hoas, lots, memberships } from './auth.schema.js';
@@ -80,8 +83,11 @@ describe('HoaScope', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, AuthModule],
-    }).compile();
+      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, AuthModule],
+    })
+      .overrideProvider(EmailSender)
+      .useValue(new FakeEmailSender())
+      .compile();
     scope = moduleRef.get(HoaScope);
   });
 

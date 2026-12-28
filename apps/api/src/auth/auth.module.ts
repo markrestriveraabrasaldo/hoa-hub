@@ -7,6 +7,7 @@ import { AUTH, createAuth } from './auth.js';
 import { CallerService } from './caller.js';
 import { HoaScope } from './hoa-scope.js';
 import { SignInController } from './sign-in.controller.js';
+import { SignInLockout } from './sign-in-lockout.js';
 import { SignInService } from './sign-in.service.js';
 
 /** The add-auth module: accounts, sign-in, memberships and the audit trail. */
@@ -20,6 +21,7 @@ import { SignInService } from './sign-in.service.js';
     },
     HoaScope,
     CallerService,
+    SignInLockout,
     SignInService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },

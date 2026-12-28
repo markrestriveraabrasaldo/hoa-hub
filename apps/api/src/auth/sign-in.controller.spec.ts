@@ -1,16 +1,22 @@
 import { type INestApplication, Logger, type LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, TEST_PASSWORD, type TestAccount } from '../../test/accounts.js';
+import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { AppConfig, loadAppConfig } from '../config/app-config.js';
 import { ConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { EmailSender } from '../email/email-sender.js';
+import { EmailModule } from '../email/email.module.js';
 import { ErrorsModule } from '../errors/errors.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { AUTH, type Auth, createAuth } from './auth.js';
 import { AuthModule } from './auth.module.js';
 import {
+  accounts,
+  auditEntries,
   hoas,
   lots,
   type MembershipRole,
@@ -54,6 +60,47 @@ interface Answer {
   readonly setCookie: readonly string[];
 }
 
+async function lockoutOf(accountId: number) {
+  const [row] = await db
+    .select({
+      count: accounts.failedSignInCount,
+      lockedUntil: accounts.lockedUntil,
+      minutesLeft: sql<number>`extract(epoch from ${accounts.lockedUntil} - now()) / 60`.mapWith(
+        Number,
+      ),
+    })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return row;
+}
+
+/** Moves the clock on: the lockout ended a minute ago. */
+async function endLockout(accountId: number): Promise<void> {
+  await db
+    .update(accounts)
+    .set({ lockedUntil: sql`now() - interval '1 minute'` })
+    .where(eq(accounts.id, accountId));
+}
+
+function auditTrail() {
+  return testDatabase.across((tx) =>
+    tx
+      .select({
+        hoaId: auditEntries.hoaId,
+        actorAccountId: auditEntries.actorAccountId,
+        action: auditEntries.action,
+        targetType: auditEntries.targetType,
+        targetId: auditEntries.targetId,
+      })
+      .from(auditEntries),
+  );
+}
+
+/** What the person sees of each answer. */
+function shown(answers: Answer[]) {
+  return answers.map(({ status, body, setCookie }) => ({ status, body, setCookie }));
+}
+
 describe('signing in with email and password', () => {
   let app: INestApplication;
   let auth: Auth;
@@ -61,11 +108,15 @@ describe('signing in with email and password', () => {
   let hoaId: number;
   let lotId: number;
   const written = new RecordingLogger();
+  const emails = new FakeEmailSender();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, ErrorsModule, AuthModule],
-    }).compile();
+      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, ErrorsModule, AuthModule],
+    })
+      .overrideProvider(EmailSender)
+      .useValue(emails)
+      .compile();
     app = moduleRef.createNestApplication();
     await app.listen(0);
     baseUrl = await app.getUrl();
@@ -76,6 +127,8 @@ describe('signing in with email and password', () => {
   beforeEach(async () => {
     await testDatabase.reset();
     written.warnings.length = 0;
+    emails.sent.length = 0;
+    emails.comeBack();
     ({ hoaId, lotId } = await testDatabase.across(async (tx) => {
       const [hoa] = await tx
         .insert(hoas)
@@ -146,6 +199,15 @@ describe('signing in with email and password', () => {
 
   function signIn(email: string, password: string = TEST_PASSWORD): Promise<Answer> {
     return send('POST', 'sign-in', { body: { email, password } });
+  }
+
+  /** Enters a wrong password a number of times, one after the other. */
+  async function wrongTries(email: string, times: number): Promise<Answer[]> {
+    const answers: Answer[] = [];
+    for (let tried = 0; tried < times; tried += 1) {
+      answers.push(await signIn(email, 'not-the-password'));
+    }
+    return answers;
   }
 
   describe('with the correct email and password', () => {
@@ -271,6 +333,173 @@ describe('signing in with email and password', () => {
       const { email } = await member('Rico Santos', 'removed', 'security');
 
       expect(await signIn(email, 'not-the-password')).toMatchObject(WRONG);
+    });
+  });
+
+  describe('after wrong passwords in a row', () => {
+    it('blocks password sign-in for 15 minutes on the fifth wrong try', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+
+      await wrongTries(email, 4);
+      expect(await lockoutOf(accountId)).toMatchObject({ count: 4, lockedUntil: null });
+      expect(emails.sent).toEqual([]);
+
+      const [fifth] = await wrongTries(email, 1);
+
+      expect(fifth).toMatchObject(WRONG);
+      const lockout = await lockoutOf(accountId);
+      expect(lockout?.minutesLeft).toBeGreaterThan(14.9);
+      expect(lockout?.minutesLeft).toBeLessThanOrEqual(15);
+    });
+
+    it('emails the owner once, saying someone tried to sign in', async () => {
+      const { email } = await member('Juan Cruz', 'active');
+
+      await wrongTries(email, 7);
+
+      expect(emails.sent).toHaveLength(1);
+      expect(emails.sentTo(email)).toMatchObject([
+        { subject: 'Someone tried to sign in to your HOA Hub account' },
+      ]);
+      expect(emails.sent[0]?.text).toContain('blocked for 15 minutes');
+      expect(emails.sent[0]?.text).not.toContain('not-the-password');
+    });
+
+    it("records the lockout once in the HOA's audit trail", async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+
+      await wrongTries(email, 7);
+
+      expect(await auditTrail()).toEqual([
+        {
+          hoaId,
+          actorAccountId: null,
+          action: 'account_locked_out',
+          targetType: 'account',
+          targetId: accountId,
+        },
+      ]);
+    });
+
+    it('records the lockout of a Product Owner, who has no HOA, outside every HOA', async () => {
+      const { accountId, email } = await createAccount(auth, db, 'Sam Navarro', {
+        productOwner: true,
+      });
+
+      await wrongTries(email, 5);
+
+      expect(await auditTrail()).toMatchObject([
+        { hoaId: null, action: 'account_locked_out', targetId: accountId },
+      ]);
+      expect(emails.sentTo(email)).toHaveLength(1);
+    });
+
+    it('refuses the correct password during the lockout, then accepts it once 15 minutes have passed', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+      await wrongTries(email, 5);
+
+      const during = await signIn(email);
+
+      expect(during).toMatchObject(WRONG);
+      expect(during.setCookie).toEqual([]);
+      await expect(db.$count(sessions)).resolves.toBe(0);
+
+      await endLockout(accountId);
+      const after = await signIn(email);
+
+      expect(after.status).toBe(204);
+      expect(await lockoutOf(accountId)).toMatchObject({ count: 0, lockedUntil: null });
+    });
+
+    it('counts again from the start after a lockout has ended', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+      await wrongTries(email, 5);
+      await endLockout(accountId);
+
+      await wrongTries(email, 4);
+
+      expect(await lockoutOf(accountId)).toMatchObject({ count: 4, lockedUntil: null });
+      expect((await signIn(email)).status).toBe(204);
+    });
+
+    it('answers an email with no account exactly as it answers a real account', async () => {
+      const { email } = await member('Juan Cruz', 'active');
+
+      const real = await wrongTries(email, 7);
+      const unknown = await wrongTries('nobody@hoa-hub.test', 7);
+
+      expect(shown(unknown)).toEqual(shown(real));
+      expect(shown(real)).toEqual(Array.from({ length: 7 }, () => ({ ...WRONG, setCookie: [] })));
+      expect(emails.sentTo('nobody@hoa-hub.test')).toEqual([]);
+    });
+
+    it('starts the count again from zero after a successful sign-in', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+
+      await wrongTries(email, 3);
+      expect((await signIn(email)).status).toBe(204);
+      expect(await lockoutOf(accountId)).toMatchObject({ count: 0, lockedUntil: null });
+
+      await wrongTries(email, 4);
+
+      expect((await signIn(email)).status).toBe(204);
+      expect(emails.sent).toEqual([]);
+      expect(await auditTrail()).toEqual([]);
+    });
+
+    it('does not count a correct password that is refused for another reason', async () => {
+      const { accountId, email } = await member('Ana Reyes', 'pending', 'hoa_member', {
+        verified: false,
+      });
+
+      await wrongTries(email, 4);
+      expect((await signIn(email)).status).toBe(403);
+      await wrongTries(email, 4);
+
+      expect(await lockoutOf(accountId)).toMatchObject({ count: 4, lockedUntil: null });
+    });
+
+    it('checks no more than five passwords when many tries arrive at once', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+
+      const answers = await Promise.all(
+        Array.from({ length: 12 }, () => signIn(email, 'not-the-password')),
+      );
+
+      expect(answers.every((answer) => answer.status === 401)).toBe(true);
+      expect((await lockoutOf(accountId))?.lockedUntil).not.toBeNull();
+      expect(await auditTrail()).toHaveLength(1);
+      expect(emails.sent).toHaveLength(1);
+      const checked = written.warnings.filter((line) =>
+        line.includes('"reason":"invalid_email_or_password"'),
+      );
+      expect(checked).toHaveLength(5);
+    });
+
+    it('still locks the account when the alert email cannot be sent', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+      emails.goDown();
+
+      const answers = await wrongTries(email, 5);
+
+      expect(answers.at(-1)).toMatchObject(WRONG);
+      expect((await lockoutOf(accountId))?.lockedUntil).not.toBeNull();
+      expect(await signIn(email)).toMatchObject(WRONG);
+      expect(written.warnings).toContain(
+        `{"event":"lockout_alert_not_sent","accountId":${String(accountId)}}`,
+      );
+    });
+
+    it('logs the lockout with the account id and no email address', async () => {
+      const { accountId, email } = await member('Juan Cruz', 'active');
+
+      await wrongTries(email, 6);
+
+      expect(written.warnings).toContain(
+        `{"event":"account_locked_out","accountId":${String(accountId)}}`,
+      );
+      expect(written.warnings).toContain('{"event":"sign_in_failed","reason":"locked_out"}');
+      expect(written.warnings.join('\n')).not.toContain(email);
     });
   });
 
