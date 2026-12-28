@@ -15,7 +15,9 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Design: the Paper pass direction, brand color Pine `#173B2D`. Read `docs/design/foundations.md`, then `docs/design/paper-pass.md`, and use `docs/design/tokens/paper-pass.css`.
   - Package manager: pnpm, with one repo holding both the PWA and the backend.
   - Database library: Drizzle ORM, pinned to the stable 0.45 line until 1.0 is stable. Use the SQL-style query builder, not the relational query API (`db.query`), which 1.0 replaces. Change the schema with generated migrations, not `push`. Only points are built in, so lot shapes and roads use one custom PostGIS type in the map module.
-  - _Still to decide: hosting, email service and file storage provider._
+  - Email: sent over SMTP with nodemailer, behind the `EmailSender` class in `apps/api/src/email/`, so the provider can be swapped. Locally it goes to a test inbox at http://localhost:8025. SMTP was picked by default to keep work moving. The provider is not chosen.
+  - Password hashing: `@node-rs/argon2` with Argon2id, at the settings in `apps/api/src/auth/password-hashing.ts`.
+  - _Still to decide: hosting, email provider and file storage provider._
 - **Commands** (run from the repo root; Node.js 22.12 or newer, Docker, and `corepack enable` once per machine for the pinned pnpm):
   - `install`: `pnpm install`
   - `database`: `docker compose up -d`, then `cp apps/api/.env.example apps/api/.env` once, then `pnpm db:migrate`

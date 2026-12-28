@@ -1,4 +1,5 @@
-# The database for local work and for tests. Not used when the app is hosted.
+# The database and the test inbox for local work and for tests. Not used when
+# the app is hosted.
 #
 #   docker compose up -d      start it
 #   docker compose down       stop it (add -v to also delete the data)
@@ -27,6 +28,14 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+  mail:
+    # A test inbox. Every email the app sends locally lands here and goes no
+    # further. Read it at http://localhost:8025.
+    image: axllent/mailpit:v1
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
 
 volumes:
   db-data:

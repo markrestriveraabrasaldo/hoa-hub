@@ -12,6 +12,8 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/main.ts`: starts the app. Every route sits under `/api`.
 - `src/app.module.ts`: the root module. Add your feature's module to its imports.
 - `src/config/`: `AppConfig`, the only place that reads the environment (API-11). Add a setting there, to `.env.example`, and to the tests beside it.
+- `src/email/`: `EmailSender`. Inject it to send an email. Tests that only need to see what was sent use the fake sender.
+- `src/auth/`: the add-auth module.
 - `src/database/`: the connection pool and the Drizzle database. Inject it with `@Inject(DATABASE) private readonly db: Database`.
 - `src/<feature>/`: one folder per change (API-1), holding its module, controllers, services, `<feature>.schema.ts` tables and `*.spec.ts` tests.
 - `drizzle/`: generated migrations. Never edit one that has been applied anywhere (DB-1).
