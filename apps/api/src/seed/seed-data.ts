@@ -170,11 +170,8 @@ const largeRoads: SeedMap['roads'] = [
   }),
 ];
 
-/**
- * Two HOAs, so that every check that one HOA cannot see another has data to
- * use, and one with 2,000 lots, the most the map has to stay smooth with.
- */
-export const SEED_HOAS: readonly SeedHoa[] = [
+/** Two HOAs, so that every check that one HOA cannot see another has data to use. */
+export const TWO_SEED_HOAS: readonly SeedHoa[] = [
   {
     name: 'Greenfield Village',
     lots: ['Phase 1, Lot 4', 'Phase 2, Lot 14', 'Phase 3, Lot 22', 'Phase 3, Lot 31'],
@@ -276,32 +273,37 @@ export const SEED_HOAS: readonly SeedHoa[] = [
       hasPlan: true,
     },
   },
-  {
-    name: 'Two Thousand Lots Estate',
-    lots: largeMapLots.map(({ lot }) => lot),
-    admins: [person('Nora Diaz')],
-    security: [person('Leo Ramos')],
-    members: [
-      { ...person('Paolo Reyes'), lot: 'Block 1, Lot 1', residency: 'owner', status: 'active' },
-      { ...person('Carla Lim'), lot: 'Block 50, Lot 40', residency: 'tenant', status: 'active' },
-    ],
-    billing: {
-      monthlyAmount: 100_000,
-      partialPaymentsAllowed: true,
-      paymentDetails: 'Made-up details for testing.\nCash: at the HOA office.',
-      customAmounts: [],
-      billedMonths: 1,
-      payments: [payment('Paolo Reyes', 0, 100_000, 'gcash', 'SAMPLE-0001', 'approved')],
-    },
-    map: {
-      middle: [120.742, 15.18],
-      lots: largeMapLots,
-      places: [
-        { type: 'gate', name: 'Main Gate', at: [-largeEdge, 0], isMainGate: true },
-        { type: 'park', name: 'Park', at: [largeEdge + 30, 0] },
-      ],
-      roads: largeRoads,
-      hasPlan: false,
-    },
-  },
 ];
+
+/** The most lots the map has to stay smooth with. */
+const LARGE_SEED_HOA: SeedHoa = {
+  name: 'Two Thousand Lots Estate',
+  lots: largeMapLots.map(({ lot }) => lot),
+  admins: [person('Nora Diaz')],
+  security: [person('Leo Ramos')],
+  members: [
+    { ...person('Paolo Reyes'), lot: 'Block 1, Lot 1', residency: 'owner', status: 'active' },
+    { ...person('Carla Lim'), lot: 'Block 50, Lot 40', residency: 'tenant', status: 'active' },
+  ],
+  billing: {
+    monthlyAmount: 100_000,
+    partialPaymentsAllowed: true,
+    paymentDetails: 'Made-up details for testing.\nCash: at the HOA office.',
+    customAmounts: [],
+    billedMonths: 1,
+    payments: [payment('Paolo Reyes', 0, 100_000, 'gcash', 'SAMPLE-0001', 'approved')],
+  },
+  map: {
+    middle: [120.742, 15.18],
+    lots: largeMapLots,
+    places: [
+      { type: 'gate', name: 'Main Gate', at: [-largeEdge, 0], isMainGate: true },
+      { type: 'park', name: 'Park', at: [largeEdge + 30, 0] },
+    ],
+    roads: largeRoads,
+    hasPlan: false,
+  },
+};
+
+/** Every HOA that `pnpm db:seed` adds. */
+export const SEED_HOAS: readonly SeedHoa[] = [...TWO_SEED_HOAS, LARGE_SEED_HOA];

@@ -18,6 +18,13 @@ export class SeedNotAllowedError extends Error {
   override readonly name = 'SeedNotAllowedError';
 }
 
+export interface SeedOptions {
+  /** All of them, unless a test needs only some. */
+  readonly hoas?: readonly SeedHoa[];
+  /** Bills are for the months up to this moment. */
+  readonly now?: Date;
+}
+
 export interface SeedSummary {
   readonly hoas: number;
   readonly lots: number;
@@ -53,7 +60,7 @@ export function assertLocalDatabase(databaseUrl: string): void {
 export async function seedDatabase(
   db: Database,
   files: FileStorage,
-  now = new Date(),
+  { hoas: toAdd = SEED_HOAS, now = new Date() }: SeedOptions = {},
 ): Promise<SeedSummary> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
@@ -143,7 +150,7 @@ export async function seedDatabase(
       await addAccount(owner, true);
       summary.accounts += 1;
     }
-    for (const hoa of SEED_HOAS) {
+    for (const hoa of toAdd) {
       const added = await addHoa(hoa);
       summary.hoas += 1;
       summary.maps += 1;

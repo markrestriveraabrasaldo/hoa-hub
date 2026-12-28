@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { z } from 'zod';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { SEED_PASSWORD } from '../seed/seed-data.js';
+import { SEED_PASSWORD, TWO_SEED_HOAS } from '../seed/seed-data.js';
 import { seedDatabase } from '../seed/seed-database.js';
 import { accounts, auditEntries, hoas, invites, lots, memberships } from './auth.schema.js';
 
@@ -89,7 +89,7 @@ describe('two HOAs side by side', () => {
   beforeEach(async () => {
     await testDatabase.reset();
     testApp.emails.sent.length = 0;
-    await seedDatabase(testDatabase.db, testApp.files);
+    await seedDatabase(testDatabase.db, testApp.files, { hoas: TWO_SEED_HOAS });
     greenfield = await villageNamed('Greenfield Village');
     wcVillage = await villageNamed('WC Village 3');
     maria = await signedIn('maria.lim@hoa-hub.test');

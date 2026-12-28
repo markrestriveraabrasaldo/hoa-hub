@@ -8,7 +8,7 @@ import { receiptPng } from '../../test/receipts.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { auditEntries, lots } from '../auth/auth.schema.js';
-import { SEED_PASSWORD } from '../seed/seed-data.js';
+import { SEED_PASSWORD, TWO_SEED_HOAS } from '../seed/seed-data.js';
 import { seedDatabase } from '../seed/seed-database.js';
 import {
   allocations,
@@ -105,8 +105,9 @@ describe('the payments of two HOAs side by side', () => {
 
   beforeEach(async () => {
     await testDatabase.reset();
+    await seedDatabase(testDatabase.db, testApp.files, { hoas: TWO_SEED_HOAS });
+    // The plans under the seeded maps, so that only receipts are counted.
     testApp.files.files.clear();
-    await seedDatabase(testDatabase.db);
     ({ id: juansLot, hoaId: greenfieldId } = await lotNamed('Phase 2, Lot 14'));
     ({ id: anasLot } = await lotNamed('Phase 3, Lot 22'));
     ({ id: wcLot, hoaId: wcVillageId } = await lotNamed('Lot 9'));

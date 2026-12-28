@@ -114,7 +114,7 @@ describe('seedDatabase', () => {
 
   it('bills every lot for the last months, and pays some of it', async () => {
     // Already January in Manila, still December in UTC.
-    await seedDatabase(db, files, new Date('2026-12-31T17:00:00Z'));
+    await seedDatabase(db, files, { now: new Date('2026-12-31T17:00:00Z') });
 
     const bills = await testDatabase.across((tx) =>
       tx
