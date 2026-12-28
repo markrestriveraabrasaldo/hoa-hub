@@ -20,7 +20,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - _Still to decide: hosting, email provider and file storage provider._
 - **Commands** (run from the repo root; Node.js 22.12 or newer, Docker, and `corepack enable` once per machine for the pinned pnpm):
   - `install`: `pnpm install`
-  - `database`: `docker compose up -d`, then `cp apps/api/.env.example apps/api/.env` once, then `pnpm db:migrate`
+  - `database`: `docker compose up -d`, then `cp apps/api/.env.example apps/api/.env` once, then `pnpm db:migrate`. `pnpm db:seed` adds made-up HOAs and accounts to an empty local database
   - `dev`: `pnpm dev` (backend on port 3000, PWA on port 5173 with `/api` sent to the backend)
   - `test`: `pnpm test` (backend tests need the local database running)
   - `end-to-end test`: `pnpm test:e2e` (once per machine: `pnpm --filter @hoa-hub/e2e exec playwright install chromium`)

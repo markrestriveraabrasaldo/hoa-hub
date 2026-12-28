@@ -14,6 +14,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/config/`: `AppConfig`, the only place that reads the environment (API-11). Add a setting there, to `.env.example`, and to the tests beside it.
 - `src/email/`: `EmailSender`. Inject it to send an email. Tests that only need to see what was sent use the fake sender.
 - `src/auth/`: the add-auth module.
+- `src/seed/`: made-up HOAs, lots and accounts for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. It only runs against a local, empty database.
 - `src/logging/`: `AppLogger`, the only way to write a log line. It hides passwords, tokens and email addresses. Log ids, not people (API-12).
 - `src/database/`: the connection pool and the Drizzle database. Inject it with `@Inject(DATABASE) private readonly db: Database`.
 - `src/<feature>/`: one folder per change (API-1), holding its module, controllers, services, `<feature>.schema.ts` tables and `*.spec.ts` tests.

@@ -4,10 +4,10 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 1. Foundation
 
-- [ ] 1.1 Choose and install an auth library, a password hashing library and an email service client for the chosen stack; verify the app starts and the test runner runs an empty test
-- [ ] 1.2 Create the `Hoa`, `Lot`, `Account`, `Membership`, session, link-token and audit tables (design Decision 1); verify migrations run on an empty database and the unique email and one-active-membership constraints reject duplicates in a test
-- [ ] 1.3 Add a fake email sender for tests and a log helper that masks emails, passwords and tokens; verify with a test that a masked log line contains no email address or token
-- [ ] 1.4 Add fake seed data (two HOAs, a few lots and accounts per role, all fictional); verify the seed script runs and contains no real resident data
+- [x] 1.1 Choose and install an auth library, a password hashing library and an email service client for the chosen stack; verify the app starts and the test runner runs an empty test
+- [x] 1.2 Create the `Hoa`, `Lot`, `Account`, `Membership`, session, link-token and audit tables (design Decision 1); verify migrations run on an empty database and the unique email and one-active-membership constraints reject duplicates in a test
+- [x] 1.3 Add a fake email sender for tests and a log helper that masks emails, passwords and tokens; verify with a test that a masked log line contains no email address or token
+- [x] 1.4 Add fake seed data (two HOAs, a few lots and accounts per role, all fictional); verify the seed script runs and contains no real resident data
 
 ## 2. HOA scoping and roles
 

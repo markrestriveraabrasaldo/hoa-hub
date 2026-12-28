@@ -16,7 +16,8 @@
     "test": "pnpm --recursive run test",
     "test:e2e": "pnpm --filter @hoa-hub/e2e run e2e",
     "db:generate": "pnpm --filter @hoa-hub/api run db:generate",
-    "db:migrate": "pnpm --filter @hoa-hub/api run db:migrate"
+    "db:migrate": "pnpm --filter @hoa-hub/api run db:migrate",
+    "db:seed": "pnpm --filter @hoa-hub/api run db:seed"
   },
   "devDependencies": {
     "oxlint": "^1.99.0",
