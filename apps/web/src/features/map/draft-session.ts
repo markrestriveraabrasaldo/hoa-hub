@@ -1,6 +1,7 @@
 import { ApiError } from '../../lib/api-client.ts';
 import { applyChanges, type Change, type Draft } from './draft.ts';
 import { keepChanges, type KeptFor } from './kept-changes.ts';
+import { addStep, type Step } from './undo.ts';
 import { keepEditing, type Save, saveDraft, stopEditing } from './map-editor-api.ts';
 
 /** How long to gather changes before they are saved together. */
@@ -20,6 +21,7 @@ export type SaveState =
 export interface SessionView {
   readonly draft: Draft;
   readonly state: SaveState;
+  readonly canUndo: boolean;
 }
 
 /**
@@ -33,6 +35,8 @@ export class DraftSession {
   private readonly whose: KeptFor;
   private revision: string;
   private view: SessionView;
+  /** What was done since the editor was opened, oldest first. */
+  private steps: readonly Step[] = [];
   private readonly listeners = new Set<() => void>();
   /** Changes that are in no save yet, the latest of each shape, oldest first. */
   private readonly waiting = new Map<string, Change>();
@@ -54,6 +58,7 @@ export class DraftSession {
     this.view = {
       draft: applyChanges(draft, kept),
       state: { kind: kept.length === 0 ? 'saved' : 'saving' },
+      canUndo: false,
     };
   }
 
@@ -92,10 +97,24 @@ export class DraftSession {
     };
   };
 
+  /** One step of the editor, of one or more changes. */
   change(...changes: readonly Change[]): void {
-    if (this.view.state.kind === 'stopped') {
-      return;
+    if (this.view.state.kind !== 'stopped') {
+      this.steps = addStep(this.steps, changes, this.view.draft);
+      this.apply(changes);
     }
+  }
+
+  /** Takes back the newest step, as a change like any other. */
+  undo(): void {
+    const step = this.steps.at(-1);
+    if (step !== undefined && this.view.state.kind !== 'stopped') {
+      this.steps = this.steps.slice(0, -1);
+      this.apply(step.back);
+    }
+  }
+
+  private apply(changes: readonly Change[]): void {
     for (const change of changes) {
       const { key } = change.item;
       // To the end, so that a lot is let go before another shape takes it.
@@ -107,6 +126,7 @@ export class DraftSession {
     this.show({
       draft: applyChanges(this.view.draft, changes),
       state: state.kind === 'not_saved' ? state : { kind: 'saving' },
+      canUndo: this.steps.length > 0,
     });
     if (this.timer === undefined && this.running === undefined) {
       this.saveIn(SAVE_AFTER_MS);
@@ -255,7 +275,9 @@ export class DraftSession {
   private stop(message: string): void {
     clearTimeout(this.timer);
     this.timer = undefined;
-    this.show({ ...this.view, state: { kind: 'stopped', message } });
+    // The draft on the screen is not the latest any more, so nothing can go back to it.
+    this.steps = [];
+    this.show({ ...this.view, state: { kind: 'stopped', message }, canUndo: false });
   }
 
   private keep(): void {

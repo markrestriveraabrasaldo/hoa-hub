@@ -90,7 +90,7 @@ The system SHALL let editors trace a lot as a shape or drop a pin for it, link i
 - **THEN** the photo is rejected with a clear message
 
 ### Requirement: Splitting a block into lots
-The system SHALL let an editor outline a block with four corners and split it into 1 to 10 rows of equal lots, up to 200 lots at once. Before anything is added, the editor SHALL show the lots with their numbers. Neighbouring lots SHALL share their corners, with no gap or overlap. Each lot SHALL be editable on its own afterwards.
+The system SHALL let an editor outline a block with four corners and split it into 1 to 10 rows of 1 to 100 equal lots, up to 200 lots at once. Before anything is added, the editor SHALL show the lots with their numbers. Neighbouring lots SHALL share their corners, with no gap or overlap. Each lot SHALL be editable on its own afterwards.
 
 #### Scenario: Admin splits a block
 - **WHEN** an HOA Admin outlines a block, chooses 2 rows of 12 lots starting at "Block 5, Lot 1", and adds them
@@ -102,11 +102,15 @@ The system SHALL let an editor outline a block with four corners and split it in
 - **THEN** the draft is unchanged
 
 #### Scenario: Unusable block
-- **WHEN** the outline crosses itself, doesn't have four corners, has 0 or more than 10 rows, or would make more than 200 lots
+- **WHEN** the outline crosses itself, has a corner that points inward, or doesn't have four corners
+- **THEN** the split is refused with a clear message and the draft is unchanged
+
+#### Scenario: Unusable numbers
+- **WHEN** the rows are not a whole number from 1 to 10, the lots in a row are not a whole number from 1 to 100, or together they make more than 200 lots
 - **THEN** the split is refused with a clear message and the draft is unchanged
 
 ### Requirement: Numbering the lots of a block
-The system SHALL link the lots of a split block in the order of the lot list, starting from a lot the editor picks and skipping lots already on the map. The editor SHALL be able to turn the numbering around, or let it go around the block.
+The system SHALL link the lots of a split block in the order of the lot list, starting from a lot the editor picks and skipping lots already on the map. The first lot SHALL go in the corner that was outlined first. The editor SHALL be able to turn the numbering around, or let it go around the block.
 
 #### Scenario: Numbering turned around
 - **WHEN** the admin turns the numbering around
@@ -126,7 +130,7 @@ The system SHALL link the lots of a split block in the order of the lot list, st
 - **THEN** "Block 5, Lot 3" is skipped and is not drawn twice
 
 ### Requirement: Undo in the editor
-The system SHALL let an editor undo their changes to the draft one step at a time, the newest first, up to 50 steps, back to when they opened the editor. A split block SHALL be one step. Undo SHALL NOT change the published map or anyone else's changes.
+The system SHALL let an editor undo their changes to the draft one step at a time, the newest first, up to 50 steps, back to when they opened the editor. A split block SHALL be one step, and so SHALL what is typed in one field in one go. Once the editing lock is lost or a save is refused, the steps SHALL be gone. Undo SHALL NOT change the published map or anyone else's changes.
 
 #### Scenario: Wrong drag
 - **WHEN** an HOA Admin drags a corner of Lot 4 by mistake and presses Undo
@@ -145,17 +149,35 @@ The system SHALL let an editor undo their changes to the draft one step at a tim
 - **WHEN** an HOA Admin adds a block of 24 lots and presses Undo once
 - **THEN** all 24 are gone from the draft
 
+#### Scenario: More than 50 steps
+- **WHEN** an HOA Admin makes 51 changes and presses Undo until it is not available
+- **THEN** the last 50 are undone and the first one stays
+
+#### Scenario: Someone else changed the map
+- **WHEN** another admin took over the editing lock, or a save is refused because the map was changed somewhere else
+- **THEN** Undo is not available
+- **AND** it still has nothing to undo after the latest map is loaded
+
 #### Scenario: Nothing to undo
 - **WHEN** the editor has just been opened
 - **THEN** Undo is not available
 
 ### Requirement: Drawing the lots that are not on the map
-The system SHALL let an editor pick a lot on the "not on map" list and draw it, with its shape linked to that lot. After each one, the next lot on the list SHALL be ready to draw until the editor stops.
+The system SHALL let an editor pick a lot on the "not on map" list and draw it as a shape or a pin, linked to that lot. After each one, the next lot on the list SHALL be ready to draw until the editor stops or the list ends.
 
 #### Scenario: Several lots in a row
 - **WHEN** Lots 30 to 35 are not on the map and an HOA Admin picks Lot 30 and traces it
 - **THEN** the shape is linked to Lot 30
 - **AND** the editor is ready to trace Lot 31
+
+#### Scenario: Pins in a row
+- **WHEN** the admin picks Lot 30 with the pin tool and drops a pin
+- **THEN** the pin is linked to Lot 30
+- **AND** the editor is ready to drop a pin for Lot 31
+
+#### Scenario: End of the list
+- **WHEN** the admin draws the last lot on the list
+- **THEN** no lot is waiting to be drawn, and the editor goes back to the select tool
 
 #### Scenario: Admin stops
 - **WHEN** the admin picks the select tool

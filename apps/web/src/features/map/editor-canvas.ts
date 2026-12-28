@@ -25,7 +25,7 @@ import { boundsOf, loadMapFonts, openMap, positionsOf } from './open-map.ts';
 import { PLAN, PlanLayer } from './plan-layer.ts';
 import type { Area } from './plan-placement.ts';
 
-export type Tool = 'select' | 'trace' | 'pin' | 'place' | 'road' | 'plan';
+export type Tool = 'select' | 'trace' | 'pin' | 'place' | 'road' | 'block' | 'plan';
 
 /** The plan image on the map. */
 export interface PlanView {
@@ -66,6 +66,7 @@ const MODES = {
   pin: 'point',
   place: 'point',
   road: 'linestring',
+  block: 'polygon',
   // The plan has its own handles.
   plan: 'static',
 } as const satisfies Record<Tool, string>;
@@ -252,6 +253,9 @@ class DrawingDesk {
     if (before?.tool !== view.tool) {
       this.putDown();
       this.draw.setMode(view.tool === null ? LOOK_ONLY : MODES[view.tool]);
+      // Two quick taps finish a shape. The library allows zooming with them again as soon as it is
+      // done, so the second tap would also move the map.
+      this.map.doubleClickZoom.disable();
     }
     this.plan.show(view.plan, view.tool === 'plan');
     const held = this.inHand?.key;
