@@ -1,0 +1,76 @@
+/* hoa-hub design tokens: Plain talk direction.
+   Values taken from the reference screens in docs/design/reference. See docs/design/plain-talk.md for how each token is used.
+   Fonts: https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap */
+:root, [data-theme="plain-talk"] {
+  /* color */
+  --color-brand: #173B2D; /* Pine. The hero block, links, the QR block, names in headlines. */
+  --color-ink: #1B211D; /* Body text, pill buttons, heavy rules, the guard top bar. */
+  --color-muted: #5E6259; /* Helper text and idle tabs. */
+  --color-bg: #F7F4EC; /* Page background (cream). There are no panels. */
+  --color-surface: #FFFDF8; /* Inputs, secondary buttons, bottom tabs. */
+  --color-rule: #D5CFBF; /* The 1.5px rule between sections and rows. */
+  --color-control-border: #A8A493; /* Border of inputs and secondary buttons. */
+  --color-gold: #E3BE62; /* Amounts and underlines on Pine, icons on ink. Never on cream. */
+  --color-neutral-dot: #9A9A92; /* Square beside a finished, neutral item. */
+  --color-tint: #E4EADF; /* Clubhouse and other places on the map. */
+  --color-on-brand: #FFFFFF; /* Text on Pine, on ink and on status fills. */
+  /* status colors: the same in every direction and every color theme */
+  --color-status-paid: #1F6B3A; /* Paid, Valid, Approved, Active. Text, tag outline and result banner fill. */
+  --color-status-review: #8A6200; /* Due, In review, Reminder sent. Text and tag outline. */
+  --color-status-overdue: #A33A1E; /* Overdue, Refused, Wrong gate, errors. Text, tag outline and result banner fill. */
+  --color-status-waiting: #24508F; /* Waiting, Pending, Needs approval, Invited. */
+  --color-danger-text: #9A3B12; /* Label of a destructive button (Reject, Cancel payment, Sign out). */
+  --color-danger-border: #E2B9A6; /* Border of a destructive button. */
+  --color-map-paid: #CFE8D6; /* Dues map: lot is paid. */
+  --color-map-due: #F6E7B8; /* Dues map: lot has a bill due. */
+  --color-map-partial: #F2B98F; /* Dues map: partly paid. Always with the dot pattern, dots #9A4F1F. */
+  --color-map-overdue: #D9704F; /* Dues map: overdue. Always with the stripe pattern, stripes #8E3A1F. */
+  /* fonts */
+  --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-mono: 'Bricolage Grotesque', system-ui, sans-serif;
+  /* type scale: size, weight, line height, letter spacing */
+  --text-caption-size: 13.5px; --text-caption-weight: 400; --text-caption-line: 1.4; --text-caption-tracking: 0; --text-caption-font: var(--font-sans); --text-caption-case: none;
+  --text-status-size: 14px; --text-status-weight: 700; --text-status-line: 1.2; --text-status-tracking: 0; --text-status-font: var(--font-sans); --text-status-case: none;
+  --text-body-small-size: 14px; --text-body-small-weight: 400; --text-body-small-line: 1.45; --text-body-small-tracking: 0; --text-body-small-font: var(--font-sans); --text-body-small-case: none;
+  --text-table-cell-size: 15.5px; --text-table-cell-weight: 400; --text-table-cell-line: 1.4; --text-table-cell-tracking: 0; --text-table-cell-font: var(--font-sans); --text-table-cell-case: none;
+  --text-field-label-size: 15.5px; --text-field-label-weight: 700; --text-field-label-line: 1.3; --text-field-label-tracking: 0; --text-field-label-font: var(--font-sans); --text-field-label-case: none;
+  --text-body-size: 16px; --text-body-weight: 400; --text-body-line: 1.4; --text-body-tracking: 0; --text-body-font: var(--font-sans); --text-body-case: none;
+  --text-button-size: 16px; --text-button-weight: 700; --text-button-line: 1; --text-button-tracking: 0; --text-button-font: var(--font-sans); --text-button-case: none;
+  --text-row-title-size: 17.5px; --text-row-title-weight: 700; --text-row-title-line: 1.25; --text-row-title-tracking: 0; --text-row-title-font: var(--font-sans); --text-row-title-case: none;
+  --text-sentence-row-size: 18px; --text-sentence-row-weight: 400; --text-sentence-row-line: 1.3; --text-sentence-row-tracking: 0; --text-sentence-row-font: var(--font-sans); --text-sentence-row-case: none;
+  --text-value-size: 19px; --text-value-weight: 700; --text-value-line: 1.25; --text-value-tracking: 0; --text-value-font: var(--font-sans); --text-value-case: none;
+  --text-tab-size: 19px; --text-tab-weight: 800; --text-tab-line: 1.2; --text-tab-tracking: 0; --text-tab-font: var(--font-sans); --text-tab-case: none;
+  --text-main-button-size: 20px; --text-main-button-weight: 700; --text-main-button-line: 1; --text-main-button-tracking: 0; --text-main-button-font: var(--font-sans); --text-main-button-case: none;
+  --text-section-title-size: 21px; --text-section-title-weight: 800; --text-section-title-line: 1.15; --text-section-title-tracking: -.01em; --text-section-title-font: var(--font-sans); --text-section-title-case: none;
+  --text-bar-title-size: 30px; --text-bar-title-weight: 800; --text-bar-title-line: 1.05; --text-bar-title-tracking: -.03em; --text-bar-title-font: var(--font-sans); --text-bar-title-case: none;
+  --text-banner-title-size: 42px; --text-banner-title-weight: 800; --text-banner-title-line: 0.98; --text-banner-title-tracking: -.03em; --text-banner-title-font: var(--font-sans); --text-banner-title-case: none;
+  --text-state-title-size: 44px; --text-state-title-weight: 800; --text-state-title-line: 1; --text-state-title-tracking: -.03em; --text-state-title-font: var(--font-sans); --text-state-title-case: none;
+  --text-page-title-size: 48px; --text-page-title-weight: 800; --text-page-title-line: 0.98; --text-page-title-tracking: -.03em; --text-page-title-font: var(--font-sans); --text-page-title-case: none;
+  --text-headline-size: 50px; --text-headline-weight: 800; --text-headline-line: 0.98; --text-headline-tracking: -.03em; --text-headline-font: var(--font-sans); --text-headline-case: none;
+  --text-count-size: 60px; --text-count-weight: 800; --text-count-line: 0.95; --text-count-tracking: -.04em; --text-count-font: var(--font-sans); --text-count-case: none;
+  /* radius */
+  --radius-panel: 18px;
+  --radius-button: 999px;
+  --radius-control: 15px;
+  --radius-small: 12px;
+  --radius-block: 28px;
+  /* border */
+  --border-structure: 3px solid #1B211D;
+  --border-panel: none;
+  --border-row: 1.5px solid #D5CFBF;
+  --border-control: 1.5px solid #A8A493;
+  --border-tag: none;
+  /* shadow */
+  --shadow-sheet: none;
+  /* size */
+  --size-tap-min: 44px;
+  --size-button-height: 48px;
+  --size-button-height-main: 60px;
+  --size-button-height-small: 40px;
+  --size-input-height: 54px;
+  --size-topbar-height: 64px;
+  --size-tabs-height: 64px;
+  --size-page-padding: 16px;
+  --size-page-padding-hero: 22px;
+  --size-stack-gap: 16px;
+}

@@ -1,0 +1,226 @@
+# Direction 2: Paper pass
+
+The app looks like the paper an HOA already runs on: the statement of account, the stamped receipt, the gate logbook stub, the visitor's ticket. People who have paid dues at the admin office already know how to read it.
+
+![Paper pass: Home, Bills, Pass ready and the guard's Valid result](images/paper-pass.png)
+
+![Paper pass: admin dashboard on a wide screen](images/paper-pass-admin.png)
+
+All screens: [phone](images/paper-pass-all-phone.png), [wide](images/paper-pass-all-desktop.png). Pages: `reference/paper-pass/`. Tokens: [tokens/paper-pass.css](tokens/paper-pass.css).
+
+## The idea in five lines
+
+1. White sheets of paper lie on a manila desk. A sheet has a soft shadow, square corners and no border.
+2. Label and value are joined by a dotted leader, as on a statement.
+3. Status is a rubber stamp: a thick outlined box, bold capitals, turned a few degrees.
+4. Main buttons are black ink. Pine is kept for the ticket, links and the selected tab.
+5. A pass is a ticket with a perforation and punched notches. A gate visit is a stub.
+
+## Fonts
+
+| Use | Family | Weights | Source |
+| --- | --- | --- | --- |
+| Everything except typed values | **Archivo** | 400, 500, 600, 700, 800 | Google Fonts |
+| Amounts, codes, times, typed input | **DM Mono** | 400, 500 | Google Fonts |
+
+```html
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+```
+
+```css
+body { font-family: 'Archivo', system-ui, sans-serif; font-size: 16px; color: #1B211D; }
+.mono { font-family: 'DM Mono', ui-monospace, monospace; }
+```
+
+## Type scale
+
+| Role | Font | Size | Weight | Line height | Letter spacing | Case |
+| --- | --- | --- | --- | --- | --- | --- |
+| `label` | Archivo | 10.5px | 800 | 1.3 | .14em | UPPERCASE |
+| `tag` | Archivo | 10.5px | 800 | 1 | .08em | UPPERCASE |
+| `caption` | Archivo | 13px | 400 | 1.45 | 0 | as written |
+| `body-small` | Archivo | 14px | 400 | 1.45 | 0 | as written |
+| `body` | Archivo | 16px | 400 | 1.45 | 0 | as written |
+| `button` | Archivo | 15px | 600 | 1 | 0 | as written |
+| `row-title` | Archivo | 15.5px | 700 | 1.25 | 0 | as written |
+| `leader-row` | Archivo | 16px | 500 | 1.25 | 0 | as written |
+| `amount-mono` | DM Mono | 16px | 500 | 1.25 | 0 | as written |
+| `total-row` | Archivo | 18px | 800 | 1.25 | 0 | as written |
+| `code` | DM Mono | 20px | 500 | 1.15 | 0 | as written |
+| `stamp` | Archivo | 24px | 800 | 1.1 | .08em | UPPERCASE |
+| `bar-title` | Archivo | 28px | 800 | 1.08 | -.02em | as written |
+| `state-title` | Archivo | 30px | 800 | 1.15 | -.02em | as written |
+| `ticket-name` | Archivo | 35px | 800 | 1.05 | -.02em | as written |
+| `page-title` | Archivo | 36px | 800 | 1.05 | -.02em | as written |
+| `count` | Archivo | 42px | 800 | 1 | -.02em | as written |
+
+Headlines use weight 800 with tight letter spacing. Labels use weight 800 with wide letter spacing. That contrast between the two is most of the look.
+
+## Colors
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `--color-brand` | `#173B2D` | Pine. Links, kickers, the ticket, the active bottom tab, your lot on the map. |
+| `--color-ink` | `#1B211D` | Body text, main buttons, rules, the active index tab, the guard top bar. |
+| `--color-muted` | `#5E5A4C` | Helper text and small caps labels. |
+| `--color-bg` | `#EDE6D3` | Page background (manila). |
+| `--color-surface` | `#FFFFFF` | Paper sheets, tickets, stubs, bottom tabs. |
+| `--color-leader` | `#B9B19C` | Dotted leaders and dotted row rules. |
+| `--color-line` | `#CFC8B4` | Perforations, the rule above the bottom tabs, quiet link underlines. |
+| `--color-control-border` | `#8C8672` | Border of a secondary button and of lots on the map. |
+| `--color-tab-idle` | `#DDD6C2` | Index tab that is not selected. |
+| `--color-side` | `#E4DCC6` | Admin side menu and map ground. |
+| `--color-note` | `#FFF4BF` | Yellow note slip. |
+| `--color-warn` | `#FBE3DA` | Warning slip. |
+| `--color-gold` | `#E3BE62` | Small labels on Pine and on ink only. Never on white or manila. |
+| `--color-tint` | `#E2E8DC` | Clubhouse and other places on the map. |
+| `--color-on-brand` | `#FFFFFF` | Text on Pine, on ink and on status fills. |
+
+Status colors are in [foundations.md](foundations.md#status-colors).
+
+Measured contrast: ink on manila 13.2 : 1, muted on manila 5.5 : 1, muted on white 6.9 : 1, Pine on manila 9.9 : 1, white on Pine 12.4 : 1, white on ink 16.4 : 1, gold on Pine 6.9 : 1, gold on ink 9.2 : 1. Status text on white: paid 6.5, review 5.5, overdue 6.6, waiting 8.0.
+
+**Known gap:** the review amber `#8A6200` is 4.4 : 1 directly on manila, just under 4.5. Keep amber stamps on white sheets, where they are 5.5 : 1. If amber text ever has to sit on manila, it needs a darker amber, which has not been picked yet.
+
+## Shape
+
+| Thing | Value |
+| --- | --- |
+| Sheet corners | 0 |
+| Button corners | 4px |
+| Stamp corners | 3px (small), 4px (medium), 7px (large) |
+| Ticket corners | 13px, outer corners only |
+| Index tab corners | 7px on the top two corners |
+| Heavy rule (under index tabs, table header, input underline, total line) | 2px solid `#1B211D` (1.5px for the total line) |
+| Row rule | 1.5px dotted `#B9B19C` |
+| Leader between label and value | 2px dotted `#B9B19C`, raised 3px to sit on the baseline |
+| Perforation | 2px dashed `#CFC8B4` |
+| Sheet shadow | `0 1px 0 rgba(40,30,10,.10), 0 2px 5px rgba(40,30,10,.10)` |
+| Note slip shadow | `0 2px 4px rgba(40,30,10,.18)` |
+| Ticket shadow | `filter: drop-shadow(0 6px 10px rgba(40,30,10,.20))` |
+
+## Components
+
+Sizes are in px. "Ink" is `#1B211D`, "muted" is `#5E5A4C`, "manila" is `#EDE6D3`.
+
+### Top bar
+
+- At least 72 tall, padding 14 16 10, manila background, no rule below.
+- Kicker above the title (the sub line): 10.5 / 800, uppercase, .14em, Pine.
+- Title: 28 / 800, letter spacing -.02em, line height 1.08, ink.
+- Back: `back` icon 24 in a 44 × 44 area.
+- Guard screens: ink background, white title, gold `#E3BE62` kicker.
+- Home is different: kicker with the HOA name, then today's date at 36 / 800, then name and lot at 15 muted.
+
+### Sheet
+
+White background, sheet shadow, square, no border, 16 padding, 8 gap. On Home and Bills the statement sheet ends in a torn edge: a 7px-tall white zigzag with 12px teeth, and the shadow is applied with `filter: drop-shadow(0 2px 3px rgba(40,30,10,.14))` so it follows the teeth.
+
+### Section label
+
+10.5 / 800, uppercase, .14em, muted.
+
+### Buttons
+
+| Kind | Background | Text | Border |
+| --- | --- | --- | --- |
+| Main | ink | white | 1px ink |
+| Secondary | white | ink | 1px `#8C8672` |
+| Destructive | white | `#9A3B12` | 1px `#E2B9A6` |
+| Plain | none | Pine | none |
+
+All: at least 48 tall (52 for the one main action on Home, 40 in wide-screen page actions and table rows), padding 0 16, 4px corners, 15 / 600, icon 20 with an 8 gap. The action area at the bottom of a phone screen is manila, with no white bar and no rule.
+
+Inline action link: 16 / 800, Pine, 2.5px bottom border in the same color. Quiet version: 16 / 600 muted with a 2px `#CFC8B4` bottom border. Destructive version in `#A33A1E`.
+
+### Stamp (status)
+
+- Small, in rows and tables: padding 2 7, 2px border in the status color, 3px corners, 10.5 / 800, uppercase, .08em, turned `rotate(-3deg)`, icon 12 at the left.
+- Medium, on a sheet or ticket: padding 4 10, 2.5px border, 4px corners, 14 / 800, turned between -6 and 6 degrees, opacity .92.
+- Large, the gate result: padding 8 16, 4px border, 7px corners, 24 / 800, .08em, `rotate(-4deg)`, opacity .92, icon 26.
+
+No fill. One stamp per sheet at most, apart from table rows.
+
+### Details (label and value)
+
+One row per pair: label in muted 14, a dotted leader that fills the gap, value in 14 / 600 at the right. 8 gap between rows.
+
+Statement rows are the larger version: 16 / 500 with the amount in DM Mono 16. The total row is 18 / 800 with the amount in DM Mono 19, under a 1.5px ink rule.
+
+### Form field
+
+- Label: 10.5 / 800, uppercase, .14em, muted, 3 above the control.
+- Control: 40 tall, no box, 2px ink line underneath, padding 0 2, DM Mono 16, transparent background. Text area 64 tall.
+- Hint: 12.5, muted.
+
+It reads as a line to write on.
+
+### Index tabs (Bills / Payments, Active / History)
+
+A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top corners, 14 / 800. Selected: ink background, white text. Not selected: `#DDD6C2` background, ink text.
+
+### List rows
+
+- Simple row: title 15.5 / 700, second line 13 muted, optional stamp at the right, 12 padding, dotted rule on top.
+- Gate stub (Home, Passes): a white strip. Left column 79 wide in DM Mono 11.5 muted (time, then IN or OUT at 14 in ink), ending in a 2px dashed perforation with a 12px manila notch at the top and bottom. Then name 16 / 800 with a 13 muted line. Status at the right as plain capitals, 10.5 / 800, in the status color.
+- Bill row: title 15.5 / 700, a leader, amount in DM Mono, a 12.5 muted line under the title, and a stamp in a 64-wide column.
+- Notification: a 4px bar in the status color down the left edge, title 15.5 / 700, line 13 muted, a 9px round `#A33A1E` dot when unread.
+
+### Bottom tabs
+
+64 tall, white background, 1px `#CFC8B4` rule above. Each tab is a block with a 7 3 margin and 4px corners: icon 20 over an 11px label. Selected: Pine block, white, 800. Others: ink, 600.
+
+### Count tile (dashboards)
+
+A sheet with 16 16 14 padding. Count at 42 / 800, -.02em. Label 14 muted under it. A small "Review" stamp at the top right.
+
+### Result at the gate
+
+A sheet with 24 16 18 padding, centered. A large stamp with the result, then one line at 14.5 muted.
+
+### Note and warning
+
+- Note: a yellow slip. Background `#FFF4BF`, padding 12 14, 14 / 1.45, `rotate(-.6deg)`, slip shadow. Starts with the word "Note." in bold.
+- Warning: background `#FBE3DA`, 4px `#A33A1E` left edge, `rotate(.4deg)`. Starts with "Check." in bold red.
+
+### Full-screen state
+
+A round stamp: 96 circle, 3px border in the status color, a second 1.5px outline 4px outside it, `rotate(-8deg)`, opacity .9, icon 44. Then the title at 30 / 800, -.02em, centered.
+
+### Ticket (the pass)
+
+- Top part: Pine, 13px top corners, padding 16 18 18. A row with GATE PASS (11 / 800, .18em, gold) and the village name (DM Mono 11, white at 85%). Visitor name at 35 / 800 white. One line at 14, white at 85%. Then three fields (Date, Time, People): DM Mono 10 gold label, value 18 / 800 white.
+- Perforation: 2px dashed manila line with a 22px manila circle punched at each end.
+- Bottom part: white, 13px bottom corners, padding 16 18. QR 140 at the left. At the right the backup code (DM Mono 20 / 500, two lines) and a medium VALID stamp.
+- The whole ticket has the ticket shadow and a 4px side margin.
+
+### Map
+
+Ground `#E4DCC6`, roads white, lots white with a 1px `#8C8672` outline, your lot Pine with a white number, route a dotted Pine line (4 wide, round dots 7 apart), places `#E2E8DC` with a Pine outline.
+
+### Wide screens
+
+- Side menu: `#E4DCC6` background, no rule.
+- Organisation block: role as a Pine kicker above the name at 20 / 800.
+- Menu item: at least 44 tall, padding 0 12, 14.5 / 600, icon 20. Selected: white background with `0 1px 3px rgba(40,30,10,.18)`, weight 800, like a tab lifted from the folder. Count: DM Mono 13 at the right, muted, `#A33A1E` on the selected item.
+- Page title: 36 / 800, -.02em. Summary 15 muted.
+- Table: one sheet. Header cells 10.5 / 800 uppercase .14em muted, padding 12 9 8, 2px ink rule below. Body cells 13.5, padding 11 9, dotted rule below.
+
+## Screens with their own layout
+
+| Page | What is special |
+| --- | --- |
+| `M04-Home.html` | Date header, the statement of dues with a torn edge and a DUE stamp, then today's gate stubs. |
+| `M06-Bills.html` | Statement of account with the pay button on the sheet, index tabs, bill rows with leaders and stamps. |
+| `M09-Passes.html` | Passes as stubs. |
+| `M11-PassReady.html` | The ticket. |
+| `V01-VisitorPass.html` | The ticket as the visitor sees it, with the route map. |
+
+## Do and don't
+
+- Do keep sheets white and the desk manila. Never put text straight on manila in a status color.
+- Do turn stamps and note slips a few degrees. Keep everything else straight.
+- Don't round a sheet. Only the ticket and the index tabs have round corners.
+- Don't use gold on white or manila. It is for small labels on Pine and ink.
+- Don't stack shadows. One sheet, one shadow.

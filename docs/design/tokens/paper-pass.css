@@ -1,0 +1,81 @@
+/* hoa-hub design tokens: Paper pass direction.
+   Values taken from the reference screens in docs/design/reference. See docs/design/paper-pass.md for how each token is used.
+   Fonts: https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap */
+:root, [data-theme="paper-pass"] {
+  /* color */
+  --color-brand: #173B2D; /* Pine. Links, kickers, the ticket, the active bottom tab, your lot on the map. */
+  --color-ink: #1B211D; /* Body text, main buttons, rules, the active index tab, the guard top bar. */
+  --color-muted: #5E5A4C; /* Helper text and small caps labels. */
+  --color-bg: #EDE6D3; /* Page background (manila). */
+  --color-surface: #FFFFFF; /* Paper sheets, tickets, stubs, bottom tabs. */
+  --color-leader: #B9B19C; /* Dotted leaders and dotted row rules. */
+  --color-line: #CFC8B4; /* Perforations, the rule above the bottom tabs, quiet link underlines. */
+  --color-control-border: #8C8672; /* Border of a secondary button and of lots on the map. */
+  --color-tab-idle: #DDD6C2; /* Index tab that is not selected. */
+  --color-side: #E4DCC6; /* Admin side menu and map ground. */
+  --color-note: #FFF4BF; /* Yellow note slip. */
+  --color-warn: #FBE3DA; /* Warning slip. */
+  --color-gold: #E3BE62; /* Small labels on Pine and on ink only. Never on white or manila. */
+  --color-tint: #E2E8DC; /* Clubhouse and other places on the map. */
+  --color-on-brand: #FFFFFF; /* Text on Pine, on ink and on status fills. */
+  /* status colors: the same in every direction and every color theme */
+  --color-status-paid: #1F6B3A; /* Paid, Valid, Approved, Active. Text, tag outline and result banner fill. */
+  --color-status-review: #8A6200; /* Due, In review, Reminder sent. Text and tag outline. */
+  --color-status-overdue: #A33A1E; /* Overdue, Refused, Wrong gate, errors. Text, tag outline and result banner fill. */
+  --color-status-waiting: #24508F; /* Waiting, Pending, Needs approval, Invited. */
+  --color-danger-text: #9A3B12; /* Label of a destructive button (Reject, Cancel payment, Sign out). */
+  --color-danger-border: #E2B9A6; /* Border of a destructive button. */
+  --color-map-paid: #CFE8D6; /* Dues map: lot is paid. */
+  --color-map-due: #F6E7B8; /* Dues map: lot has a bill due. */
+  --color-map-partial: #F2B98F; /* Dues map: partly paid. Always with the dot pattern, dots #9A4F1F. */
+  --color-map-overdue: #D9704F; /* Dues map: overdue. Always with the stripe pattern, stripes #8E3A1F. */
+  /* fonts */
+  --font-sans: 'Archivo', system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, monospace;
+  /* type scale: size, weight, line height, letter spacing */
+  --text-label-size: 10.5px; --text-label-weight: 800; --text-label-line: 1.3; --text-label-tracking: .14em; --text-label-font: var(--font-sans); --text-label-case: uppercase;
+  --text-tag-size: 10.5px; --text-tag-weight: 800; --text-tag-line: 1; --text-tag-tracking: .08em; --text-tag-font: var(--font-sans); --text-tag-case: uppercase;
+  --text-caption-size: 13px; --text-caption-weight: 400; --text-caption-line: 1.45; --text-caption-tracking: 0; --text-caption-font: var(--font-sans); --text-caption-case: none;
+  --text-body-small-size: 14px; --text-body-small-weight: 400; --text-body-small-line: 1.45; --text-body-small-tracking: 0; --text-body-small-font: var(--font-sans); --text-body-small-case: none;
+  --text-body-size: 16px; --text-body-weight: 400; --text-body-line: 1.45; --text-body-tracking: 0; --text-body-font: var(--font-sans); --text-body-case: none;
+  --text-button-size: 15px; --text-button-weight: 600; --text-button-line: 1; --text-button-tracking: 0; --text-button-font: var(--font-sans); --text-button-case: none;
+  --text-row-title-size: 15.5px; --text-row-title-weight: 700; --text-row-title-line: 1.25; --text-row-title-tracking: 0; --text-row-title-font: var(--font-sans); --text-row-title-case: none;
+  --text-leader-row-size: 16px; --text-leader-row-weight: 500; --text-leader-row-line: 1.25; --text-leader-row-tracking: 0; --text-leader-row-font: var(--font-sans); --text-leader-row-case: none;
+  --text-amount-mono-size: 16px; --text-amount-mono-weight: 500; --text-amount-mono-line: 1.25; --text-amount-mono-tracking: 0; --text-amount-mono-font: var(--font-mono); --text-amount-mono-case: none;
+  --text-total-row-size: 18px; --text-total-row-weight: 800; --text-total-row-line: 1.25; --text-total-row-tracking: 0; --text-total-row-font: var(--font-sans); --text-total-row-case: none;
+  --text-code-size: 20px; --text-code-weight: 500; --text-code-line: 1.15; --text-code-tracking: 0; --text-code-font: var(--font-mono); --text-code-case: none;
+  --text-stamp-size: 24px; --text-stamp-weight: 800; --text-stamp-line: 1.1; --text-stamp-tracking: .08em; --text-stamp-font: var(--font-sans); --text-stamp-case: uppercase;
+  --text-bar-title-size: 28px; --text-bar-title-weight: 800; --text-bar-title-line: 1.08; --text-bar-title-tracking: -.02em; --text-bar-title-font: var(--font-sans); --text-bar-title-case: none;
+  --text-state-title-size: 30px; --text-state-title-weight: 800; --text-state-title-line: 1.15; --text-state-title-tracking: -.02em; --text-state-title-font: var(--font-sans); --text-state-title-case: none;
+  --text-ticket-name-size: 35px; --text-ticket-name-weight: 800; --text-ticket-name-line: 1.05; --text-ticket-name-tracking: -.02em; --text-ticket-name-font: var(--font-sans); --text-ticket-name-case: none;
+  --text-page-title-size: 36px; --text-page-title-weight: 800; --text-page-title-line: 1.05; --text-page-title-tracking: -.02em; --text-page-title-font: var(--font-sans); --text-page-title-case: none;
+  --text-count-size: 42px; --text-count-weight: 800; --text-count-line: 1; --text-count-tracking: -.02em; --text-count-font: var(--font-sans); --text-count-case: none;
+  /* radius */
+  --radius-panel: 0;
+  --radius-button: 4px;
+  --radius-control: 0;
+  --radius-small: 3px;
+  --radius-ticket: 13px;
+  --radius-index-tab: 7px 7px 0 0;
+  /* border */
+  --border-structure: 2px solid #1B211D;
+  --border-panel: none;
+  --border-row: 1.5px dotted #B9B19C;
+  --border-tag: 2px solid currentColor;
+  --border-perforation: 2px dashed #CFC8B4;
+  /* shadow */
+  --shadow-sheet: 0 1px 0 rgba(40,30,10,.10), 0 2px 5px rgba(40,30,10,.10);
+  --shadow-slip: 0 2px 4px rgba(40,30,10,.18);
+  --shadow-ticket: drop-shadow(0 6px 10px rgba(40,30,10,.20));
+  /* size */
+  --size-tap-min: 44px;
+  --size-button-height: 48px;
+  --size-button-height-main: 52px;
+  --size-button-height-small: 40px;
+  --size-input-height: 40px;
+  --size-topbar-height: 72px;
+  --size-tabs-height: 64px;
+  --size-page-padding: 16px;
+  --size-stack-gap: 16px;
+  --size-panel-padding: 16px;
+}

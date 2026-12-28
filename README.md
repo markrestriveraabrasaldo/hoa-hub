@@ -62,8 +62,10 @@ Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
 - [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md): the full step-by-step walkthrough, with commands
 - [AGENTS.md](AGENTS.md): the rules our agents follow
 - [openspec/config.yaml](openspec/config.yaml): the rules OpenSpec applies to every proposal and spec
+- [docs/design/](docs/design/README.md): app flow, wireframes and three visual design directions, with fonts, colors and component specs (exploration, no direction chosen yet)
 
 ## Still to decide
 
 - Tech stack, hosting and database
+- Which visual design direction and brand color to build (see [docs/design/](docs/design/README.md))
 - Linters, tests and CI checks (added once the stack is chosen)
