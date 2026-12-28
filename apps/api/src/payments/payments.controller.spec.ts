@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createAccount, signInCookie } from '../../test/accounts.js';
 import { createHoa, requestedBy, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { addApprovedPayment, addCharge } from '../../test/payments.js';
+import { formOf, type FormFields } from '../../test/forms.js';
 import { capturedAgain, cropped, receiptPdf, receiptPng } from '../../test/receipts.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
@@ -18,8 +19,6 @@ interface Person {
   readonly email: string;
   readonly cookie: string;
 }
-/** The fields of a form. `undefined` leaves one out. */
-type Fields = Readonly<Record<string, string | undefined>>;
 
 const testDatabase = openTestDatabase();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -57,19 +56,6 @@ async function setUp(
       .values({ hoaId, ...settings })
       .onConflictDoUpdate({ target: duesSettings.hoaId, set: settings }),
   );
-}
-
-function formOf(fields: Fields, file?: { content: Uint8Array; name?: string }): FormData {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    if (value !== undefined) {
-      form.set(name, value);
-    }
-  }
-  if (file !== undefined) {
-    form.set('receipt', new Blob([new Uint8Array(file.content)]), file.name ?? 'receipt.png');
-  }
-  return form;
 }
 
 const CLAIM = {
@@ -136,7 +122,7 @@ describe('payments', () => {
 
   /** Submits as Ana for Lot 5, unless told otherwise. */
   function submit(
-    fields: Fields = {},
+    fields: FormFields = {},
     file?: { content: Uint8Array; name?: string },
     who: { cookie: string } = ana,
     lotId = lot5,
@@ -150,7 +136,7 @@ describe('payments', () => {
 
   const edit = (
     id: number,
-    fields: Fields = {},
+    fields: FormFields = {},
     file?: { content: Uint8Array },
     who: { cookie: string } = ana,
   ) =>

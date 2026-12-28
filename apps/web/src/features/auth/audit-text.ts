@@ -66,6 +66,15 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
     }
     case 'lot_amount_removed':
       return `${who} removed the custom monthly dues of ${lot}`;
+    case 'payment_approved': {
+      const { claimed, received, currency } = entry.details;
+      const typed = claimed === received ? '' : `, sent in as ${formatAmount(claimed, currency)}`;
+      return `${who} approved a payment of ${formatAmount(received, currency)} from ${lot}${typed}`;
+    }
+    case 'payment_rejected': {
+      const { claimed, currency, reason } = entry.details;
+      return `${who} rejected a payment of ${formatAmount(claimed, currency)} from ${lot}: ${reason}`;
+    }
     case 'charge_added':
     default: {
       const { amount, currency, dueOn } = entry.details;

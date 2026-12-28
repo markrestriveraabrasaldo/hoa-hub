@@ -6,7 +6,7 @@ interface TextAreaProps {
   /** The name the backend knows this field by. */
   readonly name: string;
   readonly defaultValue?: string;
-  readonly hint: string;
+  readonly hint?: string;
   readonly error?: string | undefined;
 }
 
@@ -15,6 +15,9 @@ export function TextArea({ label, name, defaultValue, hint, error }: TextAreaPro
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  const describedBy = [error === undefined ? '' : errorId, hint === undefined ? '' : hintId]
+    .join(' ')
+    .trim();
 
   return (
     <div className={styles.field}>
@@ -27,7 +30,7 @@ export function TextArea({ label, name, defaultValue, hint, error }: TextAreaPro
         rows={4}
         defaultValue={defaultValue}
         aria-invalid={error !== undefined}
-        aria-describedby={error === undefined ? hintId : `${errorId} ${hintId}`}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         className={`${styles.input} ${styles.area}`}
       />
       {error === undefined ? null : (
@@ -35,9 +38,11 @@ export function TextArea({ label, name, defaultValue, hint, error }: TextAreaPro
           {error}
         </p>
       )}
-      <p id={hintId} className={styles.hint}>
-        {hint}
-      </p>
+      {hint === undefined ? null : (
+        <p id={hintId} className={styles.hint}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

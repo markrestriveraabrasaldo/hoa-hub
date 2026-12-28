@@ -12,6 +12,8 @@ import { LOOKS_ALIKE, similarity, type VisualFingerprint } from './visual-finger
 const HOUR_MS = 60 * 60 * 1000;
 /** How long a stored file may wait for its payment to be saved. */
 const UNUSED_FOR_MS = HOUR_MS;
+/** How long photos of rejected and cancelled payments are kept. */
+const KEPT_FOR_MS = 30 * 24 * HOUR_MS;
 /** How many files or fingerprints are handled at a time. */
 const BATCH = 200;
 
@@ -116,6 +118,23 @@ export async function attachTo(
   if (attached.length === 0) {
     throw new Error('The stored receipt is gone.');
   }
+}
+
+/** The payment was rejected or cancelled, so its receipt goes 30 days from now. */
+export async function deleteLater(data: HoaData, paymentId: number, now: Date): Promise<void> {
+  await setDeleteAfter(data, paymentId, new Date(now.getTime() + KEPT_FOR_MS));
+}
+
+/** The payment was approved, so its receipt goes with the next cleanup. Nobody can open it any more. */
+export async function deleteNow(data: HoaData, paymentId: number, now: Date): Promise<void> {
+  await setDeleteAfter(data, paymentId, now);
+}
+
+async function setDeleteAfter(data: HoaData, paymentId: number, when: Date): Promise<void> {
+  await data.tx
+    .update(receipts)
+    .set({ deleteAfter: when })
+    .where(data.owns(receipts, eq(receipts.paymentId, paymentId), isNull(receipts.replacedAt)));
 }
 
 /** The earlier receipt of the HOA that looks most like this one, if any looks like it. */

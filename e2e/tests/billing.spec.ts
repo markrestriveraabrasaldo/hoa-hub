@@ -87,3 +87,44 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
     'Cancelled',
   );
 });
+
+test('an HOA Admin approves what a member paid, and the lot owes less', async ({
+  page,
+  browser,
+}, testInfo) => {
+  // A different amount for every run, to find it in the shared list.
+  const amount = `1${String((Date.now() % 900) + 100)}.${testInfo.project.name === 'phone' ? '11' : '22'}`;
+  await signIn(page, 'juan.cruz@hoa-hub.test');
+  await page.getByRole('link', { name: 'Submit a payment' }).click();
+  await page.getByLabel('Amount paid').fill(amount);
+  await page
+    .getByLabel('Date paid')
+    .fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  await page.getByLabel('Add receipt photo').setInputFiles({
+    name: 'receipt.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot(),
+  });
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sent for review' })).toBeVisible();
+  const typed = Number(amount).toLocaleString('en', { minimumFractionDigits: 2 });
+
+  const adminContext = await browser.newContext(testInfo.project.use);
+  const admin = await adminContext.newPage();
+  await signIn(admin, 'maria.lim@hoa-hub.test');
+  await admin.getByRole('link', { name: 'Payments', exact: true }).click();
+  await admin.getByRole('link', { name: `Review ₱${typed} from Phase 2, Lot 14` }).click();
+  const receipt = admin.getByRole('img', { name: 'Receipt from the member' });
+  // The photo itself came from the storage, and not only its link.
+  await expect
+    .poll(() => receipt.evaluate((img) => (img instanceof HTMLImageElement ? img.naturalWidth : 0)))
+    .toBeGreaterThan(0);
+  await admin.getByLabel('Reference number').fill(`E2E ${String(Date.now())}`);
+  await admin.getByRole('button', { name: 'Approve' }).click();
+  await expect(admin.getByText('Approved', { exact: true })).toBeVisible();
+  await expect(receipt).toBeHidden();
+  await adminContext.close();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Payment approved' })).toBeVisible();
+});

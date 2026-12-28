@@ -154,3 +154,58 @@ export async function editPayment(id: number, form: FormData): Promise<void> {
 export async function cancelPayment(id: number): Promise<void> {
   await apiPost(`payments/${String(id)}/cancel`);
 }
+
+const lot = z.object({ id: z.number(), name: z.string() });
+
+const waitingPayment = payment
+  .pick({ id: true, amountClaimed: true, currency: true, paidOn: true, method: true })
+  .extend({ lot });
+
+const paymentReview = payment.extend({
+  lot,
+  balance: z.number(),
+  /** Empty when the person's details were erased. */
+  submittedBy: z.string().nullable(),
+  note: z.string().nullable(),
+  receiptType: z.enum(['photo', 'pdf']).nullable(),
+  /** Earlier payments whose receipt is the same or looks alike. */
+  possiblyReused: z.array(
+    z.object({ paymentId: z.number(), lot, paidOn: z.string(), identical: z.boolean() }),
+  ),
+});
+export type PaymentReview = z.infer<typeof paymentReview>;
+
+const link = z.object({ url: z.string() });
+
+export function fetchWaitingPayments(page: number, signal: AbortSignal) {
+  return apiGet(listPath('payment-reviews', page), pageOf(waitingPayment), signal);
+}
+
+export function fetchReview(id: string, signal: AbortSignal) {
+  return apiGet(`payment-reviews/${encodeURIComponent(id)}`, paymentReview, signal);
+}
+
+/** Works for a minute, so ask for it right before opening the receipt. */
+export async function fetchReceiptUrl(id: number): Promise<string> {
+  return (await apiGet(`payment-reviews/${String(id)}/receipt`, link)).url;
+}
+
+export async function approvePayment(input: {
+  id: number;
+  version: number;
+  amountReceived: string;
+  referenceNumber: string;
+  note: string;
+}): Promise<void> {
+  const { id, ...approval } = input;
+  await apiPost(`payments/${String(id)}/approve`, approval);
+}
+
+export async function rejectPayment(input: {
+  id: number;
+  version: number;
+  reason: string;
+}): Promise<void> {
+  const { id, ...rejection } = input;
+  await apiPost(`payments/${String(id)}/reject`, rejection);
+}

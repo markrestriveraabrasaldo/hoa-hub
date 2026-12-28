@@ -11,6 +11,8 @@ export const PAYMENT_AUDIT_ACTIONS = {
   lotAmountSet: 'lot_amount_set',
   lotAmountRemoved: 'lot_amount_removed',
   chargeAdded: 'charge_added',
+  paymentApproved: 'payment_approved',
+  paymentRejected: 'payment_rejected',
 } as const;
 export type PaymentAuditAction = (typeof PAYMENT_AUDIT_ACTIONS)[keyof typeof PAYMENT_AUDIT_ACTIONS];
 
@@ -18,7 +20,7 @@ export interface PaymentAuditEntry {
   readonly action: PaymentAuditAction;
   /** The lot it was about. Left out, it was about the whole HOA. */
   readonly lotId?: number;
-  /** Amounts in centavos, dates and the like. Never a name, an email or an account number. */
+  /** Amounts in centavos, dates, and the reason where the spec asks for one. Never a name, an email or an account number. */
   readonly details?: Readonly<Record<string, string | number | boolean | null>>;
 }
 

@@ -10,6 +10,7 @@ const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [{ to: '/hoas', label: 'HOAs' }];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/requests', label: 'Join requests' },
+  { to: '/payments', label: 'Payments' },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
