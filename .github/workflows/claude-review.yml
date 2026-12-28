@@ -1,0 +1,48 @@
+# A read-only reviewer for pull requests. It reads the code and comments on it.
+# The only tool it is allowed is the one that posts inline comments, so it
+# cannot push, approve or merge. What it looks for is in REVIEW.md and
+# docs/standards.
+#
+# To turn it on, a repository admin:
+#   1. Installs the Claude GitHub App on this repository: https://github.com/apps/claude
+#   2. Adds the secret CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`,
+#      uses a Claude subscription). To pay through an API key instead, add
+#      ANTHROPIC_API_KEY and swap the two marked lines below.
+# Until the secret exists, the job passes without doing anything. Pull requests
+# from forks never receive the secret, so they are not reviewed.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    env:
+      HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }} # swap for an API key
+    steps:
+      - uses: actions/checkout@v6
+        if: env.HAS_CREDENTIAL == 'true'
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CREDENTIAL == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }} # swap for an API key
+          plugin_marketplaces: 'https://github.com/anthropics/claude-plugins-official.git'
+          plugins: 'code-review@claude-plugins-official'
+          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
