@@ -70,3 +70,14 @@ export class EmailCouldNotBeSentError extends AppError {
     super('The email could not be sent. Try again in a few minutes.');
   }
 }
+
+/** Changing a password needs the current one, and this was not it. */
+export class WrongCurrentPasswordError extends AppError {
+  override readonly name = 'WrongCurrentPasswordError';
+  readonly status = 400;
+  readonly code = 'wrong_current_password';
+
+  constructor() {
+    super('That is not your current password.');
+  }
+}

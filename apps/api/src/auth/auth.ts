@@ -13,6 +13,7 @@ import {
   PASSWORD_PROBLEM_MESSAGES,
   passwordProblem,
 } from './password-rules.js';
+import { SESSION_DAYS } from './session-limits.js';
 
 /** Injection token: `@Inject(AUTH) private readonly auth: Auth`. */
 export const AUTH = Symbol('AUTH');
@@ -45,7 +46,13 @@ export function createAuth(db: Database, config: AppConfig) {
     account: {
       fields: { userId: 'accountId', accountId: 'providerAccountId', password: 'passwordHash' },
     },
-    session: { fields: { userId: 'accountId' } },
+    session: {
+      fields: { userId: 'accountId' },
+      // 30 days from the sign-in, and not moved by use. `SessionLimits` adds
+      // the idle limit for admins (sign-in spec, "Session limits").
+      expiresIn: SESSION_DAYS * 24 * 60 * 60,
+      disableSessionRefresh: true,
+    },
     user: {
       additionalFields: {
         phone: { type: 'string', required: false },

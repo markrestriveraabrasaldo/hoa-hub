@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { AppConfig } from '../config/app-config.js';
 import { DATABASE, type Database } from '../database/database.js';
 import { EmailSender } from '../email/email-sender.js';
@@ -7,13 +7,11 @@ import { AppLogger } from '../logging/app-logger.js';
 import { AUDIT_ACTIONS, recordAccountEvent } from './audit.js';
 import { passwordResetEmail, RESET_LINK_HOURS } from './auth-emails.js';
 import { EmailSentRecentlyError } from './auth-errors.js';
-import { accountCredentials, accounts, sessions } from './auth.schema.js';
+import { accounts, sessions } from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 import { LinkTokens } from './link-tokens.js';
+import { savePasswordHash } from './password-credential.js';
 import { hashPassword } from './password-hashing.js';
-
-/** How a password is marked in `account_credentials`. The auth library's own word. */
-const PASSWORD_CREDENTIAL = 'credential';
 
 /**
  * Password reset (sign-in spec): a forgotten password is replaced through an
@@ -85,26 +83,7 @@ export class PasswordResetService {
     const accountId = await this.scope.runAcrossHoas(async (tx) => {
       const id = await this.linkTokens.redeemIn(tx, 'reset-password', token);
 
-      const changed = await tx
-        .update(accountCredentials)
-        .set({ passwordHash })
-        .where(
-          and(
-            eq(accountCredentials.accountId, id),
-            eq(accountCredentials.providerId, PASSWORD_CREDENTIAL),
-          ),
-        )
-        .returning({ id: accountCredentials.id });
-      if (changed.length === 0) {
-        // An account that only ever signed in with Google gets its first password.
-        await tx.insert(accountCredentials).values({
-          accountId: id,
-          providerId: PASSWORD_CREDENTIAL,
-          providerAccountId: String(id),
-          passwordHash,
-        });
-      }
-
+      await savePasswordHash(tx, id, passwordHash);
       // Signed out everywhere: whoever knew the old password is out too.
       await tx.delete(sessions).where(eq(sessions.accountId, id));
       // The owner has proved who they are, so a lockout no longer protects anything.

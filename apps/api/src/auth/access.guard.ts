@@ -6,6 +6,7 @@ import { AppLogger } from '../logging/app-logger.js';
 import { type Access, ACCESS_RULE, type AccessRule, type RequestWithCaller } from './access.js';
 import { AUTH, type Auth } from './auth.js';
 import { type Caller, CallerService } from './caller.js';
+import { type LiveSession, SessionLimits } from './session-limits.js';
 
 /**
  * Stands in front of every route (API-8, SEC-1, design Decision 3). A route
@@ -21,6 +22,7 @@ export class AccessGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(AUTH) private readonly auth: Auth,
     private readonly callers: CallerService,
+    private readonly sessionLimits: SessionLimits,
     private readonly logger: AppLogger,
     private readonly config: AppConfig,
   ) {}
@@ -41,9 +43,14 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
-    const accountId = await this.accountIdFromSession(request);
-    const caller = accountId === undefined ? undefined : await this.callers.resolve(accountId);
-    if (caller === undefined) {
+    const session = await this.sessionFromCookie(request);
+    const caller =
+      session === undefined ? undefined : await this.callers.resolve(session.accountId);
+    if (
+      session === undefined ||
+      caller === undefined ||
+      !(await this.sessionLimits.allow(session, caller))
+    ) {
       throw new UnauthenticatedError();
     }
 
@@ -62,19 +69,28 @@ export class AccessGuard implements CanActivate {
     }
 
     request.caller = caller;
+    request.sessionId = session.id;
     return true;
   }
 
-  /** The account the session cookie belongs to, if the session is still alive on the server. */
-  private async accountIdFromSession(request: RequestWithCaller): Promise<number | undefined> {
+  /** The session the cookie points to and its account, if it is still alive on the server. */
+  private async sessionFromCookie(
+    request: RequestWithCaller,
+  ): Promise<(LiveSession & { readonly accountId: number }) | undefined> {
     const { cookie } = request.headers;
     if (cookie === undefined) {
       return undefined;
     }
     // Only the cookie is passed on. No other header can say who the caller is.
-    const session = await this.auth.api.getSession({ headers: new Headers({ cookie }) });
-    const accountId = Number(session?.user.id);
-    return Number.isSafeInteger(accountId) ? accountId : undefined;
+    const found = await this.auth.api.getSession({ headers: new Headers({ cookie }) });
+    if (found === null) {
+      return undefined;
+    }
+    return {
+      id: Number(found.session.id),
+      updatedAt: found.session.updatedAt,
+      accountId: Number(found.user.id),
+    };
   }
 }
 

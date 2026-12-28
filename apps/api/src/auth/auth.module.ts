@@ -9,15 +9,23 @@ import { EmailVerificationController } from './email-verification.controller.js'
 import { EmailVerificationService } from './email-verification.service.js';
 import { HoaScope } from './hoa-scope.js';
 import { LinkTokens } from './link-tokens.js';
+import { PasswordChangeController } from './password-change.controller.js';
+import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { SessionLimits } from './session-limits.js';
 import { SignInController } from './sign-in.controller.js';
 import { SignInLockout } from './sign-in-lockout.js';
 import { SignInService } from './sign-in.service.js';
 
 /** The add-auth module: accounts, sign-in, memberships and the audit trail. */
 @Module({
-  controllers: [SignInController, EmailVerificationController, PasswordResetController],
+  controllers: [
+    SignInController,
+    EmailVerificationController,
+    PasswordResetController,
+    PasswordChangeController,
+  ],
   providers: [
     {
       provide: AUTH,
@@ -30,6 +38,8 @@ import { SignInService } from './sign-in.service.js';
     LinkTokens,
     EmailVerificationService,
     PasswordResetService,
+    PasswordChangeService,
+    SessionLimits,
     SignInService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },

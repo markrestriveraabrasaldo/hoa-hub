@@ -1,0 +1,66 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, ne } from 'drizzle-orm';
+import { DATABASE, type Database } from '../database/database.js';
+import { AppLogger } from '../logging/app-logger.js';
+import { WrongCurrentPasswordError } from './auth-errors.js';
+import { accounts, sessions } from './auth.schema.js';
+import { findPasswordHash, savePasswordHash } from './password-credential.js';
+import { hashPassword, verifyPassword } from './password-hashing.js';
+import { SignInLockout } from './sign-in-lockout.js';
+
+/** Lets a signed-in person choose a new password (sign-in spec, "Session limits"). */
+@Injectable()
+export class PasswordChangeService {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly lockout: SignInLockout,
+    private readonly logger: AppLogger,
+  ) {}
+
+  /**
+   * Changes the password and ends every other session of the account, in one
+   * transaction. The session that asked goes on.
+   *
+   * The current password is needed, so a phone left unlocked is not enough
+   * to take the account over. Wrong tries count towards the same lockout as
+   * at sign-in, or this would be a way around it.
+   */
+  async change(
+    accountId: number,
+    sessionId: number,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    await this.checkCurrentPassword(accountId, currentPassword);
+    const passwordHash = await hashPassword(newPassword);
+    await this.db.transaction(async (tx) => {
+      await savePasswordHash(tx, accountId, passwordHash);
+      await tx
+        .delete(sessions)
+        .where(and(eq(sessions.accountId, accountId), ne(sessions.id, sessionId)));
+    });
+    this.logger.event('password_changed', { accountId });
+  }
+
+  private async checkCurrentPassword(accountId: number, password: string): Promise<void> {
+    const [account] = await this.db
+      .select({ email: accounts.email })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1);
+    const passwordTry =
+      account === undefined ? 'no_account' : await this.lockout.begin(account.email);
+    if (account === undefined || typeof passwordTry === 'string') {
+      throw new WrongCurrentPasswordError();
+    }
+
+    // An account that only uses Google has no password to match. Its owner
+    // sets a first one through "forgot password".
+    const storedHash = await findPasswordHash(this.db, accountId);
+    if (storedHash === undefined || !(await verifyPassword(storedHash, password))) {
+      await this.lockout.passwordWasWrong(passwordTry, account.email);
+      throw new WrongCurrentPasswordError();
+    }
+    await this.lockout.passwordWasRight(passwordTry);
+  }
+}
