@@ -15,6 +15,7 @@ import {
   CannotReplaceError,
   PaymentNotApprovedError,
 } from './payment-errors.js';
+import { PaymentMailerService, type SavedEmails, saveNews } from './payment-mailer.service.js';
 import { type PaymentMethod, payments, refunds, reversals } from './payments.schema.js';
 import { fieldProblem, orReferenceUsed } from './payments.service.js';
 import { checkTyped } from './reviews.service.js';
@@ -34,7 +35,10 @@ export interface RecordedPayment {
 /** What admins put in a lot's history themselves, and how they undo it (Decision 6). */
 @Injectable()
 export class RecordsService {
-  constructor(private readonly scope: HoaScope) {}
+  constructor(
+    private readonly scope: HoaScope,
+    private readonly mailer: PaymentMailerService,
+  ) {}
 
   /** Saves money the HOA already has as approved. The same key records it once. */
   async recordPayment(
@@ -63,7 +67,7 @@ export class RecordsService {
       const known =
         replacesPaymentId === undefined
           ? await newReference(data, payment)
-          : await referenceOfReversed(data, replacesPaymentId, payment.note);
+          : await referenceOfReversed(data, replacesPaymentId, { amount, note: payment.note });
       const [row] = await data.tx
         .insert(payments)
         .values({
@@ -105,21 +109,23 @@ export class RecordsService {
 
   /** Undoes an approved payment. What it paid is owed again. */
   async reversePayment(caller: Caller, paymentId: number, reason: string): Promise<void> {
-    await this.scope.runFor(caller, async (data) => {
+    const news = await this.scope.runFor(caller, async (data) => {
       const { lotId, status, amountReceived } = await data.get(payments, paymentId);
       if (status !== 'approved' || amountReceived === null) {
         throw new PaymentNotApprovedError();
       }
-      await reverse(data, caller, { lotId, amount: amountReceived, reason, paymentId });
+      return reverse(data, caller, { lotId, amount: amountReceived, reason, paymentId });
     });
+    await this.mailer.send(news);
   }
 
   /** Undoes a recorded refund. Its credit comes back. */
   async reverseRefund(caller: Caller, refundId: number, reason: string): Promise<void> {
-    await this.scope.runFor(caller, async (data) => {
+    const news = await this.scope.runFor(caller, async (data) => {
       const { lotId, amount } = await data.get(refunds, refundId);
-      await reverse(data, caller, { lotId, amount, reason, refundId });
+      return reverse(data, caller, { lotId, amount, reason, refundId });
     });
+    await this.mailer.send(news);
   }
 }
 
@@ -134,7 +140,7 @@ async function reverse(
   }: { readonly lotId: number; readonly amount: Centavos; readonly reason: string } & (
     { readonly paymentId: number } | { readonly refundId: number }
   ),
-): Promise<void> {
+): Promise<SavedEmails> {
   await lockLots(data, [lotId]);
   const reversed = await data.tx
     .insert(reversals)
@@ -156,6 +162,12 @@ async function reverse(
       details: { ...target, amount, currency, reason },
     },
   ]);
+  return saveNews(data, lotId, {
+    kind: 'paymentId' in target ? 'payment_reversed' : 'refund_reversed',
+    amount,
+    currency,
+    reason,
+  });
 }
 
 async function newReference(
@@ -170,7 +182,11 @@ async function newReference(
 }
 
 /** A payment moved to the right lot keeps the number, and the note unless there is a new one. */
-async function referenceOfReversed(data: HoaData, paymentId: number, note: string | null) {
+async function referenceOfReversed(
+  data: HoaData,
+  paymentId: number,
+  { amount, note }: Pick<RecordedPayment, 'amount' | 'note'>,
+) {
   const original = await data.get(payments, paymentId);
   const reversed = await data.tx.$count(
     reversals,
@@ -178,6 +194,10 @@ async function referenceOfReversed(data: HoaData, paymentId: number, note: strin
   );
   if (reversed === 0) {
     throw new CannotReplaceError();
+  }
+  if (amount !== original.amountReceived) {
+    // It is the same money on another lot, so it cannot become more or less.
+    throw fieldProblem('amount', 'A payment that is recorded again keeps its amount.');
   }
   return { referenceNumber: original.referenceNumber, note: note ?? original.note };
 }

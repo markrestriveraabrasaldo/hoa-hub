@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { asc, desc, eq, exists, gte, isNull, sql } from 'drizzle-orm';
+import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Page } from '../auth/auth-input.js';
-import { lots, memberships } from '../auth/auth.schema.js';
+import { lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import type { LotView } from '../auth/lots.service.js';
@@ -11,8 +11,10 @@ import { lockLots, moneyByLot, moneyOf } from './ledger.js';
 import { type Centavos, formatAmount } from './money.js';
 import { PAYMENT_AUDIT_ACTIONS, recordPaymentEvents } from './payment-audit.js';
 import { NoCreditError } from './payment-errors.js';
+import { PaymentMailerService, saveNews } from './payment-mailer.service.js';
 import { type PaymentMethod, refundRequests, refunds, reversals } from './payments.schema.js';
 import { fieldProblem } from './payments.service.js';
+import { sinceTheyJoined } from './since-joined.js';
 
 export interface WaitingRefund {
   readonly id: number;
@@ -42,7 +44,10 @@ export interface NewRefund {
 /** Credit that goes back to a lot, outside the app (manual-payment spec, "Refunds"). */
 @Injectable()
 export class RefundsService {
-  constructor(private readonly scope: HoaScope) {}
+  constructor(
+    private readonly scope: HoaScope,
+    private readonly mailer: PaymentMailerService,
+  ) {}
 
   /** A member asks for the credit of their own lot. Asking twice changes nothing. */
   async ask(caller: Caller, lotId: number): Promise<void> {
@@ -101,22 +106,10 @@ export class RefundsService {
     return this.scope.runFor(caller, async (data) => {
       await data.get(lots, lotId);
       const { currency } = await billingBasics(data);
-      const sinceTheyJoined = exists(
-        data.tx
-          .select({ id: memberships.id })
-          .from(memberships)
-          .where(
-            data.owns(
-              memberships,
-              eq(memberships.id, membership.id),
-              gte(refunds.createdAt, memberships.createdAt),
-            ),
-          ),
-      );
       const visible = data.owns(
         refunds,
         eq(refunds.lotId, lotId),
-        isAdmin ? undefined : sinceTheyJoined,
+        isAdmin ? undefined : sinceTheyJoined(data, caller, refunds.createdAt),
       );
       const rows = await data.tx
         .select({
@@ -141,8 +134,8 @@ export class RefundsService {
   }
 
   /** Records money an admin already sent back. The same key records it once. */
-  record(caller: Caller, lotId: number, refund: NewRefund): Promise<{ id: number }> {
-    return this.scope.runFor(caller, async (data) => {
+  async record(caller: Caller, lotId: number, refund: NewRefund): Promise<{ id: number }> {
+    const { id, news } = await this.scope.runFor(caller, async (data) => {
       await data.get(lots, lotId);
       await lockLots(data, [lotId]);
       const [saved] = await data.tx
@@ -153,7 +146,7 @@ export class RefundsService {
         if (saved.lotId !== lotId) {
           throw new NotFoundError();
         }
-        return { id: saved.id };
+        return { id: saved.id, news: undefined };
       }
       const { credit } = await moneyOf(data, lotId);
       const { currency } = await billingBasics(data);
@@ -187,8 +180,19 @@ export class RefundsService {
           details: { refundId: row.id, amount: refund.amount, currency },
         },
       ]);
-      return row;
+      return {
+        id: row.id,
+        news: await saveNews(data, lotId, {
+          kind: 'refund_recorded',
+          amount: refund.amount,
+          currency,
+        }),
+      };
     });
+    if (news !== undefined) {
+      await this.mailer.send(news);
+    }
+    return { id };
   }
 }
 

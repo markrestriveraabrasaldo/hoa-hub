@@ -7,13 +7,13 @@ import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import type { LotView } from '../auth/lots.service.js';
 import { NotFoundError } from '../errors/app-errors.js';
-import { FileStorage } from '../files/file-storage.js';
 import { billingBasics } from './dues-settings.service.js';
 import type { Day } from './hoa-calendar.js';
 import { applyCredit, type LotMoney, lockLots, moneyOf } from './ledger.js';
 import type { Centavos } from './money.js';
 import { PAYMENT_AUDIT_ACTIONS, recordPaymentEvents } from './payment-audit.js';
 import { AlreadyReviewedError, PaymentChangedError } from './payment-errors.js';
+import { PaymentMailerService, saveNews } from './payment-mailer.service.js';
 import {
   duesSettings,
   payments,
@@ -28,8 +28,9 @@ import {
   type PaymentView,
   referenceIsUsed,
   referenceUsed,
+  submittedBy,
 } from './payments.service.js';
-import { deleteLater, deleteNow } from './receipts.service.js';
+import { deleteLater, deleteNow, openReceipt, ReceiptsService } from './receipts.service.js';
 import { askForCredit } from './refunds.service.js';
 
 /** What an admin types for a payment that has no reference number, together with a note. */
@@ -80,7 +81,8 @@ export interface Approval {
 export class ReviewsService {
   constructor(
     private readonly scope: HoaScope,
-    private readonly files: FileStorage,
+    private readonly receiptFiles: ReceiptsService,
+    private readonly mailer: PaymentMailerService,
   ) {}
 
   /** The payments that wait, the longest waiting first. */
@@ -119,9 +121,7 @@ export class ReviewsService {
         .select({
           ...paymentColumns(data),
           lot: { id: lots.id, name: lots.name },
-          submittedBy: sql<
-            string | null
-          >`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`,
+          submittedBy,
           note: payments.note,
         })
         .from(payments)
@@ -144,12 +144,8 @@ export class ReviewsService {
   }
 
   /** A link that downloads the receipt and works for a minute. There is none once it is approved. */
-  async receiptLink(caller: Caller, paymentId: number): Promise<{ url: string }> {
-    const receipt = await this.scope.runFor(caller, (data) => openReceipt(data, paymentId));
-    if (receipt === undefined) {
-      throw new NotFoundError();
-    }
-    return { url: await this.files.linkTo(receipt.fileKey) };
+  receiptLink(caller: Caller, paymentId: number): Promise<{ url: string }> {
+    return this.scope.runFor(caller, (data) => this.receiptFiles.linkTo(data, paymentId));
   }
 
   /** Records what was received, pays the oldest bills with it and keeps the rest as credit. */
@@ -159,7 +155,7 @@ export class ReviewsService {
     { version, amountReceived, referenceNumber, note }: Approval,
     now = new Date(),
   ): Promise<void> {
-    await orReferenceUsed(
+    const news = await orReferenceUsed(
       this.scope.runFor(caller, async (data) => {
         const payment = await lockWaiting(data, paymentId, version);
         const reference = payment.referenceNumber ?? referenceNumber;
@@ -187,20 +183,23 @@ export class ReviewsService {
           await askForCredit(data, payment.lotId, payment.submittedByAccountId);
         }
         await deleteNow(data, paymentId, now);
+        const { currency } = await billingBasics(data);
+        const amounts = {
+          claimed: payment.amountClaimed,
+          received: amountReceived,
+          currency,
+        };
         await recordPaymentEvents(data, caller, [
           {
             action: PAYMENT_AUDIT_ACTIONS.paymentApproved,
             lotId: payment.lotId,
-            details: {
-              paymentId,
-              claimed: payment.amountClaimed,
-              received: amountReceived,
-              currency: (await billingBasics(data)).currency,
-            },
+            details: { paymentId, ...amounts },
           },
         ]);
+        return saveNews(data, payment.lotId, { kind: 'payment_approved', ...amounts });
       }),
     );
+    await this.mailer.send(news);
   }
 
   async reject(
@@ -209,7 +208,7 @@ export class ReviewsService {
     { version, reason }: { readonly version: number; readonly reason: string },
     now = new Date(),
   ): Promise<void> {
-    await this.scope.runFor(caller, async (data) => {
+    const news = await this.scope.runFor(caller, async (data) => {
       const payment = await lockWaiting(data, paymentId, version);
       await data.tx
         .update(payments)
@@ -220,19 +219,23 @@ export class ReviewsService {
         })
         .where(data.owns(payments, eq(payments.id, paymentId)));
       await deleteLater(data, paymentId, now);
+      const { currency } = await billingBasics(data);
+      const claimed = payment.amountClaimed;
       await recordPaymentEvents(data, caller, [
         {
           action: PAYMENT_AUDIT_ACTIONS.paymentRejected,
           lotId: payment.lotId,
-          details: {
-            paymentId,
-            claimed: payment.amountClaimed,
-            currency: (await billingBasics(data)).currency,
-            reason,
-          },
+          details: { paymentId, claimed, currency, reason },
         },
       ]);
+      return saveNews(data, payment.lotId, {
+        kind: 'payment_rejected',
+        amount: claimed,
+        currency,
+        reason,
+      });
     });
+    await this.mailer.send(news);
   }
 }
 
@@ -289,25 +292,6 @@ export async function checkTyped(
   if (await referenceIsUsed(data, reference, paymentId)) {
     throw referenceUsed();
   }
-}
-
-/** The receipt of a payment, while there is one that may still be opened. */
-async function openReceipt(data: HoaData, paymentId: number) {
-  const [receipt] = await data.tx
-    .select({ fileKey: receipts.fileKey, fileType: receipts.fileType })
-    .from(receipts)
-    .innerJoin(payments, eq(payments.id, receipts.paymentId))
-    .where(
-      data.owns(
-        receipts,
-        eq(receipts.paymentId, paymentId),
-        isNull(receipts.replacedAt),
-        ne(payments.status, 'approved'),
-      ),
-    );
-  return typeof receipt?.fileKey === 'string'
-    ? { ...receipt, fileKey: receipt.fileKey }
-    : undefined;
 }
 
 function typeName(fileType: string): 'photo' | 'pdf' {

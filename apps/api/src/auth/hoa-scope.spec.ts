@@ -323,6 +323,7 @@ describe('HoaScope', () => {
       { name: 'lot_dues_overrides', enabled: true, forced: true },
       { name: 'lots', enabled: true, forced: true },
       { name: 'memberships', enabled: true, forced: true },
+      { name: 'payment_emails', enabled: true, forced: true },
       { name: 'payments', enabled: true, forced: true },
       { name: 'receipts', enabled: true, forced: true },
       { name: 'refund_requests', enabled: true, forced: true },

@@ -90,6 +90,14 @@ export class PaymentsController {
     return this.payments.one(caller, id);
   }
 
+  @Get('payments/:id/receipt')
+  receiptLink(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<{ url: string }> {
+    return this.payments.receiptLink(caller, id);
+  }
+
   @Patch('payments/:id')
   @HttpCode(204)
   @UseInterceptors(ReceiptUploadInterceptor)

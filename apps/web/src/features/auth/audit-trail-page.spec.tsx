@@ -119,6 +119,8 @@ describe('the audit trail page', () => {
           { claimed: 150_000, received: 100_000, currency: 'PHP' },
           'approved a payment of ₱1,000.00 from Lot 12, sent in as ₱1,500.00',
         ],
+        ['support_payments_viewed', { page: 1 }, 'opened the list of payments'],
+        ['support_receipt_viewed', { paymentId: 7 }, 'opened a receipt from Lot 12'],
         [
           'payment_recorded',
           { amount: 150_000, currency: 'PHP' },
@@ -148,7 +150,7 @@ describe('the audit trail page', () => {
     ).map(([action, details, did]): [object, string, string] => [
       { action, details, personName: null },
       `Maria Lim ${did}`,
-      'Dues · ',
+      action.startsWith('support_') ? 'Support view · ' : 'Dues · ',
     ]),
     [
       { ...NOBODY, action: 'charge_added', details: ROAD_REPAIR, actorName: 'Maria Lim' },

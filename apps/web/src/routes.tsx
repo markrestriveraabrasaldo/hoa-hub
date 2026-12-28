@@ -21,6 +21,7 @@ import { BillsPage } from './features/payments/bills-page.tsx';
 import { DuesPage } from './features/payments/dues-page.tsx';
 import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
 import { EditPaymentPage, PayPage } from './features/payments/pay-page.tsx';
+import { SupportPaymentsPage } from './features/payments/support-payments-page.tsx';
 import { PaymentPage } from './features/payments/payment-page.tsx';
 import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
 import { ReviewPage } from './features/payments/review-page.tsx';
@@ -70,6 +71,7 @@ export const routes: RouteObject[] = [
           { path: '/hoas/new', element: <CreateHoaPage /> },
           { path: '/hoas/:id', element: <HoaPage /> },
           { path: '/hoas/:id/support', element: <SupportPage /> },
+          { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
         ],
       },
       {

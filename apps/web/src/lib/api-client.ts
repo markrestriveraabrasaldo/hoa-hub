@@ -63,6 +63,11 @@ export async function apiGet<T>(
   return schema.parse(await readJson(response));
 }
 
+/** Loads a file, such as a report to save. */
+export async function apiGetFile(path: string): Promise<Blob> {
+  return (await request(path, {})).blob();
+}
+
 /** Sends something that changes data. Gives back the response, for the few that answer with a body. */
 export function apiPost(path: string, body?: object | FormData): Promise<Response> {
   return send('POST', path, body);

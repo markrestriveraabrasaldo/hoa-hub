@@ -13,7 +13,8 @@ import { generalError } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { methodName, stampOf } from './payment-words.ts';
 import styles from './payments.module.css';
-import { cancelPayment, fetchPayment, type Payment } from './payments-api.ts';
+import { ReceiptButton } from './receipt-button.tsx';
+import { cancelPayment, fetchOwnReceiptUrl, fetchPayment, type Payment } from './payments-api.ts';
 
 const TITLES = {
   pending: 'Sent for review',
@@ -76,7 +77,6 @@ function Details({ payment }: { readonly payment: Payment }) {
           { label: 'Date paid', value: formatDay(payment.paidOn) },
           { label: 'Method', value: methodName(payment.method) },
           { label: 'Reference', value: payment.referenceNumber ?? 'None' },
-          ...(payment.hasReceipt ? [{ label: 'Receipt', value: 'Added' }] : []),
           {
             label: 'Extra money',
             value: payment.extraMoney === 'refund' ? 'Refund me' : 'Keep as credit',
@@ -84,6 +84,9 @@ function Details({ payment }: { readonly payment: Payment }) {
           { label: 'Status', value: <Stamp kind={kind}>{word}</Stamp> },
         ]}
       />
+      {payment.hasReceipt ? (
+        <ReceiptButton load={() => fetchOwnReceiptUrl(payment.id)}>Download receipt</ReceiptButton>
+      ) : null}
       {reason === null ? null : <Warning>{`Your HOA Admin said: ${reason}`}</Warning>}
     </Sheet>
   );

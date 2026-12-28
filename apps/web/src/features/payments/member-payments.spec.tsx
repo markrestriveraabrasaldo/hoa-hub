@@ -260,6 +260,20 @@ describe('one payment', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
   });
 
+  it('downloads its receipt with a link asked for at that moment', async () => {
+    const receipt = 'GET payments/7/receipt';
+    const { user, sent } = open('/bills/payments/7', {
+      'GET payments/7': answer({ ...WAITING, hasReceipt: true }),
+      [receipt]: refused(404, 'not_found', 'We couldn’t find that.'),
+    });
+    const button = await screen.findByRole('button', { name: 'Download receipt' });
+    expect(sent[receipt]).toBeUndefined();
+    await user.click(button);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t find that.');
+    expect(sent[receipt]).toHaveLength(1);
+  });
+
   it('says why it was reversed', async () => {
     const reversed = { ...WAITING, status: 'approved', amountReceived: 150_000 };
     open('/bills/payments/7', {

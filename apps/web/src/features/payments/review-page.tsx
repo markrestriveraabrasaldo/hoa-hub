@@ -11,6 +11,7 @@ import { TextField } from '../../components/text-field.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
+import { ReceiptButton } from './receipt-button.tsx';
 import { ReasonForm } from './reason-form.tsx';
 import { MoveSheet, ReverseSheet } from './reverse-sheet.tsx';
 import { useMoneyRefresh } from './use-money-refresh.ts';
@@ -87,13 +88,6 @@ function Receipt({ id, type }: { readonly id: number; readonly type: 'photo' | '
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  const download = useMutation({
-    mutationFn: () => fetchReceiptUrl(id),
-    onSuccess: (url) => {
-      globalThis.location.assign(url);
-    },
-  });
-  const warning = generalError(download.error, []);
 
   return (
     <Sheet title="Receipt">
@@ -102,16 +96,9 @@ function Receipt({ id, type }: { readonly id: number; readonly type: 'photo' | '
           {(url) => <img src={url} alt="Receipt from the member" className={styles.receipt} />}
         </Loaded>
       ) : null}
-      {warning === null ? null : <Warning>{warning}</Warning>}
-      <Button
-        kind="secondary"
-        busy={download.isPending}
-        onPress={() => {
-          download.mutate();
-        }}
-      >
+      <ReceiptButton load={() => fetchReceiptUrl(id)}>
         {type === 'photo' ? 'Download photo' : 'Download PDF'}
-      </Button>
+      </ReceiptButton>
     </Sheet>
   );
 }

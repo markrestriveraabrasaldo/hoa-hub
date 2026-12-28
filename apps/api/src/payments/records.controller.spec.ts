@@ -258,6 +258,13 @@ describe('the records of an HOA Admin', () => {
       expect(tooEarly.status).toBe(409);
       expect(tooEarly.body).toMatchObject({ code: 'cannot_replace' });
       await reverse('payments', wrong);
+      const more = await record(lot14, {
+        amount: '9000',
+        referenceNumber: '',
+        replacesPaymentId: wrong,
+      });
+      expect(more.status).toBe(400);
+      expect(fieldOf(more)).toBe('amount');
       const right = idOf(await record(lot14, { referenceNumber: '', replacesPaymentId: wrong }));
 
       expect(await moneyOfLot(lot4)).toMatchObject({ balance: 150_000 });

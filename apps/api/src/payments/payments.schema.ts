@@ -8,6 +8,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -455,5 +456,51 @@ export const reversals = pgTable(
     index('reversals_hoa_id_index').on(table.hoaId),
     index('reversals_reversed_by_account_id_index').on(table.reversedByAccountId),
     hoaRowSecurity('reversals_hoa_scope', table.hoaId),
+  ],
+);
+
+/** What an email tells the members of a lot about their money. Amounts in centavos. */
+export type PaymentNews =
+  | {
+      readonly kind: 'payment_approved';
+      readonly claimed: number;
+      readonly received: number;
+      readonly currency: string;
+    }
+  | {
+      readonly kind: 'payment_rejected' | 'payment_reversed' | 'refund_reversed';
+      readonly amount: number;
+      readonly currency: string;
+      readonly reason: string;
+    }
+  | { readonly kind: 'refund_recorded'; readonly amount: number; readonly currency: string };
+
+/**
+ * Emails that still have to be sent, one row for each person. Saved together
+ * with what they are about, so an email service that is down loses nothing
+ * (design Decision 12). A row is deleted once its email is sent.
+ */
+export const paymentEmails = pgTable(
+  'payment_emails',
+  {
+    id: id(),
+    hoaId: hoaId(),
+    lotId: rowId().notNull(),
+    accountId: accountId().notNull(),
+    news: jsonb().$type<PaymentNews>().notNull(),
+    // The hourly job leaves it alone until then, so it is not sent twice at once.
+    retryAfter: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'payment_emails_lot_in_same_hoa',
+      columns: [table.lotId, table.hoaId],
+      foreignColumns: [lots.id, lots.hoaId],
+    }),
+    index('payment_emails_retry_after_index').on(table.retryAfter),
+    index('payment_emails_hoa_id_lot_id_index').on(table.hoaId, table.lotId),
+    index('payment_emails_account_id_index').on(table.accountId),
+    hoaRowSecurity('payment_emails_hoa_scope', table.hoaId),
   ],
 );

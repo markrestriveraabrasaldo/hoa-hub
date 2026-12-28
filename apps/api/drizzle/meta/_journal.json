@@ -120,6 +120,20 @@
       "when": 1798450967738,
       "tag": "0016_add_refund_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798451560020,
+      "tag": "0017_add_joined_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798451816980,
+      "tag": "0018_add_payment_emails",
+      "breakpoints": true
     }
   ]
 }

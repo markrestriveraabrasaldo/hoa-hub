@@ -9,6 +9,7 @@ import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { methodName } from './payment-words.ts';
 import styles from './payments.module.css';
+import { ReportButton } from './report-button.tsx';
 import { fetchRefundRequests, fetchWaitingPayments } from './payments-api.ts';
 
 /** The payments that wait for an HOA Admin, the longest waiting first. */
@@ -24,6 +25,7 @@ export function PaymentsToReviewPage() {
     <DeskPage
       title="Payments to review"
       summary="Check each one against your own GCash or bank records before you approve."
+      action={<ReportButton />}
     >
       <Sheet title="Waiting for you">
         <Loaded query={waiting}>
