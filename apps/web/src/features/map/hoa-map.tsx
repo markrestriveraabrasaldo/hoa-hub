@@ -34,6 +34,7 @@ export function HoaMap({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [streetsMissing, setStreetsMissing] = useState(false);
+  const [failure, setFailure] = useState<Error>();
 
   useEffect(() => {
     const closing = new AbortController();
@@ -55,10 +56,7 @@ export function HoaMap({
     };
     if (container.current !== null) {
       open(container.current).catch((error: unknown) => {
-        // A map that cannot open at all belongs on the page for problems.
-        setStreetsMissing(() => {
-          throw error;
-        });
+        setFailure(error instanceof Error ? error : new Error('The map did not open.'));
       });
     }
 
@@ -68,6 +66,10 @@ export function HoaMap({
     };
   }, [label, shapes]);
 
+  // A map that cannot open at all belongs on the page for problems.
+  if (failure !== undefined) {
+    throw failure;
+  }
   return (
     <div className={styles.frame}>
       <div ref={container} className={styles.map} />

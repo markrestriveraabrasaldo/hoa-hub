@@ -109,8 +109,9 @@ export function hoaMapStyle(
       { id: 'ground', type: 'background', paint: { 'background-color': colors.ground } },
       ...(streets === undefined ? [] : streetLayers(colors)),
       ...roadLayers(colors),
+      ...lotLayers(colors),
       ...(streets === undefined ? [] : streetNameLayers(colors)),
-      ...lotAndPlaceLayers(colors),
+      ...placeLayers(colors),
     ],
   };
 }
@@ -178,7 +179,11 @@ function streetLayers(colors: MapColors): LayerSpecification[] {
   ];
 }
 
-/** Street names go over the HOA's roads, which often lie on the same streets. */
+/**
+ * Street names go over the HOA's roads, which often lie on the same streets.
+ * They go over the lots too: where there is no room for both, a name on a
+ * higher layer stays, and a street name helps more than one lot number.
+ */
 function streetNameLayers(colors: MapColors): LayerSpecification[] {
   return [
     {
@@ -217,8 +222,7 @@ function roadLayers(colors: MapColors): LayerSpecification[] {
   ];
 }
 
-/** The lots, then the places. */
-function lotAndPlaceLayers(colors: MapColors): LayerSpecification[] {
+function lotLayers(colors: MapColors): LayerSpecification[] {
   return [
     {
       id: 'lot-shapes',
@@ -263,6 +267,11 @@ function lotAndPlaceLayers(colors: MapColors): LayerSpecification[] {
       },
       paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1 },
     },
+  ];
+}
+
+function placeLayers(colors: MapColors): LayerSpecification[] {
+  return [
     {
       id: 'place-pins',
       type: 'circle',

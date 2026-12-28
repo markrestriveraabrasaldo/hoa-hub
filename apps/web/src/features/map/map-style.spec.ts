@@ -36,12 +36,12 @@ describe('hoaMapStyle', () => {
     expect(style).not.toHaveProperty('glyphs');
   });
 
-  it('puts the street map under what the HOA drew, with street names over its roads', () => {
+  it('puts the street map under what the HOA drew, with street names over its roads and lots', () => {
     const { layers, sources } = hoaMapStyle(COLORS, SHAPES, TILES);
     const ids = layers.map((layer) => layer.id);
 
     expect(sources[STREETS]).toEqual(TILES);
-    const order = ['ground', 'street-lines', 'roads', 'street-names', 'lot-shapes', 'place-pins'];
+    const order = ['ground', 'street-lines', 'roads', 'lot-names', 'street-names', 'place-pins'];
     expect(ids.filter((id) => order.includes(id))).toEqual(order);
   });
 
