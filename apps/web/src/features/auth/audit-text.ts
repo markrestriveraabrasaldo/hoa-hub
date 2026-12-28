@@ -75,6 +75,16 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
       const { claimed, currency, reason } = entry.details;
       return `${who} rejected a payment of ${formatAmount(claimed, currency)} from ${lot}: ${reason}`;
     }
+    case 'payment_recorded':
+      return `${who} recorded a payment of ${formatAmount(entry.details.amount, entry.details.currency)} for ${lot}`;
+    case 'refund_recorded':
+      return `${who} recorded a refund of ${formatAmount(entry.details.amount, entry.details.currency)} to ${lot}`;
+    case 'payment_reversed':
+    case 'refund_reversed': {
+      const { amount, currency, reason } = entry.details;
+      const what = entry.action === 'payment_reversed' ? 'a payment' : 'a refund';
+      return `${who} reversed ${what} of ${formatAmount(amount, currency)} for ${lot}: ${reason}`;
+    }
     case 'charge_added':
     default: {
       const { amount, currency, dueOn } = entry.details;

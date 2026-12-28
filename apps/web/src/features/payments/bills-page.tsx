@@ -5,7 +5,9 @@ import { Loaded } from '../../components/loaded.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
 import { BillList, LotStatement } from './bill-list.tsx';
+import { CreditBack } from './credit-back.tsx';
 import { PaymentList } from './payment-list.tsx';
+import { RefundList } from './refund-list.tsx';
 import { fetchOwnBills } from './payments-api.ts';
 
 const TABS = [
@@ -29,12 +31,16 @@ export function BillsPage({ shown }: { readonly shown: 'bills' | 'payments' }) {
           <>
             <LotStatement bills={bills}>
               <ButtonLink to="/bills/pay">Submit a payment</ButtonLink>
+              <CreditBack bills={bills} />
             </LotStatement>
             <IndexTabs label="Bills and payments" tabs={TABS} />
             {shown === 'bills' ? (
               <BillList bills={bills} page={page} onPage={setPage} />
             ) : (
-              <PaymentList lotId={bills.lot.id} />
+              <>
+                <PaymentList lotId={bills.lot.id} detailsAt="/bills/payments" />
+                <RefundList lotId={bills.lot.id} />
+              </>
             )}
           </>
         )}

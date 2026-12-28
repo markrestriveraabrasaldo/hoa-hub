@@ -13,6 +13,10 @@ import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { BillList, LotStatement } from './bill-list.tsx';
 import { ChargeForm } from './charge-form.tsx';
+import { PaymentList } from './payment-list.tsx';
+import { RecordForm } from './record-form.tsx';
+import { RefundForm } from './refund-form.tsx';
+import { RefundList } from './refund-list.tsx';
 import styles from './payments.module.css';
 import {
   fetchCustomAmounts,
@@ -50,8 +54,12 @@ export function LotBillsPage() {
             <div className={styles.form}>
               <LotStatement bills={bills} />
               <BillList bills={bills} page={page} onPage={setPage} />
+              <PaymentList lotId={bills.lot.id} detailsAt="/payments" />
+              <RefundList lotId={bills.lot.id} canReverse />
             </div>
             <div className={styles.form}>
+              {bills.credit === 0 ? null : <RefundForm bills={bills} />}
+              <RecordForm lot={bills.lot} />
               <ChargeForm lot={bills.lot} />
               <CustomAmount lot={bills.lot} currency={bills.currency} />
             </div>

@@ -22,6 +22,8 @@ const lotBills = pageOf(bill).extend({
   currency: z.string(),
   balance: z.number(),
   credit: z.number(),
+  /** A member asked for the credit back, and no refund is recorded yet. */
+  refundRequested: z.boolean(),
 });
 export type LotBills = z.infer<typeof lotBills>;
 
@@ -124,6 +126,8 @@ const payment = z.object({
   extraMoney: z.enum(['credit', 'refund']),
   hasReceipt: z.boolean(),
   rejectionReason: z.string().nullable(),
+  /** Why an approved payment was undone. */
+  reversalReason: z.string().nullable(),
   version: z.number(),
 });
 export type Payment = z.infer<typeof payment>;
@@ -208,4 +212,65 @@ export async function rejectPayment(input: {
 }): Promise<void> {
   const { id, ...rejection } = input;
   await apiPost(`payments/${String(id)}/reject`, rejection);
+}
+
+const refund = payment
+  .pick({ id: true, currency: true, method: true, reversalReason: true })
+  .extend({ amount: z.number(), referenceNumber: z.string(), recordedAt: z.iso.datetime() });
+export type Refund = z.infer<typeof refund>;
+
+const refundRequest = z.object({
+  id: z.number(),
+  lot,
+  credit: z.number(),
+  currency: z.string(),
+});
+
+export interface NewRecord {
+  readonly lotId: number;
+  readonly amount: string;
+  readonly paidOn: string;
+  readonly method: string;
+  readonly referenceNumber: string;
+  readonly note: string;
+  /** The reversed payment this one takes the place of. */
+  readonly replacesPaymentId?: number;
+  readonly submissionKey: string;
+}
+
+export async function recordPayment({ lotId, ...record }: NewRecord) {
+  return newPayment.parse(
+    await readJson(await apiPost(`lots/${String(lotId)}/recorded-payments`, record)),
+  );
+}
+
+export async function reversePayment(input: { id: number; reason: string }): Promise<void> {
+  await apiPost(`payments/${String(input.id)}/reverse`, { reason: input.reason });
+}
+
+export async function reverseRefund(input: { id: number; reason: string }): Promise<void> {
+  await apiPost(`refunds/${String(input.id)}/reverse`, { reason: input.reason });
+}
+
+export function fetchRefunds(lotId: number, page: number, signal: AbortSignal) {
+  return apiGet(listPath(`lots/${String(lotId)}/refunds`, page), pageOf(refund), signal);
+}
+
+export function fetchRefundRequests(page: number, signal: AbortSignal) {
+  return apiGet(listPath('refund-requests', page), pageOf(refundRequest), signal);
+}
+
+export async function askForCredit(lotId: number): Promise<void> {
+  await apiPost(`lots/${String(lotId)}/refund-request`);
+}
+
+export async function recordRefund(input: {
+  lotId: number;
+  amount: string;
+  method: string;
+  referenceNumber: string;
+  submissionKey: string;
+}): Promise<void> {
+  const { lotId, ...sent } = input;
+  await apiPost(`lots/${String(lotId)}/refunds`, sent);
 }

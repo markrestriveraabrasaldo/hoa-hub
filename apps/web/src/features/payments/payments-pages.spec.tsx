@@ -31,6 +31,7 @@ const BILLS = {
   currency: 'PHP',
   balance: 330_000,
   credit: 0,
+  refundRequested: false,
   total: 4,
   items: [
     DECEMBER,
@@ -49,6 +50,7 @@ const BILLS = {
     { ...DECEMBER, id: 1, month: '2026-10-01', dueOn: '2026-10-15', paid: 150_000 },
   ],
 };
+const NONE = answer({ total: 0, items: [] });
 const SETTINGS = {
   monthlyAmount: 150_000,
   currency: 'PHP',
@@ -86,6 +88,8 @@ function openLot(custom: object[] = []) {
     'GET auth/me': signedInAsAdmin,
     [LOT_BILLS]: answer(BILLS),
     [CUSTOM]: answer(custom),
+    'GET lots/14/payments?page=1&pageSize=50': NONE,
+    'GET lots/14/refunds?page=1&pageSize=50': NONE,
     'POST charges': answer({ lots: 1 }),
     'PUT lots/14/monthly-amounts': done,
     'DELETE lots/14/monthly-amounts': done,
@@ -300,5 +304,86 @@ describe('the bills of one lot, for an HOA Admin', () => {
     openApp('/dues/lots/99');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Not found.');
+  });
+});
+
+const press = async (user: ReturnType<typeof openLot>['user'], name: string) => {
+  await user.click(await screen.findByRole('button', { name }));
+};
+
+describe('what an HOA Admin records for a lot', () => {
+  const RECORD = 'POST lots/14/recorded-payments';
+  const REFUND = 'POST lots/14/refunds';
+  const REFUNDS = 'GET lots/14/refunds?page=1&pageSize=50';
+
+  it('is a payment, such as cash', async () => {
+    const { user, sent, replies } = openLot();
+    replies[RECORD] = answer({ id: 9 });
+    await user.type(await screen.findByLabelText('Amount received'), '1500');
+    await user.type(screen.getByLabelText('Date paid'), '2026-12-11');
+    await user.type(screen.getByLabelText('Reference number'), 'CASH');
+    await user.type(screen.getByLabelText('Note'), 'Paid at the office');
+    await press(user, 'Record as approved');
+
+    expect(await screen.findByText(/Recorded for Phase 2, Lot 14/)).toBeVisible();
+    expect(sent[RECORD]).toEqual([
+      {
+        amount: '1500',
+        paidOn: '2026-12-11',
+        method: 'cash',
+        referenceNumber: 'CASH',
+        note: 'Paid at the office',
+        submissionKey: expect.any(String),
+      },
+    ]);
+    expect(screen.getByLabelText('Amount received')).toHaveValue('');
+  });
+
+  it('is a refund, only when the lot has credit', async () => {
+    const { user, sent, replies } = openLot();
+    expect(await screen.findByRole('button', { name: 'Record as approved' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Record refund' })).toBeNull();
+
+    replies[LOT_BILLS] = answer({ ...BILLS, balance: 0, credit: 50_000, refundRequested: true });
+    replies[RECORD] = answer({ id: 9 });
+    replies[REFUND] = answer({ id: 4 });
+    // Any recorded payment loads the lot again.
+    await press(user, 'Record as approved');
+
+    const amount = await screen.findByLabelText('Amount sent back');
+    expect(amount).toHaveAccessibleDescription('Send it first, outside the app. At most ₱500.00.');
+    expect(screen.getByText(/asked for the credit back/)).toBeVisible();
+    await user.type(amount, '500');
+    await press(user, 'Record refund');
+    await waitFor(() => {
+      expect(sent[REFUND]).toEqual([expect.objectContaining({ amount: '500', method: 'gcash' })]);
+    });
+    // So a second tap does not send the same refund again.
+    await waitFor(() => {
+      expect(screen.getByLabelText('Amount sent back')).toHaveValue('');
+    });
+  });
+
+  it('can be undone, for a refund, with a reason', async () => {
+    const { user, sent, replies } = openLot();
+    const refund = {
+      id: 3,
+      amount: 50_000,
+      currency: 'PHP',
+      method: 'gcash',
+      referenceNumber: 'GC-9',
+      recordedAt: '2026-12-20T03:00:00.000Z',
+      reversalReason: null,
+    };
+    replies[REFUNDS] = answer({ total: 1, items: [refund] });
+    replies['POST refunds/3/reverse'] = done;
+    await press(user, 'Reverse the refund of ₱500.00');
+    await user.type(screen.getByLabelText('Reason'), 'It never arrived');
+    const undone = { ...refund, reversalReason: 'It never arrived' };
+    replies[REFUNDS] = answer({ total: 1, items: [undone] });
+    await press(user, 'Reverse refund');
+
+    expect(await screen.findByText('Reversed')).toBeVisible();
+    expect(sent['POST refunds/3/reverse']).toEqual([{ reason: 'It never arrived' }]);
   });
 });

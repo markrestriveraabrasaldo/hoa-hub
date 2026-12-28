@@ -30,9 +30,9 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 
 - [x] 4.1 Implement the admin review queue and approve/reject with the received amount, oldest-bill-first allocation and the version check (Decisions 3 and 5); verify tests for full, short, extra and accidental-short-with-partials-off payments, rejecting with and without a reason, two admins at once, a payment edited during review, members and guards refused, and another HOA's admin
 - [x] 4.2 Implement the required reference number on approval and photo deletion through the cleanup job (Decision 7); verify tests that the photo can't be opened after approval while the details stay, approval without a reference is refused, rejected photos are deleted after 30 days, and deletion retries when storage is down
-- [ ] 4.3 Implement admin-recorded payments (cash and wrong-lot moves); verify tests for recording cash, linking to a reversed payment and a member refused
-- [ ] 4.4 Implement reversals (Decision 6); verify tests for a bounced payment, a wrong-lot move, no reason, reversing twice, edit or delete of an approved payment refused, and a member refused
-- [ ] 4.5 Implement refund requests and recorded refunds; verify tests for a member asking, an admin recording with a reference, a refund larger than credit, no reference and a member refused
+- [x] 4.3 Implement admin-recorded payments (cash and wrong-lot moves); verify tests for recording cash, linking to a reversed payment and a member refused
+- [x] 4.4 Implement reversals (Decision 6); verify tests for a bounced payment, a wrong-lot move, no reason, reversing twice, edit or delete of an approved payment refused, and a member refused
+- [x] 4.5 Implement refund requests and recorded refunds; verify tests for a member asking, an admin recording with a reference, a refund larger than credit, no reference and a member refused
 
 ## 5. Privacy, notifications and reports
 

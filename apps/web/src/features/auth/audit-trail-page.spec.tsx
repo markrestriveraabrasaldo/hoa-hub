@@ -120,6 +120,26 @@ describe('the audit trail page', () => {
           'approved a payment of ₱1,000.00 from Lot 12, sent in as ₱1,500.00',
         ],
         [
+          'payment_recorded',
+          { amount: 150_000, currency: 'PHP' },
+          'recorded a payment of ₱1,500.00 for Lot 12',
+        ],
+        [
+          'refund_recorded',
+          { amount: 50_000, currency: 'PHP' },
+          'recorded a refund of ₱500.00 to Lot 12',
+        ],
+        [
+          'payment_reversed',
+          { amount: 150_000, currency: 'PHP', reason: 'Transfer returned' },
+          'reversed a payment of ₱1,500.00 for Lot 12: Transfer returned',
+        ],
+        [
+          'refund_reversed',
+          { amount: 50_000, currency: 'PHP', reason: 'It never arrived' },
+          'reversed a refund of ₱500.00 for Lot 12: It never arrived',
+        ],
+        [
           'payment_rejected',
           { claimed: 150_000, currency: 'PHP', reason: 'No matching transfer' },
           'rejected a payment of ₱1,500.00 from Lot 12: No matching transfer',
