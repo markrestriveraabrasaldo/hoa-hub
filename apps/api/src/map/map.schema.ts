@@ -36,6 +36,9 @@ const hoaId = () =>
     .notNull()
     .references(() => hoas.id);
 const rowId = () => bigint({ mode: 'number' });
+// The editor names a new shape itself, so saving it a second time changes
+// nothing. Copies of the shape in other versions keep the key.
+const shapeKey = () => uuid().notNull().defaultRandom();
 
 export const MAP_VERSION_STATUSES = ['draft', 'published', 'superseded'] as const;
 export type MapVersionStatus = (typeof MAP_VERSION_STATUSES)[number];
@@ -67,6 +70,9 @@ export const mapVersions = pgTable(
     publishedAt: timestamp({ withTimezone: true }),
     // A Product Owner edited or published it.
     editedBySupport: boolean().notNull().default(false),
+    // The id of the last save. A save says which one it builds on, so an old
+    // tab cannot save over newer work.
+    revision: uuid().notNull().defaultRandom(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -101,6 +107,7 @@ export const mapLots = pgTable(
     id: id(),
     hoaId: hoaId(),
     versionId: rowId().notNull(),
+    key: shapeKey(),
     // Empty while a new shape is not linked to a lot yet, and again when its
     // lot is removed from the lot list.
     lotId: rowId(),
@@ -126,6 +133,7 @@ export const mapLots = pgTable(
       foreignColumns: [lots.id, lots.hoaId],
     }).onDelete('set null'),
     unique('map_lots_version_id_lot_id_unique').on(table.versionId, table.lotId),
+    unique('map_lots_version_id_key_unique').on(table.versionId, table.key),
     index('map_lots_hoa_id_version_id_index').on(table.hoaId, table.versionId),
     index('map_lots_lot_id_index').on(table.lotId),
     index('map_lots_shape_index').using('gist', table.shape),
@@ -140,6 +148,7 @@ export const mapPlaces = pgTable(
     id: id(),
     hoaId: hoaId(),
     versionId: rowId().notNull(),
+    key: shapeKey(),
     type: text({ enum: PLACE_TYPES }).notNull(),
     name: text().notNull(),
     shape: shape<PointShape>().notNull(),
@@ -166,7 +175,7 @@ export const mapPlaces = pgTable(
       .on(table.versionId)
       .where(sql`${table.isMainGate}`),
     index('map_places_hoa_id_version_id_index').on(table.hoaId, table.versionId),
-    index('map_places_version_id_index').on(table.versionId),
+    unique('map_places_version_id_key_unique').on(table.versionId, table.key),
     index('map_places_shape_index').using('gist', table.shape),
     hoaRowSecurity('map_places_hoa_scope', table.hoaId),
   ],
@@ -179,6 +188,7 @@ export const mapRoads = pgTable(
     id: id(),
     hoaId: hoaId(),
     versionId: rowId().notNull(),
+    key: shapeKey(),
     shape: shape<LineShape>().notNull(),
   },
   (table) => [
@@ -189,7 +199,7 @@ export const mapRoads = pgTable(
       foreignColumns: [mapVersions.id, mapVersions.hoaId],
     }),
     index('map_roads_hoa_id_version_id_index').on(table.hoaId, table.versionId),
-    index('map_roads_version_id_index').on(table.versionId),
+    unique('map_roads_version_id_key_unique').on(table.versionId, table.key),
     index('map_roads_shape_index').using('gist', table.shape),
     hoaRowSecurity('map_roads_hoa_scope', table.hoaId),
   ],
@@ -237,6 +247,8 @@ export const mapEditLocks = pgTable(
       .notNull()
       .references(() => accounts.id),
     lastActiveAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    // Whether this editor saved anything yet, so support's edits are recorded once each time.
+    hasEdits: boolean().notNull().default(false),
   },
   (table) => [
     unique('map_edit_locks_hoa_id_unique').on(table.hoaId),

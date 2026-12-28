@@ -1,0 +1,4403 @@
+{
+  "id": "549efba5-ca41-4d88-a74f-1f42848ffa7d",
+  "prevId": "82643221-f246-4720-bd65-9bbbb0dcd04d",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.account_credentials": {
+      "name": "account_credentials",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "account_credentials_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_account_id": {
+          "name": "provider_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_credentials_account_id_index": {
+          "name": "account_credentials_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_credentials_account_id_accounts_id_fk": {
+          "name": "account_credentials_account_id_accounts_id_fk",
+          "tableFrom": "account_credentials",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "account_credentials_provider_unique": {
+          "name": "account_credentials_provider_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "provider_id",
+            "provider_account_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.accounts": {
+      "name": "accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "accounts_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_product_owner": {
+          "name": "is_product_owner",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "failed_sign_in_count": {
+          "name": "failed_sign_in_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "accounts_email_unique": {
+          "name": "accounts_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "accounts_email_lower_case": {
+          "name": "accounts_email_lower_case",
+          "value": "\"accounts\".\"email\" = lower(\"accounts\".\"email\")"
+        },
+        "accounts_name_length": {
+          "name": "accounts_name_length",
+          "value": "char_length(\"accounts\".\"name\") BETWEEN 1 AND 100"
+        },
+        "accounts_failed_sign_in_count_not_negative": {
+          "name": "accounts_failed_sign_in_count_not_negative",
+          "value": "\"accounts\".\"failed_sign_in_count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.audit_entries": {
+      "name": "audit_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "audit_entries_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_account_id": {
+          "name": "actor_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "audit_entries_hoa_id_created_at_index": {
+          "name": "audit_entries_hoa_id_created_at_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_entries_actor_account_id_index": {
+          "name": "audit_entries_actor_account_id_index",
+          "columns": [
+            {
+              "expression": "actor_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "audit_entries_hoa_id_hoas_id_fk": {
+          "name": "audit_entries_hoa_id_hoas_id_fk",
+          "tableFrom": "audit_entries",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_entries_actor_account_id_accounts_id_fk": {
+          "name": "audit_entries_actor_account_id_accounts_id_fk",
+          "tableFrom": "audit_entries",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "actor_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "audit_entries_hoa_scope": {
+          "name": "audit_entries_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"audit_entries\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"audit_entries\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.hoas": {
+      "name": "hoas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "hoas_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "join_code": {
+          "name": "join_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "replace(gen_random_uuid()::text, '-', '')"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "hoas_join_code_unique": {
+          "name": "hoas_join_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "join_code"
+          ]
+        }
+      },
+      "policies": {
+        "hoas_hoa_scope": {
+          "name": "hoas_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"hoas\".\"id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"hoas\".\"id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "hoas_name_length": {
+          "name": "hoas_name_length",
+          "value": "char_length(\"hoas\".\"name\") BETWEEN 1 AND 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invites": {
+      "name": "invites",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "invites_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_by_account_id": {
+          "name": "invited_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_sent_at": {
+          "name": "email_sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "invites_one_open_per_email": {
+          "name": "invites_one_open_per_email",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"invites\".\"accepted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invites_hoa_id_created_at_index": {
+          "name": "invites_hoa_id_created_at_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invites_invited_by_account_id_index": {
+          "name": "invites_invited_by_account_id_index",
+          "columns": [
+            {
+              "expression": "invited_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invites_hoa_id_hoas_id_fk": {
+          "name": "invites_hoa_id_hoas_id_fk",
+          "tableFrom": "invites",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invites_invited_by_account_id_accounts_id_fk": {
+          "name": "invites_invited_by_account_id_accounts_id_fk",
+          "tableFrom": "invites",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "invited_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invites_token_hash_unique": {
+          "name": "invites_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {
+        "invites_hoa_scope": {
+          "name": "invites_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"invites\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"invites\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "invites_role_valid": {
+          "name": "invites_role_valid",
+          "value": "\"invites\".\"role\" IN ('hoa_admin', 'security')"
+        },
+        "invites_email_lower_case": {
+          "name": "invites_email_lower_case",
+          "value": "\"invites\".\"email\" = lower(\"invites\".\"email\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.link_tokens": {
+      "name": "link_tokens",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "link_tokens_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "link_tokens_identifier_index": {
+          "name": "link_tokens_identifier_index",
+          "columns": [
+            {
+              "expression": "identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "link_tokens_value_index": {
+          "name": "link_tokens_value_index",
+          "columns": [
+            {
+              "expression": "value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "hash",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.lots": {
+      "name": "lots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "lots_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "lots_hoa_id_hoas_id_fk": {
+          "name": "lots_hoa_id_hoas_id_fk",
+          "tableFrom": "lots",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "lots_hoa_id_name_unique": {
+          "name": "lots_hoa_id_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hoa_id",
+            "name"
+          ]
+        },
+        "lots_id_hoa_id_unique": {
+          "name": "lots_id_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hoa_id"
+          ]
+        }
+      },
+      "policies": {
+        "lots_hoa_scope": {
+          "name": "lots_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"lots\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"lots\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "lots_name_length": {
+          "name": "lots_name_length",
+          "value": "char_length(\"lots\".\"name\") BETWEEN 1 AND 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.memberships": {
+      "name": "memberships",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "memberships_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "residency": {
+          "name": "residency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminded_at": {
+          "name": "reminded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "memberships_one_per_account": {
+          "name": "memberships_one_per_account",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"memberships\".\"status\" NOT IN ('removed', 'rejected', 'expired')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "memberships_hoa_id_status_index": {
+          "name": "memberships_hoa_id_status_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "memberships_lot_id_index": {
+          "name": "memberships_lot_id_index",
+          "columns": [
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "memberships_account_id_accounts_id_fk": {
+          "name": "memberships_account_id_accounts_id_fk",
+          "tableFrom": "memberships",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "memberships_hoa_id_hoas_id_fk": {
+          "name": "memberships_hoa_id_hoas_id_fk",
+          "tableFrom": "memberships",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "memberships_lot_in_same_hoa": {
+          "name": "memberships_lot_in_same_hoa",
+          "tableFrom": "memberships",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "memberships_hoa_scope": {
+          "name": "memberships_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"memberships\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"memberships\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "memberships_role_valid": {
+          "name": "memberships_role_valid",
+          "value": "\"memberships\".\"role\" IN ('hoa_admin', 'hoa_member', 'security')"
+        },
+        "memberships_status_valid": {
+          "name": "memberships_status_valid",
+          "value": "\"memberships\".\"status\" IN ('pending', 'active', 'rejected', 'removed', 'expired')"
+        },
+        "memberships_residency_valid": {
+          "name": "memberships_residency_valid",
+          "value": "\"memberships\".\"residency\" IN ('owner', 'tenant')"
+        },
+        "memberships_member_has_lot": {
+          "name": "memberships_member_has_lot",
+          "value": "\"memberships\".\"role\" <> 'hoa_member' OR (\"memberships\".\"lot_id\" IS NOT NULL AND \"memberships\".\"residency\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "sessions_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sessions_account_id_index": {
+          "name": "sessions_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessions_account_id_accounts_id_fk": {
+          "name": "sessions_account_id_accounts_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sessions_token_unique": {
+          "name": "sessions_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sign_up_attempts": {
+      "name": "sign_up_attempts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "sign_up_attempts_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "network_hash": {
+          "name": "network_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sign_up_attempts_network_hash_index": {
+          "name": "sign_up_attempts_network_hash_index",
+          "columns": [
+            {
+              "expression": "network_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sign_up_attempts_created_at_index": {
+          "name": "sign_up_attempts_created_at_index",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.map_edit_locks": {
+      "name": "map_edit_locks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "map_edit_locks_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_active_at": {
+          "name": "last_active_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "has_edits": {
+          "name": "has_edits",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "map_edit_locks_account_id_index": {
+          "name": "map_edit_locks_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "map_edit_locks_hoa_id_hoas_id_fk": {
+          "name": "map_edit_locks_hoa_id_hoas_id_fk",
+          "tableFrom": "map_edit_locks",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "map_edit_locks_account_id_accounts_id_fk": {
+          "name": "map_edit_locks_account_id_accounts_id_fk",
+          "tableFrom": "map_edit_locks",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "map_edit_locks_hoa_id_unique": {
+          "name": "map_edit_locks_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hoa_id"
+          ]
+        }
+      },
+      "policies": {
+        "map_edit_locks_hoa_scope": {
+          "name": "map_edit_locks_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"map_edit_locks\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"map_edit_locks\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.map_lots": {
+      "name": "map_lots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "map_lots_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lot_name": {
+          "name": "lot_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shape": {
+          "name": "shape",
+          "type": "geometry(Geometry, 4326)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "street": {
+          "name": "street",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "map_lots_hoa_id_version_id_index": {
+          "name": "map_lots_hoa_id_version_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_lots_lot_id_index": {
+          "name": "map_lots_lot_id_index",
+          "columns": [
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_lots_shape_index": {
+          "name": "map_lots_shape_index",
+          "columns": [
+            {
+              "expression": "shape",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "map_lots_hoa_id_hoas_id_fk": {
+          "name": "map_lots_hoa_id_hoas_id_fk",
+          "tableFrom": "map_lots",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "map_lots_version_in_same_hoa": {
+          "name": "map_lots_version_in_same_hoa",
+          "tableFrom": "map_lots",
+          "tableTo": "map_versions",
+          "columnsFrom": [
+            "version_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "map_lots_lot_in_same_hoa": {
+          "name": "map_lots_lot_in_same_hoa",
+          "tableFrom": "map_lots",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "map_lots_version_id_lot_id_unique": {
+          "name": "map_lots_version_id_lot_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "lot_id"
+          ]
+        },
+        "map_lots_version_id_key_unique": {
+          "name": "map_lots_version_id_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "key"
+          ]
+        }
+      },
+      "policies": {
+        "map_lots_hoa_scope": {
+          "name": "map_lots_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"map_lots\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"map_lots\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "map_lots_shape_valid": {
+          "name": "map_lots_shape_valid",
+          "value": "GeometryType(\"map_lots\".\"shape\") IN ('POINT', 'POLYGON') AND NOT ST_IsEmpty(\"map_lots\".\"shape\")"
+        },
+        "map_lots_linked_has_name": {
+          "name": "map_lots_linked_has_name",
+          "value": "\"map_lots\".\"lot_id\" IS NULL OR \"map_lots\".\"lot_name\" IS NOT NULL"
+        },
+        "map_lots_street_length": {
+          "name": "map_lots_street_length",
+          "value": "char_length(\"map_lots\".\"street\") BETWEEN 1 AND 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.map_places": {
+      "name": "map_places",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "map_places_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shape": {
+          "name": "shape",
+          "type": "geometry(Geometry, 4326)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "photo_key": {
+          "name": "photo_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opening_hours": {
+          "name": "opening_hours",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_main_gate": {
+          "name": "is_main_gate",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "map_places_one_main_gate": {
+          "name": "map_places_one_main_gate",
+          "columns": [
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"map_places\".\"is_main_gate\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_places_hoa_id_version_id_index": {
+          "name": "map_places_hoa_id_version_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_places_shape_index": {
+          "name": "map_places_shape_index",
+          "columns": [
+            {
+              "expression": "shape",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "map_places_hoa_id_hoas_id_fk": {
+          "name": "map_places_hoa_id_hoas_id_fk",
+          "tableFrom": "map_places",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "map_places_version_in_same_hoa": {
+          "name": "map_places_version_in_same_hoa",
+          "tableFrom": "map_places",
+          "tableTo": "map_versions",
+          "columnsFrom": [
+            "version_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "map_places_version_id_key_unique": {
+          "name": "map_places_version_id_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "key"
+          ]
+        }
+      },
+      "policies": {
+        "map_places_hoa_scope": {
+          "name": "map_places_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"map_places\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"map_places\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "map_places_type_valid": {
+          "name": "map_places_type_valid",
+          "value": "\"map_places\".\"type\" IN ('gate', 'guardhouse', 'clubhouse', 'pool', 'park', 'court', 'chapel', 'playground', 'parking', 'other')"
+        },
+        "map_places_shape_valid": {
+          "name": "map_places_shape_valid",
+          "value": "GeometryType(\"map_places\".\"shape\") IN ('POINT') AND NOT ST_IsEmpty(\"map_places\".\"shape\")"
+        },
+        "map_places_main_gate_is_gate": {
+          "name": "map_places_main_gate_is_gate",
+          "value": "NOT \"map_places\".\"is_main_gate\" OR \"map_places\".\"type\" = 'gate'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.map_roads": {
+      "name": "map_roads",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "map_roads_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "shape": {
+          "name": "shape",
+          "type": "geometry(Geometry, 4326)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "map_roads_hoa_id_version_id_index": {
+          "name": "map_roads_hoa_id_version_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_roads_shape_index": {
+          "name": "map_roads_shape_index",
+          "columns": [
+            {
+              "expression": "shape",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "map_roads_hoa_id_hoas_id_fk": {
+          "name": "map_roads_hoa_id_hoas_id_fk",
+          "tableFrom": "map_roads",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "map_roads_version_in_same_hoa": {
+          "name": "map_roads_version_in_same_hoa",
+          "tableFrom": "map_roads",
+          "tableTo": "map_versions",
+          "columnsFrom": [
+            "version_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "map_roads_version_id_key_unique": {
+          "name": "map_roads_version_id_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "key"
+          ]
+        }
+      },
+      "policies": {
+        "map_roads_hoa_scope": {
+          "name": "map_roads_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"map_roads\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"map_roads\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "map_roads_shape_valid": {
+          "name": "map_roads_shape_valid",
+          "value": "GeometryType(\"map_roads\".\"shape\") IN ('LINESTRING') AND NOT ST_IsEmpty(\"map_roads\".\"shape\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.map_versions": {
+      "name": "map_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "map_versions_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_by_account_id": {
+          "name": "published_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "edited_by_support": {
+          "name": "edited_by_support",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "map_versions_one_draft": {
+          "name": "map_versions_one_draft",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"map_versions\".\"status\" = 'draft'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_versions_one_published": {
+          "name": "map_versions_one_published",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"map_versions\".\"status\" = 'published'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "map_versions_published_by_account_id_index": {
+          "name": "map_versions_published_by_account_id_index",
+          "columns": [
+            {
+              "expression": "published_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "map_versions_hoa_id_hoas_id_fk": {
+          "name": "map_versions_hoa_id_hoas_id_fk",
+          "tableFrom": "map_versions",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "map_versions_published_by_account_id_accounts_id_fk": {
+          "name": "map_versions_published_by_account_id_accounts_id_fk",
+          "tableFrom": "map_versions",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "published_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "map_versions_hoa_id_number_unique": {
+          "name": "map_versions_hoa_id_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hoa_id",
+            "number"
+          ]
+        },
+        "map_versions_id_hoa_id_unique": {
+          "name": "map_versions_id_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hoa_id"
+          ]
+        }
+      },
+      "policies": {
+        "map_versions_hoa_scope": {
+          "name": "map_versions_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"map_versions\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"map_versions\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "map_versions_status_valid": {
+          "name": "map_versions_status_valid",
+          "value": "\"map_versions\".\"status\" IN ('draft', 'published', 'superseded')"
+        },
+        "map_versions_number_positive": {
+          "name": "map_versions_number_positive",
+          "value": "\"map_versions\".\"number\" > 0"
+        },
+        "map_versions_published_is_complete": {
+          "name": "map_versions_published_is_complete",
+          "value": "num_nonnulls(\"map_versions\".\"number\", \"map_versions\".\"published_by_account_id\", \"map_versions\".\"published_at\") = CASE WHEN \"map_versions\".\"status\" = 'draft' THEN 0 ELSE 3 END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.plan_images": {
+      "name": "plan_images",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "plan_images_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_key": {
+          "name": "file_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corners": {
+          "name": "corners",
+          "type": "geometry(Geometry, 4326)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opacity_percent": {
+          "name": "opacity_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "plan_images_hoa_id_index": {
+          "name": "plan_images_hoa_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "plan_images_corners_index": {
+          "name": "plan_images_corners_index",
+          "columns": [
+            {
+              "expression": "corners",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "plan_images_hoa_id_hoas_id_fk": {
+          "name": "plan_images_hoa_id_hoas_id_fk",
+          "tableFrom": "plan_images",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "plan_images_version_in_same_hoa": {
+          "name": "plan_images_version_in_same_hoa",
+          "tableFrom": "plan_images",
+          "tableTo": "map_versions",
+          "columnsFrom": [
+            "version_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_images_version_id_unique": {
+          "name": "plan_images_version_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id"
+          ]
+        }
+      },
+      "policies": {
+        "plan_images_hoa_scope": {
+          "name": "plan_images_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"plan_images\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"plan_images\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "plan_images_corners_valid": {
+          "name": "plan_images_corners_valid",
+          "value": "GeometryType(\"plan_images\".\"corners\") IN ('MULTIPOINT') AND NOT ST_IsEmpty(\"plan_images\".\"corners\") AND ST_NumGeometries(\"plan_images\".\"corners\") = 4"
+        },
+        "plan_images_opacity_percent_valid": {
+          "name": "plan_images_opacity_percent_valid",
+          "value": "\"plan_images\".\"opacity_percent\" BETWEEN 0 AND 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.allocations": {
+      "name": "allocations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "allocations_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_id": {
+          "name": "payment_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "charge_id": {
+          "name": "charge_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "allocations_hoa_id_payment_id_index": {
+          "name": "allocations_hoa_id_payment_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "payment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "allocations_hoa_id_charge_id_index": {
+          "name": "allocations_hoa_id_charge_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "charge_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "allocations_hoa_id_hoas_id_fk": {
+          "name": "allocations_hoa_id_hoas_id_fk",
+          "tableFrom": "allocations",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "allocations_payment_in_same_hoa": {
+          "name": "allocations_payment_in_same_hoa",
+          "tableFrom": "allocations",
+          "tableTo": "payments",
+          "columnsFrom": [
+            "payment_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "allocations_charge_in_same_hoa": {
+          "name": "allocations_charge_in_same_hoa",
+          "tableFrom": "allocations",
+          "tableTo": "charges",
+          "columnsFrom": [
+            "charge_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "allocations_hoa_scope": {
+          "name": "allocations_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"allocations\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"allocations\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "allocations_amount_valid": {
+          "name": "allocations_amount_valid",
+          "value": "\"allocations\".\"amount\" BETWEEN 1 AND 1000000000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.charges": {
+      "name": "charges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "charges_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reminders_sent": {
+          "name": "reminders_sent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_reminded_on": {
+          "name": "last_reminded_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "charges_hoa_id_lot_id_due_on_index": {
+          "name": "charges_hoa_id_lot_id_due_on_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "charges_hoa_id_hoas_id_fk": {
+          "name": "charges_hoa_id_hoas_id_fk",
+          "tableFrom": "charges",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "charges_lot_in_same_hoa": {
+          "name": "charges_lot_in_same_hoa",
+          "tableFrom": "charges",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "charges_lot_id_month_unique": {
+          "name": "charges_lot_id_month_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "lot_id",
+            "month"
+          ]
+        },
+        "charges_id_hoa_id_unique": {
+          "name": "charges_id_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hoa_id"
+          ]
+        }
+      },
+      "policies": {
+        "charges_hoa_scope": {
+          "name": "charges_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"charges\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"charges\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "charges_kind_valid": {
+          "name": "charges_kind_valid",
+          "value": "\"charges\".\"kind\" IN ('monthly_dues', 'one_off')"
+        },
+        "charges_month_only_for_dues": {
+          "name": "charges_month_only_for_dues",
+          "value": "(\"charges\".\"kind\" = 'monthly_dues') = (\"charges\".\"month\" IS NOT NULL)"
+        },
+        "charges_description_only_for_one_off": {
+          "name": "charges_description_only_for_one_off",
+          "value": "(\"charges\".\"kind\" = 'one_off') = (\"charges\".\"description\" IS NOT NULL)"
+        },
+        "charges_month_first_of_month": {
+          "name": "charges_month_first_of_month",
+          "value": "EXTRACT(DAY FROM \"charges\".\"month\") = 1"
+        },
+        "charges_description_length": {
+          "name": "charges_description_length",
+          "value": "char_length(\"charges\".\"description\") BETWEEN 1 AND 200"
+        },
+        "charges_amount_valid": {
+          "name": "charges_amount_valid",
+          "value": "\"charges\".\"amount\" BETWEEN 1 AND 1000000000"
+        },
+        "charges_reminders_sent_valid": {
+          "name": "charges_reminders_sent_valid",
+          "value": "\"charges\".\"reminders_sent\" BETWEEN 0 AND 3"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dues_settings": {
+      "name": "dues_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "dues_settings_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monthly_amount": {
+          "name": "monthly_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PHP'"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Asia/Manila'"
+        },
+        "due_day": {
+          "name": "due_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 15
+        },
+        "partial_payments_allowed": {
+          "name": "partial_payments_allowed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "payment_details": {
+          "name": "payment_details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billed_through": {
+          "name": "billed_through",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dues_settings_hoa_id_hoas_id_fk": {
+          "name": "dues_settings_hoa_id_hoas_id_fk",
+          "tableFrom": "dues_settings",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "dues_settings_hoa_id_unique": {
+          "name": "dues_settings_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hoa_id"
+          ]
+        }
+      },
+      "policies": {
+        "dues_settings_hoa_scope": {
+          "name": "dues_settings_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"dues_settings\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"dues_settings\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "dues_settings_monthly_amount_valid": {
+          "name": "dues_settings_monthly_amount_valid",
+          "value": "\"dues_settings\".\"monthly_amount\" BETWEEN 1 AND 1000000000"
+        },
+        "dues_settings_currency_valid": {
+          "name": "dues_settings_currency_valid",
+          "value": "\"dues_settings\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "dues_settings_due_day_valid": {
+          "name": "dues_settings_due_day_valid",
+          "value": "\"dues_settings\".\"due_day\" BETWEEN 1 AND 28"
+        },
+        "dues_settings_billed_through_first_of_month": {
+          "name": "dues_settings_billed_through_first_of_month",
+          "value": "EXTRACT(DAY FROM \"dues_settings\".\"billed_through\") = 1"
+        },
+        "dues_settings_payment_details_length": {
+          "name": "dues_settings_payment_details_length",
+          "value": "char_length(\"dues_settings\".\"payment_details\") BETWEEN 1 AND 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lot_dues_overrides": {
+      "name": "lot_dues_overrides",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "lot_dues_overrides_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monthly_amount": {
+          "name": "monthly_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "lot_dues_overrides_hoa_id_lot_id_index": {
+          "name": "lot_dues_overrides_hoa_id_lot_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lot_dues_overrides_hoa_id_hoas_id_fk": {
+          "name": "lot_dues_overrides_hoa_id_hoas_id_fk",
+          "tableFrom": "lot_dues_overrides",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "lot_dues_overrides_lot_in_same_hoa": {
+          "name": "lot_dues_overrides_lot_in_same_hoa",
+          "tableFrom": "lot_dues_overrides",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "lot_dues_overrides_lot_id_starts_on_unique": {
+          "name": "lot_dues_overrides_lot_id_starts_on_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "lot_id",
+            "starts_on"
+          ]
+        }
+      },
+      "policies": {
+        "lot_dues_overrides_hoa_scope": {
+          "name": "lot_dues_overrides_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"lot_dues_overrides\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"lot_dues_overrides\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "lot_dues_overrides_monthly_amount_valid": {
+          "name": "lot_dues_overrides_monthly_amount_valid",
+          "value": "\"lot_dues_overrides\".\"monthly_amount\" BETWEEN 1 AND 1000000000"
+        },
+        "lot_dues_overrides_starts_on_first_of_month": {
+          "name": "lot_dues_overrides_starts_on_first_of_month",
+          "value": "EXTRACT(DAY FROM \"lot_dues_overrides\".\"starts_on\") = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.payment_emails": {
+      "name": "payment_emails",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "payment_emails_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "news": {
+          "name": "news",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retry_after": {
+          "name": "retry_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_emails_retry_after_index": {
+          "name": "payment_emails_retry_after_index",
+          "columns": [
+            {
+              "expression": "retry_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payment_emails_hoa_id_lot_id_index": {
+          "name": "payment_emails_hoa_id_lot_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payment_emails_account_id_index": {
+          "name": "payment_emails_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payment_emails_hoa_id_hoas_id_fk": {
+          "name": "payment_emails_hoa_id_hoas_id_fk",
+          "tableFrom": "payment_emails",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payment_emails_account_id_accounts_id_fk": {
+          "name": "payment_emails_account_id_accounts_id_fk",
+          "tableFrom": "payment_emails",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payment_emails_lot_in_same_hoa": {
+          "name": "payment_emails_lot_in_same_hoa",
+          "tableFrom": "payment_emails",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "payment_emails_hoa_scope": {
+          "name": "payment_emails_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"payment_emails\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"payment_emails\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.payments": {
+      "name": "payments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "payments_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitted_by_account_id": {
+          "name": "submitted_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "amount_claimed": {
+          "name": "amount_claimed",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid_on": {
+          "name": "paid_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_number": {
+          "name": "reference_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_key": {
+          "name": "reference_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "upper(regexp_replace(\"payments\".\"reference_number\", '[\\s-]', '', 'g'))",
+            "type": "stored"
+          }
+        },
+        "extra_money": {
+          "name": "extra_money",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'credit'"
+        },
+        "submission_key": {
+          "name": "submission_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "amount_received": {
+          "name": "amount_received",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_by_account_id": {
+          "name": "reviewed_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejection_reason": {
+          "name": "rejection_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaces_payment_id": {
+          "name": "replaces_payment_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payments_hoa_id_reference_key_unique": {
+          "name": "payments_hoa_id_reference_key_unique",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"payments\".\"status\" IN ('pending', 'approved') AND \"payments\".\"reference_key\" <> 'CASH' AND \"payments\".\"replaces_payment_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_hoa_id_status_created_at_index": {
+          "name": "payments_hoa_id_status_created_at_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_hoa_id_lot_id_index": {
+          "name": "payments_hoa_id_lot_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_submitted_by_account_id_index": {
+          "name": "payments_submitted_by_account_id_index",
+          "columns": [
+            {
+              "expression": "submitted_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_reviewed_by_account_id_index": {
+          "name": "payments_reviewed_by_account_id_index",
+          "columns": [
+            {
+              "expression": "reviewed_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payments_hoa_id_hoas_id_fk": {
+          "name": "payments_hoa_id_hoas_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_submitted_by_account_id_accounts_id_fk": {
+          "name": "payments_submitted_by_account_id_accounts_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "submitted_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_reviewed_by_account_id_accounts_id_fk": {
+          "name": "payments_reviewed_by_account_id_accounts_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "reviewed_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_lot_in_same_hoa": {
+          "name": "payments_lot_in_same_hoa",
+          "tableFrom": "payments",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_replaces_payment_in_same_hoa": {
+          "name": "payments_replaces_payment_in_same_hoa",
+          "tableFrom": "payments",
+          "tableTo": "payments",
+          "columnsFrom": [
+            "replaces_payment_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_replaces_payment_with_same_reference": {
+          "name": "payments_replaces_payment_with_same_reference",
+          "tableFrom": "payments",
+          "tableTo": "payments",
+          "columnsFrom": [
+            "replaces_payment_id",
+            "reference_key"
+          ],
+          "columnsTo": [
+            "id",
+            "reference_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payments_id_hoa_id_unique": {
+          "name": "payments_id_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hoa_id"
+          ]
+        },
+        "payments_id_reference_key_unique": {
+          "name": "payments_id_reference_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "reference_key"
+          ]
+        },
+        "payments_replaces_payment_id_unique": {
+          "name": "payments_replaces_payment_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "replaces_payment_id"
+          ]
+        },
+        "payments_hoa_id_submission_key_unique": {
+          "name": "payments_hoa_id_submission_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hoa_id",
+            "submission_key"
+          ]
+        }
+      },
+      "policies": {
+        "payments_hoa_scope": {
+          "name": "payments_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"payments\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"payments\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "payments_status_valid": {
+          "name": "payments_status_valid",
+          "value": "\"payments\".\"status\" IN ('pending', 'approved', 'rejected', 'cancelled')"
+        },
+        "payments_method_valid": {
+          "name": "payments_method_valid",
+          "value": "\"payments\".\"method\" IN ('gcash', 'bank_transfer', 'cash', 'other')"
+        },
+        "payments_extra_money_valid": {
+          "name": "payments_extra_money_valid",
+          "value": "\"payments\".\"extra_money\" IN ('credit', 'refund')"
+        },
+        "payments_amount_claimed_valid": {
+          "name": "payments_amount_claimed_valid",
+          "value": "\"payments\".\"amount_claimed\" BETWEEN 1 AND 1000000000"
+        },
+        "payments_amount_received_valid": {
+          "name": "payments_amount_received_valid",
+          "value": "\"payments\".\"amount_received\" BETWEEN 1 AND 1000000000"
+        },
+        "payments_reference_number_length": {
+          "name": "payments_reference_number_length",
+          "value": "char_length(\"payments\".\"reference_number\") <= 100 AND \"payments\".\"reference_key\" <> ''"
+        },
+        "payments_rejection_reason_length": {
+          "name": "payments_rejection_reason_length",
+          "value": "char_length(\"payments\".\"rejection_reason\") BETWEEN 1 AND 500"
+        },
+        "payments_note_length": {
+          "name": "payments_note_length",
+          "value": "char_length(\"payments\".\"note\") BETWEEN 1 AND 500"
+        },
+        "payments_approved_is_complete": {
+          "name": "payments_approved_is_complete",
+          "value": "(\"payments\".\"status\" = 'approved') = (\"payments\".\"amount_received\" IS NOT NULL) AND (\"payments\".\"status\" <> 'approved' OR \"payments\".\"reference_number\" IS NOT NULL)"
+        },
+        "payments_rejected_has_reason": {
+          "name": "payments_rejected_has_reason",
+          "value": "(\"payments\".\"status\" = 'rejected') = (\"payments\".\"rejection_reason\" IS NOT NULL)"
+        },
+        "payments_reviewed_has_reviewer": {
+          "name": "payments_reviewed_has_reviewer",
+          "value": "(\"payments\".\"status\" IN ('approved', 'rejected')) = (\"payments\".\"reviewed_by_account_id\" IS NOT NULL) AND (\"payments\".\"reviewed_by_account_id\" IS NULL) = (\"payments\".\"reviewed_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.receipts": {
+      "name": "receipts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "receipts_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_id": {
+          "name": "payment_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_key": {
+          "name": "file_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_type": {
+          "name": "file_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exact_fingerprint": {
+          "name": "exact_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visual_fingerprint": {
+          "name": "visual_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "looks_like_receipt_id": {
+          "name": "looks_like_receipt_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaced_at": {
+          "name": "replaced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delete_after": {
+          "name": "delete_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "receipts_payment_id_unique": {
+          "name": "receipts_payment_id_unique",
+          "columns": [
+            {
+              "expression": "payment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"receipts\".\"replaced_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "receipts_hoa_id_exact_fingerprint_index": {
+          "name": "receipts_hoa_id_exact_fingerprint_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "exact_fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "receipts_payment_id_index": {
+          "name": "receipts_payment_id_index",
+          "columns": [
+            {
+              "expression": "payment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "receipts_looks_like_receipt_id_index": {
+          "name": "receipts_looks_like_receipt_id_index",
+          "columns": [
+            {
+              "expression": "looks_like_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "receipts_delete_after_index": {
+          "name": "receipts_delete_after_index",
+          "columns": [
+            {
+              "expression": "delete_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"receipts\".\"file_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "receipts_hoa_id_hoas_id_fk": {
+          "name": "receipts_hoa_id_hoas_id_fk",
+          "tableFrom": "receipts",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "receipts_payment_in_same_hoa": {
+          "name": "receipts_payment_in_same_hoa",
+          "tableFrom": "receipts",
+          "tableTo": "payments",
+          "columnsFrom": [
+            "payment_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "receipts_looks_like_receipt_in_same_hoa": {
+          "name": "receipts_looks_like_receipt_in_same_hoa",
+          "tableFrom": "receipts",
+          "tableTo": "receipts",
+          "columnsFrom": [
+            "looks_like_receipt_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "receipts_id_hoa_id_unique": {
+          "name": "receipts_id_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hoa_id"
+          ]
+        },
+        "receipts_file_key_unique": {
+          "name": "receipts_file_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "file_key"
+          ]
+        }
+      },
+      "policies": {
+        "receipts_hoa_scope": {
+          "name": "receipts_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"receipts\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"receipts\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "receipts_unused_is_deleted": {
+          "name": "receipts_unused_is_deleted",
+          "value": "\"receipts\".\"payment_id\" IS NOT NULL OR \"receipts\".\"delete_after\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.refund_requests": {
+      "name": "refund_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "refund_requests_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by_account_id": {
+          "name": "requested_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "refund_requests_lot_id_open_unique": {
+          "name": "refund_requests_lot_id_open_unique",
+          "columns": [
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"refund_requests\".\"closed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "refund_requests_hoa_id_lot_id_index": {
+          "name": "refund_requests_hoa_id_lot_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "refund_requests_requested_by_account_id_index": {
+          "name": "refund_requests_requested_by_account_id_index",
+          "columns": [
+            {
+              "expression": "requested_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "refund_requests_hoa_id_hoas_id_fk": {
+          "name": "refund_requests_hoa_id_hoas_id_fk",
+          "tableFrom": "refund_requests",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "refund_requests_requested_by_account_id_accounts_id_fk": {
+          "name": "refund_requests_requested_by_account_id_accounts_id_fk",
+          "tableFrom": "refund_requests",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "requested_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "refund_requests_lot_in_same_hoa": {
+          "name": "refund_requests_lot_in_same_hoa",
+          "tableFrom": "refund_requests",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "refund_requests_hoa_scope": {
+          "name": "refund_requests_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"refund_requests\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"refund_requests\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.refunds": {
+      "name": "refunds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "refunds_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_number": {
+          "name": "reference_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_by_account_id": {
+          "name": "recorded_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submission_key": {
+          "name": "submission_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "refunds_hoa_id_lot_id_index": {
+          "name": "refunds_hoa_id_lot_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "refunds_recorded_by_account_id_index": {
+          "name": "refunds_recorded_by_account_id_index",
+          "columns": [
+            {
+              "expression": "recorded_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "refunds_hoa_id_hoas_id_fk": {
+          "name": "refunds_hoa_id_hoas_id_fk",
+          "tableFrom": "refunds",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "refunds_recorded_by_account_id_accounts_id_fk": {
+          "name": "refunds_recorded_by_account_id_accounts_id_fk",
+          "tableFrom": "refunds",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "recorded_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "refunds_lot_in_same_hoa": {
+          "name": "refunds_lot_in_same_hoa",
+          "tableFrom": "refunds",
+          "tableTo": "lots",
+          "columnsFrom": [
+            "lot_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "refunds_hoa_id_submission_key_unique": {
+          "name": "refunds_hoa_id_submission_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hoa_id",
+            "submission_key"
+          ]
+        },
+        "refunds_id_hoa_id_unique": {
+          "name": "refunds_id_hoa_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hoa_id"
+          ]
+        }
+      },
+      "policies": {
+        "refunds_hoa_scope": {
+          "name": "refunds_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"refunds\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"refunds\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "refunds_amount_valid": {
+          "name": "refunds_amount_valid",
+          "value": "\"refunds\".\"amount\" BETWEEN 1 AND 1000000000"
+        },
+        "refunds_method_valid": {
+          "name": "refunds_method_valid",
+          "value": "\"refunds\".\"method\" IN ('gcash', 'bank_transfer', 'cash', 'other')"
+        },
+        "refunds_reference_number_length": {
+          "name": "refunds_reference_number_length",
+          "value": "char_length(\"refunds\".\"reference_number\") BETWEEN 1 AND 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reversals": {
+      "name": "reversals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "reversals_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "hoa_id": {
+          "name": "hoa_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_id": {
+          "name": "payment_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refund_id": {
+          "name": "refund_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reversed_by_account_id": {
+          "name": "reversed_by_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reversals_hoa_id_index": {
+          "name": "reversals_hoa_id_index",
+          "columns": [
+            {
+              "expression": "hoa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reversals_reversed_by_account_id_index": {
+          "name": "reversals_reversed_by_account_id_index",
+          "columns": [
+            {
+              "expression": "reversed_by_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reversals_hoa_id_hoas_id_fk": {
+          "name": "reversals_hoa_id_hoas_id_fk",
+          "tableFrom": "reversals",
+          "tableTo": "hoas",
+          "columnsFrom": [
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reversals_reversed_by_account_id_accounts_id_fk": {
+          "name": "reversals_reversed_by_account_id_accounts_id_fk",
+          "tableFrom": "reversals",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "reversed_by_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reversals_payment_in_same_hoa": {
+          "name": "reversals_payment_in_same_hoa",
+          "tableFrom": "reversals",
+          "tableTo": "payments",
+          "columnsFrom": [
+            "payment_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reversals_refund_in_same_hoa": {
+          "name": "reversals_refund_in_same_hoa",
+          "tableFrom": "reversals",
+          "tableTo": "refunds",
+          "columnsFrom": [
+            "refund_id",
+            "hoa_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hoa_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "reversals_payment_id_unique": {
+          "name": "reversals_payment_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "payment_id"
+          ]
+        },
+        "reversals_refund_id_unique": {
+          "name": "reversals_refund_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "refund_id"
+          ]
+        }
+      },
+      "policies": {
+        "reversals_hoa_scope": {
+          "name": "reversals_hoa_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.all_hoas', true) = 'on' OR \"reversals\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint",
+          "withCheck": "current_setting('app.all_hoas', true) = 'on' OR \"reversals\".\"hoa_id\" = NULLIF(current_setting('app.hoa_id', true), '')::bigint"
+        }
+      },
+      "checkConstraints": {
+        "reversals_one_target": {
+          "name": "reversals_one_target",
+          "value": "num_nonnulls(\"reversals\".\"payment_id\", \"reversals\".\"refund_id\") = 1"
+        },
+        "reversals_reason_length": {
+          "name": "reversals_reason_length",
+          "value": "char_length(\"reversals\".\"reason\") BETWEEN 1 AND 500"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

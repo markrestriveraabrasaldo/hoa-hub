@@ -1,0 +1,103 @@
+import { z } from 'zod';
+import type { LineShape, PointShape, PolygonShape, Position } from './geometry.js';
+import { PLACE_TYPES } from './map.schema.js';
+
+// A draft may be saved in any state (design Decision 4), such as a place with
+// no name yet. These limits only keep one request to a sensible size. What a
+// map must be before it is published is checked then.
+const MAX_SHAPES = 500;
+const MAX_POSITIONS = 500;
+const MAX_STREET = 100;
+const MAX_NAME = 200;
+const MAX_NOTE = 2000;
+
+const position: z.ZodType<Position> = z
+  .tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)])
+  .readonly();
+
+const point: z.ZodType<PointShape> = z.strictObject({
+  type: z.literal('Point'),
+  coordinates: position,
+});
+
+/** An outline with at least three corners that ends where it began. It may still cross itself. */
+const outline = z
+  .array(position)
+  .min(4)
+  .max(MAX_POSITIONS)
+  .refine((ring) => {
+    const [first, last] = [ring[0], ring.at(-1)];
+    return first?.[0] === last?.[0] && first?.[1] === last?.[1];
+  }, 'An outline ends where it began.');
+const polygon: z.ZodType<PolygonShape> = z.strictObject({
+  type: z.literal('Polygon'),
+  coordinates: z.array(outline).length(1),
+});
+
+const line: z.ZodType<LineShape> = z.strictObject({
+  type: z.literal('LineString'),
+  coordinates: z.array(position).min(2).max(MAX_POSITIONS),
+});
+
+const key = z.uuid();
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use at most ${String(max)} characters.`)
+    .nullable()
+    .transform((text) => (text === '' ? null : text));
+
+const lotShape = z.strictObject({
+  key,
+  /** Empty while the shape is not linked to a lot yet. */
+  lotId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+  street: optionalText(MAX_STREET),
+  shape: z.union([point, polygon]),
+});
+
+const place = z
+  .strictObject({
+    key,
+    type: z.enum(PLACE_TYPES),
+    name: z
+      .string()
+      .trim()
+      .max(MAX_NAME, `Use at most ${String(MAX_NAME)} characters.`),
+    openingHours: optionalText(MAX_NAME),
+    note: optionalText(MAX_NOTE),
+    isMainGate: z.boolean(),
+    shape: point,
+  })
+  .refine(({ isMainGate, type }) => !isMainGate || type === 'gate', {
+    path: ['isMainGate'],
+    message: 'Only a gate can be the main gate.',
+  });
+
+const road = z.strictObject({ key, shape: line });
+
+/** What changed on the draft since the save it builds on. */
+export const saveSchema = z
+  .strictObject({
+    /** Made up by the editor. Sending the same save again changes nothing. */
+    saveId: z.uuid(),
+    /** The revision the editor last got. */
+    basedOn: z.uuid(),
+    lots: z.array(lotShape).max(MAX_SHAPES),
+    places: z.array(place).max(MAX_SHAPES),
+    roads: z.array(road).max(MAX_SHAPES),
+    /** The keys of shapes that were taken off the map. */
+    removed: z.array(key).max(MAX_SHAPES),
+  })
+  .refine(
+    ({ lots, places, roads, removed }) => {
+      const keys = [...[...lots, ...places, ...roads].map((shape) => shape.key), ...removed];
+      return new Set(keys).size === keys.length;
+    },
+    { path: ['removed'], message: 'A shape is in one save once.' },
+  )
+  .refine(({ places }) => places.filter(({ isMainGate }) => isMainGate).length <= 1, {
+    path: ['places'],
+    message: 'A map has one main gate.',
+  });
+export type SaveInput = z.infer<typeof saveSchema>;

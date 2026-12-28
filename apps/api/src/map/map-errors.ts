@@ -1,0 +1,49 @@
+import { AppError } from '../errors/app-errors.js';
+
+/** The caller does not hold the editing lock, or no longer does (design Decision 10). */
+export class NotEditingError extends AppError {
+  override readonly name = 'NotEditingError';
+  readonly status = 409;
+  readonly code = 'not_editing';
+
+  constructor(editorName: string | undefined) {
+    super(
+      editorName === undefined
+        ? 'You are no longer editing this map. Open the editor again.'
+        : `${editorName} is editing the map now, so your last changes were not saved.`,
+    );
+  }
+}
+
+/** The draft was saved from somewhere else after this editor loaded it. */
+export class DraftChangedError extends AppError {
+  override readonly name = 'DraftChangedError';
+  readonly status = 409;
+  readonly code = 'draft_changed';
+
+  constructor() {
+    super('This map was changed somewhere else after you opened it. Load the latest map.');
+  }
+}
+
+/** A shape is linked to a lot this HOA does not have: another HOA's, made up, or just removed. */
+export class LotNotOnListError extends AppError {
+  override readonly name = 'LotNotOnListError';
+  readonly status = 409;
+  readonly code = 'lot_not_on_list';
+
+  constructor() {
+    super('A lot on this map is not on your lot list any more. Load the latest map.');
+  }
+}
+
+/** Each lot is on the map once. */
+export class LotDrawnTwiceError extends AppError {
+  override readonly name = 'LotDrawnTwiceError';
+  readonly status = 409;
+  readonly code = 'lot_drawn_twice';
+
+  constructor(lotName: string) {
+    super(`${lotName} is already on the map. A lot can be drawn once.`);
+  }
+}

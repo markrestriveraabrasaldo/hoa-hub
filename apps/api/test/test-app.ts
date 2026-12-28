@@ -11,6 +11,7 @@ import { FileStorage } from '../src/files/file-storage.js';
 import { FilesModule } from '../src/files/files.module.js';
 import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
+import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
 import { PaymentsModule } from '../src/payments/payments.module.js';
@@ -108,6 +109,7 @@ export async function startTestApp(): Promise<TestApp> {
       ErrorsModule,
       AuthModule,
       PaymentsModule,
+      MapModule,
     ],
   })
     .overrideProvider(EmailSender)
