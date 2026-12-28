@@ -47,6 +47,8 @@ describe('SmtpEmailSender', () => {
         databaseUrl: working.databaseUrl,
         smtpUrl: 'smtp://localhost:1',
         mailFrom: working.mailFrom,
+        appUrl: working.appUrl,
+        authSecret: working.authSecret,
       }),
     );
 

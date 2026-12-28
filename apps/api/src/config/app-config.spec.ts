@@ -4,7 +4,9 @@ import { loadAppConfig } from './app-config.js';
 const DATABASE_URL = 'postgres://someone:made-up-password@localhost:5432/hoa_hub_test';
 const SMTP_URL = 'smtp://someone:made-up-password@localhost:1025';
 const MAIL_FROM = 'HOA Hub <no-reply@hoa-hub.test>';
-const VALID = { DATABASE_URL, SMTP_URL, MAIL_FROM };
+const APP_URL = 'http://localhost:5173';
+const AUTH_SECRET = 'made-up-secret-that-is-long-enough-000';
+const VALID = { DATABASE_URL, SMTP_URL, MAIL_FROM, APP_URL, AUTH_SECRET };
 
 describe('loadAppConfig', () => {
   it('reads the port and the database address', () => {
@@ -25,7 +27,9 @@ describe('loadAppConfig', () => {
   });
 
   it('refuses to start without a database address', () => {
-    expect(() => loadAppConfig({ SMTP_URL, MAIL_FROM })).toThrow('DATABASE_URL is not set');
+    expect(() => loadAppConfig({ ...VALID, DATABASE_URL: undefined })).toThrow(
+      'DATABASE_URL is not set',
+    );
   });
 
   it('refuses a database address that is not PostgreSQL, without repeating it', () => {
@@ -43,15 +47,35 @@ describe('loadAppConfig', () => {
   it('refuses to start without an email server address, or with a wrong one', () => {
     const wrong = 'http://someone:made-up-password@localhost:1025';
 
-    expect(() => loadAppConfig({ DATABASE_URL, MAIL_FROM })).toThrow('SMTP_URL is not set');
+    expect(() => loadAppConfig({ ...VALID, SMTP_URL: undefined })).toThrow('SMTP_URL is not set');
     expect(() => loadAppConfig({ ...VALID, SMTP_URL: wrong })).toThrow('must be an email server');
     expect(() => loadAppConfig({ ...VALID, SMTP_URL: wrong })).not.toThrow(/made-up-password/);
   });
 
   it('refuses to start without a sender address', () => {
-    expect(() => loadAppConfig({ DATABASE_URL, SMTP_URL })).toThrow('MAIL_FROM must be set');
+    expect(() => loadAppConfig({ ...VALID, MAIL_FROM: undefined })).toThrow(
+      'MAIL_FROM must be set',
+    );
     expect(() => loadAppConfig({ ...VALID, MAIL_FROM: 'HOA Hub' })).toThrow(
       'MAIL_FROM must be set',
     );
+  });
+
+  it('keeps only the origin of the app address', () => {
+    expect(loadAppConfig({ ...VALID, APP_URL: 'https://hoa-hub.test/some/page' }).appUrl).toBe(
+      'https://hoa-hub.test',
+    );
+    expect(() => loadAppConfig({ ...VALID, APP_URL: 'hoa-hub.test' })).toThrow('APP_URL must be');
+    expect(() => loadAppConfig({ ...VALID, APP_URL: undefined })).toThrow('APP_URL must be');
+  });
+
+  it('refuses a missing or short sign-in secret, without repeating it', () => {
+    expect(() => loadAppConfig({ ...VALID, AUTH_SECRET: undefined })).toThrow(
+      'AUTH_SECRET must be',
+    );
+    expect(() => loadAppConfig({ ...VALID, AUTH_SECRET: 'too-short' })).toThrow(
+      'AUTH_SECRET must be',
+    );
+    expect(() => loadAppConfig({ ...VALID, AUTH_SECRET: 'too-short' })).not.toThrow(/too-short/);
   });
 });

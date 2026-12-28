@@ -1,0 +1,40 @@
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { loadAppConfig } from '../src/config/app-config.js';
+import type { Database } from '../src/database/database.js';
+
+/** A connection to the test database for one test file. Call `close` in `afterAll`. */
+export interface TestDatabase {
+  readonly db: Database;
+  readonly pool: Pool;
+  /** Empties every table, so each test starts from nothing (TEST-9). */
+  reset(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function openTestDatabase(): TestDatabase {
+  const url = loadAppConfig().databaseUrl;
+  const name = new URL(url).pathname.slice(1);
+  if (!name.endsWith('_test')) {
+    throw new Error(`Tests only run against a database whose name ends in "_test", not "${name}".`);
+  }
+
+  const pool = new Pool({ connectionString: url });
+  const db: Database = drizzle({ client: pool, casing: 'snake_case' });
+
+  return {
+    db,
+    pool,
+    async reset() {
+      await db.execute(sql`
+        TRUNCATE audit_entries, memberships, lots, hoas, sessions, link_tokens,
+          account_credentials, accounts
+        RESTART IDENTITY CASCADE
+      `);
+    },
+    async close() {
+      await pool.end();
+    },
+  };
+}
