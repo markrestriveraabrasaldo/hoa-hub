@@ -195,6 +195,28 @@ describe('the audit trail page', () => {
     [
       {
         ...NOBODY,
+        action: 'pass_cancelled',
+        details: { passId: 7, type: 'guest' },
+        actorName: 'Maria Lim',
+        lotName: 'Lot 14',
+      },
+      'Maria Lim cancelled a guest pass',
+      'Gate passes · Lot 14 · ',
+    ],
+    [
+      {
+        ...NOBODY,
+        action: 'pass_limit_changed',
+        details: { from: 20, to: 60 },
+        actorName: 'Maria Lim',
+        lotName: 'Lot 14',
+      },
+      'Maria Lim changed the limit of active passes from 20 to 60',
+      'Gate passes · Lot 14 · ',
+    ],
+    [
+      {
+        ...NOBODY,
         action: 'pass_approval_changed',
         details: { added: ['guest', 'service'], removed: ['delivery'] },
         actorName: 'Maria Lim',

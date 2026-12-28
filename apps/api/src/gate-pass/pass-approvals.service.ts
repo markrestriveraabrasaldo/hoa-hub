@@ -11,7 +11,8 @@ import { submittedBy } from '../payments/payments.service.js';
 import { PASS_AUDIT_ACTIONS, recordPassEvent } from './gate-pass-audit.js';
 import { PassNotWaitingError } from './gate-pass-errors.js';
 import { passes } from './gate-pass.schema.js';
-import { passColumns, type PassView, statusAt } from './passes.service.js';
+import { statusAt } from './pass-status.js';
+import { passColumns, type PassView } from './passes.service.js';
 
 export interface WaitingPass extends PassView {
   readonly lot: Named;

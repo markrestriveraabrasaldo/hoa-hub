@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiGet, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
+import { apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 
 const passType = z.enum(['guest', 'delivery', 'service', 'construction']);
@@ -30,18 +30,36 @@ const pass = z.object({
 export type Pass = z.infer<typeof pass>;
 
 const passDetails = pass.extend({
+  lotId: z.number(),
   hoaName: z.string(),
   lotName: z.string(),
   timeZone: z.string(),
   createdAt: z.iso.datetime(),
   /** Why an admin said no. */
   rejectionReason: z.string().nullable(),
+  /** Who made it, only for an admin. Its name is empty when the person's details were erased. */
+  createdBy: z.object({ name: z.string().nullable() }).nullable(),
+  /** An admin approved it for the times it has. */
+  isApproved: z.boolean(),
+  /** What the person looking can change. `all` is also cancelling, and `people` only a higher number. */
+  changes: z.enum(['all', 'people', 'none']),
   /** Only for the person who made the pass, while it can still be used. */
   backupCode: z.string().nullable(),
 });
 export type PassDetails = z.infer<typeof passDetails>;
 
-const passList = passForm.extend(pageOf(pass).shape);
+const passList = passForm.extend(pageOf(pass).shape).extend({
+  /** How many the member made themselves, and how many they can have at once. */
+  activeCount: z.number(),
+  activeLimit: z.number(),
+});
+const lotPass = pass.extend({
+  /** Empty when the person's details were erased. */
+  createdBy: z.string().nullable(),
+});
+export type LotPass = z.infer<typeof lotPass>;
+const lotPassList = passForm.extend(pageOf(lotPass).shape).extend({ activeLimit: z.number() });
+const lotChoices = pageOf(z.object({ id: z.number(), name: z.string() }));
 const newPass = z.object({ id: z.number() });
 
 /** `active` for passes that can still be used, `history` for the rest. */
@@ -73,6 +91,44 @@ export function fetchPass(id: string, signal: AbortSignal) {
 
 export async function createPass(lotId: number, input: NewPass) {
   return newPass.parse(await readJson(await apiPost(`lots/${String(lotId)}/passes`, input)));
+}
+
+/** What to change about a pass. What is left out stays as it is. */
+export interface PassChange {
+  readonly startsAt?: string;
+  readonly endsAt?: string;
+  readonly people?: number;
+  readonly note?: string;
+}
+
+export async function changePass(id: number, change: PassChange): Promise<void> {
+  await apiPatch(`passes/${String(id)}`, change);
+}
+
+export async function cancelPass(id: number): Promise<void> {
+  await apiPost(`passes/${String(id)}/cancel`);
+}
+
+/** The lots of an admin's HOA, to pick one. */
+export function fetchLotChoices(search: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ pageSize: '10', search });
+  return apiGet(`lots?${query.toString()}`, lotChoices, signal);
+}
+
+export function fetchLotPassForm(lotId: string, signal: AbortSignal) {
+  return apiGet(`lots/${encodeURIComponent(lotId)}/pass-form`, passForm, signal);
+}
+
+export function fetchLotPasses(lotId: string, group: PassGroup, page: number, signal: AbortSignal) {
+  return apiGet(
+    listPath(`lots/${encodeURIComponent(lotId)}/passes`, page, { group }),
+    lotPassList,
+    signal,
+  );
+}
+
+export async function changePassLimit(lotId: number, activePasses: number): Promise<void> {
+  await apiPut(`lots/${String(lotId)}/pass-limit`, { activePasses });
 }
 
 const waitingPass = pass.extend({

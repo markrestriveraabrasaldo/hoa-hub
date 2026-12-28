@@ -7,16 +7,26 @@ interface PeopleFieldProps {
   readonly name: string;
   readonly hint: string;
   readonly initial: number;
+  /** Left out, it is 1. */
+  readonly least?: number;
   readonly most: number;
   readonly error?: string | undefined;
 }
 
 /** A small number of people, changed one at a time. At least one. */
-export function PeopleField({ label, name, hint, initial, most, error }: PeopleFieldProps) {
+export function PeopleField({
+  label,
+  name,
+  hint,
+  initial,
+  least = 1,
+  most,
+  error,
+}: PeopleFieldProps) {
   const id = useId();
   const [people, setPeople] = useState(initial);
   const step = (by: number) => {
-    setPeople(Math.min(most, Math.max(1, people + by)));
+    setPeople(Math.min(most, Math.max(least, people + by)));
   };
   return (
     <fieldset aria-labelledby={id} aria-describedby={`${id}-hint`} className={styles.field}>
@@ -28,7 +38,7 @@ export function PeopleField({ label, name, hint, initial, most, error }: PeopleF
           {hint}
         </p>
       </div>
-      <Step label="One fewer" path="M6 12h12" isOff={people <= 1} onPress={() => step(-1)} />
+      <Step label="One fewer" path="M6 12h12" isOff={people <= least} onPress={() => step(-1)} />
       <output className={styles.people}>{people}</output>
       <Step
         label="One more"

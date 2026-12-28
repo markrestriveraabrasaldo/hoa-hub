@@ -157,6 +157,12 @@ function gateSentence(who: string, person: string, entry: GateEntry): string {
   }
 }
 
+const PASS_DEEDS = {
+  pass_approved: 'approved',
+  pass_rejected: 'rejected',
+  pass_cancelled: 'cancelled',
+};
+
 function passSentence(who: string, entry: PassEntry): string {
   if (entry.action === 'pass_approval_changed') {
     const { added, removed } = entry.details;
@@ -166,8 +172,11 @@ function passSentence(who: string, entry: PassEntry): string {
     ];
     return `${who} turned approval ${changes.join(' and ')} passes`;
   }
-  const did = entry.action === 'pass_approved' ? 'approved' : 'rejected';
-  return `${who} ${did} a ${entry.details.type} pass`;
+  if (entry.action === 'pass_limit_changed') {
+    const { from, to } = entry.details;
+    return `${who} changed the limit of active passes from ${String(from)} to ${String(to)}`;
+  }
+  return `${who} ${PASS_DEEDS[entry.action]} a ${entry.details.type} pass`;
 }
 
 function isAboutPasses(entry: AuditEntry): entry is PassEntry {

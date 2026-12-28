@@ -17,6 +17,8 @@ const ABOUT = {
   timeZone: 'Asia/Manila',
   needsApproval: ['construction'],
 };
+/** The list also says how many the member made and can have. */
+const LIST = { ...ABOUT, activeCount: 2, activeLimit: 20 };
 const ANA = {
   id: 7,
   visitorName: 'Ana Cruz',
@@ -41,6 +43,10 @@ const CREW = {
 };
 const DETAILS = {
   ...ANA,
+  lotId: 14,
+  createdBy: null,
+  isApproved: false,
+  changes: 'all',
   hoaName: 'Greenfield Village',
   lotName: 'Phase 2, Lot 14',
   timeZone: 'Asia/Manila',
@@ -59,8 +65,8 @@ function open(address: string, replies: Parameters<typeof stubBackend>[0] = {}) 
   const backend = stubBackend({
     'GET auth/me': signedIn,
     'GET pass-form': answer(ABOUT),
-    [ACTIVE]: answer({ ...ABOUT, total: 2, items: [ANA, CREW] }),
-    [HISTORY]: answer({ ...ABOUT, total: 0, items: [] }),
+    [ACTIVE]: answer({ ...LIST, total: 2, items: [ANA, CREW] }),
+    [HISTORY]: answer({ ...LIST, total: 0, items: [] }),
     [CREATE]: answer({ id: 7 }),
     'GET passes/7': answer(DETAILS),
     ...replies,
@@ -81,6 +87,7 @@ describe('the passes of a lot', () => {
     open('/passes');
 
     expect(await heading('Gate passes')).toBeVisible();
+    expect(await screen.findByText('2 of 20 active passes')).toBeVisible();
     expect(await listed()).toEqual([
       'Today 2–8 PM Ana Cruz Guest · 3 people Valid',
       'Dec 12–16 BuildRight crew Construction · 1 person Needs approval',
@@ -91,7 +98,7 @@ describe('the passes of a lot', () => {
   it('keeps what ended apart', async () => {
     const { user, address } = open('/passes', {
       [HISTORY]: answer({
-        ...ABOUT,
+        ...LIST,
         total: 3,
         items: [
           { ...ANA, status: 'ended' },
@@ -113,13 +120,13 @@ describe('the passes of a lot', () => {
   });
 
   it('says so when there are none', async () => {
-    open('/passes', { [ACTIVE]: answer({ ...ABOUT, total: 0, items: [] }) });
+    open('/passes', { [ACTIVE]: answer({ ...LIST, total: 0, items: [] }) });
 
     expect(await screen.findByText(/^No active passes/)).toBeVisible();
   });
 
   it('says which types wait for an admin in this HOA', async () => {
-    const about = { ...ABOUT, needsApproval: ['service', 'construction'] };
+    const about = { ...LIST, needsApproval: ['service', 'construction'] };
     open('/passes', { [ACTIVE]: answer({ ...about, total: 0, items: [] }) });
 
     expect(

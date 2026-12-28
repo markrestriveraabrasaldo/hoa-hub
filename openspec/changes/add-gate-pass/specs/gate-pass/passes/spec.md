@@ -91,7 +91,11 @@ Each pass SHALL have a link the member can share by any app. The link SHALL show
 - **THEN** no member name, phone number, email or other lot is in the page or its data
 
 ### Requirement: Change or cancel a pass
-The system SHALL let the pass creator, or an HOA Admin of the lot's HOA, change the times, number of people and note, or cancel the pass, until check-in. After check-in only the number of people SHALL be raisable. A cancelled pass SHALL scan as "Cancelled".
+The system SHALL let the pass creator, or an HOA Admin of the lot's HOA, change the times, number of people and note, or cancel the pass, until check-in. After check-in only the number of people SHALL be raisable. A cancelled pass SHALL scan as "Cancelled". When a member changes the times of a pass that an HOA Admin approved, it SHALL wait for approval again. A change by an HOA Admin SHALL keep it approved.
+
+#### Scenario: Member changes the times of an approved pass
+- **WHEN** a member changes the times of a Construction pass that an HOA Admin approved
+- **THEN** it shows "Waiting for approval" again and can't be used until an HOA Admin approves it
 
 #### Scenario: Member raises the number of people
 - **WHEN** a guard lets in only 3 of 4 arrivals and the member raises the pass to 4 people

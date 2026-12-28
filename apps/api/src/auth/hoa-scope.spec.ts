@@ -327,6 +327,7 @@ describe('HoaScope', () => {
       { name: 'hoas', enabled: true, forced: true },
       { name: 'invites', enabled: true, forced: true },
       { name: 'lot_dues_overrides', enabled: true, forced: true },
+      { name: 'lot_pass_limits', enabled: true, forced: true },
       { name: 'lots', enabled: true, forced: true },
       { name: 'map_edit_locks', enabled: true, forced: true },
       { name: 'map_files', enabled: true, forced: true },
@@ -344,6 +345,7 @@ describe('HoaScope', () => {
       { name: 'refund_requests', enabled: true, forced: true },
       { name: 'refunds', enabled: true, forced: true },
       { name: 'reversals', enabled: true, forced: true },
+      { name: 'visits', enabled: true, forced: true },
     ]);
   });
 });

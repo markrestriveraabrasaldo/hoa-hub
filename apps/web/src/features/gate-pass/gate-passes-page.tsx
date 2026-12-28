@@ -20,6 +20,7 @@ import {
   rejectPass,
   type WaitingPass,
 } from './passes-api.ts';
+import { LotsSheet } from './lots-sheet.tsx';
 import styles from './passes.module.css';
 
 const WAITING_KEY = ['passes', 'waiting'];
@@ -38,9 +39,12 @@ export function GatePassesPage() {
     >
       <Sheets>
         <Waiting />
-        <Sheet title="Gate pass approval">
-          <Loaded query={settings}>{(loaded) => <SettingsForm loaded={loaded} />}</Loaded>
-        </Sheet>
+        <div className={styles.form}>
+          <LotsSheet />
+          <Sheet title="Gate pass approval">
+            <Loaded query={settings}>{(loaded) => <SettingsForm loaded={loaded} />}</Loaded>
+          </Sheet>
+        </div>
       </Sheets>
     </DeskPage>
   );

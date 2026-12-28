@@ -1,5 +1,7 @@
 import type { Pass, PassType } from './passes-api.ts';
 
+export const MAX_PEOPLE = 20;
+
 export const TYPES = [
   { value: 'guest', label: 'Guest' },
   { value: 'delivery', label: 'Delivery' },
@@ -46,8 +48,11 @@ function passesOf(types: readonly PassType[]): string {
 }
 
 /** Which passes wait for an admin, and which do not. */
-export function approvalText(needsApproval: readonly PassType[]): string {
+export function approvalText(
+  needsApproval: readonly PassType[],
+  whose: 'your admin’s' | 'an admin’s' = 'your admin’s',
+): string {
   const others = TYPES.map(({ value }) => value).filter((type) => !needsApproval.includes(type));
-  const waiting = `${passesOf(needsApproval)} wait for your admin’s approval.`;
+  const waiting = `${passesOf(needsApproval)} wait for ${whose} approval.`;
   return others.length === 0 ? waiting : `${waiting} ${passesOf(others)} work right away.`;
 }

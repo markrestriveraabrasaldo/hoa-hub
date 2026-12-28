@@ -275,3 +275,18 @@
   gap: 8px;
   max-width: 320px;
 }
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  font-size: var(--text-body-small-size);
+}
+
+/* The ticket keeps the width of a phone on a wide page. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-stack-gap);
+  max-width: 480px;
+}

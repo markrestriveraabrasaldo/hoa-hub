@@ -24,8 +24,9 @@ import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
 import { GatePage } from './features/gate-pass/gate-page.tsx';
 import { GatePassesPage } from './features/gate-pass/gate-passes-page.tsx';
-import { NewPassPage } from './features/gate-pass/new-pass-page.tsx';
-import { PassPage } from './features/gate-pass/pass-page.tsx';
+import { LotPassesPage } from './features/gate-pass/lot-passes-page.tsx';
+import { NewLotPassPage, NewPassPage } from './features/gate-pass/new-pass-page.tsx';
+import { LotPassPage, PassPage } from './features/gate-pass/pass-page.tsx';
 import { PassesPage } from './features/gate-pass/passes-page.tsx';
 import { BillsPage } from './features/payments/bills-page.tsx';
 import { DuesPage } from './features/payments/dues-page.tsx';
@@ -123,6 +124,9 @@ export const routes: RouteObject[] = [
           { path: '/payments', element: <PaymentsToReviewPage /> },
           { path: '/payments/:id', element: <ReviewPage /> },
           { path: '/gate-passes', element: <GatePassesPage /> },
+          { path: '/gate-passes/:id', element: <LotPassPage /> },
+          { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
+          { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
           { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
           {
