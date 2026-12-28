@@ -3,7 +3,7 @@ import { type CanvasEvents, type CanvasView, openEditorCanvas } from './editor-c
 import styles from './hoa-map.module.css';
 
 interface EditorMapProps
-  extends CanvasView, Pick<CanvasEvents, 'onDraw' | 'onSelect' | 'onReshape'> {
+  extends CanvasView, Omit<CanvasEvents, 'onLocationMissing' | 'onStreetsMissing' | 'onFailure'> {
   /** What the map shows, for screen readers. */
   readonly label: string;
 }
@@ -14,22 +14,30 @@ export function EditorMap({
   shapes,
   tool,
   selected,
+  plan,
   onDraw,
   onSelect,
   onReshape,
+  onPlacePlan,
+  onPlanMissing,
+  onView,
 }: EditorMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<ReturnType<typeof openEditorCanvas>>(undefined);
   const [streetsMissing, setStreetsMissing] = useState(false);
+  const [locationMissing, setLocationMissing] = useState(false);
   const [failure, setFailure] = useState<Error>();
   const drawn = useEffectEvent(onDraw);
   const picked = useEffectEvent(onSelect);
   const reshaped = useEffectEvent(onReshape);
+  const planPlaced = useEffectEvent(onPlacePlan);
+  const planMissing = useEffectEvent(onPlanMissing);
+  const viewed = useEffectEvent(onView);
   const open = useEffectEvent((element: HTMLElement) =>
     openEditorCanvas(
       element,
       label,
-      { shapes, tool, selected },
+      { shapes, tool, selected, plan },
       {
         onDraw: (shape) => {
           drawn(shape);
@@ -40,6 +48,16 @@ export function EditorMap({
         onReshape: (key, shape) => {
           reshaped(key, shape);
         },
+        onPlacePlan: (corners) => {
+          planPlaced(corners);
+        },
+        onPlanMissing: () => {
+          planMissing();
+        },
+        onView: (area) => {
+          viewed(area);
+        },
+        onLocationMissing: setLocationMissing,
         onStreetsMissing: setStreetsMissing,
         onFailure: setFailure,
       },
@@ -59,8 +77,8 @@ export function EditorMap({
   }, []);
 
   useEffect(() => {
-    canvas.current?.show({ shapes, tool, selected });
-  }, [shapes, tool, selected]);
+    canvas.current?.show({ shapes, tool, selected, plan });
+  }, [shapes, tool, selected, plan]);
 
   // A map that cannot open at all belongs on the page for problems.
   if (failure !== undefined) {
@@ -69,7 +87,17 @@ export function EditorMap({
   return (
     <div className={styles.frame}>
       <div ref={container} className={styles.map} />
-      {streetsMissing ? <output className={styles.missing}>Map details unavailable</output> : null}
+      <div className={styles.notes}>
+        {streetsMissing ? (
+          <output className={styles.missing}>Map details unavailable</output>
+        ) : null}
+        {locationMissing ? (
+          <output className={styles.missing}>
+            We could not get your location. Allow it for this site in your browser, or move the map
+            by hand.
+          </output>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -323,6 +323,7 @@ describe('HoaScope', () => {
       { name: 'lot_dues_overrides', enabled: true, forced: true },
       { name: 'lots', enabled: true, forced: true },
       { name: 'map_edit_locks', enabled: true, forced: true },
+      { name: 'map_files', enabled: true, forced: true },
       { name: 'map_lots', enabled: true, forced: true },
       { name: 'map_places', enabled: true, forced: true },
       { name: 'map_roads', enabled: true, forced: true },

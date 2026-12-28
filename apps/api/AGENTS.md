@@ -13,7 +13,8 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/app.module.ts`: the root module. Add your feature's module to its imports.
 - `src/config/`: `AppConfig`, the only place that reads the environment (API-11). Add a setting there, to `.env.example`, and to the tests beside it.
 - `src/email/`: `EmailSender`. Inject it to send an email. Tests that only need to see what was sent use the fake sender.
-- `src/files/`: `FileStorage`, private files such as receipt photos. `save` takes a key from `newFileKey()`, `linkTo` a download link that works for a minute, `delete` is safe to repeat. Check who is asking before calling `linkTo`, and never log or email the link. `S3FileStorage` works with any provider that speaks the S3 standard.
+- `src/files/`: `FileStorage`, private files such as receipt photos and map pictures. `save` takes a key from `newFileKey()`, `linkTo` a download link that works for a minute, `delete` is safe to repeat. Check who is asking before calling `linkTo`, and never log or email the link. `S3FileStorage` works with any provider that speaks the S3 standard.
+- `src/files/file-upload.ts`, `file-type.ts`, `render-pdf.ts`: `uploadOf` takes one file from a form with a size limit, `fileTypeOf` tells what it is from its contents and never its name, and `firstPageOf` draws a PDF's first page in a worker thread with a time limit.
 - `src/payments/`: the add-manual-payment module.
 - `src/payments/money.ts`: money is whole centavos (`Centavos`). Read a typed amount with `amountSchema` and show one with `formatAmount`. Never use a decimal number for money.
 - `src/payments/payments.schema.ts`: each lot's ledger. A balance or a credit is always worked out from these rows and never stored. Money of a payment that has a row in `reversals` no longer counts.
@@ -26,7 +27,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/payment-mailer.service.ts`: emails about money. Call `saveNews` in the transaction and `send` after it; the hourly job retries what failed. Never put a reference number or a receipt in one.
 - `src/payments/since-joined.ts`: what a member may see of the past. Use it for every list of payments a member gets.
 - `src/payments/support-payments.service.ts`: how a Product Owner sees payments. Each read writes an audit entry.
-- `src/payments/receipt-file.ts`, `visual-fingerprint.ts`: what a receipt really is, and the two codes that find a reused one. The visual code is compared with `similarity`, and `LOOKS_ALIKE` was tuned with `test/receipts.ts`. PDFs are drawn in a worker thread with a time limit.
+- `src/payments/receipt-file.ts`, `visual-fingerprint.ts`: what a receipt really is, and the two codes that find a reused one. The visual code is compared with `similarity`, and `LOOKS_ALIKE` was tuned with `test/receipts.ts`.
 - `src/payments/receipts.service.ts`: stores receipts and deletes them. Set `deleteAfter` to have the hourly job delete a file. Its fingerprints stay.
 - `src/payments/payment-emails.ts`: the wording of every email about bills.
 - `src/payments/payment-audit.ts`: the audit actions about dues and payments. A new one also needs its wording in the PWA's `audit-api.ts` and `audit-text.ts`.
@@ -35,6 +36,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/map/map.schema.ts`: whole versions of an HOA's map, at most one draft and one published. A draft may be saved in any state, and is checked when it is published. A map lot with a `lot_name` and no `lot_id` is one whose lot was removed from the lot list.
 - `src/map/map-editor.service.ts`: opening and saving a draft. A save names the `revision` it is based on, and its own id becomes the next one, so the same save can arrive twice and one from an old tab is refused. Shapes keep their `key` in every version.
 - `src/map/editing-lock.ts`: one person edits a map at a time, until 15 minutes without a sign of them. Take the lock row before the draft row, everywhere.
+- `src/map/map-pictures.service.ts`: plan images and place photos. A picture is sent first, and a save then points at it. It is drawn anew as a JPG, so where a photo was taken is not kept. `map_files` has a row for each. One that no version of the map uses is deleted after 8 days, a day longer than the PWA keeps unsaved changes.
 - `src/auth/`: the add-auth module.
 - `src/auth/hoa-scope.ts`: `HoaScope`, the only way to reach a table that belongs to an HOA (DB-7). `scope.run(hoaId, (data) => ...)` is one transaction in which only that HOA's rows exist. Use `data.get(table, id)` to load a row by id, and `data.owns(table)` in every hand-written `where`. `runAcrossHoas` is only for work that is not about one HOA, and never for a request from an admin, a member or a guard.
 - **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.

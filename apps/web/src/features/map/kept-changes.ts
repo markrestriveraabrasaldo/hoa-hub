@@ -12,14 +12,21 @@ const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 const keptSchema = z.object({ keptAt: z.number(), changes: z.array(changeSchema) });
 
-const nameOf = (hoaId: number) => `hoa-hub:map-changes:${String(hoaId)}`;
+/** Whose changes, and to which map. Someone else on the same device is never offered them. */
+export interface KeptFor {
+  readonly hoaId: number;
+  readonly accountId: number;
+}
 
-export function keepChanges(hoaId: number, changes: readonly Change[]): void {
+const nameOf = ({ hoaId, accountId }: KeptFor) =>
+  `hoa-hub:map-changes:${String(hoaId)}:${String(accountId)}`;
+
+export function keepChanges(whose: KeptFor, changes: readonly Change[]): void {
   try {
     if (changes.length === 0) {
-      localStorage.removeItem(nameOf(hoaId));
+      localStorage.removeItem(nameOf(whose));
     } else {
-      localStorage.setItem(nameOf(hoaId), JSON.stringify({ keptAt: Date.now(), changes }));
+      localStorage.setItem(nameOf(whose), JSON.stringify({ keptAt: Date.now(), changes }));
     }
   } catch {
     // The browser gives no storage, such as in a private window. The changes
@@ -28,13 +35,13 @@ export function keepChanges(hoaId: number, changes: readonly Change[]): void {
 }
 
 /** What was kept in the last 7 days. */
-export function keptChanges(hoaId: number): readonly Change[] {
+export function keptChanges(whose: KeptFor): readonly Change[] {
   try {
-    const kept = keptSchema.safeParse(JSON.parse(localStorage.getItem(nameOf(hoaId)) ?? 'null'));
+    const kept = keptSchema.safeParse(JSON.parse(localStorage.getItem(nameOf(whose)) ?? 'null'));
     if (kept.success && Date.now() - kept.data.keptAt <= KEEP_MS) {
       return kept.data.changes;
     }
-    localStorage.removeItem(nameOf(hoaId));
+    localStorage.removeItem(nameOf(whose));
   } catch {
     // Not readable, so there is nothing to offer.
   }

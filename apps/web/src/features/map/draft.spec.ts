@@ -21,7 +21,7 @@ const lot = (key: string, lotId: number | null, lotName: string | null = null): 
   street: null,
   shape: PIN,
 });
-const draft = (...lots: DraftLot[]): Draft => ({ lots, places: [], roads: [] });
+const draft = (...lots: DraftLot[]): Draft => ({ lots, places: [], roads: [], plan: null });
 
 describe('applyChanges', () => {
   it('adds, changes in place and takes off', () => {

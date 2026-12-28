@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import { hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
-import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { HoaScope } from '../auth/hoa-scope.js';
 import type { LotView } from '../auth/lots.service.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { applySave, type DraftShapes, findDraft, readShapes, startDraft } from './draft.js';
 import { type Editor, releaseLock, takeLock, holdLock } from './editing-lock.js';
+import { runForEditor } from './editor-access.js';
 import { DraftChangedError } from './map-errors.js';
 import type { SaveInput } from './map-input.js';
 import { mapVersions } from './map.schema.js';
@@ -20,6 +21,8 @@ export interface EditingView {
 /** Everything the editor opens with. */
 export interface MapEditorView extends EditingView {
   readonly hoaName: string;
+  /** Keeps one person's unsaved changes apart from another's on a shared device. */
+  readonly yourAccountId: number;
   /** When the map that members see was published. Empty when none is. */
   readonly publishedAt: Date | null;
   readonly shapes: DraftShapes;
@@ -37,7 +40,7 @@ export class MapEditorService {
 
   /** Opens the draft, and makes the caller its editor unless someone else is editing. */
   open(caller: Caller, hoaId: number): Promise<MapEditorView> {
-    return this.inHoa(caller, hoaId, async (data) => {
+    return runForEditor(this.scope, caller, hoaId, async (data) => {
       const [hoa] = await data.tx.select({ name: hoas.name }).from(hoas).where(eq(hoas.id, hoaId));
       if (hoa === undefined) {
         throw new NotFoundError();
@@ -50,6 +53,7 @@ export class MapEditorService {
         .where(data.owns(mapVersions, eq(mapVersions.status, 'published')));
       return {
         hoaName: hoa.name,
+        yourAccountId: caller.accountId,
         editor,
         revision,
         publishedAt: published?.at ?? null,
@@ -65,7 +69,7 @@ export class MapEditorService {
 
   /** Says the editor is still at work. Takes the lock again if it ran out and nobody else has it. */
   keepEditing(caller: Caller, hoaId: number): Promise<EditingView> {
-    return this.inHoa(caller, hoaId, async (data) => {
+    return runForEditor(this.scope, caller, hoaId, async (data) => {
       const editor = await takeLock(data, caller);
       const draft = await findDraft(data);
       if (draft === undefined) {
@@ -77,12 +81,12 @@ export class MapEditorService {
   }
 
   stopEditing(caller: Caller, hoaId: number): Promise<void> {
-    return this.inHoa(caller, hoaId, (data) => releaseLock(data, caller));
+    return runForEditor(this.scope, caller, hoaId, (data) => releaseLock(data, caller));
   }
 
   /** Saves what changed. Sending the same save again gives the same answer. */
   save(caller: Caller, hoaId: number, save: SaveInput): Promise<{ revision: string }> {
-    return this.inHoa(caller, hoaId, async (data) => {
+    return runForEditor(this.scope, caller, hoaId, async (data) => {
       await holdLock(data, caller);
       const draft = await findDraft(data);
       if (draft?.revision === save.saveId) {
@@ -102,16 +106,5 @@ export class MapEditorService {
         .where(data.owns(mapVersions, eq(mapVersions.id, draft.id)));
       return { revision: save.saveId };
     });
-  }
-
-  /**
-   * The HOA in the address, when the caller may edit its map. To an admin,
-   * another HOA's map does not exist. The role was checked by the guard.
-   */
-  private inHoa<T>(caller: Caller, hoaId: number, work: (data: HoaData) => Promise<T>): Promise<T> {
-    if (!caller.isProductOwner && caller.membership?.hoaId !== hoaId) {
-      return Promise.reject(new NotFoundError());
-    }
-    return this.scope.run(hoaId, work);
   }
 }

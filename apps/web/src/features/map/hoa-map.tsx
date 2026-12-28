@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadStreetTiles } from './base-map.ts';
 import styles from './hoa-map.module.css';
 import { hoaMapStyle, type HoaShapes, readMapColors } from './map-style.ts';
-import { loadMapFonts, openMap } from './open-map.ts';
+import { boundsOf, loadMapFonts, openMap } from './open-map.ts';
 
 /**
  * An HOA's map. It draws what the HOA drew right away, and the street map
@@ -33,7 +33,13 @@ export function HoaMap({
         return;
       }
       const colors = readMapColors(element);
-      map = openMap(element, label, shapes, hoaMapStyle(colors, shapes), setStreetsMissing);
+      map = openMap(
+        element,
+        label,
+        boundsOf(shapes),
+        hoaMapStyle(colors, shapes),
+        setStreetsMissing,
+      );
       try {
         const streets = await loadStreetTiles(closing.signal);
         map.setStyle(hoaMapStyle(colors, shapes, streets));
@@ -60,7 +66,11 @@ export function HoaMap({
   return (
     <div className={styles.frame}>
       <div ref={container} className={styles.map} />
-      {streetsMissing ? <output className={styles.missing}>Map details unavailable</output> : null}
+      <div className={styles.notes}>
+        {streetsMissing ? (
+          <output className={styles.missing}>Map details unavailable</output>
+        ) : null}
+      </div>
     </div>
   );
 }

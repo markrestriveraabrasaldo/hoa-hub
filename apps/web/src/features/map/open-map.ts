@@ -24,17 +24,16 @@ export async function loadMapFonts(): Promise<void> {
 }
 
 /**
- * Opens a map on this element, zoomed to what the HOA drew. The caller adds
+ * Opens a map on this element, zoomed to these bounds. The caller adds
  * the street map, and is told when it is missing.
  */
 export function openMap(
   container: HTMLElement,
   label: string,
-  shapes: HoaShapes,
+  bounds: LngLatBounds,
   style: StyleSpecification,
   onStreetsMissing: (missing: boolean) => void,
 ): MapLibreMap {
-  const bounds = boundsOf(shapes);
   const map = new MapLibreMap({
     container,
     style,

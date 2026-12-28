@@ -1,4 +1,4 @@
-import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import { GeolocateControl, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl';
 import {
   type GeoJSONStoreGeometries,
   type HexColor,
@@ -11,6 +11,7 @@ import {
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { loadStreetTiles } from './base-map.ts';
+import type { Corners } from './draft.ts';
 import {
   hoaMapStyle,
   type HoaShapes,
@@ -21,12 +22,23 @@ import {
   shapeData,
 } from './map-style.ts';
 import { boundsOf, loadMapFonts, openMap, positionsOf } from './open-map.ts';
+import { PLAN, PlanLayer } from './plan-layer.ts';
+import type { Area } from './plan-placement.ts';
 
-export type Tool = 'select' | 'trace' | 'pin' | 'place' | 'road';
+export type Tool = 'select' | 'trace' | 'pin' | 'place' | 'road' | 'plan';
+
+/** The plan image on the map. */
+export interface PlanView {
+  /** Works for a minute, which is enough to load the picture once. Nothing while it is asked for. */
+  readonly url: string | undefined;
+  readonly corners: Corners;
+  readonly opacityPercent: number;
+}
 
 /** What the canvas shows. */
 export interface CanvasView {
   readonly shapes: HoaShapes;
+  readonly plan: PlanView | null;
   /** Empty when the map can only be looked at. */
   readonly tool: Tool | null;
   /** The key of the shape that is open. With the select tool its corners can be moved. */
@@ -37,6 +49,13 @@ export interface CanvasEvents {
   readonly onDraw: (shape: Shape) => void;
   readonly onSelect: (key: string | null) => void;
   readonly onReshape: (key: string, shape: Shape) => void;
+  readonly onPlacePlan: (corners: Corners) => void;
+  /** The plan picture did not load. */
+  readonly onPlanMissing: () => void;
+  /** The part of the world that is in view, at first and after each move. */
+  readonly onView: (area: Area) => void;
+  /** The device cannot tell where it is, or may not. */
+  readonly onLocationMissing: (missing: boolean) => void;
   readonly onStreetsMissing: (missing: boolean) => void;
   readonly onFailure: (error: Error) => void;
 }
@@ -47,6 +66,8 @@ const MODES = {
   pin: 'point',
   place: 'point',
   road: 'linestring',
+  // The plan has its own handles.
+  plan: 'static',
 } as const satisfies Record<Tool, string>;
 /** The drawing library's own mode for doing nothing. */
 const LOOK_ONLY = 'static';
@@ -56,6 +77,8 @@ const MODE_OF_SHAPE = { Polygon: 'polygon', Point: 'point', LineString: 'linestr
 const PICKABLE = ['place-pins', 'lot-pins', 'lot-shapes', 'roads'];
 /** How near a tap or a new corner has to be, in pixels. */
 const NEAR = 14;
+/** Our lowest layer. The plan goes right under it. */
+const LOWEST = 'roads';
 /** About a centimetre, which is what the backend keeps. */
 const DECIMALS = 7;
 
@@ -81,10 +104,14 @@ export function openEditorCanvas(
       return;
     }
     const colors = readMapColors(container);
+    const bounds = boundsOf(view.shapes);
+    for (const corner of view.plan?.corners ?? []) {
+      bounds.extend(corner);
+    }
     const map = openMap(
       container,
       label,
-      view.shapes,
+      bounds,
       hoaMapStyle(colors, view.shapes),
       events.onStreetsMissing,
     );
@@ -97,6 +124,19 @@ export function openEditorCanvas(
       return;
     }
     desk = new DrawingDesk(map, colors, events);
+    if (view.tool !== null) {
+      addLocator(map, events.onLocationMissing);
+      // They found the place by hand.
+      map.on('dragstart', () => {
+        events.onLocationMissing(false);
+      });
+    }
+    const tellView = () => {
+      const area = map.getBounds();
+      events.onView([area.getWest(), area.getSouth(), area.getEast(), area.getNorth()]);
+    };
+    map.on('moveend', tellView);
+    tellView();
     desk.show(view);
     try {
       addStreets(map, hoaMapStyle(colors, view.shapes, await loadStreetTiles(closing.signal)));
@@ -121,6 +161,29 @@ export function openEditorCanvas(
   };
 }
 
+/** The "my location" button. It asks once for each tap, and only moves the map (design Decision 14). */
+function addLocator(map: MapLibreMap, onMissing: (missing: boolean) => void): void {
+  const control = new GeolocateControl({
+    positionOptions: { enableHighAccuracy: true, timeout: 15_000 },
+    fitBoundsOptions: { maxZoom: 17 },
+  });
+  control.on('geolocate', () => {
+    onMissing(false);
+  });
+  control.on('error', () => {
+    onMissing(true);
+  });
+  map.addControl(control, 'top-right');
+  // When the browser said no before, the button is off and does nothing. A tap on it then lands on
+  // what is around it (see the styles), so one still learns why.
+  const button = map.getContainer().querySelector('.maplibregl-ctrl-geolocate');
+  button?.parentElement?.addEventListener('click', () => {
+    if (button.matches(':disabled')) {
+      onMissing(true);
+    }
+  });
+}
+
 /** Puts the street map under and between our own layers, and leaves what is being drawn alone. */
 function addStreets(map: MapLibreMap, style: ReturnType<typeof hoaMapStyle>): void {
   for (const [name, source] of Object.entries(style.sources)) {
@@ -133,7 +196,8 @@ function addStreets(map: MapLibreMap, style: ReturnType<typeof hoaMapStyle>): vo
     if (map.getLayer(layer.id) === undefined) {
       map.addLayer(layer, above);
     }
-    above = layer.id;
+    // The plan is not part of the style. It covers the streets and lies under the HOA's own roads.
+    above = layer.id === LOWEST && map.getLayer(PLAN) !== undefined ? PLAN : layer.id;
   }
 }
 
@@ -141,6 +205,7 @@ class DrawingDesk {
   private readonly map: MapLibreMap;
   private readonly events: CanvasEvents;
   private readonly draw: TerraDraw;
+  private readonly plan: PlanLayer;
   private shown: CanvasView | undefined;
   /** The tool as the finger or the mouse button went down. */
   private pressedWith: Tool | null = null;
@@ -154,6 +219,7 @@ class DrawingDesk {
       adapter: new TerraDrawMapLibreGLAdapter({ map }),
       modes: drawingModes(colors, this.snap),
     });
+    this.plan = new PlanLayer(map, LOWEST, events.onPlacePlan, events.onPlanMissing);
     this.draw.start();
     this.draw.setMode(LOOK_ONLY);
     this.draw.on('finish', (id, { action }) => {
@@ -187,6 +253,7 @@ class DrawingDesk {
       this.putDown();
       this.draw.setMode(view.tool === null ? LOOK_ONLY : MODES[view.tool]);
     }
+    this.plan.show(view.plan, view.tool === 'plan');
     const held = this.inHand?.key;
     this.takeInHand(view);
     if (before?.shapes !== view.shapes || held !== this.inHand?.key) {
@@ -198,6 +265,7 @@ class DrawingDesk {
   }
 
   stop(): void {
+    this.plan.close();
     this.map
       .getCanvasContainer()
       .removeEventListener('pointerdown', this.notePress, { capture: true });

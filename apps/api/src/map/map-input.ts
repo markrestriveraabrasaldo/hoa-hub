@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { LineShape, PointShape, PolygonShape, Position } from './geometry.js';
+import { idParamSchema } from '../auth/auth-input.js';
+import type { LineShape, PointShape, PolygonShape, Position, PositionsShape } from './geometry.js';
 import { PLACE_TYPES } from './map.schema.js';
 
 // A draft may be saved in any state (design Decision 4), such as a place with
@@ -67,12 +68,26 @@ const place = z
     openingHours: optionalText(MAX_NAME),
     note: optionalText(MAX_NOTE),
     isMainGate: z.boolean(),
+    photoKey: z.uuid().nullable(),
     shape: point,
   })
   .refine(({ isMainGate, type }) => !isMainGate || type === 'gate', {
     path: ['isMainGate'],
     message: 'Only a gate can be the main gate.',
   });
+
+/** The four corners of a plan: top left, top right, bottom right, bottom left. */
+const corners: z.ZodType<PositionsShape> = z.strictObject({
+  type: z.literal('MultiPoint'),
+  coordinates: z.array(position).length(4),
+});
+
+const plan = z.strictObject({
+  fileKey: z.uuid(),
+  corners,
+  opacityPercent: z.number().int().min(0).max(100),
+});
+export type PlanInput = z.infer<typeof plan>;
 
 const road = z.strictObject({ key, shape: line });
 
@@ -86,6 +101,8 @@ export const saveSchema = z
     lots: z.array(lotShape).max(MAX_SHAPES),
     places: z.array(place).max(MAX_SHAPES),
     roads: z.array(road).max(MAX_SHAPES),
+    /** The plan image under the map. Empty takes it off, and left out it stays as it is. */
+    plan: plan.nullable().optional(),
     /** The keys of shapes that were taken off the map. */
     removed: z.array(key).max(MAX_SHAPES),
   })
@@ -101,3 +118,6 @@ export const saveSchema = z
     message: 'A map has one main gate.',
   });
 export type SaveInput = z.infer<typeof saveSchema>;
+
+export const fileParamSchema = z.object({ id: idParamSchema.shape.id, key: z.uuid() });
+export type FileParam = z.infer<typeof fileParamSchema>;

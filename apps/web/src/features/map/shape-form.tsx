@@ -7,6 +7,8 @@ import { TextArea } from '../../components/text-area.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { type Change, type DraftLot, type DraftPlace, type Lot, PLACE_TYPES } from './draft.ts';
 import styles from './map-editor.module.css';
+import { PictureField } from './plan-form.tsx';
+import { usePictureLink } from './use-picture-link.ts';
 
 const MAX_STREET = 100;
 const MAX_NAME = 60;
@@ -27,23 +29,35 @@ const PLACE_NAMES: Readonly<Record<(typeof PLACE_TYPES)[number], string>> = {
 };
 
 interface ShapeFormProps {
+  readonly hoaId: number;
   /** The shape that is open on the map. */
-  readonly shape: Exclude<Change, { kind: 'removed' }>;
+  readonly shape: Exclude<Change, { kind: 'plan' | 'removed' }>;
   readonly notOnMap: readonly Lot[];
   readonly onChange: (change: Change) => void;
+  /** A photo of the place with this key was sent. */
+  readonly onPhotoAdded: (key: string, fileKey: string) => void;
   /** For a pin that gets its real shape. */
   readonly onTraceShape: () => void;
 }
 
 /** What is known about the open shape. Each change is on the draft at once. Give it the shape's key. */
-export function ShapeForm({ shape, notOnMap, onChange, onTraceShape }: ShapeFormProps) {
+export function ShapeForm({
+  hoaId,
+  shape,
+  notOnMap,
+  onChange,
+  onPhotoAdded,
+  onTraceShape,
+}: ShapeFormProps) {
   const { kind, item } = shape;
   return (
     <Sheet title={`Selected ${kind}`}>
       {kind === 'lot' ? (
         <LotFields lot={item} notOnMap={notOnMap} onChange={onChange} onTraceShape={onTraceShape} />
       ) : null}
-      {kind === 'place' ? <PlaceFields place={item} onChange={onChange} /> : null}
+      {kind === 'place' ? (
+        <PlaceFields hoaId={hoaId} place={item} onChange={onChange} onPhotoAdded={onPhotoAdded} />
+      ) : null}
       <TakeOff
         what={
           kind === 'lot'
@@ -118,12 +132,13 @@ function LotFields({
 }
 
 function PlaceFields({
+  hoaId,
   place,
   onChange,
+  onPhotoAdded,
 }: {
   readonly place: DraftPlace;
-  readonly onChange: ShapeFormProps['onChange'];
-}) {
+} & Pick<ShapeFormProps, 'hoaId' | 'onChange' | 'onPhotoAdded'>) {
   const change = (changed: Partial<DraftPlace>) => {
     onChange({ kind: 'place', item: { ...place, ...changed } });
   };
@@ -184,6 +199,50 @@ function PlaceFields({
           change({ note: note === '' ? null : note });
         }}
       />
+      {place.photoKey === null ? null : (
+        <Photo
+          // A new photo is a new picture to load.
+          key={place.photoKey}
+          hoaId={hoaId}
+          fileKey={place.photoKey}
+          onTakeOff={() => {
+            change({ photoKey: null });
+          }}
+        />
+      )}
+      <PictureField
+        hoaId={hoaId}
+        kind="photo"
+        label={place.photoKey === null ? 'Add a photo (optional)' : 'Replace the photo'}
+        accept="image/jpeg,image/png"
+        hint="JPG or PNG, up to 5 MB"
+        onAdded={({ fileKey }) => {
+          onPhotoAdded(place.key, fileKey);
+        }}
+      />
+    </>
+  );
+}
+
+function Photo({
+  hoaId,
+  fileKey,
+  onTakeOff,
+}: {
+  readonly hoaId: number;
+  readonly fileKey: string;
+  readonly onTakeOff: () => void;
+}) {
+  const { url, isMissing } = usePictureLink(hoaId, fileKey);
+  return (
+    <>
+      {isMissing ? <p className={styles.text}>The photo could not be shown.</p> : null}
+      {url === undefined ? null : (
+        <img src={url} alt="How this place looks" className={styles.photo} />
+      )}
+      <Button kind="secondary" onPress={onTakeOff}>
+        Take off the photo
+      </Button>
     </>
   );
 }

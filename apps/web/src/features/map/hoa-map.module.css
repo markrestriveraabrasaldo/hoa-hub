@@ -14,11 +14,23 @@
   height: 44px;
 }
 
-.missing {
+/* A tap goes on to the box around it, which says why the button is off. */
+.map :global(.maplibregl-ctrl-geolocate:disabled) {
+  pointer-events: none;
+}
+
+.notes {
   position: absolute;
   top: 12px;
   left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
   max-width: calc(100% - 80px);
+}
+
+.missing {
   padding: 10px 14px;
   background: var(--color-note);
   box-shadow: var(--shadow-slip);

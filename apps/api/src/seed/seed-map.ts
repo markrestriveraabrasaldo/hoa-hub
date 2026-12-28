@@ -2,7 +2,14 @@ import sharp from 'sharp';
 import type { Transaction } from '../auth/hoa-scope.js';
 import { newFileKey } from '../files/file-storage.js';
 import type { PolygonShape, Position } from '../map/geometry.js';
-import { mapLots, mapPlaces, mapRoads, mapVersions, planImages } from '../map/map.schema.js';
+import {
+  mapFiles,
+  mapLots,
+  mapPlaces,
+  mapRoads,
+  mapVersions,
+  planImages,
+} from '../map/map.schema.js';
 import type { SeededHoa } from './seed-billing.js';
 import type { Metres, SeedMap } from './seed-data.js';
 
@@ -81,6 +88,7 @@ export async function seedMap(
   }
   const plan = { key: newFileKey(), content: await drawPlan(map) };
   const [east, north] = PLAN_REACH;
+  await tx.insert(mapFiles).values({ hoaId, key: plan.key, kind: 'plan', unusedSince: null });
   await tx.insert(planImages).values({
     ...owned,
     fileKey: plan.key,

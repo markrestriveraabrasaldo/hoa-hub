@@ -1,6 +1,6 @@
 import { ApiError } from '../../lib/api-client.ts';
 import { applyChanges, type Change, type Draft } from './draft.ts';
-import { keepChanges } from './kept-changes.ts';
+import { keepChanges, type KeptFor } from './kept-changes.ts';
 import { keepEditing, type Save, saveDraft, stopEditing } from './map-editor-api.ts';
 
 /** How long to gather changes before they are saved together. */
@@ -30,6 +30,7 @@ export interface SessionView {
  */
 export class DraftSession {
   private readonly hoaId: number;
+  private readonly whose: KeptFor;
   private revision: string;
   private view: SessionView;
   private readonly listeners = new Set<() => void>();
@@ -43,8 +44,9 @@ export class DraftSession {
   private lastContact = Date.now();
   private left = false;
 
-  constructor(hoaId: number, draft: Draft, revision: string, kept: readonly Change[] = []) {
-    this.hoaId = hoaId;
+  constructor(whose: KeptFor, draft: Draft, revision: string, kept: readonly Change[] = []) {
+    this.hoaId = whose.hoaId;
+    this.whose = whose;
     this.revision = revision;
     for (const change of kept) {
       this.waiting.set(change.item.key, change);
@@ -262,7 +264,7 @@ export class DraftSession {
       changes.delete(key);
       changes.set(key, change);
     }
-    keepChanges(this.hoaId, [...changes.values()]);
+    keepChanges(this.whose, [...changes.values()]);
   }
 
   private show(view: SessionView): void {

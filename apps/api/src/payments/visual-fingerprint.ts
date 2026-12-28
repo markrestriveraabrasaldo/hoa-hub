@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import type { GreyPicture } from './render-pdf.js';
+import type { GreyPicture } from '../files/render-pdf.js';
 
 /**
  * Tells whether two receipts look the same (add-manual-payment, design

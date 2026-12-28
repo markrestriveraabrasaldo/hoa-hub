@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   answer,
@@ -10,7 +10,7 @@ import {
   signedInAsProductOwner,
   stubBackend,
 } from '../../test/open-app.tsx';
-import type { DraftLot } from './draft.ts';
+import type { DraftLot, DraftPlan } from './draft.ts';
 import type { EditorMap } from './editor-map.tsx';
 import type { Shape } from './map-style.ts';
 
@@ -76,13 +76,31 @@ const REMOVED: DraftLot = {
   lotName: 'Lot 40',
 };
 
+const PLAN_FILE = 'b3bb7e41-7c5f-4d4c-9a36-3f0b0e8f1a03';
+const PHOTO_FILE = 'b3bb7e41-7c5f-4d4c-9a36-3f0b0e8f1a04';
+const PLAN: DraftPlan = {
+  fileKey: PLAN_FILE,
+  corners: {
+    type: 'MultiPoint',
+    coordinates: [
+      [120.73, 15.21],
+      [120.74, 15.21],
+      [120.74, 15.2],
+      [120.73, 15.2],
+    ],
+  },
+  opacityPercent: 60,
+};
+const file = (name: string, type: string) => new File(['a picture'], name, { type });
+
 const opened = (more: object = {}) =>
   answer({
     hoaName: 'Greenfield Village',
+    yourAccountId: 7,
     editor: { name: 'Ana Cruz', isYou: true },
     revision: 'first',
     publishedAt: '2026-12-09T08:00:00.000Z',
-    shapes: { lots: [PINNED], places: [], roads: [] },
+    shapes: { lots: [PINNED], places: [], roads: [], plan: null },
     lots: [
       { id: 1, name: 'Lot 1' },
       { id: 2, name: 'Lot 2' },
@@ -106,6 +124,7 @@ function backend(more: Parameters<typeof stubBackend>[0] = {}) {
 const wait = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
 
 beforeEach(() => {
+  delete map.props;
   localStorage.clear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
@@ -221,7 +240,9 @@ function placesOf(save: unknown): { name: string }[] {
 }
 
 it('flags a shape whose lot was removed from the lot list', async () => {
-  backend({ [`POST ${EDITOR}`]: opened({ shapes: { lots: [REMOVED], places: [], roads: [] } }) });
+  backend({
+    [`POST ${EDITOR}`]: opened({ shapes: { lots: [REMOVED], places: [], roads: [], plan: null } }),
+  });
   const { user } = openApp('/map/edit');
 
   await user.click(
@@ -349,6 +370,147 @@ it('stops when someone else took over, and keeps what was not saved on the devic
 
   await user.click(screen.getByRole('button', { name: 'Load the latest map' }));
   expect(await screen.findByRole('button', { name: 'Put them back' })).toBeVisible();
+});
+
+it('never offers unsaved changes to another person on the same device', async () => {
+  const { replies } = backend();
+  delete replies[`PATCH ${EDITOR}`];
+  const first = openApp('/map/edit');
+  await first.user.click(await screen.findByRole('button', { name: 'Trace lot' }));
+  draw(SQUARE);
+  await wait(2100);
+  first.close();
+  await wait(100);
+
+  replies[`POST ${EDITOR}`] = opened({ yourAccountId: 8 });
+  const second = openApp('/map/edit');
+  expect(await screen.findByRole('button', { name: 'Trace lot' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Put them back' })).toBeNull();
+  second.close();
+  await wait(100);
+
+  replies[`POST ${EDITOR}`] = opened();
+  openApp('/map/edit');
+  expect(await screen.findByRole('button', { name: 'Put them back' })).toBeVisible();
+});
+
+it('puts a plan in the middle of the view, lines it up, and takes it off', async () => {
+  const { sent } = backend({
+    [`POST ${EDITOR}/plans`]: answer({ fileKey: PLAN_FILE, width: 400, height: 200 }),
+    [`GET ${EDITOR}/files/${PLAN_FILE}`]: answer({ url: 'https://files.test/plan' }),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Plan image' }));
+  expect(screen.getByText(/If owner names are written on it, remove them/)).toBeVisible();
+  act(() => {
+    drawnOn().onView([120.73, 15.2, 120.74, 15.21]);
+  });
+
+  await user.upload(screen.getByLabelText('Add your plan'), file('plan.png', 'image/png'));
+
+  const opacity = await screen.findByRole('slider', { name: /Plan opacity/ });
+  expect(opacity).toHaveValue('60');
+  await waitFor(() => {
+    expect(drawnOn().plan).toMatchObject({ url: 'https://files.test/plan', opacityPercent: 60 });
+  });
+  fireEvent.change(opacity, { target: { value: '25' } });
+  act(() => {
+    drawnOn().onPlacePlan(PLAN.corners.coordinates);
+  });
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({ plan: { ...PLAN, opacityPercent: 25 } });
+
+  await user.click(screen.getByRole('button', { name: 'Take off the plan' }));
+  await user.click(screen.getByRole('button', { name: 'Take it off' }));
+  expect(drawnOn().plan).toBeNull();
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({ plan: null });
+
+  // Other changes say nothing about the plan, so it stays as it is.
+  await user.click(screen.getByRole('button', { name: 'Trace lot' }));
+  draw(SQUARE);
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).not.toHaveProperty('plan');
+});
+
+it('leaves the map as it was when a plan is refused, and can send it again', async () => {
+  const { sent, replies } = backend({
+    [`POST ${EDITOR}/plans`]: refused(400, 'invalid_input', 'Check the form.', [
+      { field: 'plan', message: 'Add a JPG, a PNG or a PDF.' },
+    ]),
+    [`GET ${EDITOR}/files/${PLAN_FILE}`]: answer({ url: 'https://files.test/plan' }),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Plan image' }));
+  act(() => {
+    drawnOn().onView([120.73, 15.2, 120.74, 15.21]);
+  });
+  await user.upload(screen.getByLabelText('Add your plan'), file('plan.png', 'image/png'));
+
+  expect(await screen.findByText('Add a JPG, a PNG or a PDF.')).toBeVisible();
+  await wait(2100);
+  expect(drawnOn().plan).toBeNull();
+  expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
+
+  replies[`POST ${EDITOR}/plans`] = answer({ fileKey: PLAN_FILE, width: 400, height: 200 });
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('slider', { name: /Plan opacity/ })).toBeVisible();
+});
+
+it('says when the plan cannot be shown, and asks for a new address', async () => {
+  const { sent } = backend({
+    [`POST ${EDITOR}`]: opened({ shapes: { lots: [], places: [], roads: [], plan: PLAN } }),
+    [`GET ${EDITOR}/files/${PLAN_FILE}`]: answer({ url: 'https://files.test/plan' }),
+  });
+  const { user } = openApp('/map/edit');
+  await waitFor(() => {
+    expect(map.props?.plan?.url).toBe('https://files.test/plan');
+  });
+  const asked = sent[`GET ${EDITOR}/files/${PLAN_FILE}`]?.length ?? 0;
+
+  act(() => {
+    drawnOn().onPlanMissing();
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('The plan image could not be shown.');
+  await user.click(screen.getByRole('button', { name: 'Show the plan again' }));
+
+  await waitFor(() => {
+    expect(sent[`GET ${EDITOR}/files/${PLAN_FILE}`]).toHaveLength(asked + 1);
+  });
+});
+
+it('adds a photo to a place, keeps what was typed meanwhile, and takes it off', async () => {
+  const waiting: ((response: Response) => void)[] = [];
+  const { sent } = backend({
+    [`POST ${EDITOR}/photos`]: () =>
+      new Promise((resolve) => {
+        waiting.push(resolve);
+      }),
+    [`GET ${EDITOR}/files/${PHOTO_FILE}`]: answer({ url: 'https://files.test/photo' }),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Add place' }));
+  draw(PIN);
+
+  await user.upload(
+    screen.getByLabelText('Add a photo (optional)'),
+    file('gate.jpg', 'image/jpeg'),
+  );
+  await user.type(screen.getByLabelText('Name'), 'North Gate');
+  waiting[0]?.(Response.json({ fileKey: PHOTO_FILE, width: 40, height: 20 }));
+
+  expect(await screen.findByRole('img', { name: 'How this place looks' })).toHaveAttribute(
+    'src',
+    'https://files.test/photo',
+  );
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({
+    places: [{ name: 'North Gate', photoKey: PHOTO_FILE }],
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Take off the photo' }));
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({ places: [{ photoKey: null }] });
 });
 
 it('says the editor is at work only when it is used, and lets go when it is left', async () => {

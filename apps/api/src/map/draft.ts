@@ -1,9 +1,16 @@
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { lots } from '../auth/auth.schema.js';
 import type { HoaData } from '../auth/hoa-scope.js';
-import { asGeoJson, type LineShape, type PointShape, type PolygonShape } from './geometry.js';
+import {
+  asGeoJson,
+  type LineShape,
+  type PointShape,
+  type PolygonShape,
+  type PositionsShape,
+} from './geometry.js';
+import { claimPictures } from './map-files.js';
 import { LotDrawnTwiceError, LotNotOnListError } from './map-errors.js';
-import type { SaveInput } from './map-input.js';
+import type { PlanInput, SaveInput } from './map-input.js';
 import {
   mapLots,
   mapPlaces,
@@ -30,6 +37,8 @@ export interface DraftPlace {
   readonly openingHours: string | null;
   readonly note: string | null;
   readonly isMainGate: boolean;
+  /** For `map-editor/files/:key`. */
+  readonly photoKey: string | null;
   readonly shape: PointShape;
 }
 
@@ -38,10 +47,18 @@ export interface DraftRoad {
   readonly shape: LineShape;
 }
 
+/** The subdivision plan under the draft, to trace over. */
+export interface DraftPlan {
+  readonly fileKey: string;
+  readonly corners: PositionsShape;
+  readonly opacityPercent: number;
+}
+
 export interface DraftShapes {
   readonly lots: readonly DraftLot[];
   readonly places: readonly DraftPlace[];
   readonly roads: readonly DraftRoad[];
+  readonly plan: DraftPlan | null;
 }
 
 export interface Draft {
@@ -98,7 +115,16 @@ export async function startDraft(data: HoaData): Promise<Draft> {
 /** Everything drawn on one version. Not paged: a map is drawn whole. */
 export async function readShapes(data: HoaData, versionId: number): Promise<DraftShapes> {
   const { tx } = data;
+  const [plan] = await tx
+    .select({
+      fileKey: planImages.fileKey,
+      corners: asGeoJson(planImages.corners),
+      opacityPercent: planImages.opacityPercent,
+    })
+    .from(planImages)
+    .where(data.owns(planImages, eq(planImages.versionId, versionId)));
   return {
+    plan: plan ?? null,
     lots: await tx
       .select({
         key: mapLots.key,
@@ -120,6 +146,7 @@ export async function readShapes(data: HoaData, versionId: number): Promise<Draf
         openingHours: mapPlaces.openingHours,
         note: mapPlaces.note,
         isMainGate: mapPlaces.isMainGate,
+        photoKey: mapPlaces.photoKey,
         shape: asGeoJson(mapPlaces.shape),
       })
       .from(mapPlaces)
@@ -137,7 +164,7 @@ export async function readShapes(data: HoaData, versionId: number): Promise<Draf
 export async function applySave(
   data: HoaData,
   versionId: number,
-  { lots: savedLots, places, roads, removed }: SaveInput,
+  { lots: savedLots, places, roads, plan, removed }: SaveInput,
 ): Promise<void> {
   const { tx } = data;
   if (removed.length > 0) {
@@ -162,6 +189,22 @@ export async function applySave(
         set: { shape: sql`excluded.shape` },
       });
   }
+  if (plan !== undefined) {
+    await savePlan(data, versionId, plan);
+  }
+}
+
+async function savePlan(data: HoaData, versionId: number, plan: PlanInput | null): Promise<void> {
+  const { tx, hoaId } = data;
+  if (plan === null) {
+    await tx.delete(planImages).where(data.owns(planImages, eq(planImages.versionId, versionId)));
+    return;
+  }
+  await claimPictures(data, 'plan', [plan.fileKey]);
+  await tx
+    .insert(planImages)
+    .values({ ...plan, hoaId, versionId })
+    .onConflictDoUpdate({ target: planImages.versionId, set: plan });
 }
 
 async function saveLots(
@@ -266,6 +309,11 @@ async function savePlaces(
   places: SaveInput['places'],
 ): Promise<void> {
   const { tx, hoaId } = data;
+  await claimPictures(
+    data,
+    'photo',
+    places.flatMap(({ photoKey }) => photoKey ?? []),
+  );
   if (places.some(({ isMainGate }) => isMainGate)) {
     // The new main gate takes the mark from the old one.
     await tx
@@ -289,6 +337,7 @@ async function savePlaces(
         openingHours: sql`excluded.opening_hours`,
         note: sql`excluded.note`,
         isMainGate: sql`excluded.is_main_gate`,
+        photoKey: sql`excluded.photo_key`,
         shape: sql`excluded.shape`,
       },
     });

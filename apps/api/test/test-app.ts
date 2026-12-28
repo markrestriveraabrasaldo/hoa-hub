@@ -11,6 +11,7 @@ import { FileStorage } from '../src/files/file-storage.js';
 import { FilesModule } from '../src/files/files.module.js';
 import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
+import { MapPicturesService } from '../src/map/map-pictures.service.js';
 import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
@@ -74,6 +75,8 @@ export interface TestApp {
   retryPaymentEmails(now: Date): Promise<void>;
   /** Deletes the receipts that are due as if it were this moment. */
   cleanUpReceipts(now: Date): Promise<void>;
+  /** Deletes the map pictures that are due as if it were this moment. */
+  cleanUpMapPictures(now: Date): Promise<void>;
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
@@ -130,6 +133,7 @@ export async function startTestApp(): Promise<TestApp> {
     runBilling: (now) => moduleRef.get(BillingJobService, { strict: false }).run(now),
     retryPaymentEmails: (now) => moduleRef.get(PaymentMailerService, { strict: false }).retry(now),
     cleanUpReceipts: (now) => moduleRef.get(ReceiptsService, { strict: false }).cleanUp(now),
+    cleanUpMapPictures: (now) => moduleRef.get(MapPicturesService, { strict: false }).cleanUp(now),
     logged: logger.lines,
     async send(method, path, options = {}) {
       const headers = new Headers();

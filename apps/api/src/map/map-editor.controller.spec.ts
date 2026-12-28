@@ -6,9 +6,10 @@ import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { accounts, auditEntries, lots } from '../auth/auth.schema.js';
-import type { PolygonShape, Position } from './geometry.js';
+import type { PolygonShape, Position, PositionsShape } from './geometry.js';
 import {
   mapEditLocks,
+  mapFiles,
   mapLots,
   mapPlaces,
   mapRoads,
@@ -45,8 +46,18 @@ const GATE = {
   openingHours: null,
   note: null,
   isMainGate: true,
+  photoKey: null,
   shape: PIN,
 } as const;
+const CORNERS: PositionsShape = {
+  type: 'MultiPoint',
+  coordinates: [
+    [120.735, 15.206],
+    [120.736, 15.206],
+    [120.736, 15.205],
+    [120.735, 15.205],
+  ],
+};
 
 let greenfield: TestHoa;
 let riverside: TestHoa;
@@ -225,6 +236,7 @@ describe('the draft', () => {
   it('starts as a copy of the published map, which stays as it is', async () => {
     const { hoaId, lotIds } = greenfield;
     const [lotId = 0] = lotIds;
+    const [plan, photo] = [randomUUID(), randomUUID()];
     const owned = await database.across(async (tx) => {
       const [version] = await tx
         .insert(mapVersions)
@@ -240,12 +252,16 @@ describe('the draft', () => {
       await tx
         .insert(mapLots)
         .values({ ...inVersion, lotId, lotName: 'Lot 1', street: 'Acacia Street', shape: SQUARE });
-      await tx.insert(mapPlaces).values({ ...inVersion, ...GATE, photoKey: randomUUID() });
+      await tx.insert(mapFiles).values([
+        { hoaId, key: plan, kind: 'plan' },
+        { hoaId, key: photo, kind: 'photo' },
+      ]);
+      await tx.insert(mapPlaces).values({ ...inVersion, ...GATE, photoKey: photo });
       await tx.insert(mapRoads).values({ ...inVersion, shape: LINE });
       await tx.insert(planImages).values({
         ...inVersion,
-        fileKey: randomUUID(),
-        corners: { type: 'MultiPoint', coordinates: (SQUARE.coordinates[0] ?? []).slice(0, 4) },
+        fileKey: plan,
+        corners: CORNERS,
         opacityPercent: 60,
       });
       return inVersion;
@@ -257,8 +273,9 @@ describe('the draft', () => {
       publishedAt: '2026-12-09T08:00:00.000Z',
       shapes: {
         lots: [{ lotId, lotName: 'Lot 1', street: 'Acacia Street', shape: SQUARE }],
-        places: [GATE],
+        places: [{ ...GATE, photoKey: photo }],
         roads: [{ shape: LINE }],
+        plan: { fileKey: plan, corners: CORNERS, opacityPercent: 60 },
       },
     });
     const keys = await database.across((tx) => tx.select({ key: mapLots.key }).from(mapLots));

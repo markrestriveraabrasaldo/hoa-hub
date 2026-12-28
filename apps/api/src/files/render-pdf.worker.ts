@@ -7,8 +7,8 @@ import { z } from 'zod';
  * stranger, so `render-pdf.ts` can end the thread when it takes too long.
  * Import nothing from this project here: tests run this file as it is.
  */
-const { pdf, size } = z
-  .object({ pdf: z.instanceof(Uint8Array), size: z.number() })
+const { pdf, size, inColor } = z
+  .object({ pdf: z.instanceof(Uint8Array), size: z.number(), inColor: z.boolean() })
   .parse(workerData);
 
 const library = await PDFiumLibrary.init();
@@ -17,7 +17,7 @@ const page = document.getPage(0);
 const { originalWidth, originalHeight } = page.getOriginalSize();
 const { data, width, height } = await page.render({
   scale: size / Math.max(originalWidth, originalHeight, 1),
-  colorSpace: 'Gray',
+  colorSpace: inColor ? 'RGBA' : 'Gray',
 });
 // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a thread, not a window
-parentPort?.postMessage({ data, width, height });
+parentPort?.postMessage({ data, width, height, channels: inColor ? 4 : 1 });
