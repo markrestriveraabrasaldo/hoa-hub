@@ -10,13 +10,13 @@ import {
   type PageInput,
   pageSchema,
 } from './auth-input.js';
-import { INVITE_ROLES, type InviteRole } from './auth.schema.js';
+import { INVITE_ROLES } from './auth.schema.js';
 import type { Caller } from './caller.js';
-import { InvitesService, type OpenInvite } from './invites.service.js';
+import { type InviteDetails, InvitesService, type OpenInvite } from './invites.service.js';
 
 const inviteSchema = z.strictObject({
   email: emailSchema,
-  role: z.enum(INVITE_ROLES, 'Choose Security or HOA Admin.'),
+  role: z.enum(INVITE_ROLES, 'Choose Security or an admin.'),
 });
 type InviteInput = z.infer<typeof inviteSchema>;
 
@@ -35,18 +35,12 @@ const acceptSchema = z.object({
 });
 type AcceptInput = z.infer<typeof acceptSchema>;
 
-export interface InviteDetailsResponse {
-  readonly hoaName: string;
-  readonly role: InviteRole;
-  readonly email: string;
-}
-
 @Controller('invites')
 export class InvitesController {
   constructor(private readonly invites: InvitesService) {}
 
-  /** The invite is always for the caller's own HOA. Sending it again is the same call. */
-  @Allow('hoa_admin')
+  /** The invite is always for the caller's own HOA or estate. Sending it again is the same call. */
+  @Allow('hoa_admin', 'estate_admin')
   @Post()
   @HttpCode(204)
   async invite(
@@ -56,7 +50,7 @@ export class InvitesController {
     await this.invites.invite(caller, body);
   }
 
-  @Allow('hoa_admin')
+  @Allow('hoa_admin', 'estate_admin')
   @Get()
   list(
     @CurrentCaller() caller: Caller,
@@ -69,7 +63,7 @@ export class InvitesController {
   @Public()
   @Post('look-up')
   @HttpCode(200)
-  lookUp(@Body({ schema: lookUpSchema }) body: LookUpInput): Promise<InviteDetailsResponse> {
+  lookUp(@Body({ schema: lookUpSchema }) body: LookUpInput): Promise<InviteDetails> {
     return this.invites.lookUp(body.token);
   }
 

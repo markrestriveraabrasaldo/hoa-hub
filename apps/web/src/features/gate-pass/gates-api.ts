@@ -6,7 +6,10 @@ const named = z.object({ id: z.number(), name: z.string() });
 
 const coveredArea = named.extend({ shortName: z.string(), villageName: z.string().nullable() });
 
-const gate = named.extend({ areas: z.array(coveredArea) });
+const gateKind = z.enum(['outer', 'village']);
+export type GateKind = z.infer<typeof gateKind>;
+
+const gate = named.extend({ kind: gateKind, areas: z.array(coveredArea) });
 export type Gate = z.infer<typeof gate>;
 
 const adminGate = gate.extend({ guards: z.array(named) });
@@ -15,6 +18,8 @@ export type AdminGate = z.infer<typeof adminGate>;
 const duty = z.object({ gateId: z.number().nullable(), gates: z.array(gate) });
 
 export interface GateInput {
+  /** Only for an estate, which has both kinds. */
+  readonly kind?: string;
   readonly name: string;
   readonly areaIds: readonly number[];
   /** Guards go by their membership's id. */

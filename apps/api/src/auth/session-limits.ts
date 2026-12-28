@@ -7,7 +7,7 @@ import type { Caller } from './caller.js';
 
 /** Every session ends this long after the sign-in (sign-in spec, "Session limits"). */
 export const SESSION_DAYS = 30;
-/** An HOA Admin or Product Owner is also signed out after this long without a request. */
+/** An HOA Admin, Estate Admin or Product Owner is also signed out after this long without a request. */
 export const ADMIN_IDLE_HOURS = 12;
 
 /** Activity is written down at most this often, so a busy page is not one write per request. */
@@ -58,5 +58,9 @@ export class SessionLimits {
 }
 
 function hasIdleLimit(caller: Caller): boolean {
-  return caller.isProductOwner || caller.membership?.role === 'hoa_admin';
+  return (
+    caller.isProductOwner ||
+    caller.membership?.role === 'hoa_admin' ||
+    caller.estateMembership?.role === 'estate_admin'
+  );
 }

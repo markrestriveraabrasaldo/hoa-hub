@@ -42,7 +42,7 @@ const ownRequest = z.object({
 const personInSupportList = z.object({
   id: z.number(),
   name: z.string(),
-  role: z.enum(['hoa_admin', 'hoa_member', 'security']),
+  role: z.enum(['hoa_admin', 'hoa_member', 'estate_admin', 'security']),
   lotName: z.string().nullable(),
   residency: residency.nullable(),
   removedAt: z.coerce.date().nullable(),
@@ -57,7 +57,7 @@ const person = personInSupportList.extend({
 export type Person = z.infer<typeof person>;
 const memberInList = person.extend({ isYou: z.boolean() });
 export type MemberInList = z.infer<typeof memberInList>;
-/** The lists of people an HOA Admin can open. */
+/** The lists of people an admin can open. */
 export type MemberGroup = 'residents' | 'guards_and_admins' | 'removed';
 
 /** Where someone lives. Left empty where they have not chosen yet, and the backend says what is missing. */

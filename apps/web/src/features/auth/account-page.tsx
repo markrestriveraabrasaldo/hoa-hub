@@ -13,34 +13,45 @@ import { meQuery } from './use-me.ts';
 export function AccountPage() {
   const { data: me } = useQuery(meQuery);
   const hoaName = me?.membership?.hoaName;
+  const place = hoaName ?? me?.estate?.estateName;
   const own = useQuery({
     queryKey: ['own-details'],
     queryFn: ({ signal }) => fetchOwnDetails(signal),
-    enabled: hoaName !== undefined,
+    enabled: place !== undefined,
   });
 
-  if (hoaName === undefined) {
+  if (place === undefined) {
     return <Navigate to="/" replace />;
   }
   return (
     <Screen title="Account">
-      <Loaded query={own}>{(person) => <Leaders items={detailsOf(person, hoaName)} />}</Loaded>
+      <Loaded query={own}>
+        {(person) => (
+          <Leaders
+            items={detailsOf(person, {
+              label: hoaName === undefined ? 'Estate' : 'HOA',
+              value: place,
+            })}
+          />
+        )}
+      </Loaded>
       <Note>
-        Your HOA’s admins can see this too. When hoa-hub support looks, it is recorded. If something
-        is wrong, tell your HOA Admin.
+        {hoaName === undefined
+          ? 'Your estate’s admins can see this too. If something is wrong, tell your Estate Admin.'
+          : 'Your HOA’s admins can see this too. When hoa-hub support looks, it is recorded. If something is wrong, tell your HOA Admin.'}
       </Note>
       <SignOutButton />
     </Screen>
   );
 }
 
-function detailsOf(person: Person, hoaName: string) {
+function detailsOf(person: Person, place: { readonly label: string; readonly value: string }) {
   const { name, email, phone, role, lotName, residency } = person;
   return [
     { label: 'Name', value: name },
     { label: 'Email', value: email },
     { label: 'Mobile number', value: phone ?? 'None' },
-    { label: 'HOA', value: hoaName },
+    place,
     ...(role === 'hoa_member'
       ? [
           { label: 'Lot', value: lotName },

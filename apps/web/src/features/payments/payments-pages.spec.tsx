@@ -147,7 +147,7 @@ describe('the bills page of a member', () => {
 
   it('shows nothing of a lot to someone still waiting for approval', async () => {
     const { sent } = stubBackend({
-      'GET auth/me': answer({ isProductOwner: false, membership: null }),
+      'GET auth/me': answer({ isProductOwner: false, membership: null, estate: null }),
     });
     const { address } = openApp('/bills');
 

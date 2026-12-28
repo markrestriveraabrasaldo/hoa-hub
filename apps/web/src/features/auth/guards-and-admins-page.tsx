@@ -10,19 +10,22 @@ import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
-import { fetchInvites, sendInvite } from './hoa-api.ts';
+import { fetchInvites, sendInvite } from './invite-api.ts';
 import { InviteRows, ROLE_NAMES } from './invite-rows.tsx';
 import { PeopleActionResult, usePeopleActions } from './people-action.tsx';
 import { PeopleSheet } from './people-sheet.tsx';
 
 const INVITES_KEY = ['invites'];
-const ROLE_CHOICES = [
-  { value: 'security', label: ROLE_NAMES.security },
-  { value: 'hoa_admin', label: ROLE_NAMES.hoa_admin },
-];
 
-/** Has room for the gates, which another part of the app draws. */
-export function GuardsAndAdminsPage({ gates }: { readonly gates: ReactNode }) {
+interface GuardsAndAdminsPageProps {
+  /** Room for the gates, which another part of the app draws. */
+  readonly gates: ReactNode;
+  /** For an Estate Admin, and not an HOA Admin. */
+  readonly isEstate: boolean;
+}
+
+/** The people who work for an HOA or an estate. */
+export function GuardsAndAdminsPage({ gates, isEstate }: GuardsAndAdminsPageProps) {
   const [page, setPage] = useState(1);
   const actions = usePeopleActions();
   const invites = useQuery({
@@ -33,8 +36,12 @@ export function GuardsAndAdminsPage({ gates }: { readonly gates: ReactNode }) {
 
   return (
     <DeskPage
-      title="Guards and gates"
-      summary="Invite guards and admins, choose what each gate covers, and assign guards"
+      title={isEstate ? 'Gates and guards' : 'Guards and gates'}
+      summary={
+        isEstate
+          ? 'Outer gates and gates shared by several HOAs'
+          : 'Invite guards and admins, choose what each gate covers, and assign guards'
+      }
     >
       <PeopleActionResult actions={actions} />
       <Sheets>
@@ -45,7 +52,7 @@ export function GuardsAndAdminsPage({ gates }: { readonly gates: ReactNode }) {
           empty="No guards or admins yet."
           actions={actions}
         />
-        <InviteSomeone />
+        <InviteSomeone adminRole={isEstate ? 'estate_admin' : 'hoa_admin'} />
         <Sheet title="Waiting for an answer">
           <Loaded query={invites}>
             {({ items, total }) => (
@@ -62,7 +69,7 @@ export function GuardsAndAdminsPage({ gates }: { readonly gates: ReactNode }) {
   );
 }
 
-function InviteSomeone() {
+function InviteSomeone({ adminRole }: { readonly adminRole: 'estate_admin' | 'hoa_admin' }) {
   const queryClient = useQueryClient();
   const invite = useMutation({
     mutationFn: sendInvite,
@@ -93,7 +100,10 @@ function InviteSomeone() {
         <ChoiceField
           label="Role"
           name="role"
-          choices={ROLE_CHOICES}
+          choices={(['security', adminRole] as const).map((role) => ({
+            value: role,
+            label: ROLE_NAMES[role],
+          }))}
           error={fieldError(invite.error, 'role')}
         />
         {warning === null ? null : <Warning>{warning}</Warning>}

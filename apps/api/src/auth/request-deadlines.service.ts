@@ -39,8 +39,9 @@ export class RequestDeadlinesService implements OnModuleInit {
     // Across HOAs only to learn which ones to visit.
     const due = await this.scope.runAcrossHoas((tx) =>
       tx
-        .selectDistinct({ hoaId: memberships.hoaId })
+        .selectDistinct({ hoaId: hoas.id })
         .from(memberships)
+        .innerJoin(hoas, eq(hoas.id, memberships.hoaId))
         .where(
           and(
             eq(memberships.status, 'pending'),

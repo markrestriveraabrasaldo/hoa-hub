@@ -4,7 +4,7 @@ import { NotFoundError } from '../errors/app-errors.js';
 import { AUDIT_ACTIONS } from './audit.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, lots, memberships, type Residency } from './auth.schema.js';
-import type { Caller, CallerMembership } from './caller.js';
+import { type Caller, type CallerMembership, placeIdOf } from './caller.js';
 import { HoaScope } from './hoa-scope.js';
 import { peopleOf, type PersonView, selectPeople } from './people.js';
 
@@ -48,20 +48,20 @@ const GROUPS: Readonly<
 export class MembersService {
   constructor(private readonly scope: HoaScope) {}
 
-  /** One group of people in the caller's HOA, for its admins. */
+  /** One group of people in the caller's HOA or estate, for its admins. */
   list(
     caller: Caller,
     group: MemberGroup,
     { page, pageSize }: PageInput,
   ): Promise<Page<MemberInList>> {
     const { where, order } = GROUPS[group];
-    return this.scope.runFor(caller, async (data) => {
+    return this.scope.runForOwner(caller, async (data) => {
       const people = await selectPeople(data, ...where)
         .orderBy(...order, asc(memberships.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
       return {
-        items: people.map((person) => ({ ...person, isYou: person.id === caller.membership?.id })),
+        items: people.map((person) => ({ ...person, isYou: person.id === placeIdOf(caller) })),
         total: await data.tx.$count(memberships, peopleOf(data, ...where)),
       };
     });
@@ -69,7 +69,7 @@ export class MembersService {
 
   /** The caller's own details. */
   own(caller: Caller): Promise<PersonView> {
-    return this.scope.runFor(caller, async (data) => {
+    return this.scope.runForOwner(caller, async (data) => {
       const [person] = await selectPeople(data, isCaller(caller));
       if (person === undefined) {
         throw new NotFoundError();
@@ -144,5 +144,5 @@ function membershipOf(caller: Caller): CallerMembership {
 }
 
 function isCaller(caller: Caller): SQL {
-  return eq(memberships.id, membershipOf(caller).id);
+  return eq(memberships.id, placeIdOf(caller) ?? 0);
 }

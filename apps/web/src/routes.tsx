@@ -11,7 +11,12 @@ import { JoinPage } from './features/auth/join-page.tsx';
 import { LotsPage } from './features/auth/lots-page.tsx';
 import { MembersPage } from './features/auth/members-page.tsx';
 import { RequestsPage } from './features/auth/requests-page.tsx';
-import { MemberTabs, RequireHoa, RequireRole } from './features/auth/require-role.tsx';
+import {
+  MemberTabs,
+  RequireAdmin,
+  RequireHoa,
+  RequireRole,
+} from './features/auth/require-role.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
 import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
@@ -117,6 +122,11 @@ export const routes: RouteObject[] = [
           },
           { path: '/dues', element: <DuesPage /> },
           { path: '/dues/lots/:id', element: <LotBillsPage /> },
+        ],
+      },
+      {
+        element: <RequireAdmin />,
+        children: [
           { path: '/guards-and-admins', element: <GuardsAndGatesPage /> },
           { path: '/audit-trail', element: <AuditTrailPage /> },
         ],

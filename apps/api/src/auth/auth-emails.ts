@@ -69,20 +69,21 @@ export const INVITE_LINK_DAYS = 7;
 
 const INVITED_AS: Readonly<Record<InviteRole, string>> = {
   hoa_admin: 'an HOA Admin',
+  estate_admin: 'an Estate Admin',
   security: 'a security guard',
 };
 
-/** Invites someone to run or guard an HOA. The token sits after the `#`, as above. */
+/** Invites someone to run or guard an HOA or an estate. The token sits after the `#`, as above. */
 export function inviteEmail(
   to: string,
   appUrl: string,
-  invite: { readonly hoaName: string; readonly role: InviteRole; readonly token: string },
+  invite: { readonly organisation: string; readonly role: InviteRole; readonly token: string },
 ): EmailMessage {
   return {
     to,
-    subject: `You are invited to ${invite.hoaName} on HOA Hub`,
+    subject: `You are invited to ${invite.organisation} on HOA Hub`,
     text: [
-      `You are invited to join ${invite.hoaName} on HOA Hub as ${INVITED_AS[invite.role]}.`,
+      `You are invited to join ${invite.organisation} on HOA Hub as ${INVITED_AS[invite.role]}.`,
       'Open this link to create your account:',
       '',
       `${appUrl}/invite#token=${invite.token}`,

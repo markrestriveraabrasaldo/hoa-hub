@@ -1,15 +1,17 @@
 import type { IncomingMessage } from 'node:http';
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
 import { UnauthenticatedError } from '../errors/app-errors.js';
-import type { MembershipRole } from './auth.schema.js';
+import type { HoaRole } from './auth.schema.js';
 import type { Caller } from './caller.js';
 
 /**
  * Who a route is for. The three HOA roles need an active membership with
- * that role. `product_owner` needs the Product Owner flag. `signed_in` is
+ * that role, and the two estate roles the same in an estate: a guard of an
+ * estate is `estate_security`, so a route for an HOA's guards is closed to them
+ * unless it says otherwise. `product_owner` needs the Product Owner flag. `signed_in` is
  * anyone with a session, including someone still waiting for approval.
  */
-export type Access = MembershipRole | 'product_owner' | 'signed_in';
+export type Access = HoaRole | 'estate_admin' | 'estate_security' | 'product_owner' | 'signed_in';
 
 /** What the guard reads from a route: `'public'`, or the list of who may call it. */
 export type AccessRule = 'public' | readonly Access[];

@@ -159,7 +159,7 @@ describe('gates of an HOA', () => {
       expect(await send('POST', 'gates', maria, input)).toMatchObject({
         status: 400,
         body: {
-          fields: [{ field: 'name', message: 'Your HOA already has a gate with this name.' }],
+          fields: [{ field: 'name', message: 'There is already a gate with this name.' }],
         },
       });
       expect(

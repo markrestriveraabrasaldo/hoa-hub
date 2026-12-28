@@ -6,7 +6,15 @@ import type { Me } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
 import { meQuery } from './use-me.ts';
 
-const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/gate' } as const;
+// The Gates page of an admin, the same for an HOA and an estate.
+const GATES_PAGE = '/guards-and-admins';
+
+const FIRST_PAGES = {
+  hoa_admin: '/requests',
+  hoa_member: '/bills',
+  security: '/gate',
+  estate_admin: GATES_PAGE,
+} as const;
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   { to: '/hoas', label: 'HOAs' },
   { to: '/estates', label: 'Estates and areas' },
@@ -18,7 +26,11 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
-  { to: '/guards-and-admins', label: 'Guards and gates' },
+  { to: GATES_PAGE, label: 'Guards and gates' },
+  { to: '/audit-trail', label: 'Audit trail' },
+];
+const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
+  { to: GATES_PAGE, label: 'Gates and guards' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [
@@ -32,15 +44,16 @@ const GUARD_TABS: readonly Tab[] = [
   { to: '/account', label: 'Account', icon: 'person' },
 ];
 
-/** The first page of someone's role. There is none for a person no HOA has let in. */
+// An estate has no map.
+const ESTATE_GUARD_TABS = GUARD_TABS.filter(({ to }) => to !== '/map');
+
+/** The first page of someone's role. There is none for a person nobody has let in. */
 export function firstPage(me: Me): string | null {
   if (me.isProductOwner) {
     return '/hoas';
   }
-  if (me.membership === null) {
-    return null;
-  }
-  return FIRST_PAGES[me.membership.role];
+  const role = me.membership?.role ?? me.estate?.role;
+  return role === undefined ? null : FIRST_PAGES[role];
 }
 
 /**
@@ -52,7 +65,7 @@ export function firstPage(me: Me): string | null {
 export function RequireRole({
   only,
 }: {
-  readonly only: 'product_owner' | 'hoa_admin' | 'hoa_member' | 'security';
+  readonly only: 'product_owner' | 'hoa_admin' | 'estate_admin' | 'hoa_member' | 'security';
 }) {
   const { data: me } = useQuery(meQuery);
   if (only === 'product_owner' && me?.isProductOwner === true) {
@@ -79,8 +92,22 @@ export function RequireRole({
       </Desk>
     );
   }
+  if (only === 'estate_admin' && me?.estate?.role === 'estate_admin') {
+    return (
+      <Desk
+        kicker="Estate Admin"
+        organisation={me.estate.estateName}
+        menu={ESTATE_ADMIN_MENU}
+        note="You see only the estate’s gates. No HOA members, dues or maps."
+        foot={<SignOutButton />}
+      >
+        <Outlet />
+      </Desk>
+    );
+  }
   // `MemberTabs` draws the frame of these two.
-  if ((only === 'hoa_member' || only === 'security') && me?.membership?.role === only) {
+  const role = me?.membership?.role ?? me?.estate?.role;
+  if ((only === 'hoa_member' || only === 'security') && role === only) {
     return <Outlet />;
   }
   return <Navigate to="/" replace />;
@@ -89,14 +116,30 @@ export function RequireRole({
 /** The bottom tabs of a member or a guard, around the pages they lead to. Nobody else gets tabs. */
 export function MemberTabs() {
   const { data: me } = useQuery(meQuery);
-  const role = me?.membership?.role;
-  return role === 'hoa_member' || role === 'security' ? (
-    <WithTabs tabs={role === 'security' ? GUARD_TABS : MEMBER_TABS}>
+  const tabs = me === undefined ? undefined : tabsOf(me);
+  return tabs === undefined ? (
+    <Outlet />
+  ) : (
+    <WithTabs tabs={tabs}>
       <Outlet />
     </WithTabs>
-  ) : (
-    <Outlet />
   );
+}
+
+function tabsOf({ membership, estate }: Me): readonly Tab[] | undefined {
+  if (estate?.role === 'security') {
+    return ESTATE_GUARD_TABS;
+  }
+  if (membership?.role === 'security') {
+    return GUARD_TABS;
+  }
+  return membership?.role === 'hoa_member' ? MEMBER_TABS : undefined;
+}
+
+/** A page for the admins of an HOA and of an estate, in the frame of theirs. */
+export function RequireAdmin() {
+  const { data: me } = useQuery(meQuery);
+  return <RequireRole only={me?.estate?.role === 'estate_admin' ? 'estate_admin' : 'hoa_admin'} />;
 }
 
 /** A page for everyone in an HOA, in the frame of their role. */

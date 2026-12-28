@@ -24,7 +24,7 @@ type ListInput = z.infer<typeof listSchema>;
 const changeSchema = z.strictObject({ residency: residencySchema });
 type ChangeInput = z.infer<typeof changeSchema>;
 
-/** The people of the caller's own HOA. A member can change nothing here, not even about themselves. */
+/** The people of the caller's own HOA or estate. A member can change nothing here, not even about themselves. */
 @Controller('members')
 export class MembersController {
   constructor(
@@ -32,7 +32,7 @@ export class MembersController {
     private readonly leaving: LeavingService,
   ) {}
 
-  @Allow('hoa_admin')
+  @Allow('hoa_admin', 'estate_admin')
   @Get()
   list(
     @CurrentCaller() caller: Caller,
@@ -41,7 +41,7 @@ export class MembersController {
     return this.members.list(caller, group, page);
   }
 
-  @Allow('hoa_admin', 'hoa_member', 'security')
+  @Allow('hoa_admin', 'hoa_member', 'security', 'estate_security')
   @Get('own')
   own(@CurrentCaller() caller: Caller): Promise<PersonView> {
     return this.members.own(caller);
@@ -68,7 +68,7 @@ export class MembersController {
     await this.members.changeResidency(caller, id, body.residency);
   }
 
-  @Allow('hoa_admin')
+  @Allow('hoa_admin', 'estate_admin')
   @Post(':id/remove')
   @HttpCode(204)
   async remove(

@@ -25,14 +25,14 @@ export class EmailNotVerifiedError extends AppError {
   }
 }
 
-/** The password was right, but the HOA has removed this person. */
+/** The password was right, but the HOA or estate has removed this person. */
 export class AccessEndedError extends AppError {
   override readonly name = 'AccessEndedError';
   readonly status = 403;
   readonly code = 'access_ended';
 
   constructor() {
-    super('Your access has ended. Contact your HOA if you think this is a mistake.');
+    super('Your access has ended. Contact your HOA or estate if you think this is a mistake.');
   }
 }
 
@@ -100,7 +100,7 @@ export class InviteNotValidError extends AppError {
   readonly code = 'invite_not_valid';
 
   constructor() {
-    super('This invite has expired or was already used. Ask your HOA to send a new one.');
+    super('This invite has expired or was already used. Ask whoever invited you for a new one.');
   }
 }
 
@@ -115,14 +115,14 @@ export class EmailHasAccountError extends AppError {
   }
 }
 
-/** The person an HOA Admin invites is already in that same HOA. */
+/** The person an admin invites is already in that same HOA or estate. */
 export class AlreadyInHoaError extends AppError {
   override readonly name = 'AlreadyInHoaError';
   readonly status = 409;
   readonly code = 'already_in_hoa';
 
   constructor() {
-    super('This person already has an account in your HOA.');
+    super('This person already has an account here.');
   }
 }
 
@@ -192,14 +192,14 @@ export class RequestAlreadyHandledError extends AppError {
   }
 }
 
-/** An HOA always keeps at least one HOA Admin (membership spec, "Removing the last admin"). */
+/** An HOA always keeps at least one HOA Admin, and an estate one Estate Admin (membership spec, "Removing the last admin"). */
 export class LastAdminError extends AppError {
   override readonly name = 'LastAdminError';
   readonly status = 409;
   readonly code = 'last_admin';
 
   constructor() {
-    super('This is the only HOA Admin. A Product Owner must appoint another admin first.');
+    super('This is the only admin. A Product Owner must appoint another admin first.');
   }
 }
 

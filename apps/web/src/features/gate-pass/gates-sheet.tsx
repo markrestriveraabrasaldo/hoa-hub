@@ -4,6 +4,7 @@ import { Button } from '../../components/button.tsx';
 import { CheckList } from '../../components/check-list.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
+import { RadioField } from '../../components/radio-field.tsx';
 import { FormRow, Pager, Row, Rows } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
@@ -16,14 +17,26 @@ import {
   fetchGateChoices,
   fetchGates,
   type GateInput,
+  type GateKind,
   saveGate,
 } from './gates-api.ts';
+
+/** The kinds of gate an estate has. */
+const KINDS: Readonly<Record<GateKind, { readonly label: string; readonly line: string }>> = {
+  outer: { label: 'Outer gate', line: 'At the edge of the estate, before the village gates.' },
+  village: { label: 'Shared gate', line: 'The gate of a village that several HOAs share.' },
+};
 
 // Under `members`, so the guards here are loaded again when one is removed from the HOA.
 const GATES_KEY = ['members', 'gates'];
 
-/** The HOA's gates: what each covers and which guards work there. */
-export function GatesSheet() {
+interface OwnerProps {
+  /** For an estate's gates, and not an HOA's. */
+  readonly isEstate: boolean;
+}
+
+/** The gates of an HOA or an estate: what each covers and which guards work there. */
+export function GatesSheet({ isEstate }: OwnerProps) {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const gates = useQuery({
@@ -45,13 +58,17 @@ export function GatesSheet() {
               {items.map((gate) =>
                 gate.id === editing ? (
                   <FormRow key={gate.id}>
-                    <EditGate gate={gate} onDone={close} />
+                    <EditGate gate={gate} isEstate={isEstate} onDone={close} />
                   </FormRow>
                 ) : (
                   <Row
                     key={gate.id}
                     title={gate.name}
-                    line={`${coverageOf(gate)} · ${guardsOf(gate)}`}
+                    line={[
+                      ...(isEstate ? [KINDS[gate.kind].label] : []),
+                      coverageOf(gate),
+                      guardsOf(gate),
+                    ].join(' · ')}
                     end={
                       <Button
                         kind="secondary"
@@ -72,7 +89,7 @@ export function GatesSheet() {
         )}
       </Loaded>
       {editing === 'new' ? (
-        <EditGate gate={null} onDone={close} />
+        <EditGate gate={null} isEstate={isEstate} onDone={close} />
       ) : (
         <Button
           kind="secondary"
@@ -84,8 +101,9 @@ export function GatesSheet() {
         </Button>
       )}
       <p className={styles.helper}>
-        A gate can only cover areas your HOA owns. Gates shared with other HOAs belong to the
-        estate.
+        {isEstate
+          ? 'Village gates belong to each HOA and are managed by its HOA Admins.'
+          : 'A gate can only cover areas your HOA owns. Gates shared with other HOAs belong to the estate.'}
       </p>
     </Sheet>
   );
@@ -93,8 +111,9 @@ export function GatesSheet() {
 
 function EditGate({
   gate,
+  isEstate,
   onDone,
-}: {
+}: OwnerProps & {
   readonly gate: AdminGate | null;
   readonly onDone: () => void;
 }) {
@@ -110,7 +129,7 @@ function EditGate({
       onDone();
     },
   });
-  const warning = generalError(save.error, ['name', 'areaIds', 'guardIds']);
+  const warning = generalError(save.error, ['name', 'kind', 'areaIds', 'guardIds']);
 
   return (
     <Loaded query={choices}>
@@ -132,10 +151,21 @@ function EditGate({
             {...(gate === null ? {} : { defaultValue: gate.name })}
             error={fieldError(save.error, 'name')}
           />
+          {isEstate ? (
+            <RadioField
+              legend="Kind of gate"
+              name="kind"
+              look="list"
+              choices={Object.entries(KINDS).map(([value, kind]) => ({ value, ...kind }))}
+              initial={gate?.kind ?? 'outer'}
+              error={fieldError(save.error, 'kind')}
+            />
+          ) : null}
           {areas.length === 0 ? (
             <Warning>
-              Your HOA owns no village or phase yet, so a gate has nothing to cover. Ask hoa-hub
-              support to link one.
+              {isEstate
+                ? 'Your estate has no village yet, so a gate has nothing to cover. Ask hoa-hub support to add one.'
+                : 'Your HOA owns no village or phase yet, so a gate has nothing to cover. Ask hoa-hub support to link one.'}
             </Warning>
           ) : (
             <CheckList
@@ -171,7 +201,9 @@ function EditGate({
 }
 
 function inputOf(form: FormData): GateInput {
+  const kind = textOf(form, 'kind');
   return {
+    ...(kind === '' ? {} : { kind }),
     name: textOf(form, 'name'),
     areaIds: form.getAll('areaIds').map(Number),
     guardIds: form.getAll('guardIds').map(Number),

@@ -7,6 +7,6 @@ export class NotAssignedToGateError extends AppError {
   readonly code = 'not_assigned_to_gate';
 
   constructor() {
-    super('You are not assigned to this gate. Ask your HOA Admin.');
+    super('You are not assigned to this gate. Ask your admin.');
   }
 }

@@ -176,6 +176,13 @@
       "when": 1798471292027,
       "tag": "0024_add_gates",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798473438694,
+      "tag": "0025_add_estate_admins",
+      "breakpoints": true
     }
   ]
 }

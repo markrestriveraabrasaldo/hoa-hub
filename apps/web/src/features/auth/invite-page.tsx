@@ -9,11 +9,16 @@ import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './auth.module.css';
-import { acceptInvite, lookUpInvite } from './hoa-api.ts';
+import { acceptInvite, lookUpInvite } from './invite-api.ts';
 import { tokenFromHash } from '../../lib/link-token.ts';
 
-const INVITED_AS = { hoa_admin: 'an HOA Admin', security: 'a security guard' };
-const NOT_VALID = 'This invite has expired or was already used. Ask your HOA to send a new one.';
+const INVITED_AS = {
+  hoa_admin: 'an HOA Admin',
+  estate_admin: 'an Estate Admin',
+  security: 'a security guard',
+};
+const NOT_VALID =
+  'This invite has expired or was already used. Ask whoever invited you for a new one.';
 
 /** Where the link in an invite email leads. */
 export function InvitePage() {
@@ -59,9 +64,9 @@ function Invitation({ token }: { readonly token: string }) {
 
   const warning = generalError(accept.error, ['name', 'password']);
   return (
-    <Screen title={invite.data === undefined ? 'Your invite' : `Join ${invite.data.hoaName}`}>
+    <Screen title={invite.data === undefined ? 'Your invite' : `Join ${invite.data.organisation}`}>
       <Loaded query={invite}>
-        {({ hoaName, role, email }) => (
+        {({ organisation, role, email }) => (
           <form
             className={styles.form}
             noValidate
@@ -76,7 +81,8 @@ function Invitation({ token }: { readonly token: string }) {
             }}
           >
             <p className={styles.intro}>
-              You are invited to {hoaName} as {INVITED_AS[role]}. Your account will use {email}.
+              You are invited to {organisation} as {INVITED_AS[role]}. Your account will use {email}
+              .
             </p>
             {/* Lets a password manager save the password under the right email. */}
             <input type="hidden" name="email" autoComplete="username" value={email} />

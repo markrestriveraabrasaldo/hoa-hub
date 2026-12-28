@@ -15,8 +15,10 @@ import {
   createEstate,
   createPhase,
   createVillage,
+  type Estate,
   fetchEstates,
   fetchVillages,
+  inviteEstateAdmin,
   linkHoa,
   type Phase,
   unlinkHoa,
@@ -24,12 +26,14 @@ import {
 } from './area-api.ts';
 import styles from './auth.module.css';
 import { type HoaChoice, searchHoas } from './hoa-api.ts';
+import { InviteRows } from './invite-rows.tsx';
 import { isSearching, SearchPicker } from './search-picker.tsx';
 
 /** The one form that is open. */
 type Open =
   | { readonly form: 'estate' }
   | { readonly form: 'village'; readonly estateId: number | null }
+  | { readonly form: 'admin'; readonly estateId: number }
   | { readonly form: 'phase' | 'link' | 'unlink'; readonly areaId: number }
   | null;
 
@@ -123,7 +127,19 @@ export function EstatesPage() {
                       ))}
                     </Rows>
                     {estate === null ? null : (
-                      <AddVillage estate={estate} open={open} setOpen={setOpen} />
+                      <>
+                        <AddVillage estate={estate} open={open} setOpen={setOpen} />
+                        {allEstates.items
+                          .filter(({ id }) => id === estate.id)
+                          .map((details) => (
+                            <EstateAdmins
+                              key={details.id}
+                              estate={details}
+                              open={open}
+                              setOpen={setOpen}
+                            />
+                          ))}
+                      </>
                     )}
                   </Sheet>
                 ))}
@@ -133,6 +149,7 @@ export function EstatesPage() {
                     <Sheet key={estate.id} title={estate.name}>
                       <p className={styles.intro}>No villages yet.</p>
                       <AddVillage estate={estate} open={open} setOpen={setOpen} />
+                      <EstateAdmins estate={estate} open={open} setOpen={setOpen} />
                     </Sheet>
                   ))}
                 <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
@@ -177,6 +194,86 @@ function AddVillage({
       </Button>
     </div>
   );
+}
+
+/** Who runs an estate's gates: how many there are, who was asked, and a way to ask someone. */
+function EstateAdmins({ estate, open, setOpen }: { readonly estate: Estate } & OpenProps) {
+  const queryClient = useQueryClient();
+  const close = (): void => {
+    setOpen(null);
+  };
+  const invite = useMutation({
+    mutationFn: inviteEstateAdmin,
+    // An invite whose email failed is in the list too, so load it either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: AREAS_KEY }),
+    onSuccess: close,
+  });
+  const { id, name, adminCount, adminInvites } = estate;
+  const isOpen = open?.form === 'admin' && open.estateId === id;
+  const warning = generalError(invite.error, ['email']);
+
+  return (
+    <>
+      <Rows label={`Estate Admins of ${name}`}>
+        <Row
+          title={estateAdminsOf(adminCount)}
+          {...(adminCount === 0
+            ? { line: 'The estate has no outer gates until its association joins.' }
+            : {})}
+          end={
+            isOpen ? undefined : (
+              <Button
+                kind="secondary"
+                label={`Invite an Estate Admin to ${name}`}
+                onPress={() => {
+                  setOpen({ form: 'admin', estateId: id });
+                }}
+              >
+                Invite Estate Admin
+              </Button>
+            )
+          }
+        />
+      </Rows>
+      {isOpen ? (
+        <form
+          className={styles.form}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            const email = textOf(new FormData(event.currentTarget), 'email');
+            invite.mutate({ estateId: id, email });
+          }}
+        >
+          <TextField
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="off"
+            placeholder="admin@example.com"
+            hint="Invite links last 7 days and work once."
+            error={fieldError(invite.error, 'email')}
+          />
+          {warning === null ? null : <Warning>{warning}</Warning>}
+          <FormButtons yes="Send invite" busy={invite.isPending} onCancel={close} />
+        </form>
+      ) : null}
+      {adminInvites.length === 0 ? null : (
+        <InviteRows
+          invites={adminInvites}
+          sendAgain={({ email }) => inviteEstateAdmin({ estateId: id, email })}
+          listKey={AREAS_KEY}
+        />
+      )}
+    </>
+  );
+}
+
+function estateAdminsOf(count: number): string {
+  if (count === 0) {
+    return 'No Estate Admin yet';
+  }
+  return count === 1 ? '1 Estate Admin' : `${String(count)} Estate Admins`;
 }
 
 function VillageRow({ village, open, setOpen }: { readonly village: Village } & OpenProps) {

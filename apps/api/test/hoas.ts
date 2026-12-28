@@ -40,17 +40,19 @@ export function createHoa(
   });
 }
 
-/** Someone with an active place in an HOA, signed in. A member needs a lot. */
+/** Someone with an active place in an HOA or an estate, signed in. A member needs a lot. */
 export async function signedInAs(
   database: TestDatabase,
   auth: Auth,
-  person: { name: string; role: MembershipRole; hoaId: number; lotId?: number },
+  person: { name: string; role: MembershipRole; lotId?: number } & (
+    { hoaId: number } | { estateId: number }
+  ),
 ): Promise<{ accountId: number; email: string; cookie: string }> {
   const account = await createAccount(auth, database.db, person.name);
   await database.across((tx) =>
     tx.insert(memberships).values({
       accountId: account.accountId,
-      hoaId: person.hoaId,
+      ...('hoaId' in person ? { hoaId: person.hoaId } : { estateId: person.estateId }),
       role: person.role,
       status: 'active',
       ...(person.lotId === undefined ? {} : { lotId: person.lotId, residency: 'owner' as const }),

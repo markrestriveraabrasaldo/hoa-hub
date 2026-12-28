@@ -10,6 +10,10 @@ const meSchema = z.object({
       role: z.enum(['hoa_admin', 'hoa_member', 'security']),
     })
     .nullable(),
+  /** For the admins and guards of an estate, who are in no HOA. */
+  estate: z
+    .object({ estateName: z.string(), role: z.enum(['estate_admin', 'security']) })
+    .nullable(),
 });
 /** Who is signed in, as far as the app needs to know. */
 export type Me = z.infer<typeof meSchema>;

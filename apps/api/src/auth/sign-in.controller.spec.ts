@@ -331,7 +331,8 @@ describe('signing in with email and password', () => {
         status: 403,
         body: {
           code: 'access_ended',
-          message: 'Your access has ended. Contact your HOA if you think this is a mistake.',
+          message:
+            'Your access has ended. Contact your HOA or estate if you think this is a mistake.',
         },
       });
       expect(answer.setCookie).toEqual([]);

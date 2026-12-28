@@ -1,14 +1,25 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { postgresCode, UNIQUE_VIOLATION } from '../database/postgres-error.js';
 import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { AREA_AUDIT_ACTIONS, type AreaAuditAction } from './audit.js';
 import { AreaOwnedError } from './auth-errors.js';
 import type { Page, PageInput } from './auth-input.js';
-import { areas, auditEntries, estates, hoaAreas, hoas, lots } from './auth.schema.js';
+import {
+  accounts,
+  areas,
+  auditEntries,
+  estates,
+  hoaAreas,
+  hoas,
+  invites,
+  lots,
+  memberships,
+} from './auth.schema.js';
+import { InvitesService, type OpenInvite, openInviteColumns } from './invites.service.js';
 import type { Caller } from './caller.js';
-import { HoaData, HoaScope, type Transaction } from './hoa-scope.js';
+import { HoaData, HoaScope, type OwnerData, type Transaction } from './hoa-scope.js';
 
 /** An id with the name to show for it. */
 export interface Named {
@@ -18,6 +29,9 @@ export interface Named {
 
 export interface EstateView extends Named {
   readonly villageCount: number;
+  readonly adminCount: number;
+  /** Open admin invites that a Product Owner sent. The estate's own invites are not shown. */
+  readonly adminInvites: readonly OpenInvite[];
 }
 
 export interface PhaseView extends Named {
@@ -37,7 +51,7 @@ export interface AreaView extends Named {
   readonly estateName: string | null;
 }
 
-/** An area an HOA owns, with the parts of its name. */
+/** An area a gate can cover, with the parts of its name. */
 export interface OwnedArea extends Named {
   readonly shortName: string;
   /** The village of a phase. Empty for a village. */
@@ -63,7 +77,10 @@ const HAS_PHASES = sql<boolean>`EXISTS (SELECT 1 FROM ${areas} AS "phases" WHERE
 /** Estates, villages and phases, and which HOA owns which (add-gate-pass, Decision 1). For Product Owners. */
 @Injectable()
 export class AreasService {
-  constructor(private readonly scope: HoaScope) {}
+  constructor(
+    private readonly scope: HoaScope,
+    private readonly invitesService: InvitesService,
+  ) {}
 
   createEstate(caller: Caller, name: string): Promise<Named> {
     return this.create(caller, 'estate', name, async (tx) => {
@@ -111,15 +128,60 @@ export class AreasService {
   listEstates({ page, pageSize }: PageInput): Promise<Page<EstateView>> {
     return this.scope.runAcrossHoas(async (tx) => {
       const items = await tx
-        .select({ id: estates.id, name: estates.name, villageCount: count(areas.id) })
+        .select({
+          id: estates.id,
+          name: estates.name,
+          villageCount: tx.$count(areas, eq(areas.estateId, estates.id)),
+          adminCount: tx.$count(
+            memberships,
+            and(
+              eq(memberships.estateId, estates.id),
+              eq(memberships.role, 'estate_admin'),
+              eq(memberships.status, 'active'),
+            ),
+          ),
+        })
         .from(estates)
-        .leftJoin(areas, eq(areas.estateId, estates.id))
-        .groupBy(estates.id)
         .orderBy(inOrder(estates.name), asc(estates.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-      return { items, total: await tx.$count(estates) };
+      const open = await tx
+        .select({ estateId: invites.estateId, ...openInviteColumns })
+        .from(invites)
+        .innerJoin(accounts, eq(accounts.id, invites.invitedByAccountId))
+        .where(
+          and(
+            inArray(
+              invites.estateId,
+              items.map(({ id }) => id),
+            ),
+            eq(invites.role, 'estate_admin'),
+            isNull(invites.acceptedAt),
+            eq(accounts.isProductOwner, true),
+          ),
+        )
+        .orderBy(desc(invites.createdAt), desc(invites.id));
+      return {
+        items: items.map((estate) => ({
+          ...estate,
+          adminInvites: open
+            .filter(({ estateId }) => estateId === estate.id)
+            .map(({ estateId: _estateId, ...invite }) => invite),
+        })),
+        total: await tx.$count(estates),
+      };
     });
+  }
+
+  /** Invites an admin to an estate, or sends an open invite again. */
+  async inviteEstateAdmin(caller: Caller, estateId: number, email: string): Promise<void> {
+    const invite = await this.scope.runInEstate(estateId, async (data) => {
+      if ((await data.tx.$count(estates, eq(estates.id, estateId))) === 0) {
+        throw new NotFoundError();
+      }
+      return this.invitesService.prepare(data, { email, role: 'estate_admin' }, caller.accountId);
+    });
+    await this.invitesService.deliver(invite);
   }
 
   /** Every village with its phases: estate by estate, and then the villages with no estate. */
@@ -328,22 +390,32 @@ export async function placesForLots(data: HoaData): Promise<Named[]> {
 }
 
 /**
- * Everything this HOA owns, which is what its gates can cover: the areas it is
- * linked to, and every phase of the villages among them. They stay the HOA's
- * until the transaction ends.
+ * What a gate can cover. For an HOA, everything it owns: the areas it is linked
+ * to, and every phase of the villages among them. They stay the HOA's until the
+ * transaction ends. For an estate, its villages and their phases.
  */
-export function ownedAreas(data: HoaData): Promise<OwnedArea[]> {
-  return selectOwned(data);
+export function coverableAreas({ tx, owner }: OwnerData): Promise<OwnedArea[]> {
+  if (owner.hoaId !== null) {
+    return selectOwned(new HoaData(tx, owner.hoaId));
+  }
+  return tx
+    .select(ownedColumns)
+    .from(areas)
+    .leftJoin(villages, VILLAGE_ABOVE)
+    .where(or(eq(areas.estateId, owner.estateId), eq(villages.estateId, owner.estateId)))
+    .orderBy(inOrder(areaName), asc(areas.id));
 }
+
+const ownedColumns = {
+  id: areas.id,
+  name: areaName,
+  shortName: areas.name,
+  villageName: villages.name,
+};
 
 function selectOwned(data: HoaData, only?: SQL): Promise<OwnedArea[]> {
   return data.tx
-    .select({
-      id: areas.id,
-      name: areaName,
-      shortName: areas.name,
-      villageName: villages.name,
-    })
+    .select(ownedColumns)
     .from(hoaAreas)
     .innerJoin(areas, or(eq(areas.id, hoaAreas.areaId), eq(areas.parentId, hoaAreas.areaId)))
     .leftJoin(villages, VILLAGE_ABOVE)

@@ -1,11 +1,17 @@
 import { z } from 'zod';
 import { apiDelete, apiGet, apiPost, apiPut } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
+import { openInvite } from './invite-api.ts';
 import { CHOICES_SHOWN } from './search-picker.tsx';
 
 const named = z.object({ id: z.number(), name: z.string() });
 
-const estate = named.extend({ villageCount: z.number() });
+const estate = named.extend({
+  villageCount: z.number(),
+  adminCount: z.number(),
+  adminInvites: z.array(openInvite),
+});
+export type Estate = z.infer<typeof estate>;
 
 const phase = named.extend({ hoa: named.nullable() });
 export type Phase = z.infer<typeof phase>;
@@ -41,6 +47,10 @@ export function searchFreeAreas(search: string, signal: AbortSignal) {
 
 export async function createEstate(name: string): Promise<void> {
   await apiPost('estates', { name });
+}
+
+export async function inviteEstateAdmin(input: { estateId: number; email: string }): Promise<void> {
+  await apiPost(`estates/${String(input.estateId)}/admin-invites`, { email: input.email });
 }
 
 export async function createVillage(input: {

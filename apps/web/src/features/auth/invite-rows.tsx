@@ -3,10 +3,11 @@ import { Button } from '../../components/button.tsx';
 import { Row, Rows, Stamp } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { generalError } from '../../lib/form.ts';
-import type { InviteRole, OpenInvite } from './hoa-api.ts';
+import type { InviteRole, OpenInvite } from './invite-api.ts';
 
 export const ROLE_NAMES: Readonly<Record<InviteRole, string>> = {
   hoa_admin: 'HOA Admin',
+  estate_admin: 'Estate Admin',
   security: 'Security',
 };
 

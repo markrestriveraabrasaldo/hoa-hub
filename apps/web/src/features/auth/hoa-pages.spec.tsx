@@ -417,7 +417,7 @@ describe('the lots page', () => {
 
 describe('the invite page', () => {
   const LOOK_UP = 'POST invites/look-up';
-  const forGuard = answer({ hoaName: 'Greenfield Village', role: 'security', email: EMAIL });
+  const forGuard = answer({ organisation: 'Greenfield Village', role: 'security', email: EMAIL });
   const notValid = refused(400, 'invite_not_valid', 'This invite has expired or was already used.');
 
   it('says what the invite is for and creates the account', async () => {

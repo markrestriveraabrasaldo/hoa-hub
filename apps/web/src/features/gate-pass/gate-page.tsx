@@ -40,7 +40,7 @@ export function GatePage() {
       <Loaded query={duty}>
         {({ gates, gateId }) =>
           gates.length === 0 ? (
-            <Note>Your HOA Admin has not put you at a gate yet. Ask them to.</Note>
+            <Note>Your admin has not put you at a gate yet. Ask them to.</Note>
           ) : (
             <ChooseGate
               gates={gates}
@@ -102,7 +102,7 @@ function ChooseGate({
         }}
         error={fieldError(start.error, 'gateId')}
       />
-      <p className={styles.helper}>Only gates your HOA Admin put you at are listed.</p>
+      <p className={styles.helper}>Only gates your admin put you at are listed.</p>
       {warning === null ? null : <Warning>{warning}</Warning>}
       <ActionArea>
         <Button busy={start.isPending}>Go on duty</Button>

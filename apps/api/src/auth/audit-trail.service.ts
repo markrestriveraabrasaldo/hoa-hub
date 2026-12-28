@@ -16,7 +16,7 @@ import type { Caller } from './caller.js';
 import { HoaScope } from './hoa-scope.js';
 import { ERASED_EMAIL_ENDING } from './leaving.service.js';
 
-/** One line of an HOA's audit trail: who did what to whom, and when. */
+/** One line of an audit trail: who did what to whom, and when. */
 export interface AuditEntryView {
   readonly id: number;
   readonly at: Date;
@@ -50,9 +50,9 @@ const aboutLot = alias(lots, 'about_lot');
 export class AuditTrailService {
   constructor(private readonly scope: HoaScope) {}
 
-  /** The caller's own HOA's trail, newest first. */
+  /** The trail of the caller's own HOA or estate, newest first. */
   list(caller: Caller, { page, pageSize }: PageInput): Promise<Page<AuditEntryView>> {
-    return this.scope.runFor(caller, async (data) => {
+    return this.scope.runForOwner(caller, async (data) => {
       const homes = data.tx
         .selectDistinctOn([memberships.accountId], {
           accountId: memberships.accountId,
@@ -99,8 +99,7 @@ export class AuditTrailService {
           invites,
           and(
             eq(auditEntries.targetType, 'invite'),
-            eq(invites.id, auditEntries.targetId),
-            eq(invites.hoaId, auditEntries.hoaId),
+            data.owns(invites, eq(invites.id, auditEntries.targetId)),
           ),
         )
         .where(data.owns(auditEntries))
