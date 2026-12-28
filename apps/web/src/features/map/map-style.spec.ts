@@ -30,7 +30,7 @@ describe('hoaMapStyle', () => {
   it('is a plain background with the HOA on it when there is no street map', () => {
     const style = hoaMapStyle(COLORS, SHAPES);
 
-    expect(Object.keys(style.sources)).toEqual(['roads', 'lots', 'places']);
+    expect(Object.keys(style.sources)).toEqual(['roads', 'lots', 'blocks', 'places']);
     expect(style.layers[0]).toMatchObject({ type: 'background' });
     // Fonts from the street map's address would take the labels down with it.
     expect(style).not.toHaveProperty('glyphs');
@@ -41,14 +41,24 @@ describe('hoaMapStyle', () => {
     const ids = layers.map((layer) => layer.id);
 
     expect(sources[STREETS]).toEqual(TILES);
-    const order = ['ground', 'street-lines', 'roads', 'lot-names', 'street-names', 'place-pins'];
+    const order = [
+      'ground',
+      'street-lines',
+      'roads',
+      'lot-names',
+      'street-names',
+      'block-names',
+      'place-pins',
+    ];
     expect(ids.filter((id) => order.includes(id))).toEqual(order);
   });
 
-  it('shows lot numbers from street level only', () => {
-    const names = hoaMapStyle(COLORS, SHAPES).layers.find((layer) => layer.id === 'lot-names');
+  it('shows lot numbers and block names from street level only', () => {
+    const names = hoaMapStyle(COLORS, SHAPES).layers.filter(({ id }) =>
+      ['lot-names', 'block-names'].includes(id),
+    );
 
-    expect(names?.minzoom).toBe(LABELS_FROM_ZOOM);
+    expect(names.map(({ minzoom }) => minzoom)).toEqual([LABELS_FROM_ZOOM, LABELS_FROM_ZOOM]);
     expect(LABELS_FROM_ZOOM).toBe(17);
   });
 });

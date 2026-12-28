@@ -1,7 +1,8 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { StreetTiles } from './base-map.ts';
+import { labelLots } from './lot-labels.ts';
 
-/** From here on, lots show their numbers (add-map, viewing). */
+/** From here on, lots show their numbers and blocks their names (add-map, viewing). */
 export const LABELS_FROM_ZOOM = 17;
 
 /** The source that draws the streets. An error that names it means the street map is unavailable. */
@@ -97,12 +98,17 @@ export function hoaMapStyle(
   { lots, places, roads }: HoaShapes,
   streets?: StreetTiles,
 ): StyleSpecification {
+  const { lotLabels, blockLabels } = labelLots(lots);
   return {
     version: 8,
     sources: {
       ...(streets === undefined ? {} : { [STREETS]: { ...streets } }),
       roads: { type: 'geojson', data: collection(roads, () => ({})) },
-      lots: { type: 'geojson', data: collection(lots, ({ name }) => ({ name })) },
+      lots: {
+        type: 'geojson',
+        data: collection(lots, ({ id, name }) => ({ label: lotLabels.get(id) ?? name })),
+      },
+      blocks: { type: 'geojson', data: collection(blockLabels, ({ name }) => ({ name })) },
       places: { type: 'geojson', data: collection(places, ({ name }) => ({ name })) },
     },
     layers: [
@@ -111,6 +117,7 @@ export function hoaMapStyle(
       ...roadLayers(colors),
       ...lotLayers(colors),
       ...(streets === undefined ? [] : streetNameLayers(colors)),
+      ...blockLayers(colors),
       ...placeLayers(colors),
     ],
   };
@@ -256,7 +263,7 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
       source: 'lots',
       minzoom: LABELS_FROM_ZOOM,
       layout: {
-        'text-field': ['get', 'name'],
+        'text-field': ['get', 'label'],
         'text-font': REGULAR,
         // Small at first, so that the numbers of narrow lots fit.
         'text-size': ['interpolate', ['linear'], ['zoom'], LABELS_FROM_ZOOM, 9, 20, 14],
@@ -266,6 +273,25 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
         'text-offset': ['case', IS_PIN, ['literal', [0, 1]], ['literal', [0, 0]]],
       },
       paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1 },
+    },
+  ];
+}
+
+/** Over the lot numbers and street names: where there is no room for both, the block's name stays. */
+function blockLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'block-names',
+      type: 'symbol',
+      source: 'blocks',
+      minzoom: LABELS_FROM_ZOOM,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': BOLD,
+        'text-size': 12,
+        'text-padding': 0,
+      },
+      paint: { 'text-color': colors.brand, 'text-halo-color': colors.paper, 'text-halo-width': 2 },
     },
   ];
 }
