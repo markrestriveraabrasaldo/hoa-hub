@@ -21,7 +21,7 @@ import {
 const HOUR = 60 * 60 * 1000;
 const EXPIRED = {
   status: 404,
-  body: { code: 'visitor_link_expired', message: 'This link has expired.' },
+  body: { code: 'visitor_link_expired', message: 'This pass has ended.' },
 };
 const TOO_MANY = { status: 429, body: { code: 'too_many_visitor_requests' } };
 
@@ -59,12 +59,12 @@ const open = (link: string, app = testApp) =>
   app.send('POST', 'visitor-map', { body: { token: link } });
 
 /** A pass for the first lot, from the Village Gate, that is good for another hour. */
-function pass(more: { gateKey?: string; hoaId?: number; expiresAt?: Date } = {}): string {
+function pass(more: { gateNames?: string[]; hoaId?: number; expiresAt?: Date } = {}): string {
   const made = newToken();
   visitorAccess.passes.set(made, {
     hoaId: greenfield.hoaId,
     lotId: greenfield.lotIds[0] ?? 0,
-    gateKey,
+    gateNames: ['Village Gate'],
     expiresAt: new Date(Date.now() + HOUR),
     ...more,
   });
@@ -172,8 +172,20 @@ describe('a visitor’s link', () => {
     expect((await open(token)).body).toMatchObject({ map: { lot: { name: 'Phase 1, Lot 1' } } });
   });
 
+  it('finds the gate by its name, whatever the capitals and spaces', async () => {
+    const link = pass({ gateNames: ['Back Gate', ' village  GATE '] });
+
+    expect((await open(link)).body).toMatchObject({ map: { gate: { name: 'Village Gate' } } });
+  });
+
+  it('starts at the main gate of the map when more gates let the visitor in', async () => {
+    const link = pass({ gateNames: ['Village Gate', 'Main Gate'] });
+
+    expect((await open(link)).body).toMatchObject({ map: { gate: { name: 'Main Gate' } } });
+  });
+
   it('sends nobody to another gate when the one of the pass is not on the map', async () => {
-    expect((await open(pass({ gateKey: randomUUID() }))).body).toEqual({
+    expect((await open(pass({ gateNames: ['Back Gate'] }))).body).toEqual({
       map: {
         gate: null,
         lot: { name: 'Lot 1', shape: HOME },
@@ -280,16 +292,5 @@ describe('too many requests', () => {
     expect(await open(token)).toMatchObject({ status: 200 });
     // What is older than a minute is not kept.
     expect(await database.across((tx) => tx.$count(mapVisitorRequests))).toBe(1);
-  });
-});
-
-describe('before gate passes exist', () => {
-  it('the visitor view is switched off: no link opens it', async () => {
-    const realApp = await startTestApp();
-    try {
-      expect(await open(token, realApp)).toMatchObject(EXPIRED);
-    } finally {
-      await realApp.close();
-    }
   });
 });

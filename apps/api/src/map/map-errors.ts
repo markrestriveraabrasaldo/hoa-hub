@@ -77,7 +77,7 @@ export class VisitorLinkExpiredError extends AppError {
   readonly code = 'visitor_link_expired';
 
   constructor() {
-    super('This link has expired.');
+    super('This pass has ended.');
   }
 }
 

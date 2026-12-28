@@ -111,3 +111,47 @@ test('a member changes a pass, and an admin cancels it', async ({ browser }, tes
   await expect(member.getByRole('heading', { name: 'Pass cancelled' })).toBeVisible();
   await expect(member.getByRole('button', { name: 'Change pass' })).toBeHidden();
 });
+
+test('a visitor opens the link of a pass, until the pass is cancelled', async ({
+  browser,
+}, testInfo) => {
+  const name = `Linked ${testInfo.project.name} ${String(Date.now())}`;
+  const { baseURL } = testInfo.project.use;
+  const options = baseURL === undefined ? {} : { baseURL };
+  const member = await (await browser.newContext(options)).newPage();
+  await signIn(member, 'juan.cruz@hoa-hub.test');
+  await member.getByRole('link', { name: 'Passes', exact: true }).click();
+  await member.getByRole('link', { name: 'New pass' }).click();
+  await member.getByLabel('Visitor’s name').fill(name);
+  const starts = await member.getByLabel('Starts').inputValue();
+  await member.getByLabel('Ends').fill(twoHoursAfter(starts));
+  await member.getByRole('button', { name: 'Create pass' }).click();
+  const code = await member.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
+  await expect(member.getByRole('img', { name: 'QR code of this pass' })).toBeVisible();
+  const link = member.getByRole('link', { name: 'Preview what the visitor sees' });
+  const address = (await link.getAttribute('href')) ?? '';
+
+  // Someone else's phone, where nobody is signed in.
+  const visitor = await (await browser.newContext(options)).newPage();
+  await visitor.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+  await visitor.goto(address);
+  await expect(visitor.getByRole('heading', { name: 'Show this at the gate' })).toBeVisible();
+  await expect(visitor.getByRole('heading', { name })).toBeVisible();
+  await expect(visitor.getByRole('img', { name: 'QR code of this pass' })).toBeInViewport();
+  await expect(visitor.getByText(code)).toBeInViewport();
+  await expect(visitor.getByText('Use North Gate.')).toBeVisible();
+  await visitor.getByRole('region', { name: 'Map of the way' }).scrollIntoViewIfNeeded();
+  await expect(visitor.getByRole('button', { name: 'North Gate' })).toBeInViewport();
+  await expect(visitor.getByText('Juan Cruz')).toBeHidden();
+
+  await cancelPass(member);
+  await visitor.reload();
+  await expect(visitor.getByRole('heading', { name: 'This pass has ended' })).toBeVisible();
+  await expect(visitor.getByText('Greenfield')).toBeHidden();
+});
+
+test('a made-up link opens nothing', async ({ page }) => {
+  await page.goto('/visit#token=made-up-token');
+
+  await expect(page.getByRole('heading', { name: 'This pass has ended' })).toBeVisible();
+});

@@ -42,6 +42,7 @@ const PASS = {
   isApproved: false,
   changes: 'all',
   backupCode: 'K7Q2M9XD',
+  linkToken: 'made-up-token',
 };
 const LOT_PASSES = 'GET lots/14/passes?page=1&pageSize=50&group=active';
 const LOT_HISTORY = 'GET lots/14/passes?page=1&pageSize=50&group=history';
@@ -182,6 +183,7 @@ describe('cancelling a pass', () => {
       status: 'cancelled',
       changes: 'none',
       backupCode: null,
+      linkToken: null,
     });
     await user.click(await button('Cancel pass'));
 
@@ -204,7 +206,12 @@ describe('cancelling a pass', () => {
 describe('the passes of a lot, for an admin', () => {
   it('goes from a search to the lot and to one of its passes', async () => {
     const { user, address } = open('/gate-passes', {
-      'GET passes/7': answer({ ...PASS, createdBy: { name: 'Juan Cruz' }, backupCode: null }),
+      'GET passes/7': answer({
+        ...PASS,
+        createdBy: { name: 'Juan Cruz' },
+        backupCode: null,
+        linkToken: null,
+      }),
     });
     await user.type(await screen.findByLabelText('Search lots'), '14');
     await user.click(await screen.findByRole('link', { name: 'Passes of Phase 2, Lot 14' }));

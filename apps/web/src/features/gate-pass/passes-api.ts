@@ -43,10 +43,25 @@ const passDetails = pass.extend({
   isApproved: z.boolean(),
   /** What the person looking can change. `all` is also cancelling, and `people` only a higher number. */
   changes: z.enum(['all', 'people', 'none']),
-  /** Only for the person who made the pass, while it can still be used. */
+  /** Both only for the person who made the pass, while it can still be used. */
   backupCode: z.string().nullable(),
+  linkToken: z.string().nullable(),
 });
 export type PassDetails = z.infer<typeof passDetails>;
+
+/** What a visitor sees of their pass: nothing about the people who live there. */
+const visitorPass = pass
+  .pick({ visitorName: true, type: true, people: true, startsAt: true, endsAt: true, status: true })
+  .extend({
+    hoaName: z.string(),
+    lotName: z.string(),
+    timeZone: z.string(),
+    /** The gates that let them in, by name. */
+    gates: z.array(z.string()),
+    /** Empty until an admin has approved the pass. */
+    backupCode: z.string().nullable(),
+  });
+export type VisitorPass = z.infer<typeof visitorPass>;
 
 const passList = passForm.extend(pageOf(pass).shape).extend({
   /** How many the member made themselves, and how many they can have at once. */
@@ -87,6 +102,11 @@ export function fetchPasses(group: PassGroup, page: number, signal: AbortSignal)
 
 export function fetchPass(id: string, signal: AbortSignal) {
   return apiGet(`passes/${encodeURIComponent(id)}`, passDetails, signal);
+}
+
+/** The token is in the body, never in the address. */
+export async function openVisitorPass(token: string): Promise<VisitorPass> {
+  return visitorPass.parse(await readJson(await apiPost('visitor-pass', { token })));
 }
 
 export async function createPass(lotId: number, input: NewPass) {

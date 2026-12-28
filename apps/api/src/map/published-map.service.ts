@@ -161,7 +161,7 @@ export class PublishedMapService {
   }
 
   /** What the visitor of this pass may see, or nothing when the lot is not on the published map. */
-  viewForVisitor({ hoaId, lotId, gateKey }: VisitorPass): Promise<VisitorMap | null> {
+  viewForVisitor({ hoaId, lotId, gateNames }: VisitorPass): Promise<VisitorMap | null> {
     return this.scope.run(hoaId, async (data) => {
       const version = await findPublished(data);
       const drawing = version === undefined ? undefined : await this.drawingOf(data, version);
@@ -171,7 +171,11 @@ export class PublishedMapService {
         return null;
       }
       // Another gate would send the visitor to a guard who does not expect them.
-      const gate = drawing.gates.find(({ key }) => key === gateKey);
+      const names = new Set(gateNames.map(sameName));
+      const gate = gateOf(
+        drawing.gates.filter(({ name }) => names.has(sameName(name))),
+        undefined,
+      );
       const { kind, line } = wayTo(drawing, gate, drawn);
       return {
         gate: gate === undefined ? null : { name: gate.name, shape: gate.shape },
@@ -219,6 +223,11 @@ function wayTo(drawing: Drawing, gate: Gate | undefined, lot: DraftLot): LotRout
     kind: route === null ? 'straight' : 'along_roads',
     line: route ?? network.straight(gate.shape, lot.shape),
   };
+}
+
+/** Gates are linked to the map by name, in which capitals and spaces do not count. */
+function sameName(name: string): string {
+  return name.trim().replaceAll(/\s+/g, ' ').toLowerCase();
 }
 
 /** The gate that was asked for. Else the main one, or the first when none is marked as main. */

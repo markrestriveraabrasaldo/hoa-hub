@@ -53,6 +53,7 @@ const DETAILS = {
   createdAt: '2026-12-11T05:40:00.000Z',
   rejectionReason: null,
   backupCode: 'K7Q2M9XD',
+  linkToken: 'made-up-token',
 };
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
@@ -241,7 +242,12 @@ describe('one pass', () => {
   });
 
   it('says why an admin rejected it', async () => {
-    const rejected = { status: 'rejected', rejectionReason: 'No permit yet', backupCode: null };
+    const rejected = {
+      status: 'rejected',
+      rejectionReason: 'No permit yet',
+      backupCode: null,
+      linkToken: null,
+    };
     open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, ...rejected }) });
 
     expect(await heading('Pass rejected')).toBeVisible();
@@ -249,10 +255,12 @@ describe('one pass', () => {
   });
 
   it.each([
-    ['active', 'Only the person who made this pass can see its code.'],
+    ['active', 'Only the person who made this pass can see its codes.'],
     ['ended', 'This pass can’t be used any more.'],
   ])('explains why there is no code on a pass that is %s', async (status, reason) => {
-    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, status, backupCode: null }) });
+    open('/passes/7', {
+      'GET passes/7': answer({ ...DETAILS, status, backupCode: null, linkToken: null }),
+    });
 
     expect(await screen.findByText(reason)).toBeVisible();
     expect(screen.queryByText('Backup code')).not.toBeInTheDocument();

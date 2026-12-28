@@ -40,6 +40,9 @@ describe('the passes of someone who is removed', () => {
   let juan: Person;
   let anna: Person;
   let maria: Person;
+  /** In another HOA. */
+  let pedro: Person;
+  let elsewhere: number;
 
   beforeAll(async () => {
     testApp = await startTestApp();
@@ -53,6 +56,14 @@ describe('the passes of someone who is removed', () => {
     juan = await signIn({ name: 'Juan Cruz', role: 'hoa_member', hoaId, lotId: lot14 });
     anna = await signIn({ name: 'Anna Cruz', role: 'hoa_member', hoaId, lotId: lot14 });
     maria = await signIn({ name: 'Maria Lim', role: 'hoa_admin', hoaId });
+    const riverside = await createHoa(testDatabase, 'Riverside Homes', ['Lot 1']);
+    [elsewhere = 0] = riverside.lotIds;
+    pedro = await signIn({
+      name: 'Pedro Reyes',
+      role: 'hoa_member',
+      hoaId: riverside.hoaId,
+      lotId: elsewhere,
+    });
   });
 
   afterAll(async () => {
@@ -62,8 +73,8 @@ describe('the passes of someone who is removed', () => {
 
   const signIn = (person: Parameters<typeof signedInAs>[2]): Promise<Person> =>
     signedInAs(testDatabase, testApp.auth, person);
-  const create = ({ cookie }: Person, type = 'guest') =>
-    testApp.send('POST', `lots/${String(lot14)}/passes`, {
+  const create = ({ cookie }: Person, type = 'guest', lotId = lot14) =>
+    testApp.send('POST', `lots/${String(lotId)}/passes`, {
       cookie,
       body: {
         visitorName: 'Ana Cruz',
@@ -90,10 +101,12 @@ describe('the passes of someone who is removed', () => {
     const passId = await newPass(juan);
     await newPass(juan, 'construction');
     await newPass(anna);
+    expect((await create(pedro, 'guest', elsewhere)).status).toBe(201);
 
     expect((await remove(juan)).status).toBe(204);
     expect(await statusesOf(juan)).toEqual(['cancelled', 'cancelled']);
     expect(await statusesOf(anna)).toEqual(['active']);
+    expect(await statusesOf(pedro)).toEqual(['active']);
     // The others in the lot see why the visitor can't come in.
     expect(
       (await testApp.send('GET', `passes/${String(passId)}`, { cookie: anna.cookie })).body,

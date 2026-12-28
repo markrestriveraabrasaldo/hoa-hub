@@ -236,6 +236,14 @@
   right: -11px;
 }
 
+.beside {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+
 .codeLabel {
   color: var(--color-muted);
   font-family: var(--font-mono);
@@ -249,6 +257,8 @@
   font-size: var(--text-code-size);
   font-weight: var(--text-code-weight);
   line-height: var(--text-code-line);
+  /* Two short lines beside the QR code, as on the design. */
+  width: min-content;
 }
 
 .stamp {
@@ -281,6 +291,12 @@
   align-items: center;
   min-height: var(--size-tap-min);
   font-size: var(--text-body-small-size);
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* The ticket keeps the width of a phone on a wide page. */

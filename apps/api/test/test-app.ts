@@ -99,8 +99,7 @@ export interface TestApp {
  * Starts the feature modules the way the real app runs it: over HTTP, behind the
  * guard, the input pipe and the error filter. Call `close` in `afterAll`.
  *
- * `visitorAccess` stands in for gate passes, which do not exist yet. Left out,
- * the visitor view is switched off as in the real app.
+ * `visitorAccess` stands in for the passes that a visitor's link opens.
  */
 export async function startTestApp({
   visitorAccess,

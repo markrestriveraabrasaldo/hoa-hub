@@ -148,6 +148,7 @@ function EditGate({
             type="text"
             autoComplete="off"
             placeholder="e.g. North Gate"
+            hint="Use the same name as on the map, so visitors see the way from this gate."
             {...(gate === null ? {} : { defaultValue: gate.name })}
             error={fieldError(save.error, 'name')}
           />

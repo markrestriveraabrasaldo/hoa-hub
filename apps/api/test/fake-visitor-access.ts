@@ -4,7 +4,7 @@ import { MapVisitorAccess, type VisitorPass } from '../src/map/map-visitor-acces
 export class FakeVisitorAccess extends MapVisitorAccess {
   readonly passes = new Map<string, VisitorPass>();
 
-  check(token: string): Promise<VisitorPass | null> {
+  override check(token: string): Promise<VisitorPass | null> {
     return Promise.resolve(this.passes.get(token) ?? null);
   }
 }
