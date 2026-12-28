@@ -1,0 +1,228 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  answer,
+  openApp,
+  refused,
+  signedIn,
+  signedInAsGuard,
+  stubBackend,
+} from '../../test/open-app.tsx';
+
+const ACTIVE = 'GET passes?page=1&pageSize=50&group=active';
+const HISTORY = 'GET passes?page=1&pageSize=50&group=history';
+const CREATE = 'POST lots/14/passes';
+const ABOUT = { lot: { id: 14, name: 'Phase 2, Lot 14' }, timeZone: 'Asia/Manila' };
+const ANA = {
+  id: 7,
+  visitorName: 'Ana Cruz',
+  type: 'guest',
+  note: 'Birthday visit',
+  people: 3,
+  plateNumber: 'ABC1234',
+  startsAt: '2026-12-11T06:00:00.000Z',
+  endsAt: '2026-12-11T12:00:00.000Z',
+  status: 'active',
+};
+const CREW = {
+  ...ANA,
+  id: 8,
+  visitorName: 'BuildRight crew',
+  type: 'construction',
+  people: 1,
+  startsAt: '2026-12-12T00:00:00.000Z',
+  endsAt: '2026-12-16T09:00:00.000Z',
+  status: 'waiting_approval',
+};
+const DETAILS = {
+  ...ANA,
+  hoaName: 'Greenfield Village',
+  lotName: 'Phase 2, Lot 14',
+  timeZone: 'Asia/Manila',
+  createdAt: '2026-12-11T05:40:00.000Z',
+  backupCode: 'K7Q2M9XD',
+};
+
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+const listed = async () =>
+  within(await screen.findByRole('list', { name: 'Gate passes' }))
+    .getAllByRole('link')
+    .map(({ textContent }) => textContent.replaceAll('\u00A0', ' '));
+
+function open(address: string, replies: Parameters<typeof stubBackend>[0] = {}) {
+  const backend = stubBackend({
+    'GET auth/me': signedIn,
+    'GET pass-form': answer(ABOUT),
+    [ACTIVE]: answer({ ...ABOUT, total: 2, items: [ANA, CREW] }),
+    [HISTORY]: answer({ ...ABOUT, total: 0, items: [] }),
+    [CREATE]: answer({ id: 7 }),
+    'GET passes/7': answer(DETAILS),
+    ...replies,
+  });
+  return { ...backend, ...openApp(address) };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2026-12-11T05:40:00Z'), shouldAdvanceTime: true });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('the passes of a lot', () => {
+  it('shows each with its time, visitor and status', async () => {
+    open('/passes');
+
+    expect(await heading('Gate passes')).toBeVisible();
+    expect(await listed()).toEqual([
+      'Today 2–8 PM Ana Cruz Guest · 3 people Valid',
+      'Dec 12–16 BuildRight crew Construction · 1 person Needs approval',
+    ]);
+    expect(screen.getByRole('link', { name: 'Passes' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps what ended apart', async () => {
+    const { user, address } = open('/passes', {
+      [HISTORY]: answer({
+        ...ABOUT,
+        total: 3,
+        items: [
+          { ...ANA, status: 'ended' },
+          { ...CREW, status: 'not_approved' },
+          { ...ANA, id: 9, status: 'cancelled' },
+        ],
+      }),
+    });
+    await user.click(await screen.findByRole('link', { name: 'History' }));
+
+    await waitFor(async () => {
+      expect(await listed()).toEqual([
+        expect.stringMatching(/Ended$/),
+        expect.stringMatching(/Not approved$/),
+        expect.stringMatching(/Cancelled$/),
+      ]);
+    });
+    expect(address()).toBe('/passes/history');
+  });
+
+  it('says so when there are none', async () => {
+    open('/passes', { [ACTIVE]: answer({ ...ABOUT, total: 0, items: [] }) });
+
+    expect(await screen.findByText(/^No active passes/)).toBeVisible();
+  });
+
+  it('is not for a guard', async () => {
+    const { address } = open('/passes', { 'GET auth/me': signedInAsGuard });
+
+    await waitFor(() => {
+      expect(address()).not.toBe('/passes');
+    });
+  });
+});
+
+describe('a new pass', () => {
+  it('goes from the list to the ticket with its code', async () => {
+    const { user, sent, address } = open('/passes');
+    await user.click(await screen.findByRole('link', { name: 'New pass' }));
+
+    expect(await heading('New gate pass')).toBeVisible();
+    await user.type(await screen.findByLabelText('Visitor’s name'), 'Ana Cruz');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Birthday visit');
+    await user.click(screen.getByRole('button', { name: 'One more' }));
+    await user.click(screen.getByRole('button', { name: 'One more' }));
+    await user.type(screen.getByLabelText('Plate number (optional)'), 'ABC 1234');
+    // 1:40 PM where the HOA is, so a quarter to 2.
+    expect(screen.getByLabelText('Starts')).toHaveValue('2026-12-11T13:45');
+    await user.type(screen.getByLabelText('Ends'), '2026-12-11T20:00');
+    await user.click(screen.getByRole('button', { name: 'Create pass' }));
+
+    expect(await heading('Pass ready')).toBeVisible();
+    expect(address()).toBe('/passes/7');
+    expect(sent[CREATE]).toEqual([
+      {
+        visitorName: 'Ana Cruz',
+        type: 'guest',
+        note: 'Birthday visit',
+        people: 3,
+        plateNumber: 'ABC 1234',
+        multiDay: false,
+        startsAt: '2026-12-11T13:45',
+        endsAt: '2026-12-11T20:00',
+      },
+    ]);
+  });
+
+  it('sends a construction pass for more days', async () => {
+    const { user, sent } = open('/passes/new');
+    await user.click(await screen.findByRole('radio', { name: 'Construction' }));
+    await user.click(screen.getByRole('radio', { name: 'Multi-day (up to 7)' }));
+    await user.click(screen.getByRole('button', { name: 'Create pass' }));
+
+    await waitFor(() => {
+      expect(sent[CREATE]).toMatchObject([{ type: 'construction', multiDay: true, people: 1 }]);
+    });
+  });
+
+  it('counts from 1 to 20 people', async () => {
+    const { user } = open('/passes/new');
+    await user.click(await screen.findByRole('button', { name: 'One fewer' }));
+    const people = screen.getByRole('status');
+    expect(people).toHaveTextContent('1');
+    for (let times = 0; times < 25; times += 1) {
+      await user.click(screen.getByRole('button', { name: 'One more' }));
+    }
+    expect(people).toHaveTextContent('20');
+  });
+
+  it('shows each problem at its field, and keeps what was typed', async () => {
+    const { user, address } = open('/passes/new', {
+      [CREATE]: refused(400, 'invalid_input', 'Check the fields.', [
+        { field: 'visitorName', message: 'Enter the name of your visitor.' },
+        { field: 'endsAt', message: 'Pick when the visit ends.' },
+      ]),
+    });
+    await user.type(await screen.findByLabelText('Plate number (optional)'), 'ABC 1234');
+    await user.click(screen.getByRole('button', { name: 'Create pass' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Visitor’s name')).toHaveAccessibleDescription(
+        'Enter the name of your visitor.',
+      );
+    });
+    expect(screen.getByLabelText('Ends')).toHaveAccessibleDescription('Pick when the visit ends.');
+    expect(screen.getByLabelText('Plate number (optional)')).toHaveValue('ABC 1234');
+    expect(address()).toBe('/passes/new');
+  });
+});
+
+describe('one pass', () => {
+  it('is a ticket with the visitor, the times and the code', async () => {
+    open('/passes/7');
+
+    const ticket = within(await screen.findByRole('region', { name: 'Gate pass' }));
+    expect(ticket.getByRole('heading', { name: 'Ana Cruz + 2' })).toBeVisible();
+    expect(ticket.getByText('Guest · going to Phase 2, Lot 14')).toBeVisible();
+    expect(ticket.getByText('2–8 PM')).toBeVisible();
+    expect(ticket.getByText('K7Q2 M9XD')).toBeVisible();
+    expect(ticket.getByText('Valid')).toBeVisible();
+    expect(screen.getByText('Dec 11, 1:40 PM')).toBeVisible();
+  });
+
+  it('says that an admin still has to approve it', async () => {
+    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, status: 'waiting_approval' }) });
+
+    expect(await heading('Waiting for approval')).toBeVisible();
+    expect(screen.getByText(/has to approve this pass before it starts/)).toBeVisible();
+  });
+
+  it.each([
+    ['active', 'Only the person who made this pass can see its code.'],
+    ['ended', 'This pass can’t be used any more.'],
+  ])('explains why there is no code on a pass that is %s', async (status, reason) => {
+    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, status, backupCode: null }) });
+
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(screen.queryByText('Backup code')).not.toBeInTheDocument();
+  });
+});

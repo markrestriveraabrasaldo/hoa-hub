@@ -52,9 +52,9 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 
 ### 4. Passes
 
-`Pass`: `hoa_id`, `lot_id`, `created_by`, visitor name, type, note, people count, plate number, `starts_at`, `ends_at`, `multi_day` flag, status (`waiting_approval`, `active`, `rejected`, `not_approved`, `cancelled`, `ended`), approval fields, and a `code_hash`.
+`Pass`: `hoa_id`, `lot_id`, `created_by`, visitor name, type, note, people count, plate number, `starts_at`, `ends_at`, `multi_day` flag, status (`waiting_approval`, `active`, `rejected`, `not_approved`, `cancelled`, `ended`), approval fields, a `code_seed`, and a hash of each code.
 
-- **Codes:** each pass gets 128 bits of randomness. The QR encodes a URL with that token; the 8-character backup code is derived from a separate random value using an alphabet without look-alike characters. Only hashes are stored, so a database leak doesn't expose working codes. Codes contain no names or lot numbers.
+- **Codes:** each pass gets 128 bits of randomness. The QR encodes a URL with that token; the 8-character backup code is derived from a separate random value using an alphabet without look-alike characters. The codes themselves are never stored: a pass keeps a random seed and keyed hashes, and the server works the codes out from the seed and a secret that is not in the database. So the member can open a pass again and share it, a database leak doesn't expose working codes, and changing the secret ends the codes of open passes. Codes contain no names or lot numbers.
 - **Status changes** are done by a small state machine on the server. A scheduled job ends passes, expires unapproved ones as `not_approved`, and closes forgotten visits.
 - **Active limit:** counted per lot creator as passes in `waiting_approval` or `active` with `ends_at` in the future. `LotPassLimit` lets an admin raise it for one lot.
 - **Approval settings:** `HoaPassSettings` lists types that need approval; Construction is always included.

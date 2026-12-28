@@ -183,6 +183,13 @@
       "when": 1798473438694,
       "tag": "0025_add_estate_admins",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798477823938,
+      "tag": "0026_add_passes",
+      "breakpoints": true
     }
   ]
 }

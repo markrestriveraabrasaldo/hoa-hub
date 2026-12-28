@@ -6,7 +6,16 @@ interface TextFieldProps {
   /** The name the backend knows this field by. */
   readonly name: string;
   /** `amount` is money and `count` a whole number, both typed on a number keyboard. */
-  readonly type: 'email' | 'password' | 'text' | 'search' | 'tel' | 'date' | 'amount' | 'count';
+  readonly type:
+    | 'email'
+    | 'password'
+    | 'text'
+    | 'search'
+    | 'tel'
+    | 'date'
+    | 'datetime-local'
+    | 'amount'
+    | 'count';
   /** Lets the phone and password managers fill it in. */
   readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'tel' | 'off';
   readonly defaultValue?: string;

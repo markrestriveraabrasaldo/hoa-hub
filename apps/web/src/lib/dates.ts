@@ -24,3 +24,18 @@ export function nextMonths(now: Date, count: number): string[] {
     new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1 + index, 1)).toISOString().slice(0, 10),
   );
 }
+
+/** What a clock in this time zone shows at a moment, such as `2026-12-29T14:05`. */
+export function wallClock(moment: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(moment);
+  const part = (wanted: string) => parts.find(({ type }) => type === wanted)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`;
+}

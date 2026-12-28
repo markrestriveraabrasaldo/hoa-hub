@@ -10,8 +10,8 @@ interface RadioFieldProps {
     /** More about the choice, under its label. Only in a `list`. */
     readonly line?: string;
   }[];
-  /** `tabs` for two or three short choices side by side, `list` for more. */
-  readonly look: 'tabs' | 'list';
+  /** `tabs` for two or three short choices side by side, `pills` for a few more, `list` for many or long ones. */
+  readonly look: 'tabs' | 'pills' | 'list';
   /** The one that is picked. Left out, the form keeps track by itself. */
   readonly picked?: string | undefined;
   /** The one that is picked at first, when the form keeps track. */
@@ -19,6 +19,8 @@ interface RadioFieldProps {
   readonly onPick?: (value: string) => void;
   readonly error?: string | undefined;
 }
+
+const OPTIONS = { tabs: 'tab', pills: 'pill', list: 'option' } as const;
 
 /** One choice out of a few that are all in view. */
 export function RadioField({
@@ -41,7 +43,7 @@ export function RadioField({
       <legend className={styles.legend}>{legend}</legend>
       <div className={styles[look]}>
         {choices.map(({ value, label, line }) => (
-          <label key={value} className={look === 'tabs' ? styles.tab : styles.option}>
+          <label key={value} className={styles[OPTIONS[look]]}>
             <input
               type="radio"
               name={name}

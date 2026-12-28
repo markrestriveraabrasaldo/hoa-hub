@@ -34,6 +34,7 @@ const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [
+  { to: '/passes', label: 'Passes', icon: 'pass' },
   { to: '/bills', label: 'Bills', icon: 'bill' },
   { to: '/map', label: 'Map', icon: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },

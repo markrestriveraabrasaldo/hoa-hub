@@ -5,7 +5,7 @@ import styles from './tabs.module.css';
 export interface Tab {
   readonly to: string;
   readonly label: string;
-  readonly icon: 'bill' | 'gate' | 'map' | 'person';
+  readonly icon: 'bill' | 'gate' | 'map' | 'pass' | 'person';
 }
 
 const ICONS = {
@@ -25,6 +25,13 @@ const ICONS = {
     <>
       <path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z" />
       <path d="M9 4v14M15 6v14" />
+    </>
+  ),
+  pass: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M8 6v12" strokeDasharray="2 2" />
+      <path d="M12 10h5M12 14h3" />
     </>
   ),
   person: (
