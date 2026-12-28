@@ -36,7 +36,7 @@ export function ReviewPage() {
     <DeskPage
       title={review.data === undefined ? 'Payment' : `Payment from ${review.data.lot.name}`}
       summary={
-        review.data === undefined || review.data.status === 'submitted'
+        review.data === undefined || review.data.status === 'pending'
           ? 'Check it against your own GCash or bank records before you approve.'
           : 'What was recorded. It can’t be edited.'
       }
@@ -125,7 +125,7 @@ function Details({ payment }: { readonly payment: PaymentReview }) {
     { label: 'Reason', value: payment.reversalReason ?? payment.rejectionReason },
   ].flatMap(({ label, value }) => (typeof value === 'string' ? [{ label, value }] : []));
   return (
-    <Sheet title={payment.status === 'submitted' ? 'What the member sent' : 'Payment details'}>
+    <Sheet title={payment.status === 'pending' ? 'What the member sent' : 'Payment details'}>
       <Leaders
         items={[
           { label: 'Submitted by', value: payment.submittedBy ?? 'Former resident' },
