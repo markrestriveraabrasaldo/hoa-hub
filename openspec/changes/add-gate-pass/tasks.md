@@ -18,7 +18,7 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 - [ ] 2.2 Build pass creation for members and admins with all input limits; verify tests for each bad-input scenario, another lot refused, and pending, removed or locked accounts refused
 - [ ] 2.3 Implement approval: always for Construction, optional for other types, approve, reject and "Not approved" expiry; verify tests that members, guards and other HOAs' admins can't approve and Construction approval can't be switched off
 - [ ] 2.4 Implement change, cancel, the active limit and per-lot limit (Decision 4); verify tests for the 21st pass refused, a slot freed on cancel, times locked after check-in, and another lot's cancel refused
-- [ ] 2.5 Cancel a removed or locked member's future passes in `add-auth`'s removal step; verify a test that their links end and visits already inside are unaffected
+- [ ] 2.5 Cancel a removed member's future passes in `add-auth`'s removal step; verify a test that their links end and visits already inside are unaffected
 - [ ] 2.6 Build the visitor link page with QR, backup code, details and the limited map, as the real `MapVisitorAccess` (Decision 7); verify tests that ended, cancelled and made-up links show "this pass has ended", no member names or phones are in the page data, the right gate starts the route, and the rate limit applies
 - [ ] 2.7 Build member pass history; verify a test that another lot's history is "not found"
 - [ ] 2.8 Confirm dues never affect passes; verify a test that an overdue lot can create and use a pass and no dues data is in any pass response

@@ -11,6 +11,7 @@ import { PassLimitsService } from './pass-limits.service.js';
 import { PassSettingsService } from './pass-settings.service.js';
 import { PassesController } from './passes.controller.js';
 import { PassesService } from './passes.service.js';
+import { RemovedMembersService } from './removed-members.service.js';
 import { GatesController } from './gates.controller.js';
 import { GatesService } from './gates.service.js';
 
@@ -32,6 +33,7 @@ import { GatesService } from './gates.service.js';
     PassApprovalsService,
     PassChangesService,
     PassLimitsService,
+    RemovedMembersService,
     PassSettingsService,
   ],
 })

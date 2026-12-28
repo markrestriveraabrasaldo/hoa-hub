@@ -140,7 +140,11 @@ Dues status SHALL NOT affect creating or using passes, and SHALL NOT be shown wi
 - **THEN** the pass is created as usual
 
 ### Requirement: Removed members' passes
-When a member is removed or locked, the system SHALL cancel their passes that have not checked in, and those links SHALL stop working. Visits already in progress SHALL continue until check-out.
+When a member is removed, the system SHALL cancel their passes that have not checked in, and those links SHALL stop working. Visits already in progress SHALL continue until check-out. A lockout after repeated wrong passwords SHALL NOT cancel passes.
+
+#### Scenario: Wrong passwords
+- **WHEN** password sign-in to a member's account is blocked after 5 wrong passwords
+- **THEN** their passes stay as they were
 
 #### Scenario: Member removed
 - **WHEN** an HOA Admin removes a member who has two future passes

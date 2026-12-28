@@ -15,8 +15,9 @@ import {
   sessions,
 } from './auth.schema.js';
 import { type Caller, placeIdOf } from './caller.js';
-import { HoaScope, type Owner, type OwnerData } from './hoa-scope.js';
+import { HoaData, HoaScope, type Owner, type OwnerData } from './hoa-scope.js';
 import { peopleOf } from './people.js';
+import { RemovalSteps } from './removal-steps.js';
 
 /** What history shows in place of the name of a person whose details were erased. */
 export const ERASED_NAME = 'Former resident';
@@ -28,12 +29,14 @@ export const ERASED_EMAIL_ENDING = '@erased.invalid';
 export class LeavingService {
   constructor(
     private readonly scope: HoaScope,
+    private readonly steps: RemovalSteps,
     private readonly logger: AppLogger,
   ) {}
 
   /**
    * Removes a member, a guard or an admin from the caller's HOA or estate. In one
-   * transaction their membership ends and every device they use is signed out.
+   * transaction their membership ends and every device they use is signed out,
+   * and the other modules do their part (`RemovalSteps`).
    * The account and its history stay. Removing someone twice changes nothing.
    */
   async remove(caller: Caller, memberId: number): Promise<void> {
@@ -78,6 +81,9 @@ export class LeavingService {
         .set({ status: 'removed', updatedAt: sql`now()` })
         .where(data.owns(memberships, eq(memberships.id, memberId)));
       await data.tx.delete(sessions).where(eq(sessions.accountId, person.accountId));
+      if (data instanceof HoaData) {
+        await this.steps.run(data, person.accountId);
+      }
       await data.tx.insert(auditEntries).values({
         ...data.owner,
         actorAccountId: caller.accountId,

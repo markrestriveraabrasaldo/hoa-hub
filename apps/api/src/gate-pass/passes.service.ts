@@ -13,7 +13,7 @@ import { submittedBy } from '../payments/payments.service.js';
 import { type PassStatus, type PassType, passes, visits } from './gate-pass.schema.js';
 import { isUsable, statusAt } from './pass-status.js';
 import { PassCodes } from './pass-codes.js';
-import { activeLimitOf, activePassesOf, keepToLimit } from './pass-limits.service.js';
+import { activeLimitOf, activePassesOf, holdPlace, keepToLimit } from './pass-limits.service.js';
 import { typesToApprove } from './pass-settings.service.js';
 import { checkedTimes, instantOf } from './pass-times.js';
 
@@ -126,6 +126,7 @@ export class PassesService {
         throw new NotFoundError();
       }
       await data.get(lots, lotId);
+      await holdPlace(data, caller);
       if (membership.role === 'hoa_member') {
         await keepToLimit(data, caller, lotId, now);
       }
