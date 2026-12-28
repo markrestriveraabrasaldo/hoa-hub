@@ -16,6 +16,10 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 - [ ] 2.4 Implement draft autosave with local storage and retry (Decision 11); verify tests that a failed save keeps changes, retries, and offers them back on reopening
 - [ ] 2.5 Implement the editing lock with heartbeat and 15-minute expiry (Decision 10); verify tests for a second admin seeing "is editing", a Product Owner counting the same, a stale tab's save refused, and taking over an idle lock being audited
 - [ ] 2.6 Implement the "not on map" list and flags for removed lots; verify tests that untraced lots are listed and a removed lot is flagged and left out of the next publish
+- [ ] 2.7 Add the "my location" button to the editor (Decision 14); verify tests that it asks only when tapped, that the map moves to the position, that nothing on the map changes, that a refusal shows a note and leaves the map alone, and that no request to hoa-hub carries a position
+- [ ] 2.8 Implement undo (Decision 14); verify tests for a moved corner, a lot taken off, a lot taken off and drawn again, a split block undone in one step, nothing to undo after opening, an undone change being saved, no more than 50 steps kept, the published map unchanged, and no steps left once someone else's change is loaded
+- [ ] 2.9 Implement picking a lot on the "not on map" list and drawing the lots one after another (Decision 14); verify tests that each shape is linked to its lot, the next lot is ready, and the select tool stops it
+- [ ] 2.10 Implement splitting a block into lots with a numbered preview (Decision 14); verify tests for the order and direction of the numbers, lots already on the map skipped, more shapes than lots, neighbours sharing exact corners, one lot of the block moved, relinked and taken off by itself, cancelling, an outline that crosses itself or doesn't have four corners, 0 and 11 rows, and more than 200 lots
 
 ## 3. Publishing and versions
 
