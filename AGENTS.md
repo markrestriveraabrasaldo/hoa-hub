@@ -49,6 +49,7 @@ We are four people running different agents (Claude Code, Codex, Cursor and othe
 - **Read before you write.** Start from `openspec/specs/` and the active change folder. Do not invent requirements that are not in a proposal.
 - **Stay in your change.** Only edit files your change's `tasks.md` calls for. Never edit another person's change folder.
 - **Branches and PRs.** Work on a branch named `<type>/<change-name>` (e.g. `feat/dues-payments`). Never push to `main`. Never merge your own PR.
+- **Working base.** Until `main` catches up, `chore/project-start` is our working main. It holds the four proposals, the design docs, the stack and the standards. Create your branch from it and open your pull request into it.
 - **Tests.** Every behaviour in a spec delta gets a test. Run tests and lint before saying a task is done, and report real output.
 - **Secrets and resident data.** Never commit `.env` files, API keys or real resident data (names, addresses, emails, payment details). Use fake seed data.
 - **No third-party memory tools.** Don't send this repo's code or resident data to external memory or indexing services. Project knowledge lives in this repo.

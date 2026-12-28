@@ -2,7 +2,7 @@
 
 Website for our homeowners association: announcements, dues, documents and requests for residents and the HOA board.
 
-> **Status:** setting up. The tech stack is chosen (see [AGENTS.md](AGENTS.md)), but there is no app code yet. This README describes how the four of us and our AI agents will work together. **Please review it and comment on the PR.**
+> **Status:** setting up. The tech stack is chosen (see [AGENTS.md](AGENTS.md)), but there is no app code yet. Until `main` catches up, the working base is the `chore/project-start` branch: branch from it and open pull requests into it. This README describes how the four of us and our AI agents will work together. **Please review it and comment on the PR.**
 
 ## How we build with AI agents
 
