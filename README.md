@@ -62,9 +62,12 @@ Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
 - [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md): the full step-by-step walkthrough, with commands
 - [AGENTS.md](AGENTS.md): the rules our agents follow
 - [openspec/config.yaml](openspec/config.yaml): the rules OpenSpec applies to every proposal and spec
+- [docs/standards/](docs/standards/README.md): draft code standards for TypeScript, the backend, the database, the PWA, styling, testing and security
+- [REVIEW.md](REVIEW.md): what the pull request reviewer checks
 - [docs/design/](docs/design/README.md): app flow, wireframes and three visual design directions, with fonts, colors and component specs (Paper pass in Pine green is the direction to build)
 
 ## Still to decide
 
 - Hosting, email service and file storage provider (the rest of the stack is in [AGENTS.md](AGENTS.md))
-- Linters, tests and CI checks (added once the stack is chosen)
+- Linter, formatter and the other tool choices listed as open or proposed in [docs/standards/](docs/standards/README.md)
+- CI checks and the pull request reviewer (added when the project is set up)

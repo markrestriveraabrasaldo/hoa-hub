@@ -54,11 +54,27 @@ We are four people running different agents (Claude Code, Codex, Cursor and othe
 - **No third-party memory tools.** Don't send this repo's code or resident data to external memory or indexing services. Project knowledge lives in this repo.
 - **Ask when unsure.** If a requirement is ambiguous, stop and ask in the PR or change folder instead of guessing.
 
+## Code standards
+
+Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the files for the area you are about to change, and cite rule IDs (for example `DB-7`) in reviews.
+
+| You are changing | Read |
+| --- | --- |
+| Any TypeScript | `typescript.md` |
+| The backend | `nestjs.md`, `database.md`, `security.md` |
+| The PWA | `react.md`, `styling-and-accessibility.md` |
+| Behaviour of any kind | `testing.md` |
+
+[`REVIEW.md`](REVIEW.md) is the short list the pull request reviewer checks.
+
 ## Repo map
 
 - `AGENTS.md`: this file, the shared rules.
 - `CLAUDE.md`: imports this file for Claude Code.
 - `docs/TEAM-WORKFLOW.md`: the human walkthrough of this setup.
+- `docs/standards/`: code standards, one file per area.
+- `docs/design/`: app flow, screens and the chosen design direction.
+- `REVIEW.md`: what the pull request reviewer flags.
 - `openspec/specs/`: current, agreed behaviour of the site.
 - `openspec/changes/`: in-flight proposals, one folder per change.
 - `openspec/config.yaml`: project context and rules OpenSpec gives every artifact.
