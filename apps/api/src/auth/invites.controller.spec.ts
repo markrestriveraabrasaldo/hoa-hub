@@ -194,6 +194,35 @@ describe('invitations', () => {
       await expect(membershipOf(guard.email)).resolves.toMatchObject([{ hoaId: other.hoaId }]);
     });
 
+    it('lets a person this HOA removed back in, with their old name and a new password', async () => {
+      const guard = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Pedro Cruz',
+        role: 'security',
+        hoaId: greenfield.hoaId,
+      });
+      await testDatabase.across((tx) =>
+        tx
+          .update(memberships)
+          .set({ status: 'removed' })
+          .where(eq(memberships.accountId, guard.accountId)),
+      );
+      await invite(guard.email);
+
+      const answer = await accept(tokenSentTo(guard.email), {
+        name: 'Somebody Else',
+        password: 'another-made-up-one',
+      });
+
+      expect(answer.status).toBe(204);
+      const places = await membershipOf(guard.email);
+      expect(places.map(({ status }) => status).toSorted()).toEqual(['active', 'removed']);
+      expect(places[0]).toMatchObject({ name: 'Pedro Cruz' });
+      const signIn = (password: string) =>
+        testApp.send('POST', 'auth/sign-in', { body: { email: guard.email, password } });
+      expect((await signIn('made-up-test-password')).status).toBe(401);
+      expect((await signIn('another-made-up-one')).status).toBe(204);
+    });
+
     it('checks the name and the password, and the link still works afterwards', async () => {
       await invite();
       const token = tokenSentTo(GUARD);

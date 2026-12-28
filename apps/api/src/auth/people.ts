@@ -1,4 +1,5 @@
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { accounts, lots, type MembershipRole, memberships, type Residency } from './auth.schema.js';
 import type { HoaData } from './hoa-scope.js';
 
@@ -16,7 +17,12 @@ export interface PersonView {
   /** Empty while they still belong to the HOA. */
   readonly removedAt: Date | null;
   readonly erased: boolean;
+  /** For a removed person: whether they are in the HOA again, or an admin has their new request. */
+  readonly isBack: boolean;
 }
+
+/** A removed person's newer place in the same HOA. There is one at most. */
+const newer = alias(memberships, 'newer');
 
 /** The columns of `PersonView`. Only for the person, their HOA's admins and the audited support view. */
 const personColumns = {
@@ -32,6 +38,7 @@ const personColumns = {
       memberships.updatedAt,
     ),
   erased: sql<boolean>`${accounts.erasedAt} IS NOT NULL`,
+  isBack: sql<boolean>`${newer.id} IS NOT NULL AND (${newer.status} = 'active' OR ${accounts.emailVerified})`,
 };
 
 /** Those who belong to this HOA or did. Someone who only asked to join is not one of them. */
@@ -46,6 +53,15 @@ export function selectPeople(data: HoaData, ...also: (SQL | undefined)[]) {
     .from(memberships)
     .innerJoin(accounts, eq(accounts.id, memberships.accountId))
     .leftJoin(lots, and(eq(lots.id, memberships.lotId), eq(lots.hoaId, memberships.hoaId)))
+    .leftJoin(
+      newer,
+      and(
+        eq(memberships.status, 'removed'),
+        eq(newer.accountId, memberships.accountId),
+        eq(newer.hoaId, memberships.hoaId),
+        inArray(newer.status, ['active', 'pending']),
+      ),
+    )
     .where(peopleOf(data, ...also))
     .$dynamic();
 }

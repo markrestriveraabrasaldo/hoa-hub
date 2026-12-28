@@ -192,7 +192,7 @@ export class LastAdminError extends AppError {
   }
 }
 
-/** Details can only be erased once the person is removed. */
+/** Details can only be erased while the person is out of the HOA and not asking to come back. */
 export class NotRemovedError extends AppError {
   override readonly name = 'NotRemovedError';
   readonly status = 409;
@@ -200,7 +200,7 @@ export class NotRemovedError extends AppError {
 
   constructor() {
     super(
-      'This person still belongs to the HOA. Their details can be erased after an HOA Admin removes them.',
+      'This person belongs to the HOA or is asking to join it. Their details can be erased once they are removed, and any new request is rejected.',
     );
   }
 }

@@ -170,6 +170,19 @@ An HOA Admin SHALL be able to remove any member, guard or admin of their own HOA
 - **WHEN** a removed user who still had a page open clicks anything
 - **THEN** the request is refused and they are sent to the sign-in page
 
+#### Scenario: Removed resident comes back
+- **WHEN** someone an HOA removed signs up again through that HOA's join link with the same email
+- **THEN** no second account is created, their email must be verified again unless they use Google, and a new pending request appears for the admins, marked "removed before"
+- **AND** they see nothing until an HOA Admin approves them, and history keeps their name and the removal
+
+#### Scenario: Removed guard or admin comes back
+- **WHEN** an HOA Admin invites someone their HOA removed and the person accepts
+- **THEN** they get their account back with a new password and the role of the invite
+
+#### Scenario: Removed person tries another HOA
+- **WHEN** someone removed from HOA A signs up through HOA B's join link with the same email
+- **THEN** nothing changes, as for any email that already has an account
+
 #### Scenario: Member tries to remove someone
 - **WHEN** an HOA Member tries to remove another account
 - **THEN** the action is refused
@@ -184,6 +197,10 @@ The system SHALL let a Product Owner or HOA Admin erase a removed person's name,
 #### Scenario: Erasing an active account
 - **WHEN** an HOA Admin tries to erase the details of an account that is not removed
 - **THEN** the action is refused until the account is removed
+
+#### Scenario: Erasing someone who came back
+- **WHEN** an HOA Admin tries to erase the details of a removed person who is in the HOA again or has a request waiting for an admin
+- **THEN** the action is refused
 
 ### Requirement: Who can see personal details
 A member's personal details SHALL be visible only to that member and their HOA's admins. Product Owners SHALL see them only through a support view that is recorded in the audit trail. Security SHALL see only name and lot. Members SHALL NOT see other members' details.

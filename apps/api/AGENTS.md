@@ -25,7 +25,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/auth/invites.service.ts`: invitations for HOA Admins and guards. Inviting the same email again replaces the link and sends it again. `prepare` stores an invite inside a transaction, and `deliver` emails it after the commit. The role comes from the stored invite, never from the person who accepts.
 - `src/auth/lots.service.ts`: the HOA's lot list. A sign-up checks its lot with `lotForSignUp`, which refuses another HOA's lot and an HOA with no lots.
 - `src/auth/join-links.service.ts`: what someone with a join link sees before they have an account. The link's code is all that names the HOA.
-- `src/auth/join-request.ts`: `requestToJoin`, the one place that signs a resident up, for a password and for Google. It checks the link, the lot and the limit of 10 an hour, and decides what happens when the email is already known.
+- `src/auth/join-request.ts`: `requestToJoin`, the one place that signs a resident up, for a password and for Google. It checks the link, the lot and the limit of 10 an hour, and decides what happens when the email is already known. Only the HOA that removed a person can take them back.
 - `src/auth/member-sign-up.service.ts`: the sign-up form. The answer never says that an email has an account: only an email to its owner does (SEC-8).
 - `src/auth/member-requests.service.ts`: who is waiting, and an admin's answer. An admin sees a request once its email is verified.
 - `src/auth/people.ts`: the one query that reads someone's name, email and phone, for `members.service.ts` and `support.service.ts`. Do not write another.

@@ -119,14 +119,15 @@ export function RequestsPage() {
 }
 
 function Details({ request, today }: { readonly request: WaitingRequest; readonly today: Date }) {
-  const { lotName, residency, requestedAt, lotMemberCount, reminded } = request;
+  const { lotName, residency, requestedAt, lotMemberCount, reminded, removedBefore } = request;
   return (
     <>
       <p className={styles.question}>
         {lotName} · {RESIDENCY_NAMES[residency]} · {daysAgo(requestedAt, today)}
       </p>
-      {lotMemberCount === 0 && !reminded ? null : (
+      {lotMemberCount === 0 && !reminded && !removedBefore ? null : (
         <div className={styles.stamps}>
+          {removedBefore ? <Stamp kind="problem">Removed before</Stamp> : null}
           {lotMemberCount === 0 ? null : (
             <Stamp kind="review">
               {`Lot already has ${String(lotMemberCount)} ${lotMemberCount === 1 ? 'member' : 'members'}`}

@@ -96,6 +96,7 @@ interface SupportRowProps {
 function SupportRow({ hoaId, person, busy, onErase }: SupportRowProps) {
   const [state, setState] = useState<'closed' | 'open' | 'asking'>('closed');
   const isRemoved = person.removedAt !== null;
+  const canErase = isRemoved && !person.isBack;
 
   return (
     <Row
@@ -125,7 +126,7 @@ function SupportRow({ hoaId, person, busy, onErase }: SupportRowProps) {
             >
               {state === 'open' ? 'Close' : 'Open details'}
             </Button>
-            {isRemoved ? (
+            {canErase ? (
               <Button
                 kind="destructive"
                 label={`Erase details of ${person.name}`}

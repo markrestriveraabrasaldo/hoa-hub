@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, gt } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, TEST_PASSWORD } from '../../test/accounts.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
@@ -239,6 +239,39 @@ describe('leaving an HOA', () => {
       const left = await testDatabase.across((tx) => tx.select().from(invites));
       expect(left).toHaveLength(1);
       expect(left[0]?.email).toMatch(/@erased\.invalid$/);
+    });
+
+    it('is refused once the person is back or an admin has their request, and drops one nobody proved', async () => {
+      await act('remove', pedro);
+      const { id } = await membershipOf(pedro);
+      const erase = () =>
+        testApp.send('POST', `members/${String(id)}/erase`, { cookie: maria.cookie });
+      const comeBack = (status: 'active' | 'pending') =>
+        testDatabase.across(async (tx) => {
+          await tx.delete(memberships).where(gt(memberships.id, id));
+          await tx.insert(memberships).values({
+            accountId: pedro.accountId,
+            hoaId: greenfield.hoaId,
+            role: 'hoa_member',
+            status,
+            lotId: greenfield.lotIds[0] ?? 0,
+            residency: 'owner',
+          });
+        });
+
+      for (const status of ['active', 'pending'] as const) {
+        await comeBack(status);
+        expect((await erase()).body).toMatchObject({ code: 'not_removed' });
+        expect(await removedPeople()).toMatchObject({ items: [{ isBack: true }] });
+      }
+
+      await db
+        .update(accounts)
+        .set({ emailVerified: false })
+        .where(eq(accounts.id, pedro.accountId));
+      expect(await removedPeople()).toMatchObject({ items: [{ isBack: false }] });
+      expect((await erase()).status).toBe(204);
+      expect(await membershipOf(pedro)).toMatchObject({ status: 'removed' });
     });
 
     it('is refused while the person still belongs to the HOA', async () => {

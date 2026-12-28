@@ -25,7 +25,7 @@ See `proposal.md` for why, who it is for, and what is out of scope. The behaviou
 
 Entities: `Hoa`, `Lot` (belongs to an HOA), `Account` (one per email, holds name, email, phone, password hash, verified flag), and `Membership` (links an account to one HOA, a role, optionally a lot, owner or tenant, and a status: pending, active, rejected, removed, expired). Product Owners are a flag on `Account` with no membership.
 
-- **Why:** keeping membership separate from the account means "one person in two HOAs" later is just a second membership row, not a schema rewrite. For now, a uniqueness rule allows one membership per account, not counting removed, rejected and expired ones: someone whose request was rejected or expired can sign up again.
+- **Why:** keeping membership separate from the account means "one person in two HOAs" later is just a second membership row, not a schema rewrite. For now, a uniqueness rule allows one membership per account, not counting removed, rejected and expired ones: someone whose request was rejected or expired, or whom this HOA removed, can sign up again.
 - **Alternative considered:** putting `hoa_id` and `role` directly on the account. Simpler today, but blocks multi-HOA later.
 
 ### 2. HOA isolation: every query is scoped by HOA
@@ -77,6 +77,8 @@ Sign-up, approval and removal each run in a single database transaction. Approva
 Removal sets the membership to removed and deletes the person's sessions in one transaction, after locking the HOA's admin rows, so two admins who remove each other cannot leave the HOA without one. A request on a session that slipped through is refused as signed out.
 
 Erasure keeps the rows and replaces what they hold: the name becomes "Former resident", the email becomes a placeholder on the reserved `.invalid` domain, the phone is emptied, and passwords, Google links and the person's email on invites go too. The real email is then free, so that person can sign up again as someone new.
+
+A removed person can come back to the same HOA with the same email: a resident through the join link and a new approval, a guard or an admin through a new invite. They get a second membership on the same account, so the removed one stays in the history. Their old password, Google link and sessions are gone. They keep the name the HOA knew them by, because anyone can type a name on the sign-up page before the email is verified. Only the HOA that removed them can take them back: another HOA would share the account, and the person's details with it. Someone who moves to another HOA needs their old details erased first.
 
 ### 9b. Support view
 

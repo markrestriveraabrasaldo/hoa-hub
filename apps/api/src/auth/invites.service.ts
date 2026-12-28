@@ -22,7 +22,8 @@ import {
   memberships,
 } from './auth.schema.js';
 import type { Caller } from './caller.js';
-import { type HoaData, HoaScope } from './hoa-scope.js';
+import { type HoaData, HoaScope, type Transaction } from './hoa-scope.js';
+import { findExisting, startOver } from './join-request.js';
 import { EMAIL_RESEND_WAIT_SECONDS, hashLinkToken, newLinkToken } from './link-tokens.js';
 import { savePasswordHash } from './password-credential.js';
 import { hashPassword } from './password-hashing.js';
@@ -218,6 +219,9 @@ export class InvitesService {
    * Creates the account the invite is for. The HOA, the role and the email
    * all come from the invite. In one transaction the link is used up and the
    * account, its password and its membership are made, or none of it is.
+   *
+   * Someone this HOA removed gets their account back, with the name its history
+   * knows them by and the new password.
    */
   async accept(token: string, person: { name: string; password: string }): Promise<void> {
     const passwordHash = await hashPassword(person.password);
@@ -240,28 +244,44 @@ export class InvitesService {
         .values({ name: person.name, email: invite.email, emailVerified: true })
         .onConflictDoNothing({ target: accounts.email })
         .returning({ id: accounts.id });
-      if (account === undefined) {
-        throw new EmailHasAccountError();
-      }
-      await savePasswordHash(tx, account.id, passwordHash);
+      const accountId = account?.id ?? (await takeBack(tx, invite));
+      await savePasswordHash(tx, accountId, passwordHash);
       await tx.insert(memberships).values({
-        accountId: account.id,
+        accountId,
         hoaId: invite.hoaId,
         role: invite.role,
         status: 'active',
       });
       await tx.insert(auditEntries).values({
         hoaId: invite.hoaId,
-        actorAccountId: account.id,
+        actorAccountId: accountId,
         action: AUDIT_ACTIONS.inviteAccepted,
         targetType: 'account',
-        targetId: account.id,
+        targetId: accountId,
         details: { role: invite.role },
       });
-      return { accountId: account.id, hoaId: invite.hoaId };
+      return { accountId, hoaId: invite.hoaId };
     });
     this.logger.event('invite_accepted', accepted);
   }
+}
+
+/** Empties the account of a person this HOA removed, ready for a new password. Refuses any other account. */
+async function takeBack(
+  tx: Transaction,
+  { email, hoaId }: { readonly email: string; readonly hoaId: number },
+): Promise<number> {
+  const existing = await findExisting(tx, email, hoaId);
+  if (existing.state === 'taken' || !existing.wasRemoved) {
+    throw new EmailHasAccountError();
+  }
+  await startOver(tx, existing.accountId);
+  await tx
+    .update(accounts)
+    // The link arrived at this address, which proves the address is theirs.
+    .set({ emailVerified: true, failedSignInCount: 0, lockedUntil: null, updatedAt: sql`now()` })
+    .where(eq(accounts.id, existing.accountId));
+  return existing.accountId;
 }
 
 /** The invite this token opens, if it was not used and has not expired. */

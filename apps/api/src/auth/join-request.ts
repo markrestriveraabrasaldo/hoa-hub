@@ -84,7 +84,7 @@ export async function requestToJoin(
 
   let accountId = created?.id;
   if (accountId === undefined) {
-    const existing = await findExisting(tx, applicant.email);
+    const existing = await findExisting(tx, applicant.email, hoa.id);
     if (existing.state === 'taken') {
       return {
         outcome: 'has_account',
@@ -102,7 +102,10 @@ export async function requestToJoin(
     await tx
       .update(accounts)
       .set({
-        ...details,
+        phone: request.phone,
+        // Someone the HOA removed keeps the name its history knows them by.
+        // Anyone can type any name here before the email is verified.
+        ...(existing.wasRemoved ? {} : { name: applicant.name }),
         emailVerified,
         failedSignInCount: 0,
         lockedUntil: null,
@@ -157,12 +160,26 @@ async function countSignUp(tx: Transaction, hash: string): Promise<void> {
 type ExistingAccount =
   | { readonly state: 'taken'; readonly accountId: number; readonly hoaId: number | undefined }
   /** Signed up less than a minute ago and has not opened the link yet. */
-  | { readonly state: 'just_asked'; readonly accountId: number }
-  /** Its request was rejected or expired, or nobody ever proved the email is theirs. */
-  | { readonly state: 'can_start_over'; readonly accountId: number };
+  | { readonly state: 'just_asked'; readonly accountId: number; readonly wasRemoved: boolean }
+  /** Its request was rejected or expired, this HOA removed the person, or nobody ever proved the email is theirs. */
+  | {
+      readonly state: 'can_start_over';
+      readonly accountId: number;
+      readonly wasRemoved: boolean;
+    };
 
-/** The account that has this email. Locks it until the transaction ends. */
-async function findExisting(tx: Transaction, email: string): Promise<ExistingAccount> {
+/**
+ * The account that has this email, as someone who wants to join this HOA
+ * finds it. Locks it until the transaction ends.
+ *
+ * Only the HOA that removed a person can take them back. Another HOA would
+ * share one account with it, and so the person's details (design Decision 9a).
+ */
+export async function findExisting(
+  tx: Transaction,
+  email: string,
+  hoaId: number,
+): Promise<ExistingAccount> {
   const [account] = await tx
     .select({
       id: accounts.id,
@@ -182,12 +199,16 @@ async function findExisting(tx: Transaction, email: string): Promise<ExistingAcc
     .where(eq(memberships.accountId, accountId))
     .orderBy(desc(memberships.id));
 
-  const turnedDown = places.length > 0 && places.every(({ status }) => isOver(status));
+  const isOver = (place: { hoaId: number; status: MembershipStatus }): boolean =>
+    place.status === 'rejected' ||
+    place.status === 'expired' ||
+    (place.status === 'removed' && place.hoaId === hoaId);
+  const maySignUpAgain = places.length > 0 && places.every(isOver);
   // Without this, anyone could keep a resident out by signing up with their
   // address first, or wait inside the account until the resident verifies it.
   const unproven =
-    !account.emailVerified && places.every(({ status }) => isOver(status) || status === 'pending');
-  if (account.isProductOwner || !(turnedDown || unproven)) {
+    !account.emailVerified && places.every((place) => isOver(place) || place.status === 'pending');
+  if (account.isProductOwner || !(maySignUpAgain || unproven)) {
     return { state: 'taken', accountId, hoaId: places[0]?.hoaId };
   }
   const recentLinks = await tx.$count(
@@ -198,16 +219,15 @@ async function findExisting(tx: Transaction, email: string): Promise<ExistingAcc
       gt(linkTokens.createdAt, sql`now() - make_interval(secs => ${EMAIL_RESEND_WAIT_SECONDS})`),
     ),
   );
-  return { state: recentLinks > 0 ? 'just_asked' : 'can_start_over', accountId };
-}
-
-/** True for a request that ended without letting the person in. They may ask again. */
-function isOver(status: MembershipStatus): boolean {
-  return status === 'rejected' || status === 'expired';
+  return {
+    state: recentLinks > 0 ? 'just_asked' : 'can_start_over',
+    accountId,
+    wasRemoved: places.some(({ status }) => status === 'removed'),
+  };
 }
 
 /** Takes away every way into the account, and a request no admin has seen. */
-async function startOver(tx: Transaction, accountId: number): Promise<void> {
+export async function startOver(tx: Transaction, accountId: number): Promise<void> {
   await tx.delete(sessions).where(eq(sessions.accountId, accountId));
   await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
   await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
