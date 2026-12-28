@@ -23,6 +23,7 @@ import {
   payments,
   type PaymentStatus,
   receipts,
+  reversals,
 } from './payments.schema.js';
 import { type CheckedReceipt, checkReceipt, receiptProblem } from './receipt-file.js';
 import { attachTo, deleteLater, ReceiptsService } from './receipts.service.js';
@@ -62,6 +63,8 @@ export interface PaymentView {
   readonly extraMoney: ExtraMoneyChoice;
   readonly hasReceipt: boolean;
   readonly rejectionReason: string | null;
+  /** Why an approved payment was undone. Its money counts for nothing then. */
+  readonly reversalReason: string | null;
   readonly submittedAt: Date;
   /** Send it back with a change, so nobody changes what they have not seen. */
   readonly version: number;
@@ -98,14 +101,20 @@ export class PaymentsService {
     });
   }
 
-  /** The payments of a member's own lot since they joined, newest first. */
-  ofLot(
+  /** A lot's payments, newest first. A member sees those of their own lot since they joined. */
+  async ofLot(
     caller: Caller,
     lotId: number,
     { page, pageSize }: { page: number; pageSize: number },
   ): Promise<Page<PaymentView>> {
-    return this.forOwnLot(caller, lotId, async (data) => {
-      const mine = visibleTo(data, caller, lotId);
+    const isAdmin = caller.membership?.role === 'hoa_admin';
+    const read = async (data: HoaData): Promise<Page<PaymentView>> => {
+      if (isAdmin) {
+        await data.get(lots, lotId);
+      }
+      const mine = isAdmin
+        ? data.owns(payments, eq(payments.lotId, lotId))
+        : visibleTo(data, caller, lotId);
       return {
         items: await selectPayments(data)
           .where(mine)
@@ -114,7 +123,8 @@ export class PaymentsService {
           .offset((page - 1) * pageSize),
         total: await data.tx.$count(payments, mine),
       };
-    });
+    };
+    return isAdmin ? this.scope.runFor(caller, read) : this.forOwnLot(caller, lotId, read);
   }
 
   one(caller: Caller, paymentId: number): Promise<PaymentView> {
@@ -339,7 +349,7 @@ function hasReceipt(data: HoaData) {
   ).mapWith(Boolean);
 }
 
-/** What anyone who may see a payment sees of it. */
+/** What anyone who may see a payment sees of it. Join `duesSettings` and `reversals` to it. */
 export function paymentColumns(data: HoaData) {
   return {
     id: payments.id,
@@ -353,6 +363,7 @@ export function paymentColumns(data: HoaData) {
     extraMoney: payments.extraMoney,
     hasReceipt: hasReceipt(data),
     rejectionReason: payments.rejectionReason,
+    reversalReason: reversals.reason,
     submittedAt: payments.createdAt,
     version: payments.version,
   };
@@ -363,6 +374,7 @@ function selectPayments(data: HoaData) {
     .select(paymentColumns(data))
     .from(payments)
     .leftJoin(duesSettings, eq(duesSettings.hoaId, payments.hoaId))
+    .leftJoin(reversals, eq(reversals.paymentId, payments.id))
     .$dynamic();
 }
 
@@ -370,7 +382,7 @@ function columnsOf({ amount, ...claim }: PaymentInput) {
   return { ...claim, amountClaimed: amount };
 }
 
-async function rulesOf(data: HoaData) {
+export async function rulesOf(data: HoaData) {
   const [settings] = await data.tx
     .select({
       currency: duesSettings.currency,
