@@ -4,9 +4,9 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 
 ## 1. Foundation
 
-- [ ] 1.1 Add MapLibre GL JS with an OpenFreeMap style and a custom hoa-hub style (design Decisions 1 and 2); verify the style URL is a single setting and a test page renders with tiles blocked, showing the plain background and the "map details unavailable" note
-- [ ] 1.2 Create the `MapVersion`, `MapLot`, `MapPlace`, `MapRoad`, `PlanImage` and `MapEditLock` tables with `hoa_id` on each (Decision 3); verify migrations run and tests show at most one draft and one published version per HOA, and a lot linked at most once per version
-- [ ] 1.3 Add fake seed data: two HOAs with traced lots, places, roads and a fake plan image, plus one HOA with 2,000 lots; verify the seed has no real addresses, plans or resident data
+- [x] 1.1 Add MapLibre GL JS with an OpenFreeMap style and a custom hoa-hub style (design Decisions 1 and 2); verify the style URL is a single setting and a test page renders with tiles blocked, showing the plain background and the "map details unavailable" note
+- [x] 1.2 Create the `MapVersion`, `MapLot`, `MapPlace`, `MapRoad`, `PlanImage` and `MapEditLock` tables with `hoa_id` on each (Decision 3); verify migrations run and tests show at most one draft and one published version per HOA, and a lot linked at most once per version
+- [x] 1.3 Add fake seed data: two HOAs with traced lots, places, roads and a fake plan image, plus one HOA with 2,000 lots; verify the seed has no real addresses, plans or resident data
 
 ## 2. Editor
 

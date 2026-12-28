@@ -1,4 +1,6 @@
 import type { Residency } from '../auth/auth.schema.js';
+import type { Position } from '../map/geometry.js';
+import type { PlaceType } from '../map/map.schema.js';
 import type { Centavos } from '../payments/money.js';
 import type { PaymentMethod } from '../payments/payments.schema.js';
 
@@ -11,6 +13,8 @@ import type { PaymentMethod } from '../payments/payments.schema.js';
  *   testing and can never receive mail.
  * - Payment details, reference numbers and amounts are made up too. There are
  *   no receipts, and no account number that could belong to someone.
+ * - The maps are on the slopes of Mount Arayat, a national park with no homes,
+ *   so no lot, street or plan can be taken for a real one.
  * - Nobody has a phone number. There is no range of phone numbers set aside
  *   for examples, so any number we made up could belong to someone.
  */
@@ -59,6 +63,37 @@ export interface SeedBilling {
   readonly payments: readonly SeedPayment[];
 }
 
+/** Metres east and north of the middle of an HOA's map. */
+export type Metres = readonly [east: number, north: number];
+
+export interface SeedMapLot {
+  /** The name of one of this HOA's lots. */
+  readonly lot: string;
+  readonly street: string;
+  /** The middle of the lot. */
+  readonly at: Metres;
+  /** A `pin` is a lot that has not been traced yet. */
+  readonly drawnAs: 'shape' | 'pin';
+}
+
+export interface SeedPlace {
+  readonly type: PlaceType;
+  readonly name: string;
+  readonly at: Metres;
+  readonly openingHours?: string;
+  readonly note?: string;
+  readonly isMainGate?: boolean;
+}
+
+export interface SeedMap {
+  readonly middle: Position;
+  readonly lots: readonly SeedMapLot[];
+  readonly places: readonly SeedPlace[];
+  readonly roads: readonly (readonly Metres[])[];
+  /** Draws a made-up plan of the map and puts it under the lots. */
+  readonly hasPlan: boolean;
+}
+
 export interface SeedHoa {
   readonly name: string;
   readonly lots: readonly string[];
@@ -66,6 +101,8 @@ export interface SeedHoa {
   readonly security: readonly SeedPerson[];
   readonly members: readonly SeedMember[];
   readonly billing: SeedBilling;
+  /** The map its members see. Lots that are not on it are "not on map". */
+  readonly map: SeedMap;
 }
 
 function person(name: string): SeedPerson {
@@ -87,7 +124,56 @@ function payment(
 /** Product Owners run the product and belong to no HOA. */
 export const SEED_PRODUCT_OWNERS: readonly SeedPerson[] = [person('Sam Navarro')];
 
-/** Two HOAs, so that every check that one HOA cannot see another has data to use. */
+const BLOCKS_ACROSS = 5;
+const BLOCKS_UP = 10;
+const LOTS_PER_BLOCK = 40;
+const BLOCK_WIDTH = 220;
+const BLOCK_HEIGHT = 55;
+
+/** Fifty blocks of 40 lots, each block two rows back to back between two streets. */
+const largeBlocks = Array.from({ length: BLOCKS_ACROSS * BLOCKS_UP }, (_, block) => ({
+  number: block + 1,
+  east: (block % BLOCKS_ACROSS) * BLOCK_WIDTH - (BLOCKS_ACROSS * BLOCK_WIDTH) / 2,
+  north: Math.floor(block / BLOCKS_ACROSS) * BLOCK_HEIGHT - (BLOCKS_UP * BLOCK_HEIGHT) / 2,
+  streetBelow: Math.floor(block / BLOCKS_ACROSS) + 1,
+}));
+
+const largeMapLots: readonly SeedMapLot[] = largeBlocks.flatMap(
+  ({ number, east, north, streetBelow }) =>
+    Array.from({ length: LOTS_PER_BLOCK }, (_, lot) => {
+      const row = Math.floor(lot / (LOTS_PER_BLOCK / 2));
+      return {
+        lot: `Block ${number}, Lot ${lot + 1}`,
+        street: `Test Street ${streetBelow + row}`,
+        at: [east + 15 + (lot % (LOTS_PER_BLOCK / 2)) * 10, north + 17 + row * 21] as const,
+        drawnAs: 'shape' as const,
+      };
+    }),
+);
+
+const largeEdge = (BLOCKS_ACROSS * BLOCK_WIDTH) / 2;
+const largeTop = (BLOCKS_UP * BLOCK_HEIGHT) / 2;
+const largeRoads: SeedMap['roads'] = [
+  ...Array.from({ length: BLOCKS_UP + 1 }, (_, street) => {
+    const north = street * BLOCK_HEIGHT - largeTop;
+    return [
+      [-largeEdge, north],
+      [largeEdge, north],
+    ] as const;
+  }),
+  ...Array.from({ length: BLOCKS_ACROSS + 1 }, (_, avenue) => {
+    const east = avenue * BLOCK_WIDTH - largeEdge;
+    return [
+      [east, -largeTop],
+      [east, largeTop],
+    ] as const;
+  }),
+];
+
+/**
+ * Two HOAs, so that every check that one HOA cannot see another has data to
+ * use, and one with 2,000 lots, the most the map has to stay smooth with.
+ */
 export const SEED_HOAS: readonly SeedHoa[] = [
   {
     name: 'Greenfield Village',
@@ -114,6 +200,40 @@ export const SEED_HOAS: readonly SeedHoa[] = [
         payment('Ana Reyes', 2, 120_000, 'cash', 'CASH', 'approved'),
       ],
     },
+    map: {
+      middle: [120.735, 15.205],
+      // One lot is still a pin.
+      lots: [
+        { lot: 'Phase 1, Lot 4', street: 'Acacia Street', at: [-30, 18], drawnAs: 'shape' },
+        { lot: 'Phase 2, Lot 14', street: 'Acacia Street', at: [-18, 18], drawnAs: 'shape' },
+        { lot: 'Phase 3, Lot 22', street: 'Narra Street', at: [-30, -18], drawnAs: 'shape' },
+        { lot: 'Phase 3, Lot 31', street: 'Narra Street', at: [-18, -18], drawnAs: 'pin' },
+      ],
+      places: [
+        { type: 'gate', name: 'North Gate', at: [-60, 0], isMainGate: true },
+        { type: 'gate', name: 'South Gate', at: [60, 0] },
+        {
+          type: 'clubhouse',
+          name: 'Clubhouse',
+          at: [30, 20],
+          openingHours: '8 AM to 9 PM, every day',
+          note: 'Made-up note: ask the guard for the key.',
+        },
+        { type: 'playground', name: 'Playground', at: [30, -20] },
+      ],
+      roads: [
+        [
+          [-60, 0],
+          [0, 0],
+          [60, 0],
+        ],
+        [
+          [0, 0],
+          [0, 35],
+        ],
+      ],
+      hasPlan: true,
+    },
   },
   {
     name: 'WC Village 3',
@@ -135,6 +255,53 @@ export const SEED_HOAS: readonly SeedHoa[] = [
         payment('Maria Lopez', 1, 80_000, 'gcash', 'SAMPLE-0001', 'approved'),
         payment('Ana Cruz', 0, 80_000, 'gcash', 'SAMPLE-0002', 'pending'),
       ],
+    },
+    map: {
+      middle: [120.75, 15.195],
+      // Lot 12 is left out, to be listed as "not on map".
+      lots: [
+        { lot: 'Lot 2', street: 'Ipil Street', at: [-10, 18], drawnAs: 'shape' },
+        { lot: 'Lot 9', street: 'Ipil Street', at: [2, 18], drawnAs: 'shape' },
+      ],
+      places: [
+        { type: 'gate', name: 'Main Gate', at: [-40, 0], isMainGate: true },
+        { type: 'court', name: 'Basketball Court', at: [20, -20] },
+      ],
+      roads: [
+        [
+          [-40, 0],
+          [40, 0],
+        ],
+      ],
+      hasPlan: true,
+    },
+  },
+  {
+    name: 'Two Thousand Lots Estate',
+    lots: largeMapLots.map(({ lot }) => lot),
+    admins: [person('Nora Diaz')],
+    security: [person('Leo Ramos')],
+    members: [
+      { ...person('Paolo Reyes'), lot: 'Block 1, Lot 1', residency: 'owner', status: 'active' },
+      { ...person('Carla Lim'), lot: 'Block 50, Lot 40', residency: 'tenant', status: 'active' },
+    ],
+    billing: {
+      monthlyAmount: 100_000,
+      partialPaymentsAllowed: true,
+      paymentDetails: 'Made-up details for testing.\nCash: at the HOA office.',
+      customAmounts: [],
+      billedMonths: 1,
+      payments: [payment('Paolo Reyes', 0, 100_000, 'gcash', 'SAMPLE-0001', 'approved')],
+    },
+    map: {
+      middle: [120.742, 15.18],
+      lots: largeMapLots,
+      places: [
+        { type: 'gate', name: 'Main Gate', at: [-largeEdge, 0], isMainGate: true },
+        { type: 'park', name: 'Park', at: [largeEdge + 30, 0] },
+      ],
+      roads: largeRoads,
+      hasPlan: false,
     },
   },
 ];

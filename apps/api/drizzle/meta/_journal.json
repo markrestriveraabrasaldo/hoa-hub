@@ -134,6 +134,13 @@
       "when": 1798451816980,
       "tag": "0018_add_payment_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798452762763,
+      "tag": "0019_add_map",
+      "breakpoints": true
     }
   ]
 }

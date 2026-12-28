@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { loadAppConfig } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
+import { S3FileStorage } from '../files/s3-file-storage.js';
 import { assertLocalDatabase, seedDatabase, SeedNotAllowedError } from './seed-database.js';
 
 // `pnpm db:seed` runs this file. It fills an empty local database with made-up data.
@@ -11,10 +12,10 @@ const pool = new Pool({ connectionString: config.databaseUrl });
 try {
   assertLocalDatabase(config.databaseUrl);
   const db: Database = drizzle({ client: pool, casing: 'snake_case' });
-  const added = await seedDatabase(db);
+  const added = await seedDatabase(db, new S3FileStorage(config));
   process.stdout.write(
     `Seeded ${added.hoas} HOAs, ${added.lots} lots, ${added.accounts} accounts, ` +
-      `${added.charges} bills and ${added.payments} payments. ` +
+      `${added.charges} bills, ${added.payments} payments and ${added.maps} maps. ` +
       'The README lists the sign-in details.\n',
   );
 } catch (error) {

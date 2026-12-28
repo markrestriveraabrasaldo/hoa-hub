@@ -89,7 +89,7 @@ describe('two HOAs side by side', () => {
   beforeEach(async () => {
     await testDatabase.reset();
     testApp.emails.sent.length = 0;
-    await seedDatabase(testDatabase.db);
+    await seedDatabase(testDatabase.db, testApp.files);
     greenfield = await villageNamed('Greenfield Village');
     wcVillage = await villageNamed('WC Village 3');
     maria = await signedIn('maria.lim@hoa-hub.test');
