@@ -44,6 +44,11 @@ const WORDING: Readonly<
     area: 'Support view',
     say: (who, person) => `${who} opened the details of ${person}`,
   },
+  map_editing_taken_over: {
+    area: 'Map',
+    say: (who, person) => `${who} took over editing the map after ${person} was idle`,
+  },
+  map_edited_by_support: { area: 'Map', say: (who) => `${who} edited the map` },
 };
 
 function paymentSentence(who: string, entry: PaymentEntry): string {

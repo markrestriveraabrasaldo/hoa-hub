@@ -52,6 +52,14 @@ export function HoaPage() {
                 Open support view
               </Link>
             </Sheet>
+            <Sheet title="Map">
+              <p className={styles.intro}>
+                Set up this HOA’s map. Every edit is recorded in its audit trail.
+              </p>
+              <Link to={`/hoas/${id}/map/edit`} className={styles.link}>
+                Edit map
+              </Link>
+            </Sheet>
             <Sheet title="Join link">
               <p className={styles.code}>{joinLink}</p>
               <p className={styles.helper}>Residents use this link to ask to join.</p>

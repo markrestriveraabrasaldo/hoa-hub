@@ -12,6 +12,7 @@ interface TextFieldProps {
   readonly defaultValue?: string;
   /** Called with the text as it is typed, for a field that acts at once, such as a search. */
   readonly onType?: (text: string) => void;
+  readonly maxLength?: number;
   readonly placeholder?: string;
   readonly hint?: string;
   readonly error?: string | undefined;
@@ -25,6 +26,7 @@ export function TextField({
   autoComplete,
   defaultValue,
   onType,
+  maxLength,
   placeholder,
   hint,
   error,
@@ -49,6 +51,7 @@ export function TextField({
         autoComplete={autoComplete}
         defaultValue={defaultValue}
         onChange={(event) => onType?.(event.target.value)}
+        maxLength={maxLength}
         placeholder={placeholder}
         aria-invalid={error !== undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}

@@ -1,4 +1,4 @@
-import type { MapLot, PointShape } from './map-style.ts';
+import type { MapLot, PointShape, ShapeId } from './map-style.ts';
 
 /** A block's name, and where on the map it goes. */
 export interface BlockLabel {
@@ -19,10 +19,10 @@ const BLOCK_AND_LOT =
  * so a name that does not start with a block stays whole.
  */
 export function labelLots(lots: readonly MapLot[]): {
-  readonly lotLabels: ReadonlyMap<number, string>;
+  readonly lotLabels: ReadonlyMap<ShapeId, string>;
   readonly blockLabels: readonly BlockLabel[];
 } {
-  const lotLabels = new Map<number, string>();
+  const lotLabels = new Map<ShapeId, string>();
   const blocks = new Map<string, Position[]>();
   for (const { id, name, shape } of lots) {
     const { block, lot } = BLOCK_AND_LOT.exec(name.trim())?.groups ?? {};

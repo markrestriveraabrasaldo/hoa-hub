@@ -1,22 +1,9 @@
-import {
-  LngLatBounds,
-  Map as MapLibreMap,
-  NavigationControl,
-  setWorkerUrl,
-  type StyleSpecification,
-} from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { loadStreetTiles } from './base-map.ts';
 import styles from './hoa-map.module.css';
-import { hoaMapStyle, type HoaShapes, readMapColors, type Shape, STREETS } from './map-style.ts';
-
-// Vite moves files, so the map library cannot find its own worker.
-setWorkerUrl(workerUrl);
-
-/** The fonts the map draws its text with. A font that is not loaded yet would be replaced. */
-const FONTS = ['600 12px Archivo', '800 12px Archivo'];
+import { hoaMapStyle, type HoaShapes, readMapColors } from './map-style.ts';
+import { loadMapFonts, openMap } from './open-map.ts';
 
 /**
  * An HOA's map. It draws what the HOA drew right away, and the street map
@@ -41,7 +28,7 @@ export function HoaMap({
     let map: MapLibreMap | undefined;
 
     const open = async (element: HTMLElement) => {
-      await Promise.allSettled(FONTS.map((font) => document.fonts.load(font)));
+      await loadMapFonts();
       if (closing.signal.aborted) {
         return;
       }
@@ -76,54 +63,4 @@ export function HoaMap({
       {streetsMissing ? <output className={styles.missing}>Map details unavailable</output> : null}
     </div>
   );
-}
-
-function openMap(
-  container: HTMLElement,
-  label: string,
-  shapes: HoaShapes,
-  style: StyleSpecification,
-  onStreetsMissing: (missing: boolean) => void,
-): MapLibreMap {
-  const bounds = boundsOf(shapes);
-  const map = new MapLibreMap({
-    container,
-    style,
-    locale: { 'Map.Title': label },
-    ...(bounds.isEmpty() ? {} : { bounds, fitBoundsOptions: { padding: 40, maxZoom: 19 } }),
-  });
-  map.addControl(new NavigationControl({ visualizePitch: false }), 'top-right');
-  map.on('error', (event) => {
-    if ('sourceId' in event && event.sourceId === STREETS) {
-      onStreetsMissing(true);
-    }
-  });
-  map.on('sourcedata', ({ sourceId, tile }) => {
-    if (sourceId === STREETS && tile?.hasData() === true) {
-      onStreetsMissing(false);
-    }
-  });
-  return map;
-}
-
-function boundsOf({ lots, places, roads }: HoaShapes): LngLatBounds {
-  const bounds = new LngLatBounds();
-  for (const { shape } of [...lots, ...places, ...roads]) {
-    for (const position of positionsOf(shape)) {
-      bounds.extend(position);
-    }
-  }
-  return bounds;
-}
-
-function positionsOf(shape: Shape) {
-  switch (shape.type) {
-    case 'Point':
-      return [shape.coordinates];
-    case 'LineString':
-      return shape.coordinates;
-    case 'Polygon':
-    default:
-      return shape.coordinates.flat();
-  }
 }

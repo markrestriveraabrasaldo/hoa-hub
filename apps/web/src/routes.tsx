@@ -28,6 +28,9 @@ import { ReviewPage } from './features/payments/review-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 
+/** The map engine is large, so it loads with the pages that need it (WEB-13). */
+const loadMapPages = () => import('./pages/edit-map-page.tsx');
+
 /** Every page of the app. A page that needs a session goes under `RequireSignIn`. */
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage />, errorElement: <ProblemPage /> },
@@ -72,6 +75,10 @@ export const routes: RouteObject[] = [
           { path: '/hoas/:id', element: <HoaPage /> },
           { path: '/hoas/:id/support', element: <SupportPage /> },
           { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
+          {
+            path: '/hoas/:id/map/edit',
+            lazy: async () => ({ Component: (await loadMapPages()).SupportEditMapPage }),
+          },
         ],
       },
       {
@@ -82,6 +89,10 @@ export const routes: RouteObject[] = [
           { path: '/payments/:id', element: <ReviewPage /> },
           { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
+          {
+            path: '/map/edit',
+            lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),
+          },
           { path: '/dues', element: <DuesPage /> },
           { path: '/dues/lots/:id', element: <LotBillsPage /> },
           { path: '/guards-and-admins', element: <GuardsAndAdminsPage /> },

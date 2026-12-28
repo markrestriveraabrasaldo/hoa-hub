@@ -33,6 +33,8 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/map/`: the add-map module.
 - `src/map/geometry.ts`: `shape<T>()`, the one column type for shapes (DB-13). GeoJSON goes in. Read it back with `asGeoJson(column)`: selecting the column itself throws.
 - `src/map/map.schema.ts`: whole versions of an HOA's map, at most one draft and one published. A draft may be saved in any state, and is checked when it is published. A map lot with a `lot_name` and no `lot_id` is one whose lot was removed from the lot list.
+- `src/map/map-editor.service.ts`: opening and saving a draft. A save names the `revision` it is based on, and its own id becomes the next one, so the same save can arrive twice and one from an old tab is refused. Shapes keep their `key` in every version.
+- `src/map/editing-lock.ts`: one person edits a map at a time, until 15 minutes without a sign of them. Take the lock row before the draft row, everywhere.
 - `src/auth/`: the add-auth module.
 - `src/auth/hoa-scope.ts`: `HoaScope`, the only way to reach a table that belongs to an HOA (DB-7). `scope.run(hoaId, (data) => ...)` is one transaction in which only that HOA's rows exist. Use `data.get(table, id)` to load a row by id, and `data.owns(table)` in every hand-written `where`. `runAcrossHoas` is only for work that is not about one HOA, and never for a request from an admin, a member or a guard.
 - **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.

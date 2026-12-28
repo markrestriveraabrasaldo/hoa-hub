@@ -1,0 +1,456 @@
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Button } from '../../components/button.tsx';
+import { DeskPage, Sheet } from '../../components/desk.tsx';
+import { Loaded } from '../../components/loaded.tsx';
+import { Note, Warning } from '../../components/slip.tsx';
+import { type Change, type Draft, fitChanges, type Lot, lotsNotOnMap, toMapLots } from './draft.ts';
+import { DraftSession, type SaveState } from './draft-session.ts';
+import type { Tool } from './editor-canvas.ts';
+import { EditorMap } from './editor-map.tsx';
+import { keepChanges, keptChanges } from './kept-changes.ts';
+import { type OpenedEditor, openEditor } from './map-editor-api.ts';
+import styles from './map-editor.module.css';
+import type { HoaShapes, Shape } from './map-style.ts';
+import { ShapeForm } from './shape-form.tsx';
+
+const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+/** How many names a list shows before it only counts the rest. */
+const NAMES_SHOWN = 60;
+
+const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly hint: string }[] = [
+  {
+    tool: 'select',
+    label: 'Select',
+    hint: 'Tap a lot, a place or a road to change it. Drag its corners to move them.',
+  },
+  {
+    tool: 'trace',
+    label: 'Trace lot',
+    hint: 'Tap each corner of the lot. Tap the last corner again to finish. A corner near another lot’s corner joins it.',
+  },
+  { tool: 'pin', label: 'Drop pin', hint: 'Tap where the lot is. You can trace its shape later.' },
+  { tool: 'place', label: 'Add place', hint: 'Tap where the place is.' },
+  {
+    tool: 'road',
+    label: 'Draw road',
+    hint: 'Tap along the road. Tap the last point again to finish. Start on another road’s point to join them.',
+  },
+];
+
+interface MapEditorProps {
+  readonly hoaId: number;
+  /** A Product Owner, who edits as hoa-hub support. */
+  readonly asSupport: boolean;
+  /** The way out, for someone whose menu does not lead there. */
+  readonly exit?: ReactNode;
+}
+
+/** The map editor of one HOA (add-map, editing). */
+export function MapEditor({ hoaId, asSupport, exit }: MapEditorProps) {
+  const opened = useQuery({
+    queryKey: ['map', 'editor', hoaId],
+    queryFn: () => openEditor(hoaId),
+    // Opening takes the lock, and the draft here is ahead of the backend's. So
+    // it loads once, and again only when asked.
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const { data } = opened;
+  const published =
+    data === undefined
+      ? ''
+      : data.publishedAt === null
+        ? 'Draft · nothing is published yet'
+        : `Draft · members still see the version published ${DATE.format(data.publishedAt)}`;
+
+  return (
+    <DeskPage
+      title={asSupport && data !== undefined ? `${data.hoaName} · Edit map` : 'Edit map'}
+      summary={published}
+      action={exit}
+    >
+      {asSupport && data !== undefined ? (
+        <Note>
+          You are editing as hoa-hub support. {data.hoaName}’s admins will see “edited by hoa-hub
+          support”.
+        </Note>
+      ) : null}
+      <Loaded query={opened}>
+        {(loaded) => (
+          <Opened
+            // A fresh load starts over.
+            key={opened.dataUpdatedAt}
+            hoaId={hoaId}
+            opened={loaded}
+            isLoading={opened.isFetching}
+            onReload={() => void opened.refetch()}
+          />
+        )}
+      </Loaded>
+    </DeskPage>
+  );
+}
+
+interface OpenedProps {
+  readonly hoaId: number;
+  readonly opened: OpenedEditor;
+  readonly isLoading: boolean;
+  readonly onReload: () => void;
+}
+
+function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
+  const { editor, shapes, lots, revision } = opened;
+  const [kept] = useState(() => (editor.isYou ? fitChanges(keptChanges(hoaId), shapes, lots) : []));
+  const [session, setSession] = useState(() =>
+    editor.isYou && kept.length === 0 ? new DraftSession(hoaId, shapes, revision) : null,
+  );
+
+  if (!editor.isYou) {
+    return (
+      <>
+        <Note>{editor.name} is editing. You can only look until they leave.</Note>
+        <div className={styles.part}>
+          <Button kind="secondary" busy={isLoading} onPress={onReload}>
+            Check again
+          </Button>
+        </div>
+        <LookOnly draft={shapes} lots={lots} />
+      </>
+    );
+  }
+  if (session === null) {
+    return (
+      <Sheet title="Changes that were not saved">
+        <p className={styles.text}>
+          {kept.length === 1 ? 'One change' : `${String(kept.length)} changes`} from last time did
+          not reach us. {kept.length === 1 ? 'It is' : 'They are'} still on this device.
+        </p>
+        <div className={styles.answers}>
+          <Button
+            onPress={() => {
+              setSession(new DraftSession(hoaId, shapes, revision, kept));
+            }}
+          >
+            Put them back
+          </Button>
+          <Button
+            kind="secondary"
+            onPress={() => {
+              keepChanges(hoaId, []);
+              setSession(new DraftSession(hoaId, shapes, revision));
+            }}
+          >
+            Throw them away
+          </Button>
+        </div>
+      </Sheet>
+    );
+  }
+  return <Workspace session={session} lots={lots} isLoading={isLoading} onReload={onReload} />;
+}
+
+function LookOnly({ draft, lots }: { readonly draft: Draft; readonly lots: readonly Lot[] }) {
+  const shapes = useMapShapes(draft, null);
+  return (
+    <div className={styles.workspace}>
+      <div className={styles.map}>
+        <EditorMap
+          label="Map draft"
+          shapes={shapes}
+          tool={null}
+          selected={null}
+          onDraw={ignore}
+          onSelect={ignore}
+          onReshape={ignore}
+        />
+      </div>
+      <div className={styles.sheets}>
+        <NotOnMap lots={lotsNotOnMap(draft, lots)} />
+      </div>
+    </div>
+  );
+}
+
+function ignore(): void {
+  // Nothing on this map can be changed.
+}
+
+function Workspace({
+  session,
+  lots,
+  isLoading,
+  onReload,
+}: {
+  readonly session: DraftSession;
+  readonly lots: readonly Lot[];
+  readonly isLoading: boolean;
+  readonly onReload: () => void;
+}) {
+  const { draft, state } = useSyncExternalStore(session.subscribe, session.getView);
+  const [tool, setTool] = useState<Tool>('select');
+  const [selected, setSelected] = useState<string | null>(null);
+  /** The pin that gets the next traced shape. */
+  const [pin, setPin] = useState<string | null>(null);
+  const shapes = useMapShapes(draft, selected);
+  const notOnMap = lotsNotOnMap(draft, lots);
+  const open = findShape(draft, selected);
+
+  useEffect(() => session.start(), [session]);
+
+  const pickTool = (next: Tool) => {
+    setTool(next);
+    setPin(null);
+    if (next !== 'select') {
+      setSelected(null);
+    }
+  };
+  const change = (changed: Change) => {
+    session.change(...withOneMainGate(changed, draft));
+    if (changed.kind === 'removed') {
+      setSelected(null);
+    }
+  };
+  const addDrawn = (shape: Shape) => {
+    const pinned = draft.lots.find(({ key }) => key === pin);
+    const drawn = newShape(shape, tool, pinned);
+    session.change(drawn);
+    setSelected(drawn.item.key);
+    setPin(null);
+    // Lots and roads come many in a row. A place is named first.
+    if (tool === 'place' || pinned !== undefined) {
+      setTool('select');
+    }
+  };
+
+  return (
+    <>
+      <SaveNote state={state} isLoading={isLoading} onReload={onReload} />
+      <div className={styles.workspace}>
+        <fieldset className={styles.tools}>
+          <legend>Tools</legend>
+          {TOOLS.map(({ tool: each, label }) => (
+            <button
+              key={each}
+              type="button"
+              className={styles.tool}
+              aria-pressed={tool === each}
+              onClick={() => {
+                pickTool(each);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+        <div className={styles.middle}>
+          <p className={styles.hint}>{TOOLS.find((each) => each.tool === tool)?.hint}</p>
+          <div className={styles.map}>
+            <EditorMap
+              label="Map draft"
+              shapes={shapes}
+              tool={state.kind === 'stopped' ? null : tool}
+              selected={selected}
+              onDraw={addDrawn}
+              onSelect={setSelected}
+              onReshape={(key, shape) => {
+                const reshaped = withShape(findShape(draft, key), shape);
+                if (reshaped !== undefined) {
+                  session.change(reshaped);
+                }
+              }}
+            />
+          </div>
+        </div>
+        <div className={styles.sheets}>
+          {open === undefined || state.kind === 'stopped' ? null : (
+            <ShapeForm
+              key={open.item.key}
+              shape={open}
+              notOnMap={notOnMap}
+              onChange={change}
+              onTraceShape={() => {
+                setPin(open.item.key);
+                setTool('trace');
+              }}
+            />
+          )}
+          <WithoutLot
+            lots={draft.lots}
+            onOpen={(key) => {
+              pickTool('select');
+              setSelected(key);
+            }}
+          />
+          <NotOnMap lots={notOnMap} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Whether the work is safe. It is said to screen readers too, but only when something is wrong. */
+function SaveNote({
+  state,
+  isLoading,
+  onReload,
+}: {
+  readonly state: SaveState;
+  readonly isLoading: boolean;
+  readonly onReload: () => void;
+}) {
+  switch (state.kind) {
+    case 'stopped':
+      return (
+        <>
+          <Warning>{state.message}</Warning>
+          <div className={styles.part}>
+            <Button busy={isLoading} onPress={onReload}>
+              Load the latest map
+            </Button>
+          </div>
+        </>
+      );
+    case 'not_saved':
+      return (
+        <Warning>
+          Not saved yet. Your changes are kept on this device, and we keep trying to save them.
+        </Warning>
+      );
+    case 'saving':
+      return <p className={styles.saved}>Saving…</p>;
+    case 'saved':
+    default:
+      return <p className={styles.saved}>All changes are saved.</p>;
+  }
+}
+
+/** Shapes to look at before publishing, because they belong to no lot. */
+function WithoutLot({
+  lots,
+  onOpen,
+}: {
+  readonly lots: Draft['lots'];
+  readonly onOpen: (key: string) => void;
+}) {
+  const unlinked = lots.filter(({ lotId }) => lotId === null);
+  if (unlinked.length === 0) {
+    return null;
+  }
+  return (
+    <Sheet title={`Shapes without a lot (${String(unlinked.length)})`}>
+      <ul className={styles.list}>
+        {unlinked.map(({ key, lotName }, index) => (
+          <li key={key}>
+            <button
+              type="button"
+              className={styles.open}
+              onClick={() => {
+                onOpen(key);
+              }}
+            >
+              {lotName === null
+                ? `Shape ${String(index + 1)}: pick its lot`
+                : `${lotName}: removed from the lot list`}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+function NotOnMap({ lots }: { readonly lots: readonly Lot[] }) {
+  const more = lots.length - NAMES_SHOWN;
+  return (
+    <Sheet title={`Not on map (${String(lots.length)})`}>
+      <p className={styles.text}>
+        {lots.length === 0
+          ? 'Every lot is on the map.'
+          : lots
+              .slice(0, NAMES_SHOWN)
+              .map(({ name }) => name)
+              .join(' · ')}
+        {more > 0 ? ` and ${String(more)} more` : null}
+      </p>
+    </Sheet>
+  );
+}
+
+/** The draft as the map draws it. The same object until something on it changes. */
+function useMapShapes({ lots, places, roads }: Draft, selected: string | null): HoaShapes {
+  return useMemo(
+    () => ({
+      lots: toMapLots(lots, selected),
+      places: places.map(({ key, name, shape }) => ({ id: key, name, shape })),
+      roads: roads.map(({ key, shape }) => ({ id: key, shape })),
+    }),
+    [lots, places, roads, selected],
+  );
+}
+
+type OpenShape = Exclude<Change, { kind: 'removed' }>;
+
+function findShape({ lots, places, roads }: Draft, key: string | null): OpenShape | undefined {
+  const lot = lots.find((each) => each.key === key);
+  if (lot !== undefined) {
+    return { kind: 'lot', item: lot };
+  }
+  const place = places.find((each) => each.key === key);
+  if (place !== undefined) {
+    return { kind: 'place', item: place };
+  }
+  const road = roads.find((each) => each.key === key);
+  return road === undefined ? undefined : { kind: 'road', item: road };
+}
+
+/** The same lot, place or road in a new shape. Nothing when that shape cannot be one. */
+function withShape(open: OpenShape | undefined, shape: Shape): OpenShape | undefined {
+  if (open?.kind === 'lot' && shape.type !== 'LineString') {
+    return { kind: 'lot', item: { ...open.item, shape } };
+  }
+  if (open?.kind === 'place' && shape.type === 'Point') {
+    return { kind: 'place', item: { ...open.item, shape } };
+  }
+  if (open?.kind === 'road' && shape.type === 'LineString') {
+    return { kind: 'road', item: { ...open.item, shape } };
+  }
+  return undefined;
+}
+
+function newShape(shape: Shape, tool: Tool, pinned: Draft['lots'][number] | undefined): OpenShape {
+  const key = crypto.randomUUID();
+  if (shape.type === 'LineString') {
+    return { kind: 'road', item: { key, shape } };
+  }
+  if (tool === 'place' && shape.type === 'Point') {
+    return {
+      kind: 'place',
+      item: {
+        key,
+        type: 'gate',
+        name: '',
+        openingHours: null,
+        note: null,
+        isMainGate: false,
+        shape,
+      },
+    };
+  }
+  return {
+    kind: 'lot',
+    item: { key, lotId: null, lotName: null, street: null, ...pinned, shape },
+  };
+}
+
+/** A new main gate takes the mark from the old one. */
+function withOneMainGate(change: Change, { places }: Draft): readonly Change[] {
+  if (change.kind !== 'place' || !change.item.isMainGate) {
+    return [change];
+  }
+  const before = places.filter(({ key, isMainGate }) => isMainGate && key !== change.item.key);
+  return [
+    ...before.map((item) => ({ kind: 'place' as const, item: { ...item, isMainGate: false } })),
+    change,
+  ];
+}
