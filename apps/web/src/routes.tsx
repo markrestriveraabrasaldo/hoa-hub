@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { ForgotPasswordPage } from './features/auth/forgot-password-page.tsx';
 import { AccountPage } from './features/auth/account-page.tsx';
+import { AuditTrailPage } from './features/auth/audit-trail-page.tsx';
 import { CreateHoaPage } from './features/auth/create-hoa-page.tsx';
 import { GuardsAndAdminsPage } from './features/auth/guards-and-admins-page.tsx';
 import { HoaPage } from './features/auth/hoa-page.tsx';
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
           { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
           { path: '/guards-and-admins', element: <GuardsAndAdminsPage /> },
+          { path: '/audit-trail', element: <AuditTrailPage /> },
         ],
       },
     ],

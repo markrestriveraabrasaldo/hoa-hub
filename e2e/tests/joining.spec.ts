@@ -78,6 +78,16 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await expect(admin.getByText('The name, email and phone are erased.')).toBeVisible();
   await expect(admin.getByText('Former resident of Phase 2, Lot 14').first()).toBeVisible();
   await expect(admin.getByText(name)).toHaveCount(0);
+
+  // The audit trail has it all, newest first, and no longer knows their name either.
+  await admin.getByRole('link', { name: 'Audit trail' }).click();
+  await expect(admin.getByRole('listitem').first()).toContainText(
+    'erased the name, email and phone of a former resident of Phase 2, Lot 14',
+  );
+  await expect(
+    admin.getByText('approved a former resident of Phase 2, Lot 14').first(),
+  ).toBeVisible();
+  await expect(admin.getByText(name)).toHaveCount(0);
   await adminContext.close();
 });
 

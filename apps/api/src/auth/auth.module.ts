@@ -3,6 +3,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { AppConfig } from '../config/app-config.js';
 import { DATABASE, type Database } from '../database/database.js';
 import { AccessGuard } from './access.guard.js';
+import { AuditTrailController } from './audit-trail.controller.js';
+import { AuditTrailService } from './audit-trail.service.js';
 import { AUTH, createAuth } from './auth.js';
 import { CallerService } from './caller.js';
 import { EmailVerificationController } from './email-verification.controller.js';
@@ -53,6 +55,7 @@ import { SupportService } from './support.service.js';
     MemberRequestsController,
     MembersController,
     SupportController,
+    AuditTrailController,
   ],
   providers: [
     {
@@ -79,6 +82,7 @@ import { SupportService } from './support.service.js';
     MembersService,
     LeavingService,
     SupportService,
+    AuditTrailService,
     RequestDeadlinesService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },

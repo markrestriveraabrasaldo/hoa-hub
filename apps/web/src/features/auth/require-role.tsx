@@ -11,6 +11,7 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/guards-and-admins', label: 'Guards and admins' },
+  { to: '/audit-trail', label: 'Audit trail' },
 ];
 
 /** The first page of someone's role. There is none for a person no HOA has let in. */

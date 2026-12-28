@@ -46,7 +46,7 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 7. Audit trail
 
-- [ ] 7.1 Implement the append-only audit trail and the admin audit view; verify tests that each listed event is recorded, an admin can't see another HOA's trail and entries can't be edited or deleted
+- [x] 7.1 Implement the append-only audit trail and the admin audit view; verify tests that each listed event is recorded, an admin can't see another HOA's trail and entries can't be edited or deleted
 
 ## 8. Integration check
 

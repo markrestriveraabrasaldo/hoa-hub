@@ -65,6 +65,7 @@ describe('the first page after signing in', () => {
     '/guards-and-admins',
     '/requests',
     '/members',
+    '/audit-trail',
   ])('sends a member away from %s', async (page) => {
     const { sent } = stubBackend({ 'GET auth/me': signedIn });
 
