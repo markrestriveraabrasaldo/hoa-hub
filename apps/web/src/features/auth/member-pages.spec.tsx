@@ -451,6 +451,7 @@ describe('the people on the guards and admins page', () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
       'GET invites?page=1&pageSize=50': NONE,
+      'GET gates?page=1&pageSize=50': NONE,
       [STAFF]: people({
         ...PEDRO,
         name: 'Maria Lim',

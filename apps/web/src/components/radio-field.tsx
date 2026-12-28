@@ -4,7 +4,12 @@ import styles from './radio-field.module.css';
 interface RadioFieldProps {
   readonly legend: string;
   readonly name: string;
-  readonly choices: readonly { readonly value: string; readonly label: string }[];
+  readonly choices: readonly {
+    readonly value: string;
+    readonly label: string;
+    /** More about the choice, under its label. Only in a `list`. */
+    readonly line?: string;
+  }[];
   /** `tabs` for two or three short choices side by side, `list` for more. */
   readonly look: 'tabs' | 'list';
   /** The one that is picked. Left out, the form keeps track by itself. */
@@ -35,7 +40,7 @@ export function RadioField({
     >
       <legend className={styles.legend}>{legend}</legend>
       <div className={styles[look]}>
-        {choices.map(({ value, label }) => (
+        {choices.map(({ value, label, line }) => (
           <label key={value} className={look === 'tabs' ? styles.tab : styles.option}>
             <input
               type="radio"
@@ -50,7 +55,10 @@ export function RadioField({
                     },
                   })}
             />
-            <span>{label}</span>
+            <span>
+              {label}
+              {line === undefined ? null : <span className={styles.line}>{line}</span>}
+            </span>
           </label>
         ))}
       </div>

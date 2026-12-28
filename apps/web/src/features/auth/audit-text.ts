@@ -1,6 +1,13 @@
 import { formatDay, formatMonth } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
-import type { AreaEntry, AuditEntry, MapEntry, PaymentEntry, PersonEntry } from './audit-api.ts';
+import type {
+  AreaEntry,
+  AuditEntry,
+  GateEntry,
+  MapEntry,
+  PaymentEntry,
+  PersonEntry,
+} from './audit-api.ts';
 import { ROLE_NAMES } from './invite-rows.tsx';
 
 const WHEN = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
@@ -122,6 +129,35 @@ function areaSentence(who: string, { action, details: { area } }: AreaEntry): st
   }
 }
 
+const LIST = new Intl.ListFormat('en');
+
+function gateSentence(who: string, person: string, entry: GateEntry): string {
+  const { gate } = entry.details;
+  switch (entry.action) {
+    case 'gate_created':
+      return `${who} added the gate ${gate}`;
+    case 'gate_renamed':
+      return `${who} renamed the gate ${entry.details.from} to ${gate}`;
+    case 'guard_assigned':
+      return `${who} put ${person} at ${gate}`;
+    case 'guard_unassigned':
+      return `${who} took ${person} off ${gate}`;
+    case 'gate_coverage_changed':
+    default: {
+      const { added, removed } = entry.details;
+      const changes = [
+        ...(added.length === 0 ? [] : [`added ${LIST.format(added)} to`]),
+        ...(removed.length === 0 ? [] : [`removed ${LIST.format(removed)} from`]),
+      ];
+      return `${who} ${changes.join(' and ')} what ${gate} covers`;
+    }
+  }
+}
+
+function isAboutGates(entry: AuditEntry): entry is GateEntry {
+  return entry.action.startsWith('gate_') || entry.action.startsWith('guard_');
+}
+
 function isAboutAreas(entry: AuditEntry): entry is AreaEntry {
   return ['phase_created', 'area_linked', 'area_unlinked'].includes(entry.action);
 }
@@ -131,7 +167,9 @@ function isAboutMap(entry: AuditEntry): entry is MapEntry {
 }
 
 function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
-  return !(entry.action in WORDING) && !isAboutMap(entry) && !isAboutAreas(entry);
+  return (
+    !(entry.action in WORDING) && !isAboutMap(entry) && !isAboutAreas(entry) && !isAboutGates(entry)
+  );
 }
 
 /** `Maria Lim approved Ben Santos`. Someone whose details are erased is `a former resident of Lot 12`. */
@@ -148,11 +186,10 @@ export function sentenceFor(entry: AuditEntry): string {
     return paymentSentence(who, entry);
   }
   const former = lotName === null ? 'a former resident' : `a former resident of ${lotName}`;
-  const sentence = WORDING[entry.action].say(
-    who,
-    personErased ? former : (personName ?? 'someone'),
-    entry,
-  );
+  const person = personErased ? former : (personName ?? 'someone');
+  const sentence = isAboutGates(entry)
+    ? gateSentence(who, person, entry)
+    : WORDING[entry.action].say(who, person, entry);
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
@@ -166,6 +203,9 @@ function areaOf(entry: AuditEntry): string {
   }
   if (isAboutAreas(entry)) {
     return 'Villages and phases';
+  }
+  if (isAboutGates(entry)) {
+    return 'Gates';
   }
   return isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area;
 }

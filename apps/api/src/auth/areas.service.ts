@@ -37,6 +37,13 @@ export interface AreaView extends Named {
   readonly estateName: string | null;
 }
 
+/** An area an HOA owns, with the parts of its name. */
+export interface OwnedArea extends Named {
+  readonly shortName: string;
+  /** The village of a phase. Empty for a village. */
+  readonly villageName: string | null;
+}
+
 export interface AreaSearch extends PageInput {
   /** Empty for every area. */
   readonly search: string;
@@ -315,13 +322,32 @@ export async function linkArea(data: HoaData, caller: Caller, areaId: number): P
  * it owns, and the villages it owns that have no phases. They stay the HOA's
  * until the transaction ends.
  */
-export function placesForLots(data: HoaData): Promise<Named[]> {
+export async function placesForLots(data: HoaData): Promise<Named[]> {
+  const places = await selectOwned(data, sql`NOT ${HAS_PHASES}`);
+  return places.map(({ id, name }) => ({ id, name }));
+}
+
+/**
+ * Everything this HOA owns, which is what its gates can cover: the areas it is
+ * linked to, and every phase of the villages among them. They stay the HOA's
+ * until the transaction ends.
+ */
+export function ownedAreas(data: HoaData): Promise<OwnedArea[]> {
+  return selectOwned(data);
+}
+
+function selectOwned(data: HoaData, only?: SQL): Promise<OwnedArea[]> {
   return data.tx
-    .select({ id: areas.id, name: areaName })
+    .select({
+      id: areas.id,
+      name: areaName,
+      shortName: areas.name,
+      villageName: villages.name,
+    })
     .from(hoaAreas)
     .innerJoin(areas, or(eq(areas.id, hoaAreas.areaId), eq(areas.parentId, hoaAreas.areaId)))
     .leftJoin(villages, VILLAGE_ABOVE)
-    .where(data.owns(hoaAreas, sql`NOT ${HAS_PHASES}`))
+    .where(data.owns(hoaAreas, only))
     .orderBy(inOrder(areaName), asc(areas.id))
     .for('share', { of: hoaAreas });
 }

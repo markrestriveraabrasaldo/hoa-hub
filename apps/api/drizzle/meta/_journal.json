@@ -169,6 +169,13 @@
       "when": 1798469459108,
       "tag": "0023_add_estates_and_areas",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798471292027,
+      "tag": "0024_add_gates",
+      "breakpoints": true
     }
   ]
 }

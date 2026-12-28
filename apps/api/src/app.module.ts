@@ -5,6 +5,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { ErrorsModule } from './errors/errors.module.js';
 import { FilesModule } from './files/files.module.js';
+import { GatePassModule } from './gate-pass/gate-pass.module.js';
 import { HealthModule } from './health/health.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
@@ -25,6 +26,7 @@ import { PaymentsModule } from './payments/payments.module.js';
     AuthModule,
     PaymentsModule,
     MapModule,
+    GatePassModule,
   ],
 })
 export class AppModule {}

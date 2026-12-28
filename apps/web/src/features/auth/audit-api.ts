@@ -104,7 +104,34 @@ const areaEntry = common.extend({
 /** A change to the villages and phases the HOA owns. */
 export type AreaEntry = z.infer<typeof areaEntry>;
 
-const auditEntry = z.discriminatedUnion('action', [personEntry, paymentEntry, mapEntry, areaEntry]);
+const gateEntry = z.discriminatedUnion('action', [
+  common.extend({
+    action: z.enum(['gate_created', 'guard_assigned', 'guard_unassigned']),
+    details: z.object({ gate: z.string() }),
+  }),
+  common.extend({
+    action: z.literal('gate_renamed'),
+    details: z.object({ gate: z.string(), from: z.string() }),
+  }),
+  common.extend({
+    action: z.literal('gate_coverage_changed'),
+    details: z.object({
+      gate: z.string(),
+      added: z.array(z.string()),
+      removed: z.array(z.string()),
+    }),
+  }),
+]);
+/** A change to the HOA's gates, or to who works at them. */
+export type GateEntry = z.infer<typeof gateEntry>;
+
+const auditEntry = z.discriminatedUnion('action', [
+  personEntry,
+  paymentEntry,
+  mapEntry,
+  areaEntry,
+  gateEntry,
+]);
 export type AuditEntry = z.infer<typeof auditEntry>;
 
 export function fetchAuditTrail(page: number, signal: AbortSignal) {

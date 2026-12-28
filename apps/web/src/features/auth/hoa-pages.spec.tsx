@@ -17,6 +17,7 @@ const EMAIL = 'pedro.cruz@hoa-hub.test';
 const HOAS = 'GET hoas?page=1&pageSize=50';
 const INVITES = 'GET invites?page=1&pageSize=50';
 const STAFF = 'GET members?page=1&pageSize=50&group=guards_and_admins';
+const GATES = 'GET gates?page=1&pageSize=50';
 const LOTS = 'GET lots?page=1&pageSize=50&search=';
 const PLACES = 'GET lots/areas?pageSize=100';
 const NONE = answer({ items: [], total: 0 });
@@ -45,7 +46,7 @@ describe('the first page after signing in', () => {
     ['a Product Owner', signedInAsProductOwner, '/hoas'],
     ['an HOA Admin', signedInAsAdmin, '/requests'],
     ['a member', signedIn, '/bills'],
-    ['a guard', signedInAsGuard, '/map'],
+    ['a guard', signedInAsGuard, '/gate'],
   ])('fits %s', async (_, me, first) => {
     stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE, [PLACES]: NONE });
 
@@ -68,6 +69,7 @@ describe('the first page after signing in', () => {
     '/requests',
     '/members',
     '/audit-trail',
+    '/gate',
     '/dues',
     '/dues/lots/1',
   ])('sends a member away from %s', async (page) => {
@@ -199,6 +201,7 @@ describe('the guards and admins page', () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [STAFF]: NONE,
+      [GATES]: NONE,
       [INVITES]: NONE,
       'POST invites': done,
     });
@@ -218,6 +221,7 @@ describe('the guards and admins page', () => {
     const { sent } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [STAFF]: NONE,
+      [GATES]: NONE,
       [INVITES]: NONE,
       'POST invites': done,
     });
@@ -236,6 +240,7 @@ describe('the guards and admins page', () => {
     const { replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [STAFF]: NONE,
+      [GATES]: NONE,
       [INVITES]: NONE,
       'POST invites': refused(
         503,
@@ -257,6 +262,7 @@ describe('the guards and admins page', () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
       [STAFF]: NONE,
+      [GATES]: NONE,
       [INVITES]: answer({ items: [{ ...OPEN_INVITE, expired: true }], total: 1 }),
     });
 
