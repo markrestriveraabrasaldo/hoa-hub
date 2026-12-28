@@ -11,6 +11,8 @@ export const PAYMENT_AUDIT_ACTIONS = {
   lotAmountSet: 'lot_amount_set',
   lotAmountRemoved: 'lot_amount_removed',
   chargeAdded: 'charge_added',
+  paymentApproved: 'payment_approved',
+  paymentRejected: 'payment_rejected',
 } as const;
 export type PaymentAuditAction = (typeof PAYMENT_AUDIT_ACTIONS)[keyof typeof PAYMENT_AUDIT_ACTIONS];
 

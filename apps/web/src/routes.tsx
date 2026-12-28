@@ -22,6 +22,8 @@ import { DuesPage } from './features/payments/dues-page.tsx';
 import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
 import { EditPaymentPage, PayPage } from './features/payments/pay-page.tsx';
 import { PaymentPage } from './features/payments/payment-page.tsx';
+import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
+import { ReviewPage } from './features/payments/review-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 
@@ -74,6 +76,8 @@ export const routes: RouteObject[] = [
         element: <RequireRole only="hoa_admin" />,
         children: [
           { path: '/requests', element: <RequestsPage /> },
+          { path: '/payments', element: <PaymentsToReviewPage /> },
+          { path: '/payments/:id', element: <ReviewPage /> },
           { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
           { path: '/dues', element: <DuesPage /> },

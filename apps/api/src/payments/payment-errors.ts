@@ -56,3 +56,14 @@ export class ReceiptNotSavedError extends AppError {
     super('We couldn’t save your receipt, so nothing was sent. Please try again.');
   }
 }
+
+/** Another admin decided first, or the member took the payment back. */
+export class AlreadyReviewedError extends AppError {
+  override readonly name = 'AlreadyReviewedError';
+  readonly status = 409;
+  readonly code = 'already_reviewed';
+
+  constructor() {
+    super('This payment was already handled. Nothing was changed.');
+  }
+}

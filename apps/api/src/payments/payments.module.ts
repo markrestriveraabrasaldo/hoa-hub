@@ -11,6 +11,8 @@ import { LotAmountsController } from './lot-amounts.controller.js';
 import { LotAmountsService } from './lot-amounts.service.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
+import { ReviewsController } from './reviews.controller.js';
+import { ReviewsService } from './reviews.service.js';
 import { ReceiptsService } from './receipts.service.js';
 
 /** The add-manual-payment module: dues, bills and payments. */
@@ -22,6 +24,7 @@ import { ReceiptsService } from './receipts.service.js';
     ChargesController,
     BillsController,
     PaymentsController,
+    ReviewsController,
   ],
   providers: [
     DuesSettingsService,
@@ -31,6 +34,7 @@ import { ReceiptsService } from './receipts.service.js';
     BillingJobService,
     PaymentsService,
     ReceiptsService,
+    ReviewsService,
   ],
 })
 export class PaymentsModule {}

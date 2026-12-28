@@ -109,6 +109,21 @@ describe('the audit trail page', () => {
         ],
         ['lot_amount_removed', {}, 'removed the custom monthly dues of Lot 12'],
         ['charge_added', ROAD_REPAIR, `charged Lot 12 ${ROAD_REPAIR_TEXT}`],
+        [
+          'payment_approved',
+          { claimed: 150_000, received: 150_000, currency: 'PHP' },
+          'approved a payment of ₱1,500.00 from Lot 12',
+        ],
+        [
+          'payment_approved',
+          { claimed: 150_000, received: 100_000, currency: 'PHP' },
+          'approved a payment of ₱1,000.00 from Lot 12, sent in as ₱1,500.00',
+        ],
+        [
+          'payment_rejected',
+          { claimed: 150_000, currency: 'PHP' },
+          'rejected a payment of ₱1,500.00 from Lot 12',
+        ],
       ] as const
     ).map(([action, details, did]): [object, string, string] => [
       { action, details, personName: null },

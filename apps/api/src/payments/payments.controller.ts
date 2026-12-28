@@ -30,18 +30,21 @@ import {
 } from './payments.service.js';
 import { ReceiptUploadInterceptor, type UploadedReceipt } from './receipt-upload.js';
 
+/** A reference number, or nothing when it is left empty. */
+export const referenceSchema = z
+  .string()
+  .trim()
+  .max(100, 'Use at most 100 characters.')
+  .refine((typed) => typed === '' || /[^\s-]/.test(typed), 'Enter a reference number.')
+  .default('')
+  .transform((typed) => (typed === '' ? null : typed));
+
 /** Every value is text, because a form with a file in it has no other kind. */
 const claimSchema = z.strictObject({
   amount: amountSchema,
   paidOn: z.iso.date('Pick the date you paid.'),
   method: z.enum(PAYMENT_METHODS, 'Pick how you paid.'),
-  referenceNumber: z
-    .string()
-    .trim()
-    .max(100, 'Use at most 100 characters.')
-    .refine((typed) => typed === '' || /[^\s-]/.test(typed), 'Enter a reference number.')
-    .default('')
-    .transform((typed) => (typed === '' ? null : typed)),
+  referenceNumber: referenceSchema,
   extraMoney: z.enum(EXTRA_MONEY_CHOICES).default('credit'),
 });
 const submissionSchema = claimSchema.extend({ submissionKey: z.uuid() });

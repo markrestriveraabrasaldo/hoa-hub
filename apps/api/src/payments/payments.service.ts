@@ -25,13 +25,10 @@ import {
   receipts,
 } from './payments.schema.js';
 import { type CheckedReceipt, checkReceipt, receiptProblem } from './receipt-file.js';
-import { attachTo, ReceiptsService } from './receipts.service.js';
+import { attachTo, deleteLater, ReceiptsService } from './receipts.service.js';
 
 /** How many payments of one lot may wait for review at once. */
 const MOST_WAITING = 10;
-/** How long photos of cancelled payments are kept. */
-const KEEP_CANCELLED_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What a member says they paid. */
 export interface PaymentInput {
@@ -258,10 +255,7 @@ export class PaymentsService {
         .update(payments)
         .set({ status: 'cancelled', version: payment.version + 1, updatedAt: now })
         .where(data.owns(payments, eq(payments.id, paymentId)));
-      await data.tx
-        .update(receipts)
-        .set({ deleteAfter: new Date(now.getTime() + KEEP_CANCELLED_DAYS * DAY_MS) })
-        .where(data.owns(receipts, eq(receipts.paymentId, paymentId), isNull(receipts.replacedAt)));
+      await deleteLater(data, paymentId, now);
     });
   }
 
@@ -345,23 +339,28 @@ function hasReceipt(data: HoaData) {
   ).mapWith(Boolean);
 }
 
+/** What anyone who may see a payment sees of it. */
+export function paymentColumns(data: HoaData) {
+  return {
+    id: payments.id,
+    status: payments.status,
+    amountClaimed: payments.amountClaimed,
+    amountReceived: payments.amountReceived,
+    currency: sql<string>`coalesce(${duesSettings.currency}, 'PHP')`,
+    paidOn: payments.paidOn,
+    method: payments.method,
+    referenceNumber: payments.referenceNumber,
+    extraMoney: payments.extraMoney,
+    hasReceipt: hasReceipt(data),
+    rejectionReason: payments.rejectionReason,
+    submittedAt: payments.createdAt,
+    version: payments.version,
+  };
+}
+
 function selectPayments(data: HoaData) {
   return data.tx
-    .select({
-      id: payments.id,
-      status: payments.status,
-      amountClaimed: payments.amountClaimed,
-      amountReceived: payments.amountReceived,
-      currency: sql<string>`coalesce(${duesSettings.currency}, 'PHP')`,
-      paidOn: payments.paidOn,
-      method: payments.method,
-      referenceNumber: payments.referenceNumber,
-      extraMoney: payments.extraMoney,
-      hasReceipt: hasReceipt(data),
-      rejectionReason: payments.rejectionReason,
-      submittedAt: payments.createdAt,
-      version: payments.version,
-    })
+    .select(paymentColumns(data))
     .from(payments)
     .leftJoin(duesSettings, eq(duesSettings.hoaId, payments.hoaId))
     .$dynamic();
@@ -430,7 +429,7 @@ function yearBefore(day: Day): Day {
 }
 
 /** The database has the last word on this (`orReferenceUsed`). This finds it before a file is stored. */
-async function referenceIsUsed(
+export async function referenceIsUsed(
   data: HoaData,
   typed: string,
   exceptId: number | undefined,
@@ -451,7 +450,7 @@ async function referenceIsUsed(
 }
 
 /** Two payments with one number can still arrive at the same moment. The database refuses the second. */
-async function orReferenceUsed<T>(work: Promise<T>): Promise<T> {
+export async function orReferenceUsed<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {
@@ -461,7 +460,7 @@ async function orReferenceUsed<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-function referenceUsed(): InvalidInputError {
+export function referenceUsed(): InvalidInputError {
   return fieldProblem('referenceNumber', 'This reference number was already used for a payment.');
 }
 
@@ -469,6 +468,6 @@ function neitherProof(): InvalidInputError {
   return receiptProblem('Add a receipt photo or type the reference number.');
 }
 
-function fieldProblem(field: string, message: string): InvalidInputError {
+export function fieldProblem(field: string, message: string): InvalidInputError {
   return new InvalidInputError([{ field, message }]);
 }

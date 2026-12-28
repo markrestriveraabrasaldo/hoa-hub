@@ -21,6 +21,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/hoa-calendar.ts`: which day and month it is in an HOA's time zone. Never work out a due date from the server's own clock.
 - `src/payments/billing-job.service.ts`: the hourly job that makes the monthly bills on the 1st and sends up to 3 reminders, from 8 AM in the HOA's time zone. It takes the time as an argument. `dues_settings.billed_through` is the last month it finished, so a missed run is caught up.
 - `src/payments/payments.service.ts`: what members send for their lot. The checks run before the receipt is stored and again in the transaction that saves the payment.
+- `src/payments/reviews.service.ts`: an admin's queue and decisions. Lock the lot before the payment, as everything that touches a lot's money does.
 - `src/payments/receipt-file.ts`, `visual-fingerprint.ts`: what a receipt really is, and the two codes that find a reused one. The visual code is compared with `similarity`, and `LOOKS_ALIKE` was tuned with `test/receipts.ts`. PDFs are drawn in a worker thread with a time limit.
 - `src/payments/receipts.service.ts`: stores receipts and deletes them. Set `deleteAfter` to have the hourly job delete a file. Its fingerprints stay.
 - `src/payments/payment-emails.ts`: the wording of every email about bills.
@@ -62,7 +63,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `test/test-app.ts`: `startTestApp()` runs the backend over HTTP with the fake email sender and a log you can read. Use it for route tests.
 - `test/hoas.ts`: `createHoa`, `signedInAs` and `requestedBy`, for tests that need an HOA, someone signed in to it, or someone waiting to join.
 - `test/google.ts`: answers in Google's place.
-- `test/payments.ts`: puts charges, approved payments, refunds and reversals in the ledger. `test/receipts.ts` draws made-up receipts. `testApp.files` holds the stored files and `testApp.cleanUpReceipts(date)` deletes those that are due. `testApp.runBilling(date)` runs the billing job as if it were that moment.
+- `test/payments.ts`: puts charges, approved payments, refunds and reversals in the ledger. `test/forms.ts` builds a form with a receipt. `test/receipts.ts` draws made-up receipts. `testApp.files` holds the stored files and `testApp.cleanUpReceipts(date)` deletes those that are due. `testApp.runBilling(date)` runs the billing job as if it were that moment.
 - `test/fake-jobs.module.ts`: stands in for `JobsModule`. Every test that loads `AuthModule` needs it. `testApp.hourlyJobs` gives a job to run by hand.
 - `test/fake-file-storage.ts`: stands in for the file storage in tests, and can pretend it is down.
 - `test/fake-email-sender.ts`: stands in for the email service in tests, and can pretend it is down.
