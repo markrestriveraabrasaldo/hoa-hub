@@ -1,0 +1,32 @@
+# The database for local work and for tests. Not used when the app is hosted.
+#
+#   docker compose up -d      start it
+#   docker compose down       stop it (add -v to also delete the data)
+#
+# The user and password below are for this local database only. Never reuse
+# them anywhere else.
+services:
+  db:
+    # PostgreSQL 18 with PostGIS 3.6. The image is built for Intel chips, so on
+    # an Apple chip Docker runs it through emulation, which is fine for local work.
+    image: postgis/postgis:18-3.6
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: hoa_hub
+      POSTGRES_PASSWORD: hoa_hub_local
+      POSTGRES_DB: hoa_hub
+    ports:
+      # Reachable from this computer only.
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready --host 127.0.0.1 --username hoa_hub --dbname hoa_hub']
+      # Over the network address, which only answers once setup has finished.
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:

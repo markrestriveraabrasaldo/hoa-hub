@@ -1,0 +1,61 @@
+# Runs the same checks a person runs before saying a task is done (see AGENTS.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, chore/project-start]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, lint, types, tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      # Installs the pnpm version pinned in package.json, Node.js, and the dependencies.
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          runtime: node@22
+          cache: true
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+      # The same local database people use, so tests run against real PostgreSQL and PostGIS.
+      - run: docker compose up -d --wait
+      - run: cp apps/api/.env.example apps/api/.env
+      - run: pnpm db:migrate
+      - run: pnpm test
+
+      - run: pnpm build
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          runtime: node@22
+          cache: true
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @hoa-hub/e2e exec playwright install --with-deps chromium
+
+      - run: docker compose up -d --wait
+      - run: cp apps/api/.env.example apps/api/.env
+      - run: pnpm db:migrate
+      - run: pnpm test:e2e

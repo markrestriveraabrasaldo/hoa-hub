@@ -1,0 +1,14 @@
+# Prettier formats the apps and the root config files. Documents, proposals,
+# generated files and agent tool folders keep the layout their authors gave them.
+pnpm-lock.yaml
+**/dist/
+docs/
+openspec/
+apps/api/drizzle/
+.agents/
+.beads/
+.claude/
+.codex/
+.cursor/
+.github/
+*.md

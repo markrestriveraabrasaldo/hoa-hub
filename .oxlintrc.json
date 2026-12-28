@@ -1,0 +1,59 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // The rules marked Tool in docs/standards live here. Change a rule in a pull
+  // request of its own, and say what went wrong without it.
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "react", "jsx-a11y", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    // TS-3: a promise is awaited, returned or handled.
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    // TS-4 and TS-5: no `any`, and no silencing the compiler with `!`.
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    // TS-7: a switch over a union handles every member.
+    "typescript/switch-exhaustiveness-check": "error",
+    // TS-9: file names are kebab-case.
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
+    // TS-10 and TS-11: named exports, and no index files that only re-export.
+    "import/no-default-export": "error",
+    "oxc/no-barrel-file": "error",
+    // TS-12 and TS-13: throw only Errors, and compare with ===.
+    "typescript/only-throw-error": "error",
+    "eqeqeq": "error",
+    // API-12: logs go through the shared logger.
+    "no-console": "error",
+    // WEB-1 and WEB-10: the Rules of React, and no raw HTML.
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/no-danger": "error",
+
+    // Adjustments to the built-in sets, each for a stated reason.
+    // React 17 and later do not need `React` in scope for JSX.
+    "react/react-in-jsx-scope": "off",
+    // NestJS modules are empty classes that carry a decorator.
+    "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+    // Styles, the decorator metadata library and the test matchers are imported
+    // for their effect.
+    "import/no-unassigned-import": [
+      "error",
+      { "allow": ["**/*.css", "reflect-metadata", "@testing-library/jest-dom/vitest"] }
+    ]
+  },
+  "overrides": [
+    {
+      // Tools load these files by their default export.
+      "files": ["**/*.config.ts", "**/global-setup.ts"],
+      "rules": { "import/no-default-export": "off" }
+    }
+  ],
+  "ignorePatterns": ["**/dist/**", "docs/**", "apps/api/drizzle/**"]
+}

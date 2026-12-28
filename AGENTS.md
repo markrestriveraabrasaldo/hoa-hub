@@ -16,11 +16,18 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Package manager: pnpm, with one repo holding both the PWA and the backend.
   - Database library: Drizzle ORM, pinned to the stable 0.45 line until 1.0 is stable. Use the SQL-style query builder, not the relational query API (`db.query`), which 1.0 replaces. Change the schema with generated migrations, not `push`. Only points are built in, so lot shapes and roads use one custom PostGIS type in the map module.
   - _Still to decide: hosting, email service and file storage provider._
-- **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
-  - `install`: …
-  - `dev`: …
-  - `test`: …
-  - `lint`: …
+- **Commands** (run from the repo root; Node.js 22.12 or newer, Docker, and `corepack enable` once per machine for the pinned pnpm):
+  - `install`: `pnpm install`
+  - `database`: `docker compose up -d`, then `cp apps/api/.env.example apps/api/.env` once, then `pnpm db:migrate`
+  - `dev`: `pnpm dev` (backend on port 3000, PWA on port 5173 with `/api` sent to the backend)
+  - `test`: `pnpm test` (backend tests need the local database running)
+  - `end-to-end test`: `pnpm test:e2e` (once per machine: `pnpm --filter @hoa-hub/e2e exec playwright install chromium`)
+  - `lint`: `pnpm lint`
+  - `format`: `pnpm format` (`pnpm format:check` only reports)
+  - `typecheck`: `pnpm typecheck`
+  - `build`: `pnpm build`
+  - `new migration`: `pnpm db:generate` after changing a `*.schema.ts` file
+  - Before saying a task is done, run `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and `pnpm test`.
 
 ## How we work: one change, one folder (OpenSpec)
 
@@ -57,7 +64,7 @@ We are four people running different agents (Claude Code, Codex, Cursor and othe
 
 ## Code standards
 
-Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the files for the area you are about to change, and cite rule IDs (for example `DB-7`) in reviews.
+Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the files for the area you are about to change, and cite rule IDs (for example `DB-7`) in reviews. Each app folder has a short `AGENTS.md` with the layout and the rules that apply there.
 
 | You are changing | Read |
 | --- | --- |
@@ -73,6 +80,10 @@ Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the f
 - `AGENTS.md`: this file, the shared rules.
 - `CLAUDE.md`: imports this file for Claude Code.
 - `docs/TEAM-WORKFLOW.md`: the human walkthrough of this setup.
+- `apps/api/`: the backend (NestJS). One folder per feature module under `src/`. Has its own `AGENTS.md`.
+- `apps/web/`: the PWA (React and Vite). Has its own `AGENTS.md`.
+- `e2e/`: end-to-end tests that drive both apps in a real browser (Playwright).
+- `compose.yaml`: the local database.
 - `docs/standards/`: code standards, one file per area.
 - `docs/design/`: app flow, screens and the chosen design direction.
 - `REVIEW.md`: what the pull request reviewer flags.

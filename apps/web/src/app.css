@@ -1,0 +1,49 @@
+/* Setup page only. Values come from the Paper pass tokens (UI-1). */
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+}
+
+.setup-page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+.setup-page__title {
+  margin: 0 0 12px;
+  color: var(--color-brand);
+  font-size: var(--text-page-title-size);
+  font-weight: var(--text-page-title-weight);
+  line-height: var(--text-page-title-line);
+  letter-spacing: var(--text-page-title-tracking);
+}
+
+.setup-page__text {
+  margin: 0 0 20px;
+}
+
+.setup-page__status {
+  display: block;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  font-weight: 600;
+}
+
+.setup-page__status[data-status='checking'] {
+  color: var(--color-muted);
+}
+
+.setup-page__status[data-status='connected'] {
+  color: var(--color-status-paid);
+}
+
+.setup-page__status[data-status='unreachable'] {
+  color: var(--color-status-overdue);
+}

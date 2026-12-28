@@ -46,20 +46,22 @@ Open a pull request that edits the file, like any other change. Say what went wr
 
 ## Tool choices these files assume
 
-The stack in [`AGENTS.md`](../../AGENTS.md) is decided. The tools below are not, and are marked **Proposed** wherever a rule depends on one.
+The stack in [`AGENTS.md`](../../AGENTS.md) is decided. The tools marked Confirmed were chosen by Mark on Dec 28, 2026 and set up with the project. The two marked Open are not picked.
 
-| Need | Proposed | Why | State |
+| Need | Tool | Why | State |
 | --- | --- | --- | --- |
-| Unit and integration tests | Vitest | NestJS 12 uses it by default for new projects, and Vite uses it on the PWA side, so one runner covers both | Proposed |
-| Component tests | Testing Library | Tests the screen the way a person uses it | Proposed |
-| End-to-end tests | Playwright | Runs real browsers, including a phone-sized one | Proposed |
-| Request and response validation | Zod, through NestJS 12's Standard Schema support | One schema checks the request on the server and types the PWA's API client | Proposed |
-| Linter | Not picked | NestJS 12 generates oxlint. ESLint with typescript-eslint is the longer-established choice | Open |
-| Formatter | Not picked | Any formatter is fine as long as it is the only one | Open |
+| Unit and integration tests | Vitest | NestJS 12 uses it by default for new projects, and Vite uses it on the PWA side, so one runner covers both | Confirmed, set up |
+| Component tests | Testing Library, with jsdom | Tests the screen the way a person uses it | Confirmed, set up |
+| End-to-end tests | Playwright | Runs real browsers, including a phone-sized one | Confirmed, set up |
+| Linter | oxlint, with type-aware rules | NestJS 12 and Vite 8 both generate it for new projects. Its config is `.oxlintrc.json` at the repo root | Confirmed, set up |
+| Formatter | Prettier | NestJS 12 generates it. Its config is `.prettierrc.json` at the repo root | Confirmed, set up |
+| Request and response validation | Zod, through NestJS 12's Standard Schema support | One schema checks the request on the server and types the PWA's API client | Confirmed, installed with the first route that takes input |
 | PWA data fetching and caching | Not picked | `WEB-3` needs one, whichever it is | Open |
 | PWA styling method | Not picked | `UI-10` applies to any of them | Open |
 | Accessibility reference beyond the design docs | WCAG 2.2 level AA | The design docs set a baseline but do not cover everything | Proposed |
 
-## When the app folders exist
+Both apps use TypeScript 6.0, because the NestJS command line tool does not support TypeScript 7 yet. Move both together when it does.
 
-Once the PWA and the backend are set up, each app folder gets its own short `AGENTS.md` that points to the files above that apply there. Agents read the `AGENTS.md` nearest to the file they edit, so they load only the rules that apply. Until then, the pointers are in the root `AGENTS.md`.
+## The app folders
+
+[`apps/api/AGENTS.md`](../../apps/api/AGENTS.md) and [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md) point to the files above that apply in each app. Agents read the `AGENTS.md` nearest to the file they edit, so they load only the rules that apply.
