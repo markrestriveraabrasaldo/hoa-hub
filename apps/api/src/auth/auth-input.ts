@@ -23,8 +23,8 @@ export const pageSchema = z.strictObject({
 });
 export type PageInput = z.infer<typeof pageSchema>;
 
-/** A search in a list of lots. */
-export const lotSearchSchema = pageSchema.extend({
+/** A search in a list. */
+export const searchSchema = pageSchema.extend({
   search: z.string().trim().max(100).default(''),
 });
 
@@ -32,6 +32,11 @@ export const lotSearchSchema = pageSchema.extend({
 export interface Page<T> {
   readonly items: readonly T[];
   readonly total: number;
+}
+
+/** The id of a row picked in a form. */
+export function idSchema(message: string) {
+  return z.number(message).int(message).positive(message).max(Number.MAX_SAFE_INTEGER, message);
 }
 
 /** A row's id in an address. */
@@ -70,11 +75,7 @@ export const phoneSchema = z
 
 /** Where a resident lives, as they sign up. */
 export const homeSchema = z.object({
-  lotId: z
-    .number('Pick your lot from the list.')
-    .int('Pick your lot from the list.')
-    .positive('Pick your lot from the list.')
-    .max(Number.MAX_SAFE_INTEGER, 'Pick your lot from the list.'),
+  lotId: idSchema('Pick your lot from the list.'),
   residency: residencySchema,
   phone: phoneSchema,
 });

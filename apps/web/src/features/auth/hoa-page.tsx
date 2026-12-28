@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
+import { Row, Rows } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
+import { areaLabel } from './area-api.ts';
 import styles from './auth.module.css';
 import { fetchHoa, inviteFirstAdmin } from './hoa-api.ts';
 import { adminsOf } from './hoas-page.tsx';
@@ -30,7 +32,7 @@ export function HoaPage() {
       }
     >
       <Loaded query={hoa}>
-        {({ adminCount, adminInvites, joinLink }) => (
+        {({ adminCount, adminInvites, areas, joinLink }) => (
           <Sheets>
             <Sheet title="HOA Admins">
               <p className={styles.intro}>{adminsOf(adminCount)}</p>
@@ -43,6 +45,20 @@ export function HoaPage() {
               )}
             </Sheet>
             <InviteAdmin hoaId={id} listKey={listKey} />
+            <Sheet title="Areas it owns">
+              {areas.length === 0 ? (
+                <p className={styles.intro}>None yet. Link it to a village or a phase.</p>
+              ) : (
+                <Rows label="Areas it owns">
+                  {areas.map((area) => (
+                    <Row key={area.id} title={areaLabel(area)} />
+                  ))}
+                </Rows>
+              )}
+              <Link to="/estates" className={styles.link}>
+                Edit in Estates and areas
+              </Link>
+            </Sheet>
             <Sheet title="Support">
               <p className={styles.intro}>
                 Read-only access to the people of this HOA. Every look is recorded in its audit

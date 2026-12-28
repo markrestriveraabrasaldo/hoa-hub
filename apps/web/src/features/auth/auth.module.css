@@ -81,6 +81,18 @@
   gap: 8px;
 }
 
+.actions {
+  display: flex;
+  align-self: flex-start;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* The phases of a village, set in from it. */
+.inside {
+  padding-left: 20px;
+}
+
 .question {
   margin: 0;
   font-size: var(--text-body-small-size);

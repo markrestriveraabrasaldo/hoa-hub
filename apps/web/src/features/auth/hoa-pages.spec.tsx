@@ -18,6 +18,7 @@ const HOAS = 'GET hoas?page=1&pageSize=50';
 const INVITES = 'GET invites?page=1&pageSize=50';
 const STAFF = 'GET members?page=1&pageSize=50&group=guards_and_admins';
 const LOTS = 'GET lots?page=1&pageSize=50&search=';
+const PLACES = 'GET lots/areas?pageSize=100';
 const NONE = answer({ items: [], total: 0 });
 
 const OPEN_INVITE = {
@@ -30,8 +31,8 @@ const OPEN_INVITE = {
 };
 const TWO_LOTS = answer({
   items: [
-    { id: 1, name: 'Lot 2' },
-    { id: 2, name: 'Lot 14' },
+    { id: 1, name: 'Lot 2', area: null },
+    { id: 2, name: 'Lot 14', area: { id: 5, name: 'Maple Grove, Phase 1' } },
   ],
   total: 2,
 });
@@ -46,7 +47,7 @@ describe('the first page after signing in', () => {
     ['a member', signedIn, '/bills'],
     ['a guard', signedInAsGuard, '/map'],
   ])('fits %s', async (_, me, first) => {
-    stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE });
+    stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE, [PLACES]: NONE });
 
     const { address } = openApp('/');
 
@@ -59,6 +60,7 @@ describe('the first page after signing in', () => {
   it.each([
     '/hoas',
     '/hoas/new',
+    '/estates',
     '/hoas/1',
     '/hoas/1/support',
     '/lots',
@@ -82,7 +84,11 @@ describe('the first page after signing in', () => {
   });
 
   it('goes to the sign-in page when the session ends while a page is open', async () => {
-    const { replies } = stubBackend({ 'GET auth/me': signedInAsAdmin, [LOTS]: TWO_LOTS });
+    const { replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: TWO_LOTS,
+      [PLACES]: NONE,
+    });
     const { user } = openApp('/lots');
     await user.type(await screen.findByLabelText('Lot name'), 'Lot 3');
 
@@ -99,6 +105,10 @@ describe('the pages of a Product Owner', () => {
     const { sent } = stubBackend({
       'GET auth/me': signedInAsProductOwner,
       [HOAS]: NONE,
+      'GET areas/free?pageSize=6&search=': answer({
+        items: [{ id: 5, name: 'Maple Grove, Phase 1', estateName: 'Greenwoods Estate' }],
+        total: 1,
+      }),
       'POST hoas': answer({ id: 3, emailSent: true }),
       'GET hoas/3': answer({
         id: 3,
@@ -106,6 +116,7 @@ describe('the pages of a Product Owner', () => {
         createdAt: '2026-12-28T00:00:00.000Z',
         adminCount: 0,
         joinLink: 'https://hoa-hub.test/join/abc123',
+        areas: [{ id: 5, name: 'Maple Grove, Phase 1', estateName: 'Greenwoods Estate' }],
         adminInvites: [{ ...OPEN_INVITE, role: 'hoa_admin' }],
       }),
     });
@@ -115,11 +126,15 @@ describe('the pages of a Product Owner', () => {
     await user.click(screen.getByRole('link', { name: 'Create HOA' }));
     await user.type(await screen.findByLabelText('HOA name'), 'Greenfield Homes');
     await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.click(screen.getByLabelText('Greenwoods Estate › Maple Grove, Phase 1'));
     await user.click(button('Create HOA and send invite'));
 
     expect(await heading('Greenfield Homes')).toBeVisible();
-    expect(sent['POST hoas']).toEqual([{ name: 'Greenfield Homes', adminEmail: EMAIL }]);
+    expect(sent['POST hoas']).toEqual([{ name: 'Greenfield Homes', adminEmail: EMAIL, areaId: 5 }]);
     expect(screen.getByText('https://hoa-hub.test/join/abc123')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Areas it owns' })).toHaveTextContent(
+      'Greenwoods Estate › Maple Grove, Phase 1',
+    );
     const invites = within(screen.getByRole('list', { name: 'Open invites' }));
     expect(invites.getByText('Invited')).toBeVisible();
   });
@@ -131,6 +146,7 @@ describe('the pages of a Product Owner', () => {
       createdAt: '2026-12-28T00:00:00.000Z',
       adminCount: 0,
       joinLink: 'https://hoa-hub.test/join/abc123',
+      areas: [],
     };
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsProductOwner,
@@ -252,7 +268,7 @@ describe('the guards and admins page', () => {
 
 describe('the lots page', () => {
   it('says what it means to have no lots', async () => {
-    stubBackend({ 'GET auth/me': signedInAsAdmin, [LOTS]: NONE });
+    stubBackend({ 'GET auth/me': signedInAsAdmin, [LOTS]: NONE, [PLACES]: NONE });
 
     openApp('/lots');
 
@@ -263,7 +279,8 @@ describe('the lots page', () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: NONE,
-      'POST lots': answer({ id: 1, name: 'Lot 2' }),
+      [PLACES]: NONE,
+      'POST lots': answer({ id: 1, name: 'Lot 2', area: null }),
     });
     const { user } = openApp('/lots');
     const field = await screen.findByLabelText('Lot name');
@@ -281,6 +298,7 @@ describe('the lots page', () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: TWO_LOTS,
+      [PLACES]: NONE,
       'POST lots': refused(400, 'invalid_input', 'Check the details and try again.', [
         { field: 'name', message: 'Your HOA already has a lot with this name.' },
       ]),
@@ -298,7 +316,8 @@ describe('the lots page', () => {
     const { sent } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: TWO_LOTS,
-      [`${LOTS}14`]: answer({ items: [{ id: 2, name: 'Lot 14' }], total: 1 }),
+      [PLACES]: NONE,
+      [`${LOTS}14`]: answer({ items: [{ id: 2, name: 'Lot 14', area: null }], total: 1 }),
     });
     const { user } = openApp('/lots');
     expect(await screen.findByText('Lot 2')).toBeVisible();
@@ -316,6 +335,7 @@ describe('the lots page', () => {
     const { sent } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: TWO_LOTS,
+      [PLACES]: NONE,
       'PATCH lots/2': done,
     });
     const { user } = openApp('/lots');
@@ -327,13 +347,51 @@ describe('the lots page', () => {
     await user.click(button('Save'));
 
     expect(await screen.findByRole('button', { name: 'Edit Lot 14' })).toBeVisible();
-    expect(sent['PATCH lots/2']).toEqual([{ name: 'Phase 2, Lot 14' }]);
+    expect(sent['PATCH lots/2']).toEqual([{ name: 'Phase 2, Lot 14', areaId: 5 }]);
+  });
+
+  it('asks for the phase when there is more than one, and marks the lots without one', async () => {
+    const places = [
+      { id: 5, name: 'Maple Grove, Phase 1' },
+      { id: 6, name: 'Maple Grove, Phase 2' },
+    ];
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: TWO_LOTS,
+      [PLACES]: answer({ items: places, total: 2 }),
+      'POST lots': refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'areaId', message: 'Pick the village or phase this lot is in.' },
+      ]),
+      'PATCH lots/1': done,
+    });
+    const { user } = openApp('/lots');
+    const list = within(await screen.findByRole('list', { name: 'Lots' }));
+    expect(await list.findByText('Maple Grove, Phase 1')).toBeVisible();
+    expect(list.getAllByText('Needs a phase')).toHaveLength(1);
+
+    await user.type(screen.getByLabelText('Lot name'), 'Lot 3{Enter}');
+    expect(await screen.findByText('Pick the village or phase this lot is in.')).toBeVisible();
+    replies['POST lots'] = answer({ id: 3, name: 'Lot 3', area: places[1] });
+    await user.selectOptions(screen.getByLabelText('Village or phase'), 'Maple Grove, Phase 2');
+    await user.click(button('Add lot'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Lot 3 is on the list.');
+    // Ready for the next lot of the same phase.
+    expect(screen.getByLabelText('Village or phase')).toHaveValue('6');
+
+    await user.click(button('Edit Lot 2'));
+    await user.selectOptions(list.getByLabelText('Village or phase'), 'Maple Grove, Phase 1');
+    await user.click(button('Save'));
+
+    expect(await screen.findByRole('button', { name: 'Edit Lot 2' })).toBeVisible();
+    expect(sent['POST lots']).toEqual([{ name: 'Lot 3' }, { name: 'Lot 3', areaId: 6 }]);
+    expect(sent['PATCH lots/1']).toEqual([{ name: 'Lot 2', areaId: 5 }]);
   });
 
   it('says why a lot with people cannot be removed', async () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: TWO_LOTS,
+      [PLACES]: NONE,
       'DELETE lots/2': refused(
         409,
         'lot_in_use',

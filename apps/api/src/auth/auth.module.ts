@@ -3,6 +3,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { AppConfig } from '../config/app-config.js';
 import { DATABASE, type Database } from '../database/database.js';
 import { AccessGuard } from './access.guard.js';
+import { AreasController } from './areas.controller.js';
+import { AreasService } from './areas.service.js';
 import { AuditTrailController } from './audit-trail.controller.js';
 import { AuditTrailService } from './audit-trail.service.js';
 import { AUTH, createAuth } from './auth.js';
@@ -48,6 +50,7 @@ import { SupportService } from './support.service.js';
     PasswordChangeController,
     GoogleSignInController,
     HoasController,
+    AreasController,
     InvitesController,
     LotsController,
     JoinLinksController,
@@ -74,6 +77,7 @@ import { SupportService } from './support.service.js';
     SessionLimits,
     SignInService,
     HoasService,
+    AreasService,
     InvitesService,
     LotsService,
     JoinLinksService,

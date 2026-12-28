@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import {
   FOREIGN_KEY_VIOLATION,
   postgresCode,
   UNIQUE_VIOLATION,
 } from '../database/postgres-error.js';
 import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
+import { type Named, placesForLots } from './areas.service.js';
 import { HoaHasNoLotsError, LotInUseError } from './auth-errors.js';
 import type { Page, PageInput } from './auth-input.js';
 import { lots } from './auth.schema.js';
@@ -15,6 +16,17 @@ import { type HoaData, HoaScope } from './hoa-scope.js';
 export interface LotView {
   readonly id: number;
   readonly name: string;
+}
+
+/** A lot as an HOA Admin sees it. */
+export interface AdminLotView extends LotView {
+  /** The village or phase it is in. Empty for a lot that still needs one. */
+  readonly area: Named | null;
+}
+
+export interface LotInput {
+  readonly name: string;
+  readonly areaId?: number | undefined;
 }
 
 export interface LotSearch extends PageInput {
@@ -27,35 +39,56 @@ export interface LotSearch extends PageInput {
 export class LotsService {
   constructor(private readonly scope: HoaScope) {}
 
-  search(caller: Caller, query: LotSearch): Promise<Page<LotView>> {
-    return this.scope.runFor(caller, (data) => searchLots(data, query));
+  search(caller: Caller, query: LotSearch): Promise<Page<AdminLotView>> {
+    return this.scope.runFor(caller, async (data) => {
+      const { items, total } = await searchLots(data, query);
+      const places = new Map((await placesForLots(data)).map((place) => [place.id, place]));
+      const areaIds = await areaIdsOf(data, items);
+      return {
+        items: items.map((lot) => ({
+          ...lot,
+          // A lot still in a village that has phases by now needs one of them.
+          area: places.get(areaIds.get(lot.id) ?? 0) ?? null,
+        })),
+        total,
+      };
+    });
   }
 
-  add(caller: Caller, name: string): Promise<LotView> {
-    return this.scope.runFor(caller, async ({ tx, hoaId }) => {
+  /** The villages and phases this HOA can put its lots in. */
+  areas(caller: Caller, { page, pageSize }: PageInput): Promise<Page<Named>> {
+    return this.scope.runFor(caller, async (data) => {
+      const places = await placesForLots(data);
+      return { items: places.slice((page - 1) * pageSize, page * pageSize), total: places.length };
+    });
+  }
+
+  add(caller: Caller, { name, areaId }: LotInput): Promise<AdminLotView> {
+    return this.scope.runFor(caller, async (data) => {
+      const { tx, hoaId } = data;
+      const area = await placeFor(data, areaId);
       const [lot] = await tx
         .insert(lots)
-        .values({ hoaId, name })
+        .values({ hoaId, name, areaId: area?.id ?? null })
         .onConflictDoNothing({ target: [lots.hoaId, lots.name] })
         .returning({ id: lots.id, name: lots.name });
       if (lot === undefined) {
         throw nameTaken();
       }
-      return lot;
+      return { ...lot, area };
     });
   }
 
-  async rename(caller: Caller, lotId: number, name: string): Promise<void> {
+  /** Gives a lot this name, and moves it to this village or phase. */
+  async change(caller: Caller, lotId: number, { name, areaId }: LotInput): Promise<void> {
     try {
       await this.scope.runFor(caller, async (data) => {
-        const renamed = await data.tx
+        const lot = await data.get(lots, lotId);
+        const area = await placeFor(data, areaId, lot.areaId);
+        await data.tx
           .update(lots)
-          .set({ name })
-          .where(data.owns(lots, eq(lots.id, lotId)))
-          .returning({ id: lots.id });
-        if (renamed.length === 0) {
-          throw new NotFoundError();
-        }
+          .set({ name, areaId: area?.id ?? null })
+          .where(data.owns(lots, eq(lots.id, lotId)));
       });
     } catch (error) {
       throw postgresCode(error) === UNIQUE_VIOLATION ? nameTaken() : error;
@@ -78,6 +111,48 @@ export class LotsService {
       throw postgresCode(error) === FOREIGN_KEY_VIOLATION ? new LotInUseError() : error;
     }
   }
+}
+
+/**
+ * The place for a lot being saved. Refuses an area this HOA does not own, and
+ * a lot without a phase in a village that has them. An HOA with no area yet
+ * can still make its list.
+ */
+async function placeFor(
+  data: HoaData,
+  asked: number | undefined,
+  current: number | null = null,
+): Promise<Named | null> {
+  const places = await placesForLots(data);
+  if (asked === undefined && places.length <= 1) {
+    return places[0] ?? null;
+  }
+  const place = places.find(({ id }) => id === (asked ?? current));
+  if (place === undefined) {
+    throw new InvalidInputError([
+      { field: 'areaId', message: 'Pick the village or phase this lot is in.' },
+    ]);
+  }
+  return place;
+}
+
+async function areaIdsOf(
+  data: HoaData,
+  shown: readonly LotView[],
+): Promise<ReadonlyMap<number, number | null>> {
+  const found = await data.tx
+    .select({ id: lots.id, areaId: lots.areaId })
+    .from(lots)
+    .where(
+      data.owns(
+        lots,
+        inArray(
+          lots.id,
+          shown.map(({ id }) => id),
+        ),
+      ),
+    );
+  return new Map(found.map(({ id, areaId }) => [id, areaId]));
 }
 
 /** One page of the HOA's lots whose name holds the search text, in the order a person would list them. */

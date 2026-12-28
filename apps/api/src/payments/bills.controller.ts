@@ -3,7 +3,7 @@ import { Allow, CurrentCaller } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
-  lotSearchSchema,
+  searchSchema,
   type Page,
   type PageInput,
   pageSchema,
@@ -40,7 +40,7 @@ export class BillsController {
   @Get('lot-balances')
   balances(
     @CurrentCaller() caller: Caller,
-    @Query({ schema: lotSearchSchema }) query: LotSearch,
+    @Query({ schema: searchSchema }) query: LotSearch,
   ): Promise<Page<LotMoneyView>> {
     return this.bills.balances(caller, query);
   }

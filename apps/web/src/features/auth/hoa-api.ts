@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { apiDelete, apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
+import { area } from './area-api.ts';
+import { CHOICES_SHOWN } from './search-picker.tsx';
 
 const inviteRole = z.enum(['hoa_admin', 'security']);
 export type InviteRole = z.infer<typeof inviteRole>;
@@ -16,25 +18,41 @@ const openInvite = z.object({
 export type OpenInvite = z.infer<typeof openInvite>;
 
 const hoaSummary = z.object({ id: z.number(), name: z.string(), adminCount: z.number() });
+export type HoaChoice = Pick<z.infer<typeof hoaSummary>, 'id' | 'name'>;
 const hoaDetails = hoaSummary.extend({
   createdAt: z.coerce.date(),
   joinLink: z.string(),
+  areas: z.array(area),
   adminInvites: z.array(openInvite),
 });
 const createdHoa = z.object({ id: z.number(), emailSent: z.boolean() });
 export const lot = z.object({ id: z.number(), name: z.string() });
 export type Lot = z.infer<typeof lot>;
+/** The village or phase a lot is in. */
+const place = z.object({ id: z.number(), name: z.string() });
+/** A lot as an HOA Admin sees it. `area` is empty while the lot still needs one. */
+const adminLot = lot.extend({ area: place.nullable() });
+export type AdminLot = z.infer<typeof adminLot>;
 const inviteDetails = z.object({ hoaName: z.string(), role: inviteRole, email: z.string() });
 
 export function fetchHoas(page: number, signal: AbortSignal) {
   return apiGet(listPath('hoas', page), pageOf(hoaSummary), signal);
 }
 
+export function searchHoas(search: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ pageSize: String(CHOICES_SHOWN), search });
+  return apiGet(`hoas?${query.toString()}`, pageOf(hoaSummary), signal);
+}
+
 export function fetchHoa(id: string, signal: AbortSignal) {
   return apiGet(`hoas/${encodeURIComponent(id)}`, hoaDetails, signal);
 }
 
-export async function createHoa(input: { name: string; adminEmail: string }) {
+export async function createHoa(input: {
+  name: string;
+  adminEmail: string;
+  areaId: number | undefined;
+}) {
   return createdHoa.parse(await readJson(await apiPost('hoas', input)));
 }
 
@@ -64,15 +82,26 @@ export async function acceptInvite(input: {
 }
 
 export function fetchLots(search: string, page: number, signal: AbortSignal) {
-  return apiGet(listPath('lots', page, { search }), pageOf(lot), signal);
+  return apiGet(listPath('lots', page, { search }), pageOf(adminLot), signal);
 }
 
-export async function addLot(name: string): Promise<void> {
-  await apiPost('lots', { name });
+/** The villages and phases the caller's HOA can put its lots in. */
+export function fetchPlaces(signal: AbortSignal) {
+  return apiGet('lots/areas?pageSize=100', pageOf(place), signal);
 }
 
-export async function renameLot(input: { id: number; name: string }): Promise<void> {
-  await apiPatch(`lots/${String(input.id)}`, { name: input.name });
+export interface LotInput {
+  readonly name: string;
+  /** Left out when the HOA has only one place, or when none was picked. */
+  readonly areaId: number | undefined;
+}
+
+export async function addLot(input: LotInput): Promise<void> {
+  await apiPost('lots', input);
+}
+
+export async function changeLot({ id, ...input }: LotInput & { id: number }): Promise<void> {
+  await apiPatch(`lots/${String(id)}`, input);
 }
 
 export async function removeLot(id: number): Promise<void> {

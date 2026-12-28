@@ -2,9 +2,7 @@ import { z } from 'zod';
 import { apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 import { lot } from './hoa-api.ts';
-
-/** How many lots the sign-up form offers at a time. Typing narrows them down. */
-export const LOTS_SHOWN = 6;
+import { CHOICES_SHOWN } from './search-picker.tsx';
 
 const residency = z.enum(['owner', 'tenant']);
 export type Residency = z.infer<typeof residency>;
@@ -84,7 +82,7 @@ export function fetchJoinPage(joinCode: string, signal: AbortSignal) {
 }
 
 export function searchJoinLots(joinCode: string, search: string, signal: AbortSignal) {
-  const query = new URLSearchParams({ pageSize: String(LOTS_SHOWN), search });
+  const query = new URLSearchParams({ pageSize: String(CHOICES_SHOWN), search });
   return apiGet(joinPath(joinCode, `/lots?${query.toString()}`), pageOf(lot), signal);
 }
 

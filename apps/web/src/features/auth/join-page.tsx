@@ -11,7 +11,8 @@ import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './auth.module.css';
 import { googleSignUpMessage } from './google-message.ts';
 import type { Lot } from './hoa-api.ts';
-import { LOT_SEARCH, LotPicker } from './lot-picker.tsx';
+import { LotPicker } from './lot-picker.tsx';
+import { isSearching } from './search-picker.tsx';
 import {
   fetchJoinPage,
   type Home,
@@ -92,8 +93,7 @@ function SignUpForm({ joinCode }: { readonly joinCode: string }) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const focused = document.activeElement;
-        if (focused instanceof HTMLInputElement && focused.name === LOT_SEARCH) {
+        if (isSearching()) {
           return;
         }
         const data = new FormData(event.currentTarget);

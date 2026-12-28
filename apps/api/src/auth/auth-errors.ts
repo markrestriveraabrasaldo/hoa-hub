@@ -159,6 +159,17 @@ export class LotInUseError extends AppError {
   }
 }
 
+/** Each village or phase belongs to at most one HOA (estates spec, "Area already owned"). */
+export class AreaOwnedError extends AppError {
+  override readonly name = 'AreaOwnedError';
+  readonly status = 409;
+  readonly code = 'area_owned';
+
+  constructor() {
+    super('This area already belongs to an HOA. Unlink it there first.');
+  }
+}
+
 /** More than 10 sign-ups an hour from one network address. */
 export class TooManySignUpsError extends AppError {
   override readonly name = 'TooManySignUpsError';

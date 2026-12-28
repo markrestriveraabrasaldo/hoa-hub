@@ -1,0 +1,388 @@
+import { Injectable } from '@nestjs/common';
+import { and, asc, count, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { postgresCode, UNIQUE_VIOLATION } from '../database/postgres-error.js';
+import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
+import { AREA_AUDIT_ACTIONS, type AreaAuditAction } from './audit.js';
+import { AreaOwnedError } from './auth-errors.js';
+import type { Page, PageInput } from './auth-input.js';
+import { areas, auditEntries, estates, hoaAreas, hoas, lots } from './auth.schema.js';
+import type { Caller } from './caller.js';
+import { HoaData, HoaScope, type Transaction } from './hoa-scope.js';
+
+/** An id with the name to show for it. */
+export interface Named {
+  readonly id: number;
+  readonly name: string;
+}
+
+export interface EstateView extends Named {
+  readonly villageCount: number;
+}
+
+export interface PhaseView extends Named {
+  /** The HOA linked to this phase alone. Empty when an HOA owns the whole village. */
+  readonly hoa: Named | null;
+}
+
+export interface VillageView extends Named {
+  readonly estate: Named | null;
+  /** The HOA that owns the village, and so every phase in it. */
+  readonly hoa: Named | null;
+  readonly phases: readonly PhaseView[];
+}
+
+/** A village or a phase, by the name that tells it apart: `WC Village 3, Phase 3A`. */
+export interface AreaView extends Named {
+  readonly estateName: string | null;
+}
+
+export interface AreaSearch extends PageInput {
+  /** Empty for every area. */
+  readonly search: string;
+}
+
+const villages = alias(areas, 'villages');
+const phases = alias(areas, 'phases');
+
+/** Needs the join with `VILLAGE_ABOVE`. */
+export const areaName = sql<string>`concat_ws(', ', ${villages.name}, ${areas.name})`;
+/** The village of a phase, for a `leftJoin(villages, …)`. A village has none. */
+const VILLAGE_ABOVE = eq(villages.id, areas.parentId);
+const ESTATE_OF_EITHER = or(eq(estates.id, areas.estateId), eq(estates.id, villages.estateId));
+
+const HAS_PHASES = sql<boolean>`EXISTS (SELECT 1 FROM ${areas} AS "phases" WHERE ${phases.parentId} = ${areas.id})`;
+
+/** Estates, villages and phases, and which HOA owns which (add-gate-pass, Decision 1). For Product Owners. */
+@Injectable()
+export class AreasService {
+  constructor(private readonly scope: HoaScope) {}
+
+  createEstate(caller: Caller, name: string): Promise<Named> {
+    return this.create(caller, 'estate', name, async (tx) => {
+      const [estate] = await tx.insert(estates).values({ name }).returning({ id: estates.id });
+      return { id: estate?.id, hoaId: null };
+    });
+  }
+
+  createVillage(
+    caller: Caller,
+    { name, estateId }: { readonly name: string; readonly estateId: number | null },
+  ): Promise<Named> {
+    return this.create(caller, 'village', name, async (tx) => {
+      if (estateId !== null && (await tx.$count(estates, eq(estates.id, estateId))) === 0) {
+        throw new InvalidInputError([{ field: 'estateId', message: 'Pick an estate.' }]);
+      }
+      const [village] = await tx
+        .insert(areas)
+        .values({ kind: 'village', name, estateId })
+        .returning({ id: areas.id });
+      return { id: village?.id, hoaId: null };
+    });
+  }
+
+  /** Lots that are in the village stay there until their HOA Admin picks a phase for them. */
+  createPhase(caller: Caller, villageId: number, name: string): Promise<Named> {
+    return this.create(caller, 'phase', name, async (tx) => {
+      const village = await lockVillage(tx, villageId);
+      if (village.id !== villageId) {
+        throw new NotFoundError();
+      }
+      const [phase] = await tx
+        .insert(areas)
+        .values({ kind: 'phase', name, parentId: villageId })
+        .returning({ id: areas.id });
+      const [owner] = await tx
+        .select({ hoaId: hoaAreas.hoaId })
+        .from(hoaAreas)
+        .where(eq(hoaAreas.areaId, villageId));
+      return { id: phase?.id, hoaId: owner?.hoaId ?? null };
+    });
+  }
+
+  /** Every estate, by name. */
+  listEstates({ page, pageSize }: PageInput): Promise<Page<EstateView>> {
+    return this.scope.runAcrossHoas(async (tx) => {
+      const items = await tx
+        .select({ id: estates.id, name: estates.name, villageCount: count(areas.id) })
+        .from(estates)
+        .leftJoin(areas, eq(areas.estateId, estates.id))
+        .groupBy(estates.id)
+        .orderBy(inOrder(estates.name), asc(estates.id))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+      return { items, total: await tx.$count(estates) };
+    });
+  }
+
+  /** Every village with its phases: estate by estate, and then the villages with no estate. */
+  listVillages({ page, pageSize }: PageInput): Promise<Page<VillageView>> {
+    return this.scope.runAcrossHoas(async (tx) => {
+      const isVillage = eq(areas.kind, 'village');
+      const found = await tx
+        .select({
+          id: areas.id,
+          name: areas.name,
+          estate: { id: estates.id, name: estates.name },
+          hoa: { id: hoas.id, name: hoas.name },
+        })
+        .from(areas)
+        .leftJoin(estates, eq(estates.id, areas.estateId))
+        .leftJoin(hoaAreas, eq(hoaAreas.areaId, areas.id))
+        .leftJoin(hoas, eq(hoas.id, hoaAreas.hoaId))
+        .where(isVillage)
+        .orderBy(
+          sql`${estates.name} COLLATE natural_order NULLS LAST`,
+          inOrder(areas.name),
+          asc(areas.id),
+        )
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+      const inside =
+        found.length === 0
+          ? []
+          : await tx
+              .select({
+                id: areas.id,
+                name: areas.name,
+                villageId: areas.parentId,
+                hoa: { id: hoas.id, name: hoas.name },
+              })
+              .from(areas)
+              .leftJoin(hoaAreas, eq(hoaAreas.areaId, areas.id))
+              .leftJoin(hoas, eq(hoas.id, hoaAreas.hoaId))
+              .where(
+                inArray(
+                  areas.parentId,
+                  found.map(({ id }) => id),
+                ),
+              )
+              .orderBy(inOrder(areas.name), asc(areas.id));
+      return {
+        items: found.map((village) => ({
+          ...village,
+          phases: inside
+            .filter(({ villageId }) => villageId === village.id)
+            .map(({ id, name, hoa }) => ({ id, name, hoa })),
+        })),
+        total: await tx.$count(areas, isVillage),
+      };
+    });
+  }
+
+  /** The villages and phases an HOA can still be linked to. */
+  searchFree({ search, page, pageSize }: AreaSearch): Promise<Page<AreaView>> {
+    return this.scope.runAcrossHoas(async (tx) => {
+      const words = search.split(/\s+/).filter((word) => word !== '');
+      const shownName = sql`concat_ws(' ', ${estates.name}, ${villages.name}, ${areas.name})`;
+      const matching = and(
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${hoaAreas} LEFT JOIN ${areas} AS "phases" ON ${phases.id} = ${hoaAreas.areaId}
+          WHERE ${hoaAreas.areaId} IN (${areas.id}, ${areas.parentId}) OR ${phases.parentId} = ${areas.id}
+        )`,
+        ...words.map((word) => sql`position(lower(${word}) in lower(${shownName})) > 0`),
+      );
+      const items = await tx
+        .select({ id: areas.id, name: areaName, estateName: estates.name })
+        .from(areas)
+        .leftJoin(villages, VILLAGE_ABOVE)
+        .leftJoin(estates, ESTATE_OF_EITHER)
+        .where(matching)
+        .orderBy(sql`${shownName} COLLATE natural_order`, asc(areas.id))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+      const [all] = await tx
+        .select({ total: count() })
+        .from(areas)
+        .leftJoin(villages, VILLAGE_ABOVE)
+        .leftJoin(estates, ESTATE_OF_EITHER)
+        .where(matching);
+      return { items, total: all?.total ?? 0 };
+    });
+  }
+
+  /** Makes an HOA the owner of an area. */
+  async link(caller: Caller, areaId: number, hoaId: number): Promise<void> {
+    await this.scope.runAcrossHoas(async (tx) => {
+      if ((await tx.$count(hoas, eq(hoas.id, hoaId))) === 0) {
+        throw new InvalidInputError([{ field: 'hoaId', message: 'Pick an HOA from the list.' }]);
+      }
+      await linkArea(new HoaData(tx, hoaId), caller, areaId);
+    });
+  }
+
+  /** The HOA no longer owns the area. Its lots there are in no area until the HOA has one for them again. */
+  async unlink(caller: Caller, areaId: number): Promise<void> {
+    await this.scope.runAcrossHoas(async (tx) => {
+      await lockVillage(tx, areaId);
+      const [removed] = await tx
+        .delete(hoaAreas)
+        .where(eq(hoaAreas.areaId, areaId))
+        .returning({ hoaId: hoaAreas.hoaId });
+      if (removed === undefined) {
+        throw new NotFoundError();
+      }
+      const insideIt = tx
+        .select({ id: areas.id })
+        .from(areas)
+        .where(or(eq(areas.id, areaId), eq(areas.parentId, areaId)));
+      await tx
+        .update(lots)
+        .set({ areaId: null })
+        .where(and(eq(lots.hoaId, removed.hoaId), inArray(lots.areaId, insideIt)));
+      await record(tx, caller, AREA_AUDIT_ACTIONS.unlinked, {
+        hoaId: removed.hoaId,
+        id: areaId,
+        name: await nameOf(tx, areaId),
+      });
+    });
+  }
+
+  private async create(
+    caller: Caller,
+    kind: 'estate' | 'village' | 'phase',
+    name: string,
+    insert: (tx: Transaction) => Promise<{ id: number | undefined; hoaId: number | null }>,
+  ): Promise<Named> {
+    try {
+      return await this.scope.runAcrossHoas(async (tx) => {
+        const { id, hoaId } = await insert(tx);
+        if (id === undefined) {
+          throw new Error(`The database did not return the new ${kind}.`);
+        }
+        await record(tx, caller, AREA_AUDIT_ACTIONS[`${kind}Created`], {
+          hoaId,
+          id,
+          name: kind === 'phase' ? await nameOf(tx, id) : name,
+        });
+        return { id, name };
+      });
+    } catch (error) {
+      throw postgresCode(error) === UNIQUE_VIOLATION
+        ? new InvalidInputError([{ field: 'name', message: TAKEN[kind] }])
+        : error;
+    }
+  }
+}
+
+const TAKEN = {
+  estate: 'There is already an estate with this name.',
+  village: 'This estate already has a village with this name.',
+  phase: 'This village already has a phase with this name.',
+} as const;
+
+/**
+ * Makes this HOA the owner of an area. Refuses an area that already belongs to
+ * an HOA, whether by itself, through its village, or through one of its phases.
+ * `data` must be in a transaction across all HOAs: the owner may be another one.
+ */
+export async function linkArea(data: HoaData, caller: Caller, areaId: number): Promise<void> {
+  const { tx, hoaId } = data;
+  // Two links in one village queue here, so the second sees what the first did.
+  const village = await lockVillage(tx, areaId);
+  const sameGround =
+    village.id === areaId
+      ? or(eq(areas.id, areaId), eq(areas.parentId, areaId))
+      : inArray(areas.id, [areaId, village.id]);
+  const [owned] = await tx
+    .select({ id: hoaAreas.id })
+    .from(hoaAreas)
+    .innerJoin(areas, eq(areas.id, hoaAreas.areaId))
+    .where(sameGround)
+    .limit(1);
+  if (owned !== undefined) {
+    throw new AreaOwnedError();
+  }
+  await tx.insert(hoaAreas).values({ hoaId, areaId });
+
+  // With only one place they can be, the lots that are nowhere yet are there.
+  const [place, another] = await placesForLots(data);
+  if (place !== undefined && another === undefined) {
+    await tx
+      .update(lots)
+      .set({ areaId: place.id })
+      .where(data.owns(lots, isNull(lots.areaId)));
+  }
+  await record(tx, caller, AREA_AUDIT_ACTIONS.linked, {
+    hoaId,
+    id: areaId,
+    name: await nameOf(tx, areaId),
+  });
+}
+
+/**
+ * Where this HOA's lots can be: the phases it owns, the phases of the villages
+ * it owns, and the villages it owns that have no phases. They stay the HOA's
+ * until the transaction ends.
+ */
+export function placesForLots(data: HoaData): Promise<Named[]> {
+  return data.tx
+    .select({ id: areas.id, name: areaName })
+    .from(hoaAreas)
+    .innerJoin(areas, or(eq(areas.id, hoaAreas.areaId), eq(areas.parentId, hoaAreas.areaId)))
+    .leftJoin(villages, VILLAGE_ABOVE)
+    .where(data.owns(hoaAreas, sql`NOT ${HAS_PHASES}`))
+    .orderBy(inOrder(areaName), asc(areas.id))
+    .for('share', { of: hoaAreas });
+}
+
+/** The areas linked to this HOA, by name. */
+export function areasOf({ tx, hoaId }: HoaData): Promise<AreaView[]> {
+  return tx
+    .select({ id: areas.id, name: areaName, estateName: estates.name })
+    .from(hoaAreas)
+    .innerJoin(areas, eq(areas.id, hoaAreas.areaId))
+    .leftJoin(villages, VILLAGE_ABOVE)
+    .leftJoin(estates, ESTATE_OF_EITHER)
+    .where(eq(hoaAreas.hoaId, hoaId))
+    .orderBy(inOrder(areaName), asc(areas.id));
+}
+
+/** Holds the village of an area, or the village itself, until the transaction ends. */
+async function lockVillage(tx: Transaction, areaId: number): Promise<{ id: number }> {
+  const [area] = await tx
+    .select({ villageId: sql<number>`coalesce(${areas.parentId}, ${areas.id})`.mapWith(Number) })
+    .from(areas)
+    .where(eq(areas.id, areaId));
+  if (area === undefined) {
+    throw new NotFoundError();
+  }
+  await tx
+    .select({ id: areas.id })
+    .from(areas)
+    .where(eq(areas.id, area.villageId))
+    .for('no key update');
+  return { id: area.villageId };
+}
+
+async function nameOf(tx: Transaction, areaId: number): Promise<string> {
+  const [area] = await tx
+    .select({ name: areaName })
+    .from(areas)
+    .leftJoin(villages, VILLAGE_ABOVE)
+    .where(eq(areas.id, areaId));
+  return area?.name ?? '';
+}
+
+async function record(
+  tx: Transaction,
+  caller: Caller,
+  action: AreaAuditAction,
+  target: { readonly hoaId: number | null; readonly id: number; readonly name: string },
+): Promise<void> {
+  await tx.insert(auditEntries).values({
+    // Nothing owns an estate or a new village, so those entries belong to no HOA.
+    hoaId: target.hoaId,
+    actorAccountId: caller.accountId,
+    action,
+    targetType: action === AREA_AUDIT_ACTIONS.estateCreated ? 'estate' : 'area',
+    targetId: target.id,
+    // The name as it was then, so the trail reads the same later.
+    details: { area: target.name },
+  });
+}
+
+/** Phase 2 before Phase 14. */
+function inOrder(name: SQL | typeof areas.name | typeof estates.name): SQL {
+  return sql`${name} COLLATE natural_order`;
+}

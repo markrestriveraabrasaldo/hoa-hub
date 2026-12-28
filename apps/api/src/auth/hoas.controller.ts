@@ -5,17 +5,18 @@ import {
   emailSchema,
   type IdParam,
   idParamSchema,
+  idSchema,
   nameSchema,
   type Page,
-  type PageInput,
-  pageSchema,
+  searchSchema,
 } from './auth-input.js';
 import type { Caller } from './caller.js';
-import { type HoaDetails, HoasService, type HoaSummary } from './hoas.service.js';
+import { type HoaDetails, type HoaSearch, HoasService, type HoaSummary } from './hoas.service.js';
 
 const createSchema = z.strictObject({
   name: nameSchema('Enter the name of the HOA.'),
   adminEmail: emailSchema,
+  areaId: idSchema('Pick a village or a phase.'),
 });
 type CreateInput = z.infer<typeof createSchema>;
 
@@ -37,8 +38,8 @@ export class HoasController {
   }
 
   @Get()
-  list(@Query({ schema: pageSchema }) page: PageInput): Promise<Page<HoaSummary>> {
-    return this.hoas.list(page);
+  list(@Query({ schema: searchSchema }) query: HoaSearch): Promise<Page<HoaSummary>> {
+    return this.hoas.list(query);
   }
 
   @Get(':id')

@@ -1,6 +1,6 @@
 import { formatDay, formatMonth } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
-import type { AuditEntry, MapEntry, PaymentEntry, PersonEntry } from './audit-api.ts';
+import type { AreaEntry, AuditEntry, MapEntry, PaymentEntry, PersonEntry } from './audit-api.ts';
 import { ROLE_NAMES } from './invite-rows.tsx';
 
 const WHEN = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
@@ -110,12 +110,28 @@ function mapSentence(who: string, { action, details }: MapEntry): string {
     : `${who} restored version ${String(details.from)} of the map as version ${version}`;
 }
 
+function areaSentence(who: string, { action, details: { area } }: AreaEntry): string {
+  switch (action) {
+    case 'phase_created':
+      return `${who} added ${area}`;
+    case 'area_linked':
+      return `${who} linked the HOA to ${area}`;
+    case 'area_unlinked':
+    default:
+      return `${who} unlinked the HOA from ${area}`;
+  }
+}
+
+function isAboutAreas(entry: AuditEntry): entry is AreaEntry {
+  return ['phase_created', 'area_linked', 'area_unlinked'].includes(entry.action);
+}
+
 function isAboutMap(entry: AuditEntry): entry is MapEntry {
   return entry.action === 'map_published' || entry.action === 'map_restored';
 }
 
 function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
-  return !(entry.action in WORDING) && !isAboutMap(entry);
+  return !(entry.action in WORDING) && !isAboutMap(entry) && !isAboutAreas(entry);
 }
 
 /** `Maria Lim approved Ben Santos`. Someone whose details are erased is `a former resident of Lot 12`. */
@@ -124,6 +140,9 @@ export function sentenceFor(entry: AuditEntry): string {
   const who = `${actorName ?? 'Someone'}${actorIsSupport ? ' (HOA Hub support)' : ''}`;
   if (isAboutMap(entry)) {
     return mapSentence(who, entry);
+  }
+  if (isAboutAreas(entry)) {
+    return areaSentence(who, entry);
   }
   if (isAboutPayments(entry)) {
     return paymentSentence(who, entry);
@@ -144,6 +163,9 @@ function areaOf(entry: AuditEntry): string {
   }
   if (isAboutMap(entry)) {
     return 'Map';
+  }
+  if (isAboutAreas(entry)) {
+    return 'Villages and phases';
   }
   return isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area;
 }

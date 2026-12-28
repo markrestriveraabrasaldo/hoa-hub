@@ -97,7 +97,14 @@ const mapEntry = z.discriminatedUnion('action', [
 /** A new version of the map. */
 export type MapEntry = z.infer<typeof mapEntry>;
 
-const auditEntry = z.discriminatedUnion('action', [personEntry, paymentEntry, mapEntry]);
+const areaEntry = common.extend({
+  action: z.enum(['phase_created', 'area_linked', 'area_unlinked']),
+  details: z.object({ area: z.string() }),
+});
+/** A change to the villages and phases the HOA owns. */
+export type AreaEntry = z.infer<typeof areaEntry>;
+
+const auditEntry = z.discriminatedUnion('action', [personEntry, paymentEntry, mapEntry, areaEntry]);
 export type AuditEntry = z.infer<typeof auditEntry>;
 
 export function fetchAuditTrail(page: number, signal: AbortSignal) {

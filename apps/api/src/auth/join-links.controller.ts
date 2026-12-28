@@ -6,7 +6,7 @@ import {
   emailSchema,
   type HomeInput,
   homeSchema,
-  lotSearchSchema,
+  searchSchema,
   nameSchema,
   newPasswordSchema,
   type Page,
@@ -50,7 +50,7 @@ export class JoinLinksController {
   @Get('lots')
   searchLots(
     @Param({ schema: joinCodeSchema }) { joinCode }: JoinCodeParam,
-    @Query({ schema: lotSearchSchema }) query: LotSearch,
+    @Query({ schema: searchSchema }) query: LotSearch,
   ): Promise<Page<LotView>> {
     return this.joinLinks.searchLots(joinCode, query);
   }
