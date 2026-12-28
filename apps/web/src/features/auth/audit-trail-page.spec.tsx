@@ -18,9 +18,16 @@ const BY_MARIA = {
 };
 const NOBODY = { actorName: null, personName: null, lotName: null };
 const FORMER = { personName: 'Former resident', personErased: true };
+const ROAD_REPAIR = {
+  amount: 300_000,
+  currency: 'PHP',
+  description: 'Road repair',
+  dueOn: '2027-04-30',
+};
+const ROAD_REPAIR_TEXT = '₱3,000.00 for Road repair, due Apr 30, 2027';
 
 describe('the audit trail page', () => {
-  it.each([
+  it.each<[object, string, string]>([
     [{}, 'Maria Lim approved Ben Santos', 'Join request · Lot 12 · '],
     [{ action: 'member_rejected' }, 'Maria Lim rejected Ben Santos', 'Join request · Lot 12 · '],
     [
@@ -79,6 +86,40 @@ describe('the audit trail page', () => {
       { action: 'support_member_viewed', actorName: 'Sam Navarro', actorIsSupport: true },
       'Sam Navarro (HOA Hub support) opened the details of Ben Santos',
       'Support view · Lot 12 · ',
+    ],
+    ...(
+      [
+        [
+          'dues_amount_changed',
+          { from: null, to: 150_000, currency: 'PHP' },
+          'set the monthly dues to ₱1,500.00',
+        ],
+        [
+          'dues_amount_changed',
+          { from: 150_000, to: 180_000, currency: 'PHP' },
+          'changed the monthly dues from ₱1,500.00 to ₱1,800.00',
+        ],
+        ['currency_changed', { from: 'PHP', to: 'USD' }, 'changed the currency from PHP to USD'],
+        ['partial_payments_changed', { to: false }, 'turned partial payments off'],
+        ['partial_payments_changed', { to: true }, 'turned partial payments on'],
+        ['payment_details_changed', {}, 'changed where members pay'],
+        [
+          'lot_amount_set',
+          { to: 200_000, currency: 'PHP', startsOn: '2027-04-01' },
+          'set the monthly dues of Lot 12 to ₱2,000.00 from April 2027',
+        ],
+        ['lot_amount_removed', {}, 'removed the custom monthly dues of Lot 12'],
+        ['charge_added', ROAD_REPAIR, `charged Lot 12 ${ROAD_REPAIR_TEXT}`],
+      ] as const
+    ).map(([action, details, did]): [object, string, string] => [
+      { action, details, personName: null },
+      `Maria Lim ${did}`,
+      'Dues · ',
+    ]),
+    [
+      { ...NOBODY, action: 'charge_added', details: ROAD_REPAIR, actorName: 'Maria Lim' },
+      `Maria Lim charged all lots ${ROAD_REPAIR_TEXT}`,
+      'Dues · ',
     ],
   ])('says what happened: %o', async (changes, sentence, line) => {
     stubBackend({

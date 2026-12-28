@@ -9,6 +9,8 @@ import { EmailModule } from '../src/email/email.module.js';
 import { ErrorsModule } from '../src/errors/errors.module.js';
 import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
+import { BillingJobService } from '../src/payments/billing-job.service.js';
+import { PaymentsModule } from '../src/payments/payments.module.js';
 import { FakeEmailSender } from './fake-email-sender.js';
 import { FakeJobsModule, FakeScheduledJobs } from './fake-jobs.module.js';
 
@@ -57,11 +59,13 @@ export interface TestApp {
   readonly emails: FakeEmailSender;
   /** The jobs that would run every hour, by name. */
   readonly hourlyJobs: ReadonlyMap<string, Job>;
+  /** Runs the billing job as if it were this moment. */
+  runBilling(now: Date): Promise<void>;
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
   send(
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     path: string,
     options?: SendOptions,
   ): Promise<Answer>;
@@ -69,7 +73,7 @@ export interface TestApp {
 }
 
 /**
- * Starts the auth module the way the real app runs it: over HTTP, behind the
+ * Starts the feature modules the way the real app runs it: over HTTP, behind the
  * guard, the input pipe and the error filter. Call `close` in `afterAll`.
  */
 export async function startTestApp(): Promise<TestApp> {
@@ -84,6 +88,7 @@ export async function startTestApp(): Promise<TestApp> {
       FakeJobsModule,
       ErrorsModule,
       AuthModule,
+      PaymentsModule,
     ],
   })
     .overrideProvider(EmailSender)
@@ -98,6 +103,7 @@ export async function startTestApp(): Promise<TestApp> {
     auth: moduleRef.get<Auth>(AUTH),
     emails,
     hourlyJobs: moduleRef.get(FakeScheduledJobs).hourly,
+    runBilling: (now) => moduleRef.get(BillingJobService, { strict: false }).run(now),
     logged: logger.lines,
     async send(method, path, options = {}) {
       const headers = new Headers();

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHoa, type TestHoa } from '../../test/hoas.js';
 import { openTestDatabase } from '../../test/test-database.js';
@@ -101,6 +102,20 @@ async function idOfNew(values: NewPayment): Promise<number> {
   return row?.id ?? 0;
 }
 
+/** An approved payment that was reversed, such as one sent for the wrong lot. */
+async function idOfReversed(changes: Partial<NewPayment>): Promise<number> {
+  const paymentId = await idOfNew(approved(changes));
+  await testDatabase.across((tx) =>
+    tx.insert(reversals).values({
+      hoaId: greenfield.hoaId,
+      paymentId,
+      reason: 'Wrong lot',
+      reversedByAccountId: anaId,
+    }),
+  );
+  return paymentId;
+}
+
 describe('charges', () => {
   it('holds one monthly bill per lot and month', async () => {
     expect(await addCharge(dues())).toBeUndefined();
@@ -190,7 +205,7 @@ describe('payments', () => {
 
   it('lets a payment moved to the right lot keep its reference number, once', async () => {
     const referenceNumber = 'GC-7781 2234';
-    const replacesPaymentId = await idOfNew(approved({ referenceNumber }));
+    const replacesPaymentId = await idOfReversed({ referenceNumber });
     const moved = { lotId: greenfield.lotIds[1] ?? 0, referenceNumber, replacesPaymentId };
 
     expect(await addPayment(approved(moved))).toBeUndefined();
@@ -202,7 +217,7 @@ describe('payments', () => {
   });
 
   it('refuses a moved payment with another number than the one it replaces', async () => {
-    const replacesPaymentId = await idOfNew(approved({ referenceNumber: 'GC-1111' }));
+    const replacesPaymentId = await idOfReversed({ referenceNumber: 'GC-1111' });
     await addPayment(approved({ referenceNumber: 'GC-2222' }));
     const moved = { lotId: greenfield.lotIds[1] ?? 0, replacesPaymentId };
 
@@ -213,6 +228,21 @@ describe('payments', () => {
     }
     // The same number, typed in another way.
     expect(await addPayment(approved({ ...moved, referenceNumber: 'gc 1111' }))).toBeUndefined();
+  });
+
+  it('refuses to replace a payment that is not reversed', async () => {
+    const referenceNumber = 'GC-7781 2234';
+    const rule = 'payments_replaces_reversed_payment';
+    const replacesPaymentId = await idOfNew(approved({ referenceNumber }));
+
+    expect(await addPayment(payment({ referenceNumber, replacesPaymentId }))).toBe(rule);
+    expect(await addPayment(approved({ referenceNumber, replacesPaymentId }))).toBe(rule);
+
+    const otherId = await idOfNew(approved());
+    const pointAtLive = rejectedBy((tx) =>
+      tx.update(payments).set({ replacesPaymentId }).where(eq(payments.id, otherId)),
+    );
+    expect(await pointAtLive).toBe(rule);
   });
 
   it('is never half reviewed', async () => {

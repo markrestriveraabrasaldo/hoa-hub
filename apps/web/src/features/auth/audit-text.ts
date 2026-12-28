@@ -1,15 +1,17 @@
-import type { AuditEntry } from './audit-api.ts';
+import { formatDay, formatMonth } from '../../lib/dates.ts';
+import { formatAmount } from '../../lib/money.ts';
+import type { AuditEntry, PaymentEntry, PersonEntry } from './audit-api.ts';
 import { ROLE_NAMES } from './invite-rows.tsx';
 
 const WHEN = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
 
-/** What each action is about, as a sentence and the part of the app it belongs to. */
+/** What each action about people is, as a sentence and the part of the app it belongs to. */
 const WORDING: Readonly<
   Record<
-    AuditEntry['action'],
+    PersonEntry['action'],
     {
       readonly area: string;
-      readonly say: (who: string, person: string, entry: AuditEntry) => string;
+      readonly say: (who: string, person: string, entry: PersonEntry) => string;
     }
   >
 > = {
@@ -44,10 +46,46 @@ const WORDING: Readonly<
   },
 };
 
+function paymentSentence(who: string, entry: PaymentEntry): string {
+  const lot = entry.lotName ?? 'a lot';
+  switch (entry.action) {
+    case 'dues_amount_changed': {
+      const { from, to, currency } = entry.details;
+      const before = from === null ? '' : ` from ${formatAmount(from, currency)}`;
+      return `${who} ${from === null ? 'set' : 'changed'} the monthly dues${before} to ${formatAmount(to, currency)}`;
+    }
+    case 'currency_changed':
+      return `${who} changed the currency from ${entry.details.from} to ${entry.details.to}`;
+    case 'partial_payments_changed':
+      return `${who} turned partial payments ${entry.details.to ? 'on' : 'off'}`;
+    case 'payment_details_changed':
+      return `${who} changed where members pay`;
+    case 'lot_amount_set': {
+      const { to, currency, startsOn } = entry.details;
+      return `${who} set the monthly dues of ${lot} to ${formatAmount(to, currency)} from ${formatMonth(startsOn)}`;
+    }
+    case 'lot_amount_removed':
+      return `${who} removed the custom monthly dues of ${lot}`;
+    case 'charge_added':
+    default: {
+      const { amount, currency, description, dueOn } = entry.details;
+      const lots = entry.lotName ?? 'all lots';
+      return `${who} charged ${lots} ${formatAmount(amount, currency)} for ${description}, due ${formatDay(dueOn)}`;
+    }
+  }
+}
+
+function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
+  return !(entry.action in WORDING);
+}
+
 /** `Maria Lim approved Ben Santos`. Someone whose details are erased is `a former resident of Lot 12`. */
 export function sentenceFor(entry: AuditEntry): string {
   const { actorName, actorIsSupport, personName, personErased, lotName } = entry;
   const who = `${actorName ?? 'Someone'}${actorIsSupport ? ' (HOA Hub support)' : ''}`;
+  if (isAboutPayments(entry)) {
+    return paymentSentence(who, entry);
+  }
   const former = lotName === null ? 'a former resident' : `a former resident of ${lotName}`;
   const sentence = WORDING[entry.action].say(
     who,
@@ -61,10 +99,10 @@ export function sentenceFor(entry: AuditEntry): string {
 export function lineFor(entry: AuditEntry): string {
   const { role, lotName, personErased, at } = entry;
   return [
-    WORDING[entry.action].area,
+    isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area,
     role === null || role === 'hoa_member' ? null : ROLE_NAMES[role],
-    // For an erased person the sentence already says the lot.
-    personErased ? null : lotName,
+    // For an erased person and for dues the sentence already says the lot.
+    personErased || isAboutPayments(entry) ? null : lotName,
     WHEN.format(at),
   ]
     .filter((part) => part !== null)

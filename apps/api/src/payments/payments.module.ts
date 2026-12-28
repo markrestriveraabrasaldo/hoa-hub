@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
+import { BillingJobService } from './billing-job.service.js';
+import { BillsController } from './bills.controller.js';
+import { BillsService } from './bills.service.js';
+import { ChargesController } from './charges.controller.js';
+import { ChargesService } from './charges.service.js';
+import { DuesSettingsController } from './dues-settings.controller.js';
+import { DuesSettingsService } from './dues-settings.service.js';
+import { LotAmountsController } from './lot-amounts.controller.js';
+import { LotAmountsService } from './lot-amounts.service.js';
+
+/** The add-manual-payment module: dues, bills and payments. */
+@Module({
+  imports: [AuthModule],
+  controllers: [DuesSettingsController, LotAmountsController, ChargesController, BillsController],
+  providers: [
+    DuesSettingsService,
+    LotAmountsService,
+    ChargesService,
+    BillsService,
+    BillingJobService,
+  ],
+})
+export class PaymentsModule {}

@@ -56,7 +56,7 @@ export type ChargeKind = (typeof CHARGE_KINDS)[number];
 export const EXTRA_MONEY_CHOICES = ['credit', 'refund'] as const;
 export type ExtraMoneyChoice = (typeof EXTRA_MONEY_CHOICES)[number];
 
-/** How one HOA bills its lots. An HOA that has not set up payments has no row. */
+/** How one HOA bills its lots. The billing job adds the row of an HOA that has none. */
 export const duesSettings = pgTable(
   'dues_settings',
   {
@@ -71,6 +71,8 @@ export const duesSettings = pgTable(
     partialPaymentsAllowed: boolean().notNull().default(true),
     // Where to send money, in the admin's own words. Empty until an admin sets it.
     paymentDetails: text(),
+    // The last month the billing job is done with, as its 1st (Decision 10).
+    billedThrough: date({ mode: 'string' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -80,6 +82,7 @@ export const duesSettings = pgTable(
     check('dues_settings_currency_valid', sql`${table.currency} ~ '^[A-Z]{3}$'`),
     // Every month has a 28th.
     check('dues_settings_due_day_valid', sql`${table.dueDay} BETWEEN 1 AND 28`),
+    check('dues_settings_billed_through_first_of_month', isFirstOfMonth(table.billedThrough)),
     check(
       'dues_settings_payment_details_length',
       sql`char_length(${table.paymentDetails}) BETWEEN 1 AND 2000`,
@@ -128,6 +131,9 @@ export const charges = pgTable(
     description: text(),
     amount: amount().notNull(),
     dueOn: date({ mode: 'string' }).notNull(),
+    // Emails about this charge being overdue: how many, and the day of the last.
+    remindersSent: integer().notNull().default(0),
+    lastRemindedOn: date({ mode: 'string' }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -143,6 +149,8 @@ export const charges = pgTable(
     check('charges_month_first_of_month', isFirstOfMonth(table.month)),
     check('charges_description_length', sql`char_length(${table.description}) BETWEEN 1 AND 200`),
     check('charges_amount_valid', isAmount(table.amount)),
+    // At most 3 reminders for one bill (billing spec, "Reminder limit").
+    check('charges_reminders_sent_valid', sql`${table.remindersSent} BETWEEN 0 AND 3`),
     foreignKey({
       name: 'charges_lot_in_same_hoa',
       columns: [table.lotId, table.hoaId],
@@ -239,7 +247,8 @@ export const payments = pgTable(
       foreignColumns: [table.id, table.hoaId],
     }),
     // The replacement carries the number of the payment it replaces and no
-    // other, because the index on reference numbers below leaves it out.
+    // other, because the index on reference numbers below leaves it out. A
+    // trigger (migration 0014) also asks that the other payment is reversed.
     foreignKey({
       name: 'payments_replaces_payment_with_same_reference',
       columns: [table.replacesPaymentId, table.referenceKey],

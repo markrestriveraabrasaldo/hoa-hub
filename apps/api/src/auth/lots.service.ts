@@ -112,7 +112,8 @@ export async function hasLots(data: HoaData): Promise<boolean> {
   return any !== undefined;
 }
 
-function nameContains(search: string): SQL | undefined {
+/** Matches a lot whose name holds every word of the search. */
+export function nameContains(search: string): SQL | undefined {
   // Every word must be there, so "3 22" finds "Phase 3, Lot 22".
   const words = search.split(/\s+/).filter((word) => word !== '');
   return and(...words.map((word) => sql`position(lower(${word}) in lower(${lots.name})) > 0`));

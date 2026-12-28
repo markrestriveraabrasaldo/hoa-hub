@@ -46,3 +46,19 @@ export function formatAmount(centavos: Centavos, currency: string): string {
   const whole = ((size - cents) / 100).toLocaleString('en-US');
   return `${centavos < 0 ? '-' : ''}${currency} ${whole}.${String(cents).padStart(2, '0')}`;
 }
+
+/**
+ * A currency code, such as `PHP`. Only currencies with 2 decimals, because
+ * every amount is a whole number of hundredths.
+ */
+export const currencySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(
+    (code) =>
+      Intl.supportedValuesOf('currency').includes(code) &&
+      new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions()
+        .maximumFractionDigits === 2,
+    'Enter a currency code, such as PHP.',
+  );
