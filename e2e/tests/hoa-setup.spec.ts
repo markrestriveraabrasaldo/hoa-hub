@@ -53,6 +53,7 @@ test('an HOA Admin adds a lot, finds it and removes it', async ({ page }, testIn
   await expect(page.getByText('Lot 9', { exact: true })).toBeHidden();
 
   await page.getByLabel('Lot name').fill(lot);
+  await page.getByLabel('Village or phase').selectOption('Greenfield Village, Phase 2');
   await page.getByRole('button', { name: 'Add lot' }).click();
   await page.getByLabel('Search lots').fill(lot);
   await expect(page.getByText('Phase 2, Lot 14')).toBeHidden();

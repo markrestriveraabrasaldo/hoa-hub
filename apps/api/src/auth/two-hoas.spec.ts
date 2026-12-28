@@ -18,7 +18,7 @@ interface Village {
   readonly pendingId: number;
 }
 
-/** Everybody in WC Village 3, and the HOA itself. None of it may ever reach Greenfield. */
+/** Everybody in WC-3A, and the HOA itself. None of it may ever reach Greenfield. */
 const WC_VILLAGE_DATA = /WC Village|Liza|Aquino|Lopez|Ana Cruz|Ana\.Cruz|Tess/i;
 const NOT_AN_ID = 999_999;
 
@@ -91,7 +91,7 @@ describe('two HOAs side by side', () => {
     testApp.emails.sent.length = 0;
     await seedDatabase(testDatabase.db, testApp.files, { hoas: TWO_SEED_HOAS });
     greenfield = await villageNamed('Greenfield Village');
-    wcVillage = await villageNamed('WC Village 3');
+    wcVillage = await villageNamed('WC-3A');
     maria = await signedIn('maria.lim@hoa-hub.test');
   });
 

@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { SEED_EMAIL_DOMAIN, SEED_HOAS, SEED_PRODUCT_OWNERS, type SeedPerson } from './seed-data.js';
+import {
+  SEED_EMAIL_DOMAIN,
+  SEED_ESTATES,
+  SEED_HOAS,
+  SEED_PRODUCT_OWNERS,
+  type SeedPerson,
+} from './seed-data.js';
 
 function everyone(): SeedPerson[] {
   return [
     ...SEED_PRODUCT_OWNERS,
+    ...SEED_ESTATES.flatMap((estate) => [...estate.admins, ...estate.security]),
     ...SEED_HOAS.flatMap((hoa) => [...hoa.admins, ...hoa.security, ...hoa.members]),
   ];
 }
@@ -30,8 +37,9 @@ describe('seed data', () => {
   });
 
   it('has two HOAs and a large one, each with lots, an admin, a guard and members on its own lots', () => {
-    expect(SEED_HOAS).toHaveLength(3);
-    for (const hoa of SEED_HOAS) {
+    const main = SEED_HOAS.slice(0, 3);
+    expect(main).toHaveLength(3);
+    for (const hoa of main) {
       expect(hoa.lots.length).toBeGreaterThanOrEqual(3);
       expect(hoa.admins.length).toBeGreaterThanOrEqual(1);
       expect(hoa.security.length).toBeGreaterThanOrEqual(1);

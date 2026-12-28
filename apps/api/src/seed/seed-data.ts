@@ -1,4 +1,5 @@
 import type { Residency } from '../auth/auth.schema.js';
+import type { GateKind } from '../gate-pass/gate-pass.schema.js';
 import type { Position } from '../map/geometry.js';
 import type { PlaceType } from '../map/map.schema.js';
 import type { Centavos } from '../payments/money.js';
@@ -94,8 +95,35 @@ export interface SeedMap {
   readonly hasPlan: boolean;
 }
 
+export interface SeedVillage {
+  readonly name: string;
+  /** The name of its estate. Empty for a village by itself. */
+  readonly estate: string | null;
+  readonly phases: readonly string[];
+}
+
+export interface SeedGate {
+  readonly name: string;
+  readonly kind: GateKind;
+  /** Villages, or phases such as `Greenfield Village, Phase 1`. */
+  readonly covers: readonly string[];
+  /** The names of guards of the same HOA or estate. */
+  readonly guards: readonly string[];
+}
+
+export interface SeedEstate {
+  readonly name: string;
+  readonly admins: readonly SeedPerson[];
+  readonly security: readonly SeedPerson[];
+  readonly gates: readonly SeedGate[];
+}
+
 export interface SeedHoa {
   readonly name: string;
+  /** The village it owns, or the one phase, such as `WC Village 3, Phase 3A`. */
+  readonly area: string;
+  readonly gates: readonly SeedGate[];
+  /** In a village with phases, the name of a lot starts with its phase. */
   readonly lots: readonly string[];
   readonly admins: readonly SeedPerson[];
   readonly security: readonly SeedPerson[];
@@ -170,10 +198,68 @@ const largeRoads: SeedMap['roads'] = [
   }),
 ];
 
+/** Every village: one HOA with phases, one that three HOAs share, and one with no estate. */
+export const SEED_VILLAGES: readonly SeedVillage[] = [
+  {
+    name: 'Greenfield Village',
+    estate: 'Greenwoods Estate',
+    phases: ['Phase 1', 'Phase 2', 'Phase 3'],
+  },
+  {
+    name: 'WC Village 3',
+    estate: 'Greenwoods Estate',
+    phases: ['Phase 3A', 'Phase 3B', 'Phase 3C'],
+  },
+  { name: 'Two Thousand Lots Estate', estate: null, phases: [] },
+];
+
+export const SEED_ESTATES: readonly SeedEstate[] = [
+  {
+    name: 'Greenwoods Estate',
+    admins: [person('Rosa Garcia')],
+    security: [person('Nilo Garcia'), person('Dan Flores')],
+    gates: [
+      {
+        name: 'East Outer Gate',
+        kind: 'outer',
+        covers: ['Greenfield Village', 'WC Village 3'],
+        guards: ['Nilo Garcia'],
+      },
+      {
+        name: 'West Outer Gate',
+        kind: 'outer',
+        covers: ['Greenfield Village', 'WC Village 3'],
+        guards: ['Nilo Garcia'],
+      },
+      {
+        name: 'WC Shared Gate',
+        kind: 'village',
+        covers: ['WC Village 3'],
+        guards: ['Dan Flores'],
+      },
+    ],
+  },
+];
+
 /** Two HOAs, so that every check that one HOA cannot see another has data to use. */
 export const TWO_SEED_HOAS: readonly SeedHoa[] = [
   {
     name: 'Greenfield Village',
+    area: 'Greenfield Village',
+    gates: [
+      {
+        name: 'North Gate',
+        kind: 'village',
+        covers: ['Greenfield Village, Phase 1', 'Greenfield Village, Phase 2'],
+        guards: ['Rico Santos'],
+      },
+      {
+        name: 'South Gate',
+        kind: 'village',
+        covers: ['Greenfield Village, Phase 3'],
+        guards: ['Rico Santos'],
+      },
+    ],
     lots: ['Phase 1, Lot 4', 'Phase 2, Lot 14', 'Phase 3, Lot 22', 'Phase 3, Lot 31'],
     admins: [person('Maria Lim')],
     security: [person('Rico Santos')],
@@ -233,7 +319,10 @@ export const TWO_SEED_HOAS: readonly SeedHoa[] = [
     },
   },
   {
-    name: 'WC Village 3',
+    name: 'WC-3A',
+    area: 'WC Village 3, Phase 3A',
+    // Its visitors come through the estate's shared gate.
+    gates: [],
     lots: ['Lot 2', 'Lot 9', 'Lot 12'],
     admins: [person('Liza Tan')],
     security: [person('Ben Aquino')],
@@ -278,6 +367,15 @@ export const TWO_SEED_HOAS: readonly SeedHoa[] = [
 /** The most lots the map has to stay smooth with. */
 const LARGE_SEED_HOA: SeedHoa = {
   name: 'Two Thousand Lots Estate',
+  area: 'Two Thousand Lots Estate',
+  gates: [
+    {
+      name: 'Main Gate',
+      kind: 'village',
+      covers: ['Two Thousand Lots Estate'],
+      guards: ['Leo Ramos'],
+    },
+  ],
   lots: largeMapLots.map(({ lot }) => lot),
   admins: [person('Nora Diaz')],
   security: [person('Leo Ramos')],
@@ -305,5 +403,51 @@ const LARGE_SEED_HOA: SeedHoa = {
   },
 };
 
+/** A small HOA beside WC-3A, in a phase of its own. It has no guards: the estate runs the shared gate. */
+function neighbourOfWc3a(
+  phase: string,
+  middle: Position,
+  adminName: string,
+  memberName: string,
+): SeedHoa {
+  return {
+    name: `WC-${phase}`,
+    area: `WC Village 3, Phase ${phase}`,
+    gates: [],
+    lots: ['Lot 1', 'Lot 2'],
+    admins: [person(adminName)],
+    security: [],
+    members: [{ ...person(memberName), lot: 'Lot 1', residency: 'owner', status: 'active' }],
+    billing: {
+      monthlyAmount: 80_000,
+      partialPaymentsAllowed: false,
+      paymentDetails: 'Made-up details for testing.\nCash: to the guard house, any day.',
+      customAmounts: [],
+      billedMonths: 1,
+      payments: [],
+    },
+    map: {
+      middle,
+      lots: [
+        { lot: 'Lot 1', street: 'Molave Street', at: [-10, 18], drawnAs: 'shape' },
+        { lot: 'Lot 2', street: 'Molave Street', at: [2, 18], drawnAs: 'shape' },
+      ],
+      places: [{ type: 'gate', name: 'WC Shared Gate', at: [-40, 0], isMainGate: true }],
+      roads: [
+        [
+          [-40, 0],
+          [40, 0],
+        ],
+      ],
+      hasPlan: false,
+    },
+  };
+}
+
 /** Every HOA that `pnpm db:seed` adds. */
-export const SEED_HOAS: readonly SeedHoa[] = [...TWO_SEED_HOAS, LARGE_SEED_HOA];
+export const SEED_HOAS: readonly SeedHoa[] = [
+  ...TWO_SEED_HOAS,
+  LARGE_SEED_HOA,
+  neighbourOfWc3a('3B', [120.752, 15.195], 'Carlo Mendoza', 'Elena Ramos'),
+  neighbourOfWc3a('3C', [120.754, 15.195], 'Grace Torres', 'Luis Santos'),
+];

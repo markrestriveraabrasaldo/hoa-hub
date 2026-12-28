@@ -260,6 +260,10 @@ test('a map from its first new lot to the people who use it, and nothing of it f
 
   await admin.goto('/lots');
   await admin.getByLabel('Lot name').fill(lot);
+  if (isPhone) {
+    // Only this HOA's village has phases.
+    await admin.getByLabel('Village or phase').selectOption('Greenfield Village, Phase 2');
+  }
   await admin.getByRole('button', { name: 'Add lot' }).click();
   await expect(admin.getByRole('button', { name: `Edit ${lot}` })).toBeVisible();
 
