@@ -42,6 +42,7 @@ const REQUEST = {
   requestedAt: '2026-12-25T04:00:00.000Z',
   lotMemberCount: 0,
   reminded: false,
+  removedBefore: false,
 };
 const withRequest = (changes: object = {}) =>
   answer({ items: [{ ...REQUEST, ...changes }], total: 1 });
@@ -235,6 +236,18 @@ describe('the join requests page', () => {
     expect(sent['POST member-requests/5/approve']).toHaveLength(1);
   });
 
+  it('warns when the HOA removed the same person before', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET join-link': joinLink,
+      [REQUESTS]: withRequest({ removedBefore: true }),
+    });
+
+    openApp('/requests');
+
+    expect(await screen.findByText('Removed before')).toBeVisible();
+  });
+
   it('asks before it rejects', async () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
@@ -327,6 +340,7 @@ const PEDRO = {
   residency: 'owner',
   removedAt: null,
   erased: false,
+  isBack: false,
   isYou: false,
 };
 const people = (...items: object[]) => answer({ items, total: items.length });
@@ -412,6 +426,21 @@ describe('the members page', () => {
 
     expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
     expect(screen.queryByText(/Pedro Cruz/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Erase/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('a removed person who is back', () => {
+  it('stays in the removed list, with nothing to erase', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [MEMBERS]: people(PEDRO),
+      [REMOVED]: people({ ...PEDRO, id: 8, removedAt: '2026-12-28T04:00:00.000Z', isBack: true }),
+    });
+
+    openApp('/members');
+
+    expect(await screen.findByText(/removed Dec 28 · came back/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Erase/ })).not.toBeInTheDocument();
   });
 });

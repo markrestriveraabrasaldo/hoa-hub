@@ -328,7 +328,7 @@ describe('signing up through a join link', () => {
       expect(testApp.emails.sentTo(EMAIL)).toHaveLength(2);
     });
 
-    it('changes nothing for someone their HOA removed', async () => {
+    it('changes nothing for someone another HOA removed', async () => {
       await setStatus('removed');
 
       expect((await signUp()).status).toBe(204);
@@ -364,6 +364,83 @@ describe('signing up through a join link', () => {
         await expect(db.$count(accounts)).resolves.toBe(1);
       },
     );
+
+    describe('after this HOA removed the person', () => {
+      beforeEach(async () => {
+        await signUp();
+        await verifyNewestLink();
+        await setStatus('removed');
+        await letTimePass('2 minutes');
+      });
+
+      it('makes a new request for the same person, and keeps the old record and its name', async () => {
+        expect((await signIn()).body).toMatchObject({ code: 'access_ended' });
+
+        await signUp({ name: 'Somebody Else', password: 'another-made-up-one' });
+
+        // Nobody has proved the address again yet, so no admin sees the request.
+        const cookie = await signedInWith('hoa_admin');
+        const waiting = () => testApp.send('GET', 'member-requests', { cookie });
+        expect((await waiting()).body).toMatchObject({ total: 0 });
+        await verifyNewestLink();
+        expect((await waiting()).body).toMatchObject({
+          items: [{ name: 'Pedro Cruz', email: EMAIL, removedBefore: true }],
+        });
+
+        expect((await signIn()).status).toBe(401);
+        expect((await signIn('another-made-up-one')).status).toBe(204);
+        const [removed, pending] = await requests();
+        expect([removed?.status, pending?.status]).toEqual(['removed', 'pending']);
+        expect(pending?.accountId).toBe(removed?.accountId);
+      });
+
+      it('changes none of their details on the word of someone who has not proved the email', async () => {
+        const details = () =>
+          db
+            .select({ name: accounts.name, phone: accounts.phone })
+            .from(accounts)
+            .where(eq(accounts.email, EMAIL));
+        await db.update(accounts).set({ phone: '09170000000' }).where(eq(accounts.email, EMAIL));
+
+        await signUp({ name: 'A Stranger', phone: '0999 999 9999' });
+
+        expect(await details()).toEqual([{ name: 'Pedro Cruz', phone: '09170000000' }]);
+      });
+
+      it('works with Google too, and keeps the name', async () => {
+        await goAndComeBack({ email: EMAIL, name: 'Somebody Else' });
+
+        const [account] = await db.select().from(accounts).where(eq(accounts.email, EMAIL));
+        // Google has proved the email, so the new phone number is theirs.
+        expect(account).toMatchObject({
+          name: 'Pedro Cruz',
+          phone: '+639170000000',
+          emailVerified: true,
+        });
+        expect((await requests()).map(({ status }) => status)).toEqual(['removed', 'pending']);
+      });
+
+      it('is not possible in another HOA', async () => {
+        await signUp({ lotId: westwood.lotIds[0] }, westwood);
+
+        expect(await requests()).toMatchObject([{ hoaId: greenfield.hoaId, status: 'removed' }]);
+        expect(testApp.emails.sentTo(EMAIL).at(-1)?.text).toContain('already has an account');
+      });
+    });
+
+    it('keeps a removed person out even when an older request of theirs was rejected', async () => {
+      await signUp();
+      await verifyNewestLink();
+      await setStatus('rejected');
+      await letTimePass('2 minutes');
+      await signUp();
+      await verifyNewestLink();
+      await testDatabase.across((tx) =>
+        tx.update(memberships).set({ status: 'removed' }).where(eq(memberships.status, 'pending')),
+      );
+
+      expect((await signIn()).body).toMatchObject({ code: 'access_ended' });
+    });
 
     it('lets the owner of an address take over from someone who used it first and never proved it', async () => {
       const theirs = { name: 'A Stranger', password: 'the-strangers-own' };

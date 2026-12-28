@@ -93,6 +93,7 @@ Each item says how the change handles it, or marks it as an accepted risk. The d
 
 - **Several people in one lot** (spouses, adult children, tenants): allowed, each approved separately.
 - **A house is sold or a tenant moves out**: the HOA Admin removes those accounts. They are signed out at once.
+- **Someone who was removed comes back**: they ask to join the same HOA again with the same email, or an admin invites them again. An HOA Admin decides, and sees that they were removed before. (Added on 2026-12-28, decided by Mark.)
 - **An admin never approves someone**: pending requests show on the admin dashboard, the admin gets a reminder after 3 days, and the request expires after 30 days.
 - **An HOA with zero lots or thousands of lots**: the lot list must be searchable, and sign-up says "your HOA hasn't set up lots yet" when it's empty.
 - **Two admins acting on the same request at once**: only the first decision counts; the second admin sees that it was already handled.

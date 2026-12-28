@@ -42,6 +42,7 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 - [x] 6.1 Implement removal with instant sign-out and the last-admin rule; verify tests for removal ending sessions, a removed user's open page being refused, history keeping the name, the last admin being protected and members being refused
 - [x] 6.2 Implement erasure of a removed person's details; verify tests that history shows "former resident" and that erasing an active account is refused
 - [x] 6.3 Implement profile views by role: own profile, admin view, Security name-and-lot view, audited Product Owner support view; verify tests that a member viewing a neighbour gets "not found" and that support access is recorded
+- [x] 6.4 Let a removed person come back to the same HOA with the same email; verify tests that a new approval or invite is needed, that history keeps the old name, that another HOA can't take them and that the admin sees "removed before"
 
 ## 7. Audit trail
 

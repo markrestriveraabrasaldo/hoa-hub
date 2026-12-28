@@ -34,7 +34,7 @@ export function PeopleSheet({ title, group, empty, actions, renderMore }: People
   const isRemoved = group === 'removed';
 
   function answersFor(person: MemberInList): ReactNode {
-    if (person.erased) {
+    if (person.erased || person.isBack) {
       return undefined;
     }
     const isAsked = asking === person.id;
@@ -59,7 +59,7 @@ export function PeopleSheet({ title, group, empty, actions, renderMore }: People
         <EraseQuestion name={person.name} {...question} />
       ) : (
         <AskFirst
-          question={`Remove ${person.isYou ? 'yourself' : person.name}? This signs ${person.isYou ? 'you' : 'them'} out everywhere at once, for good.`}
+          question={`Remove ${person.isYou ? 'yourself' : person.name}? This signs ${person.isYou ? 'you' : 'them'} out everywhere at once. Only an admin can let ${person.isYou ? 'you' : 'them'} back in.`}
           yes="Remove"
           {...question}
         />
@@ -115,6 +115,9 @@ function lineFor(person: MemberInList, today: Date): string {
   }
   if (person.removedAt !== null) {
     parts.push(removedOn(person.removedAt, today));
+    if (person.isBack) {
+      parts.push('came back or asked to');
+    }
   }
   return parts.join(' · ');
 }

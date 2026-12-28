@@ -24,6 +24,8 @@ export interface WaitingRequest {
   /** How many approved members the lot already has. */
   readonly lotMemberCount: number;
   readonly reminded: boolean;
+  /** True when this HOA removed the same person before. */
+  readonly removedBefore: boolean;
 }
 
 /** The caller's own request, for the page they see while they have no access. */
@@ -58,6 +60,11 @@ export class MemberRequestsService {
         )
         .groupBy(memberships.lotId)
         .as('members_per_lot');
+      const removedBefore = data.tx
+        .selectDistinct({ accountId: memberships.accountId })
+        .from(memberships)
+        .where(data.owns(memberships, eq(memberships.status, 'removed')))
+        .as('removed_before');
       const waiting = data.owns(
         memberships,
         eq(memberships.status, 'pending'),
@@ -74,11 +81,13 @@ export class MemberRequestsService {
           requestedAt: memberships.createdAt,
           lotMemberCount: sql<number>`coalesce(${membersPerLot.members}, 0)`,
           reminded: sql<boolean>`${memberships.remindedAt} IS NOT NULL`,
+          removedBefore: sql<boolean>`${removedBefore.accountId} IS NOT NULL`,
         })
         .from(memberships)
         .innerJoin(accounts, eq(accounts.id, memberships.accountId))
         .innerJoin(lots, eq(lots.id, memberships.lotId))
         .leftJoin(membersPerLot, eq(membersPerLot.lotId, memberships.lotId))
+        .leftJoin(removedBefore, eq(removedBefore.accountId, memberships.accountId))
         .where(waiting)
         .orderBy(asc(memberships.createdAt), asc(memberships.id))
         .limit(pageSize)

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { AUDIT_ACTIONS } from './audit.js';
@@ -130,6 +130,31 @@ export class LeavingService {
     if (person.erasedAt !== null) {
       return;
     }
+    // They may have come back since. A request with an unproven email does not
+    // count: no admin can see it, and anyone could have made it.
+    const [current] = await tx
+      .select({ status: memberships.status, emailVerified: accounts.emailVerified })
+      .from(memberships)
+      .innerJoin(accounts, eq(accounts.id, memberships.accountId))
+      .where(
+        data.owns(
+          memberships,
+          eq(memberships.accountId, accountId),
+          inArray(memberships.status, ['active', 'pending']),
+        ),
+      );
+    if (current?.status === 'active' || current?.emailVerified === true) {
+      throw new NotRemovedError();
+    }
+    await tx
+      .delete(memberships)
+      .where(
+        data.owns(
+          memberships,
+          eq(memberships.accountId, accountId),
+          eq(memberships.status, 'pending'),
+        ),
+      );
 
     // An account must have an email of its own. `.invalid` can never be a real one.
     const placeholder = `erased-${String(accountId)}@erased.invalid`;

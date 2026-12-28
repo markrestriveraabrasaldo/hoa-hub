@@ -26,6 +26,7 @@ const waitingRequest = z.object({
   requestedAt: z.coerce.date(),
   lotMemberCount: z.number(),
   reminded: z.boolean(),
+  removedBefore: z.boolean(),
 });
 export type WaitingRequest = z.infer<typeof waitingRequest>;
 const ownRequest = z.object({
@@ -47,6 +48,7 @@ const personInSupportList = z.object({
   residency: residency.nullable(),
   removedAt: z.coerce.date().nullable(),
   erased: z.boolean(),
+  isBack: z.boolean(),
 });
 export type PersonInSupportList = z.infer<typeof personInSupportList>;
 const person = personInSupportList.extend({
