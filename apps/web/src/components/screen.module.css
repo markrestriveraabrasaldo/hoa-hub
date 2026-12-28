@@ -1,0 +1,65 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--size-topbar-height);
+  padding: 14px var(--size-page-padding) 10px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  margin-left: -10px;
+  color: var(--color-ink);
+}
+
+.back svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-bar-title-size);
+  font-weight: var(--text-bar-title-weight);
+  line-height: var(--text-bar-title-line);
+  letter-spacing: var(--text-bar-title-tracking);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--size-stack-gap);
+  padding: var(--size-page-padding);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+@media (min-width: 760px) {
+  .screen {
+    width: 100%;
+    max-width: 480px;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 48px 0;
+  }
+}

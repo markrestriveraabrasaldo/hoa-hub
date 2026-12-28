@@ -40,6 +40,8 @@ export default defineConfig({
         // The service worker stores the app's own files only. It never answers
         // for /api and never stores an API response (WEB-12).
         navigateFallbackDenylist: [/^\/api\//],
+        // The app's fonts too, in the two alphabets it uses, so text looks right offline.
+        globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-[0-9ex]*.woff2'],
       },
     }),
   ],

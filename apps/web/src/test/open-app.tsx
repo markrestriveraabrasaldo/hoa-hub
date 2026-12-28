@@ -1,0 +1,59 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { vi } from 'vitest';
+import { createQueryClient } from '../lib/query-client.ts';
+import { routes } from '../routes.tsx';
+
+/** Opens the whole app at an address, as a browser would. */
+export function openApp(address: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [address] });
+  render(
+    <StrictMode>
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  return { user: userEvent.setup(), address: () => router.state.location.pathname };
+}
+
+type Reply = () => Response | Promise<Response>;
+
+/** An answer with no body, as most of the auth routes give. */
+export const done: Reply = () => new Response(null, { status: 204 });
+
+export function refused(status: number, code: string, message: string, fields?: object[]): Reply {
+  return () => Response.json({ code, message, fields }, { status });
+}
+
+export const notSignedIn = refused(401, 'not_signed_in', 'Sign in to continue.');
+export const signedIn: Reply = () =>
+  Response.json({ isProductOwner: false, membership: { hoaId: 1, role: 'hoa_member' } });
+
+/**
+ * Answers in the backend's place, by method and path, such as
+ * `'POST auth/sign-in'`. Gives back the bodies sent to each. A request with
+ * no answer here fails like a lost connection. Change `replies` to change
+ * what comes next.
+ */
+export function stubBackend(replies: Record<string, Reply>) {
+  const sent: Record<string, unknown[]> = {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      const path = typeof input === 'string' ? input.replace('/api/', '') : '';
+      const key = `${init?.method ?? 'GET'} ${path}`;
+      const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      (sent[key] ??= []).push(body);
+      const reply = replies[key];
+      if (reply === undefined) {
+        throw new TypeError('Failed to fetch');
+      }
+      return reply();
+    }),
+  );
+  return { sent, replies };
+}

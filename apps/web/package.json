@@ -11,13 +11,19 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/archivo": "^6.0.1",
+    "@fontsource/dm-mono": "^6.0.0",
+    "@tanstack/react-query": "^5.108.10",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^22.12.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

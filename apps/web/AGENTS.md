@@ -10,18 +10,22 @@ React 19 and Vite 8, built as an installable PWA with `vite-plugin-pwa`. Read th
 
 ## Layout
 
-- `src/main.tsx`: starts the app and loads the design tokens from `docs/design/tokens/paper-pass.css`. The tokens have one home. Do not copy them.
-- `src/app.tsx`: the setup page. Real screens replace it.
-- `src/lib/`: shared code, including the API client. Components never call `fetch` (WEB-7).
+- `src/main.tsx`: starts the app and loads the fonts, `base.css` and the design tokens from `docs/design/tokens/paper-pass.css`. The tokens have one home. Do not copy them.
+- `src/routes.tsx`: every page and its address. A page that needs a session goes under `RequireSignIn`.
+- `src/pages/`: pages that belong to no feature. `home-page.tsx` stands in until the first page behind the sign-in is built.
+- `src/lib/`: shared code, including the API client. Components never call `fetch` (WEB-7). A failed request throws `ApiError`, whose message can be shown as it is.
 - `src/hooks/`, `src/components/`: shared hooks and components.
 - `src/features/<feature>/`: one folder per change, with its own components, hooks and API calls. A feature never imports from another feature (WEB-6).
+- `src/test/open-app.tsx`: opens the whole app at an address in a test, with `stubBackend` answering for the backend.
 - `vite.config.ts`: the build, the PWA manifest, the service worker and the test setup.
 - `public/icons/`: placeholder app icons.
 
 ## Things that are easy to get wrong
 
+- Do not ask the backend for data on a timer. Every request counts as activity and would keep an idle admin signed in (`add-auth`, session limits).
+- `/verify-email` and `/reset-password` are in emails, and `/sign-in?google=` is where the backend sends a failed Google sign-in. Do not rename them.
 - The app must work on a phone. Build phone first, then the wide layout at 760px (UI-9).
 - The service worker stores the app's own files only, never an API response (WEB-12).
 - In development and preview, `/api` is sent to the backend on port 3000, so the browser sees one address.
 - Tests sit beside the code as `*.spec.ts` or `*.spec.tsx`. Find elements by role and name (TEST-7).
-- The tools are picked: React Router for pages, TanStack Query for backend data (WEB-3), CSS Modules with the Paper pass tokens for styles (UI-10), and Archivo and DM Mono shipped inside the app. They are installed with the first screens. Ask before adding any other library.
+- The tools are picked: React Router for pages, TanStack Query for backend data (WEB-3), CSS Modules with the Paper pass tokens for styles (UI-10), and Archivo and DM Mono shipped inside the app. Ask before adding any other library.

@@ -1,0 +1,150 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useLocation } from 'react-router';
+import { z } from 'zod';
+import { Button } from '../../components/button.tsx';
+import { Screen } from '../../components/screen.tsx';
+import { Confirmation, Warning } from '../../components/slip.tsx';
+import { StateMessage } from '../../components/state-message.tsx';
+import { TextField } from '../../components/text-field.tsx';
+import { ApiError } from '../../lib/api-client.ts';
+import { resendVerification, verifyEmail } from './auth-api.ts';
+import styles from './auth.module.css';
+import { fieldError, generalError, textOf, tokenFromHash } from './form.ts';
+
+/** The sign-in page passes the email along when it sends someone here. */
+const arrivedWith = z.object({ email: z.string() });
+
+/**
+ * Two ways in: the emailed link, which carries a token, and the sign-in page,
+ * when the password was right but the email is not verified yet.
+ */
+export function VerifyEmailPage() {
+  const location = useLocation();
+  const token = tokenFromHash(location.hash);
+  if (token !== null) {
+    // A key, so a second link opened in the same tab starts fresh.
+    return <OpenedLink key={token} token={token} />;
+  }
+  const state = arrivedWith.safeParse(location.state);
+  return state.success ? <CheckYourEmail email={state.data.email} /> : <AskForLink />;
+}
+
+function OpenedLink({ token }: { readonly token: string }) {
+  // Opening the link is what verifies the email, so there is no button to
+  // press. As a query it is sent once, however often React draws the page.
+  const verification = useQuery({
+    queryKey: ['auth', 'verify-email', token],
+    queryFn: async () => {
+      await verifyEmail(token);
+      return true;
+    },
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
+
+  if (verification.isPending) {
+    return (
+      <Screen title="Verify your email">
+        <output>Verifying your email…</output>
+      </Screen>
+    );
+  }
+  if (verification.isSuccess) {
+    return (
+      <Screen title="Verify your email">
+        <StateMessage title="Email verified">You can sign in now.</StateMessage>
+        <Link to="/sign-in" className={`${styles.link} ${styles.linkCentered}`}>
+          Go to sign in
+        </Link>
+      </Screen>
+    );
+  }
+  const { error } = verification;
+  if (error instanceof ApiError && error.code === 'link_not_valid') {
+    return <AskForLink warning={error.message} />;
+  }
+  return (
+    <Screen title="Verify your email">
+      <Warning>{generalError(error, [])}</Warning>
+      <Button
+        kind="secondary"
+        busy={verification.isFetching}
+        onPress={() => void verification.refetch()}
+      >
+        Try again
+      </Button>
+    </Screen>
+  );
+}
+
+function CheckYourEmail({ email }: { readonly email: string }) {
+  const resend = useMutation({ mutationFn: resendVerification });
+
+  return (
+    <Screen title="Check your email" backTo="/sign-in">
+      <StateMessage title="Verify your email">
+        Your email must be verified before you can sign in. Open the link we sent to {email}. The
+        link lasts 24 hours.
+      </StateMessage>
+      <ResendResult error={resend.error} sent={resend.isSuccess} />
+      <Button
+        kind="secondary"
+        busy={resend.isPending}
+        onPress={() => {
+          resend.mutate(email);
+        }}
+      >
+        Resend email
+      </Button>
+      <p className={`${styles.helper} ${styles.centered}`}>You can resend once a minute.</p>
+    </Screen>
+  );
+}
+
+function AskForLink({ warning }: { readonly warning?: string }) {
+  const resend = useMutation({ mutationFn: resendVerification });
+
+  return (
+    <Screen title="Verify your email" backTo="/sign-in">
+      {warning === undefined || !resend.isIdle ? null : <Warning>{warning}</Warning>}
+      <p className={styles.intro}>
+        Type the email you signed up with. We’ll send a new link to verify it.
+      </p>
+      <form
+        className={styles.form}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          resend.mutate(textOf(new FormData(event.currentTarget), 'email'));
+        }}
+      >
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          placeholder="you@example.com"
+          error={fieldError(resend.error, 'email')}
+        />
+        <ResendResult error={resend.error} sent={resend.isSuccess} />
+        <Button busy={resend.isPending}>Send a new link</Button>
+      </form>
+    </Screen>
+  );
+}
+
+function ResendResult({ error, sent }: { readonly error: Error | null; readonly sent: boolean }) {
+  const warning = generalError(error, ['email']);
+  if (warning !== null) {
+    return <Warning>{warning}</Warning>;
+  }
+  return sent ? (
+    <Confirmation>
+      If this email still needs verifying, a new link is on its way. Older links no longer work.
+    </Confirmation>
+  ) : null;
+}

@@ -1,0 +1,46 @@
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-stack-gap);
+  padding-top: 16px;
+  text-align: center;
+}
+
+.stamp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  margin: 8px;
+  border: 3px solid;
+  border-radius: 50%;
+  outline: 1.5px solid;
+  outline-offset: 4px;
+  color: var(--color-brand);
+  opacity: 0.9;
+  transform: rotate(-8deg);
+}
+
+.stamp svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-state-title-size);
+  font-weight: var(--text-state-title-weight);
+  line-height: var(--text-state-title-line);
+  letter-spacing: var(--text-state-title-tracking);
+}
+
+.text {
+  margin: 0;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
