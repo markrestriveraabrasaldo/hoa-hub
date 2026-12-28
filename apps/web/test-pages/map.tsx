@@ -12,7 +12,7 @@ const NORTH = 15.205;
 const LOT_WIDTH = 0.0001;
 const LOT_DEPTH = 0.0002;
 
-const shapes: HoaShapes = {
+const madeUpVillage: HoaShapes = {
   lots: Array.from({ length: 12 }, (_, index) => {
     const west = EAST - 0.0004 + (index % 6) * LOT_WIDTH;
     const south = index < 6 ? NORTH + 0.00005 : NORTH - 0.00005 - LOT_DEPTH;
@@ -59,6 +59,14 @@ const shapes: HoaShapes = {
     },
   ],
 };
+
+// A real subdivision, if this computer has one in `map.local.json`. Git ignores
+// that file: the repo is public, and it must not hold real addresses.
+const onThisComputer = import.meta.glob<HoaShapes>('./map.local.json', {
+  eager: true,
+  import: 'default',
+});
+const shapes = onThisComputer['./map.local.json'] ?? madeUpVillage;
 
 const root = document.getElementById('root');
 if (root === null) {

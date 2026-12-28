@@ -108,7 +108,9 @@ export function hoaMapStyle(
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': colors.ground } },
       ...(streets === undefined ? [] : streetLayers(colors)),
-      ...hoaLayers(colors),
+      ...roadLayers(colors),
+      ...(streets === undefined ? [] : streetNameLayers(colors)),
+      ...lotAndPlaceLayers(colors),
     ],
   };
 }
@@ -173,6 +175,12 @@ function streetLayers(colors: MapColors): LayerSpecification[] {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': colors.street, 'line-width': STREET_WIDTH },
     },
+  ];
+}
+
+/** Street names go over the HOA's roads, which often lie on the same streets. */
+function streetNameLayers(colors: MapColors): LayerSpecification[] {
+  return [
     {
       id: 'street-names',
       type: 'symbol',
@@ -197,8 +205,7 @@ function streetLayers(colors: MapColors): LayerSpecification[] {
 const IS_SHAPE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
 const IS_PIN: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 
-/** What the HOA drew: roads, then lots, then places. */
-function hoaLayers(colors: MapColors): LayerSpecification[] {
+function roadLayers(colors: MapColors): LayerSpecification[] {
   return [
     {
       id: 'roads',
@@ -207,6 +214,12 @@ function hoaLayers(colors: MapColors): LayerSpecification[] {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': colors.paper, 'line-width': STREET_WIDTH },
     },
+  ];
+}
+
+/** The lots, then the places. */
+function lotAndPlaceLayers(colors: MapColors): LayerSpecification[] {
+  return [
     {
       id: 'lot-shapes',
       type: 'fill',
@@ -241,7 +254,8 @@ function hoaLayers(colors: MapColors): LayerSpecification[] {
       layout: {
         'text-field': ['get', 'name'],
         'text-font': REGULAR,
-        'text-size': 12,
+        // Small at first, so that the numbers of narrow lots fit.
+        'text-size': ['interpolate', ['linear'], ['zoom'], LABELS_FROM_ZOOM, 9, 20, 14],
         'text-max-width': 6,
         // On the lot, or under its pin.
         'text-anchor': ['case', IS_PIN, 'top', 'center'],

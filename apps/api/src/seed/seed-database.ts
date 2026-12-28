@@ -4,7 +4,7 @@ import { hashPassword } from '../auth/password-hashing.js';
 import type { Database } from '../database/database.js';
 import type { FileStorage } from '../files/file-storage.js';
 import { seedBilling } from './seed-billing.js';
-import { seedMap } from './seed-map.js';
+import { type PlanFile, seedMap } from './seed-map.js';
 import {
   SEED_HOAS,
   SEED_PASSWORD,
@@ -64,7 +64,8 @@ export async function seedDatabase(
 ): Promise<SeedSummary> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
-  return runAcrossHoas(db, async (tx) => {
+  const plans: PlanFile[] = [];
+  const added = await runAcrossHoas(db, async (tx) => {
     const [existingAccount] = await tx.select({ id: accounts.id }).from(accounts).limit(1);
     const [existingHoa] = await tx.select({ id: hoas.id }).from(hoas).limit(1);
     if (existingAccount !== undefined || existingHoa !== undefined) {
@@ -136,7 +137,10 @@ export async function seedDatabase(
 
       const seeded = { hoaId, adminId, lotIdByName, memberByName };
       const billed = await seedBilling(tx, seeded, hoa.billing, now);
-      await seedMap(tx, seeded, hoa.map, files, now);
+      const plan = await seedMap(tx, seeded, hoa.map, now);
+      if (plan !== undefined) {
+        plans.push(plan);
+      }
 
       return {
         ...billed,
@@ -161,4 +165,7 @@ export async function seedDatabase(
     }
     return summary;
   });
+
+  await Promise.all(plans.map(({ key, content }) => files.save(key, content, 'image/png')));
+  return added;
 }

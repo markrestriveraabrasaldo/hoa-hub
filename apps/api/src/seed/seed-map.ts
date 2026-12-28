@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import type { Transaction } from '../auth/hoa-scope.js';
-import { type FileStorage, newFileKey } from '../files/file-storage.js';
+import { newFileKey } from '../files/file-storage.js';
 import type { PolygonShape, Position } from '../map/geometry.js';
 import { mapLots, mapPlaces, mapRoads, mapVersions, planImages } from '../map/map.schema.js';
 import type { SeededHoa } from './seed-billing.js';
@@ -15,14 +15,19 @@ const PLAN_REACH: Metres = [70, 45];
 const PIXELS_PER_METRE = 8;
 const PLAN_OPACITY_PERCENT = 60;
 
-/** Publishes the first version of one seeded HOA's map. */
+/** A plan image to store once the transaction that points at it is done (API-15). */
+export interface PlanFile {
+  readonly key: string;
+  readonly content: Uint8Array;
+}
+
+/** Publishes the first version of one seeded HOA's map. Gives back its plan, if it has one. */
 export async function seedMap(
   tx: Transaction,
   { hoaId, adminId, lotIdByName }: SeededHoa,
   map: SeedMap,
-  files: FileStorage,
   now: Date,
-): Promise<void> {
+): Promise<PlanFile | undefined> {
   const [version] = await tx
     .insert(mapVersions)
     .values({
@@ -71,25 +76,26 @@ export async function seedMap(
     })),
   );
 
-  if (map.hasPlan) {
-    const fileKey = newFileKey();
-    await files.save(fileKey, await drawPlan(map), 'image/png');
-    const [east, north] = PLAN_REACH;
-    await tx.insert(planImages).values({
-      ...owned,
-      fileKey,
-      corners: {
-        type: 'MultiPoint',
-        coordinates: [
-          place([-east, north]),
-          place([east, north]),
-          place([east, -north]),
-          place([-east, -north]),
-        ],
-      },
-      opacityPercent: PLAN_OPACITY_PERCENT,
-    });
+  if (!map.hasPlan) {
+    return undefined;
   }
+  const plan = { key: newFileKey(), content: await drawPlan(map) };
+  const [east, north] = PLAN_REACH;
+  await tx.insert(planImages).values({
+    ...owned,
+    fileKey: plan.key,
+    corners: {
+      type: 'MultiPoint',
+      coordinates: [
+        place([-east, north]),
+        place([east, north]),
+        place([east, -north]),
+        place([-east, -north]),
+      ],
+    },
+    opacityPercent: PLAN_OPACITY_PERCENT,
+  });
+  return plan;
 }
 
 function toPosition([longitude, latitude]: Position, [east, north]: Metres): Position {
