@@ -148,6 +148,13 @@
       "when": 1798455873625,
       "tag": "0020_add_map_editing",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798457935774,
+      "tag": "0021_add_map_files",
+      "breakpoints": true
     }
   ]
 }

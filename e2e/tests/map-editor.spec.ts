@@ -22,6 +22,18 @@ async function touchMap(page: Page, across: number, down: number, hasTouch: bool
   await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 }
 
+/** Signs in the admin whose map this run may change, and opens the editor. */
+async function openEditor(page: Page, project: string) {
+  await page.route(STREET_MAP, (route) => route.abort());
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(project === 'phone' ? ADMINS.phone : ADMINS.desktop);
+  await page.getByLabel('Password').fill('hoa-hub-local-only');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
+  // The note about the street map shows once the map itself is up.
+  await expect(page.getByText('Map details unavailable')).toBeVisible();
+}
+
 async function takeOffTheMap(page: Page) {
   await page.getByRole('button', { name: 'Take off the map' }).click();
   await page.getByRole('button', { name: 'Take it off' }).click();
@@ -32,17 +44,10 @@ test('an admin draws on the map, and it is still there after opening it again', 
   page,
   hasTouch,
 }, { project }) => {
-  await page.route(STREET_MAP, (route) => route.abort());
   const shapesWithoutALot = page.getByRole('button', { name: /^Shape \d+: pick its lot$/ });
   const saved = page.getByText('All changes are saved.');
 
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(project.name === 'phone' ? ADMINS.phone : ADMINS.desktop);
-  await page.getByLabel('Password').fill('hoa-hub-local-only');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('link', { name: 'Map', exact: true }).click();
-  // The note about the street map shows once the map itself is up.
-  await expect(page.getByText('Map details unavailable')).toBeVisible();
+  await openEditor(page, project.name);
   const before = await shapesWithoutALot.count();
 
   await page.getByRole('button', { name: 'Trace lot' }).click();
@@ -72,4 +77,87 @@ test('an admin draws on the map, and it is still there after opening it again', 
   await takeOffTheMap(page);
   await expect(shapesWithoutALot).toHaveCount(before);
   await expect(saved).toBeVisible();
+});
+
+test('an admin lines up a plan image, and it is still there after opening it again', async ({
+  page,
+}, { project }) => {
+  const saved = page.getByText('All changes are saved.');
+  const opacity = page.getByRole('slider', { name: /Plan opacity/ });
+  const middle = page.getByTitle('Move the plan');
+  await openEditor(page, project.name);
+  await page.getByRole('button', { name: 'Plan image' }).click();
+  // A picture of the page will do for a plan.
+  await page.getByLabel(/^(Add your|Replace the) plan$/).setInputFiles({
+    name: 'plan.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot(),
+  });
+  await expect(opacity).toHaveValue('60');
+  await middle.scrollIntoViewIfNeeded();
+  const before = await middle.boundingBox();
+  if (before === null) {
+    throw new Error('The plan has no handle to move it.');
+  }
+
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 30, { steps: 4 });
+  await page.mouse.up();
+  await opacity.fill('30');
+  await expect(saved).toBeVisible();
+  const moved = await middle.boundingBox();
+  expect(moved?.x).toBeCloseTo(before.x + 40, -1);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Plan image' }).click();
+  await expect(opacity).toHaveValue('30');
+  await expect(middle).toBeVisible();
+  await expect(page.getByText('The plan image could not be shown.')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Take off the plan' }).click();
+  await page.getByRole('button', { name: 'Take it off' }).click();
+  await expect(middle).toBeHidden();
+  await expect(saved).toBeVisible();
+});
+
+test('the location button moves the map only, and tells hoa-hub nothing', async ({
+  page,
+  context,
+}, { project }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 14.5995, longitude: 120.9842 });
+  await openEditor(page, project.name);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    sent.push(`${request.url()} ${request.postData() ?? ''}`);
+  });
+
+  await page.getByRole('button', { name: 'Find my location' }).click();
+
+  await expect(page.locator('.maplibregl-user-location-dot')).toBeInViewport();
+  await expect(page.getByText('All changes are saved.')).toBeVisible();
+  expect(sent.filter((request) => request.includes('14.59'))).toEqual([]);
+});
+
+test('the location button says so when the browser does not allow it', async ({
+  page,
+  context,
+  hasTouch,
+}, { project }) => {
+  // None are given, so the browser refuses without asking.
+  await context.grantPermissions([]);
+  await openEditor(page, project.name);
+  const button = page.getByRole('button', { name: 'Location not available' });
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (box === null) {
+    throw new Error('The location button is not on the map.');
+  }
+
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+
+  await expect(page.getByText(/We could not get your location/)).toBeVisible();
 });

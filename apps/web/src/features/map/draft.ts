@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LineShape, MapLot, PointShape, PolygonShape } from './map-style.ts';
+import type { LineShape, MapLot, PointShape, PolygonShape, Position } from './map-style.ts';
 
 const position = z.tuple([z.number(), z.number()]);
 const point: z.ZodType<PointShape> = z.object({ type: z.literal('Point'), coordinates: position });
@@ -42,12 +42,27 @@ export const draftPlace = z.object({
   openingHours: z.string().nullable(),
   note: z.string().nullable(),
   isMainGate: z.boolean(),
+  photoKey: z.uuid().nullable(),
   shape: point,
 });
 export type DraftPlace = z.infer<typeof draftPlace>;
 
 export const draftRoad = z.object({ key: z.uuid(), shape: line });
 export type DraftRoad = z.infer<typeof draftRoad>;
+
+/** Top left, top right, bottom right and bottom left. */
+export type Corners = [Position, Position, Position, Position];
+
+/** The subdivision plan under the draft, to trace over. */
+export const draftPlan = z.object({
+  fileKey: z.uuid(),
+  corners: z.object({
+    type: z.literal('MultiPoint'),
+    coordinates: z.tuple([position, position, position, position]),
+  }),
+  opacityPercent: z.number(),
+});
+export type DraftPlan = z.infer<typeof draftPlan>;
 
 export interface Lot {
   readonly id: number;
@@ -59,20 +74,28 @@ export interface Draft {
   readonly lots: readonly DraftLot[];
   readonly places: readonly DraftPlace[];
   readonly roads: readonly DraftRoad[];
+  readonly plan: DraftPlan | null;
 }
+
+/** A map has one plan, so every change to it has the same key. */
+export const PLAN_KEY = 'plan';
 
 /** One thing that was added, changed or taken off. */
 export const changeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('lot'), item: draftLot }),
   z.object({ kind: z.literal('place'), item: draftPlace }),
   z.object({ kind: z.literal('road'), item: draftRoad }),
+  z.object({
+    kind: z.literal('plan'),
+    item: z.object({ key: z.literal(PLAN_KEY), plan: draftPlan.nullable() }),
+  }),
   z.object({ kind: z.literal('removed'), item: z.object({ key: z.uuid() }) }),
 ]);
 export type Change = z.infer<typeof changeSchema>;
 
 /** The draft after these changes. */
 export function applyChanges(draft: Draft, changes: Iterable<Change>): Draft {
-  let { lots, places, roads } = draft;
+  let { lots, places, roads, plan } = draft;
   for (const change of changes) {
     switch (change.kind) {
       case 'lot':
@@ -84,6 +107,9 @@ export function applyChanges(draft: Draft, changes: Iterable<Change>): Draft {
       case 'road':
         roads = put(roads, change.item);
         break;
+      case 'plan':
+        plan = change.item.plan;
+        break;
       case 'removed':
       default: {
         const { key } = change.item;
@@ -93,7 +119,7 @@ export function applyChanges(draft: Draft, changes: Iterable<Change>): Draft {
       }
     }
   }
-  return { lots, places, roads };
+  return { lots, places, roads, plan };
 }
 
 function put<T extends { readonly key: string }>(items: readonly T[], item: T): readonly T[] {

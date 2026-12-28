@@ -78,6 +78,28 @@
   overflow-wrap: anywhere;
 }
 
+.slider {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-body-small-size);
+  font-weight: 600;
+}
+
+.slider input {
+  width: 100%;
+  height: var(--size-tap-min);
+  margin: 0;
+  accent-color: var(--color-brand);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  border: 1px solid var(--color-line);
+  object-fit: cover;
+}
+
 /* A button only as wide as its words. */
 .part {
   width: max-content;

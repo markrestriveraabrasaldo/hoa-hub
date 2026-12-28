@@ -57,6 +57,39 @@ export const PLACE_TYPES = [
 ] as const;
 export type PlaceType = (typeof PLACE_TYPES)[number];
 
+export const MAP_FILE_KINDS = ['plan', 'photo'] as const;
+export type MapFileKind = (typeof MAP_FILE_KINDS)[number];
+
+/**
+ * A stored picture: a subdivision plan or the photo of a place. Versions that
+ * show the same picture share one row. Written down before the file is stored,
+ * so no file is kept that nobody knows about.
+ */
+export const mapFiles = pgTable(
+  'map_files',
+  {
+    id: id(),
+    hoaId: hoaId(),
+    /** Its name in the file storage. */
+    key: uuid().notNull(),
+    kind: text({ enum: MAP_FILE_KINDS }).notNull(),
+    // Since when no version shows it, as the cleanup job last saw it. A new
+    // file starts that way, until a draft that shows it is saved.
+    unusedSince: timestamp({ withTimezone: true }).defaultNow(),
+    // The file is being deleted, so no draft may take it any more.
+    isGoing: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check('map_files_kind_valid', sql`${table.kind} IN ('plan', 'photo')`),
+    // Lets a map prove the file belongs to its own HOA.
+    unique('map_files_key_hoa_id_unique').on(table.key, table.hoaId),
+    index('map_files_hoa_id_index').on(table.hoaId),
+    index('map_files_unused_since_index').on(table.unusedSince),
+    hoaRowSecurity('map_files_hoa_scope', table.hoaId),
+  ],
+);
+
 /** One HOA's map: its draft, the one members see, or one it had before. */
 export const mapVersions = pgTable(
   'map_versions',
@@ -152,7 +185,6 @@ export const mapPlaces = pgTable(
     type: text({ enum: PLACE_TYPES }).notNull(),
     name: text().notNull(),
     shape: shape<PointShape>().notNull(),
-    // Where the photo is. Versions that show the same photo share the file.
     photoKey: uuid(),
     openingHours: text(),
     note: text(),
@@ -171,6 +203,12 @@ export const mapPlaces = pgTable(
       columns: [table.versionId, table.hoaId],
       foreignColumns: [mapVersions.id, mapVersions.hoaId],
     }),
+    foreignKey({
+      name: 'map_places_photo_in_same_hoa',
+      columns: [table.photoKey, table.hoaId],
+      foreignColumns: [mapFiles.key, mapFiles.hoaId],
+    }),
+    index('map_places_photo_key_index').on(table.photoKey),
     uniqueIndex('map_places_one_main_gate')
       .on(table.versionId)
       .where(sql`${table.isMainGate}`),
@@ -212,7 +250,6 @@ export const planImages = pgTable(
     id: id(),
     hoaId: hoaId(),
     versionId: rowId().notNull(),
-    // Where the image is. Versions that show the same plan share the file.
     fileKey: uuid().notNull(),
     // Where its corners lie: top left, top right, bottom right, bottom left.
     corners: shape<PositionsShape>().notNull(),
@@ -230,6 +267,12 @@ export const planImages = pgTable(
       columns: [table.versionId, table.hoaId],
       foreignColumns: [mapVersions.id, mapVersions.hoaId],
     }),
+    foreignKey({
+      name: 'plan_images_file_in_same_hoa',
+      columns: [table.fileKey, table.hoaId],
+      foreignColumns: [mapFiles.key, mapFiles.hoaId],
+    }),
+    index('plan_images_file_key_index').on(table.fileKey),
     unique('plan_images_version_id_unique').on(table.versionId),
     index('plan_images_hoa_id_index').on(table.hoaId),
     index('plan_images_corners_index').using('gist', table.corners),

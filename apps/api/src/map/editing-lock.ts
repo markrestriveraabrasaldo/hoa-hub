@@ -53,16 +53,26 @@ export async function takeLock(data: HoaData, caller: Caller): Promise<Editor> {
   return { name: await nameOf(data, caller.accountId), isYou: true };
 }
 
-/** For a save. Refuses anyone who is not the editor, and notes that the editor is active. */
-export async function holdLock(data: HoaData, caller: Caller): Promise<void> {
+/** For work that does not change the draft yet. Refuses anyone who is not the editor, and notes that the editor is active. */
+export async function requireLock(
+  data: HoaData,
+  caller: Caller,
+): Promise<{ readonly hasEdits: boolean }> {
   const held = await holderOf(data);
   if (held?.accountId !== caller.accountId) {
     throw new NotEditingError(held?.name);
   }
   await data.tx
     .update(mapEditLocks)
-    .set({ lastActiveAt: new Date(), hasEdits: true })
+    .set({ lastActiveAt: new Date() })
     .where(data.owns(mapEditLocks));
+  return held;
+}
+
+/** `requireLock` for a save. */
+export async function holdLock(data: HoaData, caller: Caller): Promise<void> {
+  const held = await requireLock(data, caller);
+  await data.tx.update(mapEditLocks).set({ hasEdits: true }).where(data.owns(mapEditLocks));
   if (caller.isProductOwner && !held.hasEdits) {
     await recordMapEvent(data, caller, MAP_AUDIT_ACTIONS.editedBySupport);
   }

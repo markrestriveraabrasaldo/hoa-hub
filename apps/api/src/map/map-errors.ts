@@ -47,3 +47,25 @@ export class LotDrawnTwiceError extends AppError {
     super(`${lotName} is already on the map. A lot can be drawn once.`);
   }
 }
+
+/** A plan or a photo that this HOA does not have: another HOA's, made up, or deleted since. */
+export class PictureGoneError extends AppError {
+  override readonly name = 'PictureGoneError';
+  readonly status = 409;
+  readonly code = 'picture_gone';
+
+  constructor() {
+    super('A picture on this map is no longer here. Load the latest map and add it again.');
+  }
+}
+
+/** The file storage was down, so the draft stays as it was. */
+export class PictureNotSavedError extends AppError {
+  override readonly name = 'PictureNotSavedError';
+  readonly status = 503;
+  readonly code = 'picture_not_saved';
+
+  constructor() {
+    super('We couldn’t save this picture, so your map is unchanged. Please try again.');
+  }
+}

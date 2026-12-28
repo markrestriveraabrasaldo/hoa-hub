@@ -9,7 +9,7 @@ import {
 } from '../../test/receipts.js';
 import { InvalidInputError } from '../errors/app-errors.js';
 import { checkReceipt } from './receipt-file.js';
-import { firstPageOf } from './render-pdf.js';
+import { firstPageOf } from '../files/render-pdf.js';
 import { LOOKS_ALIKE, similarity } from './visual-fingerprint.js';
 
 const NOVEMBER: SampleReceipt = {
@@ -70,7 +70,7 @@ describe('checkReceipt', () => {
   });
 
   it('gives up on a PDF that takes too long', async () => {
-    expect(await firstPageOf(receiptPdf(NOVEMBER), 1)).toBeUndefined();
+    expect(await firstPageOf(receiptPdf(NOVEMBER), { timeLimit: 1 })).toBeUndefined();
   });
 });
 

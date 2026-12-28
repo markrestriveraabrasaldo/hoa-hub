@@ -1,22 +1,35 @@
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/button.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
-import { type Change, type Draft, fitChanges, type Lot, lotsNotOnMap, toMapLots } from './draft.ts';
+import {
+  type Change,
+  type Draft,
+  fitChanges,
+  type Lot,
+  lotsNotOnMap,
+  PLAN_KEY,
+  toMapLots,
+} from './draft.ts';
 import { DraftSession, type SaveState } from './draft-session.ts';
-import type { Tool } from './editor-canvas.ts';
+import type { PlanView, Tool } from './editor-canvas.ts';
 import { EditorMap } from './editor-map.tsx';
 import { keepChanges, keptChanges } from './kept-changes.ts';
-import { type OpenedEditor, openEditor } from './map-editor-api.ts';
+import { type OpenedEditor, openEditor, type StoredPicture } from './map-editor-api.ts';
 import styles from './map-editor.module.css';
 import type { HoaShapes, Shape } from './map-style.ts';
+import { PlanForm } from './plan-form.tsx';
+import { type Area, placeInView } from './plan-placement.ts';
 import { ShapeForm } from './shape-form.tsx';
+import { usePictureLink } from './use-picture-link.ts';
 
 const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 /** How many names a list shows before it only counts the rest. */
 const NAMES_SHOWN = 60;
+/** How much a new plan covers the streets, so that both can be seen. */
+const NEW_PLAN_OPACITY = 60;
 
 const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly hint: string }[] = [
   {
@@ -35,6 +48,11 @@ const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly hi
     tool: 'road',
     label: 'Draw road',
     hint: 'Tap along the road. Tap the last point again to finish. Start on another road’s point to join them.',
+  },
+  {
+    tool: 'plan',
+    label: 'Plan image',
+    hint: 'Put your subdivision’s plan under the map, and trace the lots over it.',
   },
 ];
 
@@ -101,9 +119,10 @@ interface OpenedProps {
 
 function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
   const { editor, shapes, lots, revision } = opened;
-  const [kept] = useState(() => (editor.isYou ? fitChanges(keptChanges(hoaId), shapes, lots) : []));
+  const whose = { hoaId, accountId: opened.yourAccountId };
+  const [kept] = useState(() => (editor.isYou ? fitChanges(keptChanges(whose), shapes, lots) : []));
   const [session, setSession] = useState(() =>
-    editor.isYou && kept.length === 0 ? new DraftSession(hoaId, shapes, revision) : null,
+    editor.isYou && kept.length === 0 ? new DraftSession(whose, shapes, revision) : null,
   );
 
   if (!editor.isYou) {
@@ -115,7 +134,7 @@ function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
             Check again
           </Button>
         </div>
-        <LookOnly draft={shapes} lots={lots} />
+        <LookOnly hoaId={hoaId} draft={shapes} lots={lots} />
       </>
     );
   }
@@ -129,7 +148,7 @@ function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
         <div className={styles.answers}>
           <Button
             onPress={() => {
-              setSession(new DraftSession(hoaId, shapes, revision, kept));
+              setSession(new DraftSession(whose, shapes, revision, kept));
             }}
           >
             Put them back
@@ -137,8 +156,8 @@ function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
           <Button
             kind="secondary"
             onPress={() => {
-              keepChanges(hoaId, []);
-              setSession(new DraftSession(hoaId, shapes, revision));
+              keepChanges(whose, []);
+              setSession(new DraftSession(whose, shapes, revision));
             }}
           >
             Throw them away
@@ -147,28 +166,52 @@ function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
       </Sheet>
     );
   }
-  return <Workspace session={session} lots={lots} isLoading={isLoading} onReload={onReload} />;
+  return (
+    <Workspace
+      hoaId={hoaId}
+      session={session}
+      lots={lots}
+      isLoading={isLoading}
+      onReload={onReload}
+    />
+  );
 }
 
-function LookOnly({ draft, lots }: { readonly draft: Draft; readonly lots: readonly Lot[] }) {
+function LookOnly({
+  hoaId,
+  draft,
+  lots,
+}: {
+  readonly hoaId: number;
+  readonly draft: Draft;
+  readonly lots: readonly Lot[];
+}) {
   const shapes = useMapShapes(draft, null);
+  const { plan, warning, noteMissing } = usePlan(hoaId, draft.plan);
   return (
-    <div className={styles.workspace}>
-      <div className={styles.map}>
-        <EditorMap
-          label="Map draft"
-          shapes={shapes}
-          tool={null}
-          selected={null}
-          onDraw={ignore}
-          onSelect={ignore}
-          onReshape={ignore}
-        />
+    <>
+      {warning}
+      <div className={styles.workspace}>
+        <div className={styles.map}>
+          <EditorMap
+            label="Map draft"
+            shapes={shapes}
+            tool={null}
+            selected={null}
+            onDraw={ignore}
+            onSelect={ignore}
+            onReshape={ignore}
+            plan={plan}
+            onPlacePlan={ignore}
+            onPlanMissing={noteMissing}
+            onView={ignore}
+          />
+        </div>
+        <div className={styles.sheets}>
+          <NotOnMap lots={lotsNotOnMap(draft, lots)} />
+        </div>
       </div>
-      <div className={styles.sheets}>
-        <NotOnMap lots={lotsNotOnMap(draft, lots)} />
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -177,11 +220,13 @@ function ignore(): void {
 }
 
 function Workspace({
+  hoaId,
   session,
   lots,
   isLoading,
   onReload,
 }: {
+  readonly hoaId: number;
   readonly session: DraftSession;
   readonly lots: readonly Lot[];
   readonly isLoading: boolean;
@@ -193,6 +238,8 @@ function Workspace({
   /** The pin that gets the next traced shape. */
   const [pin, setPin] = useState<string | null>(null);
   const shapes = useMapShapes(draft, selected);
+  const { plan, warning, noteMissing } = usePlan(hoaId, draft.plan);
+  const area = useRef<Area>(undefined);
   const notOnMap = lotsNotOnMap(draft, lots);
   const open = findShape(draft, selected);
 
@@ -223,9 +270,33 @@ function Workspace({
     }
   };
 
+  const changePlan = (changed: Draft['plan']) => {
+    session.change({ kind: 'plan', item: { key: PLAN_KEY, plan: changed } });
+  };
+  const addPlan = ({ fileKey, width, height }: StoredPicture) => {
+    if (area.current !== undefined) {
+      changePlan({
+        fileKey,
+        corners: {
+          type: 'MultiPoint',
+          coordinates: placeInView(area.current, { width, height }),
+        },
+        opacityPercent: NEW_PLAN_OPACITY,
+      });
+    }
+  };
+  const addPhoto = (key: string, photoKey: string) => {
+    // As the place is by now. It may have been changed or taken off while the photo was sent.
+    const place = session.getView().draft.places.find((each) => each.key === key);
+    if (place !== undefined) {
+      session.change({ kind: 'place', item: { ...place, photoKey } });
+    }
+  };
+
   return (
     <>
       <SaveNote state={state} isLoading={isLoading} onReload={onReload} />
+      {warning}
       <div className={styles.workspace}>
         <fieldset className={styles.tools}>
           <legend>Tools</legend>
@@ -259,16 +330,31 @@ function Workspace({
                   session.change(reshaped);
                 }
               }}
+              plan={plan}
+              onPlacePlan={(coordinates) => {
+                if (draft.plan !== null) {
+                  changePlan({ ...draft.plan, corners: { type: 'MultiPoint', coordinates } });
+                }
+              }}
+              onPlanMissing={noteMissing}
+              onView={(seen) => {
+                area.current = seen;
+              }}
             />
           </div>
         </div>
         <div className={styles.sheets}>
+          {tool === 'plan' && state.kind !== 'stopped' ? (
+            <PlanForm hoaId={hoaId} plan={draft.plan} onAdded={addPlan} onChange={changePlan} />
+          ) : null}
           {open === undefined || state.kind === 'stopped' ? null : (
             <ShapeForm
               key={open.item.key}
+              hoaId={hoaId}
               shape={open}
               notOnMap={notOnMap}
               onChange={change}
+              onPhotoAdded={addPhoto}
               onTraceShape={() => {
                 setPin(open.item.key);
                 setTool('trace');
@@ -377,6 +463,45 @@ function NotOnMap({ lots }: { readonly lots: readonly Lot[] }) {
   );
 }
 
+/** The plan as the map draws it, with its picture, and what to say when the picture is not there. */
+function usePlan(
+  hoaId: number,
+  plan: Draft['plan'],
+): {
+  readonly plan: PlanView | null;
+  readonly warning: ReactNode;
+  readonly noteMissing: () => void;
+} {
+  const link = usePictureLink(hoaId, plan?.fileKey ?? null);
+  /** The address that did not give a picture. */
+  const [broken, setBroken] = useState<string>();
+  const { url } = link;
+  const view = useMemo(
+    () =>
+      plan === null
+        ? null
+        : { url, corners: plan.corners.coordinates, opacityPercent: plan.opacityPercent },
+    [plan, url],
+  );
+  const isMissing = plan !== null && (link.isMissing || (url !== undefined && url === broken));
+  return {
+    plan: view,
+    warning: isMissing ? (
+      <>
+        <Warning>The plan image could not be shown. The rest of the map is fine.</Warning>
+        <div className={styles.part}>
+          <Button kind="secondary" onPress={link.askAgain}>
+            Show the plan again
+          </Button>
+        </div>
+      </>
+    ) : null,
+    noteMissing: () => {
+      setBroken(url);
+    },
+  };
+}
+
 /** The draft as the map draws it. The same object until something on it changes. */
 function useMapShapes({ lots, places, roads }: Draft, selected: string | null): HoaShapes {
   return useMemo(
@@ -389,7 +514,7 @@ function useMapShapes({ lots, places, roads }: Draft, selected: string | null): 
   );
 }
 
-type OpenShape = Exclude<Change, { kind: 'removed' }>;
+type OpenShape = Exclude<Change, { kind: 'plan' | 'removed' }>;
 
 function findShape({ lots, places, roads }: Draft, key: string | null): OpenShape | undefined {
   const lot = lots.find((each) => each.key === key);
@@ -433,6 +558,7 @@ function newShape(shape: Shape, tool: Tool, pinned: Draft['lots'][number] | unde
         openingHours: null,
         note: null,
         isMainGate: false,
+        photoKey: null,
         shape,
       },
     };

@@ -1,0 +1,46 @@
+.handle {
+  display: grid;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+/* What is seen is smaller than what can be tapped. */
+.handle::before {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-brand);
+  background: var(--color-surface);
+  content: '';
+}
+
+.corner {
+  cursor: nwse-resize;
+}
+
+.move::before,
+.turn::before {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--color-brand);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  place-items: center;
+}
+
+.move::before {
+  content: '✥';
+}
+
+.turn::before {
+  content: '↻';
+}

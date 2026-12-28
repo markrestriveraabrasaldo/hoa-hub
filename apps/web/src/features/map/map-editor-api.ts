@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { apiDelete, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
-import { type Change, draftLot, draftPlace, draftRoad } from './draft.ts';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
+import { type Change, draftLot, draftPlace, draftPlan, draftRoad } from './draft.ts';
 
 const editing = z.object({
   editor: z.object({ name: z.string(), isYou: z.boolean() }),
@@ -9,11 +9,13 @@ const editing = z.object({
 
 const openedEditor = editing.extend({
   hoaName: z.string(),
+  yourAccountId: z.number(),
   publishedAt: z.coerce.date().nullable(),
   shapes: z.object({
     lots: z.array(draftLot),
     places: z.array(draftPlace),
     roads: z.array(draftRoad),
+    plan: draftPlan.nullable(),
   }),
   lots: z.array(z.object({ id: z.number(), name: z.string() })),
 });
@@ -57,6 +59,7 @@ export function stopEditing(hoaId: number): Promise<void> {
 
 export function saveDraft(hoaId: number, { saveId, basedOn, changes }: Save): Promise<void> {
   return inOrder(async () => {
+    const plan = changes.find((change) => change.kind === 'plan');
     await apiPatch(path(hoaId), {
       saveId,
       basedOn,
@@ -70,7 +73,36 @@ export function saveDraft(hoaId: number, { saveId, basedOn, changes }: Save): Pr
       }),
       places: changes.flatMap((change) => (change.kind === 'place' ? [change.item] : [])),
       roads: changes.flatMap((change) => (change.kind === 'road' ? [change.item] : [])),
+      // Left out, the plan stays as it is.
+      ...(plan === undefined ? {} : { plan: plan.item.plan }),
       removed: changes.flatMap((change) => (change.kind === 'removed' ? [change.item.key] : [])),
     });
   });
+}
+
+const storedPicture = z.object({ fileKey: z.string(), width: z.number(), height: z.number() });
+export type StoredPicture = z.infer<typeof storedPicture>;
+
+export type PictureKind = 'plan' | 'photo';
+
+/** Sends a picture to be kept. It is on the draft once a save points at it. */
+export async function addPicture(
+  hoaId: number,
+  kind: PictureKind,
+  file: File,
+): Promise<StoredPicture> {
+  const form = new FormData();
+  form.set(kind, file);
+  return storedPicture.parse(await readJson(await apiPost(`${path(hoaId)}/${kind}s`, form)));
+}
+
+const link = z.object({ url: z.string() });
+
+/** An address that shows the picture, for a minute. */
+export async function pictureLink(
+  hoaId: number,
+  fileKey: string,
+  signal: AbortSignal,
+): Promise<string> {
+  return (await apiGet(`${path(hoaId)}/files/${fileKey}`, link, signal)).url;
 }

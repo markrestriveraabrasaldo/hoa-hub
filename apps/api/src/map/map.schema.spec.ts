@@ -8,6 +8,7 @@ import type { Transaction } from '../auth/hoa-scope.js';
 import { asGeoJson, type PolygonShape, type Position } from './geometry.js';
 import {
   mapEditLocks,
+  mapFiles,
   mapLots,
   mapPlaces,
   mapRoads,
@@ -128,15 +129,21 @@ const placeRefusedBy = (changes: Partial<NewPlace>) =>
 const lockRefusedBy = (hoaId: number) =>
   rejectedBy((tx) => tx.insert(mapEditLocks).values({ hoaId, accountId: anaId }));
 const planRefusedBy = (corners: readonly Position[]) =>
-  rejectedBy((tx) =>
+  rejectedBy(async (tx) =>
     tx.insert(planImages).values({
       hoaId: greenfield.hoaId,
       versionId: draftId,
-      fileKey: randomUUID(),
+      fileKey: await addFile(tx, greenfield, 'plan'),
       corners: { type: 'MultiPoint', coordinates: corners },
       opacityPercent: 60,
     }),
   );
+
+async function addFile(tx: Transaction, { hoaId }: TestHoa, kind: 'plan' | 'photo') {
+  const key = randomUUID();
+  await tx.insert(mapFiles).values({ hoaId, key, kind });
+  return key;
+}
 
 describe('map versions', () => {
   it('allows one draft and one published version for each HOA', async () => {
@@ -246,7 +253,7 @@ describe('places, roads, the plan and the lock', () => {
     const owned = { hoaId: westwood.hoaId, versionId: draftId };
     const plan = {
       ...owned,
-      fileKey: randomUUID(),
+      fileKey: await testDatabase.across((tx) => addFile(tx, westwood, 'plan')),
       corners: { type: 'MultiPoint' as const, coordinates: CORNERS },
       opacityPercent: 60,
     };
@@ -270,6 +277,20 @@ describe('places, roads, the plan and the lock', () => {
       tx.select({ corners: asGeoJson(planImages.corners) }).from(planImages),
     );
     expect(plan?.corners.coordinates).toEqual(CORNERS);
+  });
+
+  it('refuses a plan or a photo of another HOA, and to forget one that is shown', async () => {
+    const [own, foreign] = await testDatabase.across(async (tx) => [
+      await addFile(tx, greenfield, 'photo'),
+      await addFile(tx, westwood, 'photo'),
+    ]);
+
+    expect(await placeRefusedBy({ photoKey: foreign })).toBe('map_places_photo_in_same_hoa');
+    expect(await placeRefusedBy({ photoKey: randomUUID() })).toBe('map_places_photo_in_same_hoa');
+    expect(await placeRefusedBy({ photoKey: own })).toBeUndefined();
+    expect(await rejectedBy((tx) => tx.delete(mapFiles).where(eq(mapFiles.key, own ?? '')))).toBe(
+      'map_places_photo_in_same_hoa',
+    );
   });
 
   it('has one lock for each HOA', async () => {

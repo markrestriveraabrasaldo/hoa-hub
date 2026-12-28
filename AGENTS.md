@@ -16,7 +16,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Package manager: pnpm, with one repo holding both the PWA and the backend.
   - Database library: Drizzle ORM, pinned to the stable 0.45 line until 1.0 is stable. Use the SQL-style query builder, not the relational query API (`db.query`), which 1.0 replaces. Change the schema with generated migrations, not `push`. Only points are built in, so lot shapes and roads use one custom PostGIS type in the map module.
   - Email: sent over SMTP with nodemailer, behind the `EmailSender` class in `apps/api/src/email/`, so the provider can be swapped. Locally it goes to a test inbox at http://localhost:8025. SMTP was picked by default to keep work moving. The provider is not chosen.
-  - Receipt photos: private storage over the S3 standard (`@aws-sdk/client-s3`), behind the `FileStorage` class in `apps/api/src/files/`, so the provider can be swapped. Locally it is SeaweedFS, from `compose.yaml`. This was picked by default to keep work moving. The provider is not chosen.
+  - Receipt photos, plan images and place photos: private storage over the S3 standard (`@aws-sdk/client-s3`), behind the `FileStorage` class in `apps/api/src/files/`, so the provider can be swapped. Locally it is SeaweedFS, from `compose.yaml`. This was picked by default to keep work moving. The provider is not chosen.
   - Password hashing: `@node-rs/argon2` with Argon2id, at the settings in `apps/api/src/auth/password-hashing.ts`.
   - _Still to decide: hosting, email provider and file storage provider._
 - **Commands** (run from the repo root; Node.js 22.12 or newer, Docker, and `corepack enable` once per machine for the pinned pnpm):
