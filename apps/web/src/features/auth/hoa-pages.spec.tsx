@@ -44,7 +44,7 @@ describe('the first page after signing in', () => {
     ['a Product Owner', signedInAsProductOwner, '/hoas'],
     ['an HOA Admin', signedInAsAdmin, '/requests'],
     ['a member', signedIn, '/bills'],
-    ['a guard', signedInAsGuard, '/account'],
+    ['a guard', signedInAsGuard, '/map'],
   ])('fits %s', async (_, me, first) => {
     stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE });
 

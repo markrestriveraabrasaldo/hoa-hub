@@ -1,0 +1,147 @@
+.view {
+  display: grid;
+  gap: 16px;
+}
+
+.map {
+  position: relative;
+  height: 60dvh;
+  min-height: 280px;
+}
+
+/* A share of the space left over is no height the map could take a part of. */
+.fill {
+  position: absolute;
+  inset: 0;
+}
+
+/* A phone screen: the map fills what is left over the panel and the tabs. */
+.full {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.full .map {
+  flex: 1;
+  height: auto;
+  min-height: 200px;
+}
+
+.full .panel {
+  max-height: 45dvh;
+  padding: 16px var(--size-page-padding);
+  overflow-y: auto;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  overflow-wrap: anywhere;
+}
+
+.sheet a {
+  align-self: flex-start;
+  padding: 10px 0;
+  font-size: var(--text-row-title-size);
+  font-weight: var(--text-row-title-weight);
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
+}
+
+.line,
+.text,
+.hint {
+  margin: 0;
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+}
+
+.line,
+.hint {
+  color: var(--color-muted);
+}
+
+.text {
+  white-space: pre-line;
+}
+
+.photo {
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+}
+
+/* Out of sight until the keyboard is on it. */
+.list {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  font-size: var(--text-body-small-size);
+}
+
+.list:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.list select {
+  min-height: var(--size-tap-min);
+  font: inherit;
+}
+
+@media (min-width: 760px) {
+  .view,
+  .full {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .map,
+  .full .map {
+    height: 70dvh;
+    border: 1px solid var(--color-line);
+  }
+
+  .full .panel {
+    max-height: 70dvh;
+    padding: 0;
+  }
+}

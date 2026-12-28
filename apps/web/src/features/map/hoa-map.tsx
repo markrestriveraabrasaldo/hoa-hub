@@ -1,31 +1,53 @@
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { loadStreetTiles } from './base-map.ts';
 import styles from './hoa-map.module.css';
-import { hoaMapStyle, type HoaShapes, readMapColors } from './map-style.ts';
+import { addHomePin, addPlacePin, type PlacePin } from './map-pins.ts';
+import {
+  hoaMapStyle,
+  type HoaShapes,
+  onlyChosen,
+  readMapColors,
+  type ShapeId,
+} from './map-style.ts';
 import { boundsOf, loadMapFonts, openMap } from './open-map.ts';
+
+/** How near a lot a tap may land, in pixels. */
+const NEAR = 7;
+const LOT_LAYERS = ['lot-pins', 'lot-shapes'];
+/** How close the map comes to a lot that was picked from the list. */
+const CLOSE_UP = { padding: 80, maxZoom: 18 };
+
+interface HoaMapProps {
+  /** What the map shows, for screen readers. */
+  readonly label: string;
+  /** Keep the same object between renders. The map is drawn again for a new one. */
+  readonly shapes: HoaShapes;
+  /** The lot or place that is open beside the map. */
+  readonly selected?: ShapeId | null;
+  /** A lot or a place was tapped, or nothing was. */
+  readonly onSelect?: (id: ShapeId | null) => void;
+}
 
 /**
  * An HOA's map. It draws what the HOA drew right away, and the street map
  * under it once that is there. When the street map cannot be loaded, the rest
  * stays, with a note.
  */
-export function HoaMap({
-  label,
-  shapes,
-}: {
-  /** What the map shows, for screen readers. */
-  readonly label: string;
-  /** Keep the same object between renders. The map is drawn again for a new one. */
-  readonly shapes: HoaShapes;
-}) {
+export function HoaMap({ label, shapes, selected = null, onSelect }: HoaMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [streetsMissing, setStreetsMissing] = useState(false);
   const [failure, setFailure] = useState<Error>();
+  const opened = useRef<OpenedMap>(undefined);
+  const latest = useRef({ selected, onSelect });
+
+  useEffect(() => {
+    latest.current = { selected, onSelect };
+    opened.current?.choose(selected);
+  }, [selected, onSelect]);
 
   useEffect(() => {
     const closing = new AbortController();
-    let map: MapLibreMap | undefined;
 
     const open = async (element: HTMLElement) => {
       await loadMapFonts();
@@ -33,18 +55,30 @@ export function HoaMap({
         return;
       }
       const colors = readMapColors(element);
-      map = openMap(
+      const map = openMap(
         element,
         label,
         boundsOf(shapes),
         hoaMapStyle(colors, shapes),
         setStreetsMissing,
       );
+      closing.signal.addEventListener('abort', () => {
+        map.remove();
+      });
+      const now = new OpenedMap(map, shapes, (id) => latest.current.onSelect?.(id));
+      opened.current = now;
+      await map.once('style.load');
+      if (closing.signal.aborted) {
+        return;
+      }
+      now.choose(latest.current.selected);
       try {
         const streets = await loadStreetTiles(closing.signal);
-        map.setStyle(hoaMapStyle(colors, shapes, streets));
+        map.setStyle(hoaMapStyle(colors, shapes, streets, latest.current.selected));
       } catch {
-        setStreetsMissing(true);
+        if (!closing.signal.aborted) {
+          setStreetsMissing(true);
+        }
       }
     };
     if (container.current !== null) {
@@ -54,8 +88,8 @@ export function HoaMap({
     }
 
     return () => {
+      opened.current = undefined;
       closing.abort();
-      map?.remove();
     };
   }, [label, shapes]);
 
@@ -73,4 +107,68 @@ export function HoaMap({
       </div>
     </div>
   );
+}
+
+/** A map that is on the page, with what can be tapped on it. */
+class OpenedMap {
+  private readonly map: MapLibreMap;
+  private readonly shapes: HoaShapes;
+  private readonly pins: readonly PlacePin[];
+  private readonly onTap: (id: ShapeId | null) => void;
+
+  constructor(map: MapLibreMap, shapes: HoaShapes, onTap: (id: ShapeId | null) => void) {
+    this.map = map;
+    this.shapes = shapes;
+    this.onTap = onTap;
+    this.pins = shapes.places.flatMap((place) =>
+      place.type === undefined
+        ? []
+        : [
+            addPlacePin(map, place, place.type, () => {
+              onTap(place.id);
+            }),
+          ],
+    );
+    const home = shapes.lots.find(({ mark }) => mark === 'home');
+    if (home !== undefined) {
+      const bounds = boundsOf({ lots: [home], places: [], roads: [] });
+      addHomePin(map, [bounds.getCenter().lng, bounds.getNorth()]);
+    }
+    map.on('click', this.pick);
+  }
+
+  /** Marks this lot or place, and moves the map to it when it is out of sight. */
+  choose(id: ShapeId | null): void {
+    for (const { key, element } of this.pins) {
+      element.setAttribute('aria-pressed', String(key === id));
+    }
+    if (this.map.getLayer('lot-chosen') === undefined) {
+      // The style is still loading. This is called again once it is there.
+      return;
+    }
+    this.map.setFilter('lot-chosen', onlyChosen(id));
+    const bounds = boundsOf({
+      lots: this.shapes.lots.filter((lot) => lot.id === id),
+      places: this.shapes.places.filter((place) => place.id === id),
+      roads: [],
+    });
+    if (!bounds.isEmpty() && !this.map.getBounds().contains(bounds.getCenter())) {
+      this.map.fitBounds(bounds, CLOSE_UP);
+    }
+  }
+
+  private readonly pick = ({ point }: MapMouseEvent): void => {
+    const layers = LOT_LAYERS.filter((layer) => this.map.getLayer(layer) !== undefined);
+    // What is right under the finger goes before what is only near it.
+    const [exact] = this.map.queryRenderedFeatures(point, { layers });
+    const [near] = this.map.queryRenderedFeatures(
+      [
+        [point.x - NEAR, point.y - NEAR],
+        [point.x + NEAR, point.y + NEAR],
+      ],
+      { layers },
+    );
+    const id: unknown = (exact ?? near)?.properties['id'];
+    this.onTap(typeof id === 'string' || typeof id === 'number' ? id : null);
+  };
 }

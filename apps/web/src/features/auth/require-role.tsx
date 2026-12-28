@@ -6,12 +6,12 @@ import type { Me } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
 import { meQuery } from './use-me.ts';
 
-const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/account' } as const;
+const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/map' } as const;
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [{ to: '/hoas', label: 'HOAs' }];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/requests', label: 'Join requests' },
   { to: '/payments', label: 'Payments' },
-  { to: '/map/edit', label: 'Map' },
+  { to: '/map', label: 'Map' },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
@@ -20,6 +20,11 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
 ];
 const MEMBER_TABS: readonly Tab[] = [
   { to: '/bills', label: 'Bills', icon: 'bill' },
+  { to: '/map', label: 'Map', icon: 'map' },
+  { to: '/account', label: 'Account', icon: 'person' },
+];
+const GUARD_TABS: readonly Tab[] = [
+  { to: '/map', label: 'Map', icon: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];
 
@@ -76,14 +81,24 @@ export function RequireRole({
   return <Navigate to="/" replace />;
 }
 
-/** The bottom tabs of a member, around the pages they lead to. Nobody else gets tabs. */
+/** The bottom tabs of a member or a guard, around the pages they lead to. Nobody else gets tabs. */
 export function MemberTabs() {
   const { data: me } = useQuery(meQuery);
-  return me?.membership?.role === 'hoa_member' ? (
-    <WithTabs tabs={MEMBER_TABS}>
+  const role = me?.membership?.role;
+  return role === 'hoa_member' || role === 'security' ? (
+    <WithTabs tabs={role === 'security' ? GUARD_TABS : MEMBER_TABS}>
       <Outlet />
     </WithTabs>
   ) : (
     <Outlet />
   );
+}
+
+/** A page for everyone in an HOA, in the frame of their role. */
+export function RequireHoa() {
+  const { data: me } = useQuery(meQuery);
+  if (me?.membership === undefined || me.membership === null) {
+    return <Navigate to="/" replace />;
+  }
+  return me.membership.role === 'hoa_admin' ? <RequireRole only="hoa_admin" /> : <MemberTabs />;
 }

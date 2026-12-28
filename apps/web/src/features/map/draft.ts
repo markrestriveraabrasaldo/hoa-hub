@@ -1,29 +1,6 @@
 import { z } from 'zod';
-import type { LineShape, MapLot, PointShape, PolygonShape, Position } from './map-style.ts';
-
-const position = z.tuple([z.number(), z.number()]);
-const point: z.ZodType<PointShape> = z.object({ type: z.literal('Point'), coordinates: position });
-const polygon: z.ZodType<PolygonShape> = z.object({
-  type: z.literal('Polygon'),
-  coordinates: z.array(z.array(position)),
-});
-const line: z.ZodType<LineShape> = z.object({
-  type: z.literal('LineString'),
-  coordinates: z.array(position),
-});
-
-export const PLACE_TYPES = [
-  'gate',
-  'guardhouse',
-  'clubhouse',
-  'pool',
-  'park',
-  'court',
-  'chapel',
-  'playground',
-  'parking',
-  'other',
-] as const;
+import type { MapLot, Position } from './map-style.ts';
+import { lineShape, lotShape, PLACE_TYPES, pointShape, position } from './shapes.ts';
 
 /** A lot's shape or pin. A name without a `lotId` is the name of a lot that was removed. */
 export const draftLot = z.object({
@@ -31,7 +8,7 @@ export const draftLot = z.object({
   lotId: z.number().nullable(),
   lotName: z.string().nullable(),
   street: z.string().nullable(),
-  shape: z.union([point, polygon]),
+  shape: lotShape,
 });
 export type DraftLot = z.infer<typeof draftLot>;
 
@@ -43,11 +20,11 @@ export const draftPlace = z.object({
   note: z.string().nullable(),
   isMainGate: z.boolean(),
   photoKey: z.uuid().nullable(),
-  shape: point,
+  shape: pointShape,
 });
 export type DraftPlace = z.infer<typeof draftPlace>;
 
-export const draftRoad = z.object({ key: z.uuid(), shape: line });
+export const draftRoad = z.object({ key: z.uuid(), shape: lineShape });
 export type DraftRoad = z.infer<typeof draftRoad>;
 
 /** Top left, top right, bottom right and bottom left. */

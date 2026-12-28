@@ -30,6 +30,7 @@ async function openEditor(page: Page, project: string) {
   await page.getByLabel('Password').fill('hoa-hub-local-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('link', { name: 'Map', exact: true }).click();
+  await page.getByRole('link', { name: 'Edit map' }).click();
   // The note about the street map shows once the map itself is up.
   await expect(page.getByText('Map details unavailable')).toBeVisible();
 }

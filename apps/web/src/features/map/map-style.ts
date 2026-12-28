@@ -1,6 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { StreetTiles } from './base-map.ts';
 import { labelLots } from './lot-labels.ts';
+import type { PlaceType } from './shapes.ts';
 
 /** From here on, lots show their numbers and blocks their names (add-map, viewing). */
 export const LABELS_FROM_ZOOM = 17;
@@ -29,8 +30,8 @@ export type Shape = PointShape | PolygonShape | LineShape;
 
 export type ShapeId = number | string;
 
-/** Why a shape stands out in the editor. */
-export type Mark = 'selected' | 'problem';
+/** Why a shape stands out: in the editor, or as the home of the person who looks. */
+export type Mark = 'selected' | 'problem' | 'home';
 
 export interface MapLot {
   readonly id: ShapeId;
@@ -42,6 +43,8 @@ export interface MapLot {
 export interface MapPlace {
   readonly id: ShapeId;
   readonly name: string;
+  /** Given, the place has the icon of its type. */
+  readonly type?: PlaceType;
   readonly shape: PointShape;
   readonly mark?: Mark | undefined;
 }
@@ -106,6 +109,7 @@ export function hoaMapStyle(
   colors: MapColors,
   shapes: HoaShapes,
   streets?: StreetTiles,
+  chosen: ShapeId | null = null,
 ): StyleSpecification {
   const data = shapeData(shapes);
   return {
@@ -121,7 +125,7 @@ export function hoaMapStyle(
       { id: 'ground', type: 'background', paint: { 'background-color': colors.ground } },
       ...(streets === undefined ? [] : streetLayers(colors)),
       ...roadLayers(colors),
-      ...lotLayers(colors),
+      ...lotLayers(colors, chosen),
       ...(streets === undefined ? [] : streetNameLayers(colors)),
       ...blockLayers(colors),
       ...placeLayers(colors),
@@ -139,7 +143,7 @@ export function shapeData({ lots, places, roads }: HoaShapes) {
       mark,
     })),
     blocks: collection(blockLabels, ({ name }) => ({ name })),
-    places: collection(places, ({ name, mark = '' }) => ({ name, mark })),
+    places: collection(places, ({ name, mark = '', type = '' }) => ({ name, mark, type })),
   };
 }
 
@@ -250,13 +254,23 @@ function roadLayers(colors: MapColors): LayerSpecification[] {
   ];
 }
 
-function lotLayers(colors: MapColors): LayerSpecification[] {
+const PIN_WIDTH = widthByZoom({ zoom: 14, width: 3 }, { zoom: 20, width: 16 });
+
+/** The lot that is open beside the map, and no other. */
+export function onlyChosen(id: ShapeId | null): ExpressionSpecification {
+  return ['==', ['get', 'id'], id ?? ''];
+}
+
+const IS_HOME: ExpressionSpecification = ['==', ['get', 'mark'], 'home'];
+
+function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecification[] {
+  const fill: ExpressionSpecification = ['case', IS_HOME, colors.brand, colors.paper];
   const outline: ExpressionSpecification = [
     'match',
     ['get', 'mark'],
     'problem',
     colors.problem,
-    'selected',
+    ['selected', 'home'],
     colors.brand,
     colors.outline,
   ];
@@ -267,7 +281,7 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
       type: 'fill',
       source: 'lots',
       filter: IS_SHAPE,
-      paint: { 'fill-color': colors.paper },
+      paint: { 'fill-color': fill },
     },
     {
       id: 'lot-outlines',
@@ -282,11 +296,18 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
       source: 'lots',
       filter: IS_PIN,
       paint: {
-        'circle-color': colors.paper,
-        'circle-radius': widthByZoom({ zoom: 14, width: 3 }, { zoom: 20, width: 16 }),
+        'circle-color': fill,
+        'circle-radius': PIN_WIDTH,
         'circle-stroke-color': outline,
         'circle-stroke-width': width,
       },
+    },
+    {
+      id: 'lot-chosen',
+      type: 'line',
+      source: 'lots',
+      filter: onlyChosen(chosen),
+      paint: { 'line-color': colors.brand, 'line-width': 4 },
     },
     {
       id: 'lot-names',
@@ -295,6 +316,8 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
       minzoom: LABELS_FROM_ZOOM,
       layout: {
         'text-field': ['get', 'label'],
+        // One's own number stays when there is no room for all.
+        'symbol-sort-key': ['case', IS_HOME, 0, 1],
         'text-font': REGULAR,
         // Small at first, so that the numbers of narrow lots fit.
         'text-size': ['interpolate', ['linear'], ['zoom'], LABELS_FROM_ZOOM, 9, 20, 14],
@@ -303,7 +326,12 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
         'text-anchor': ['case', IS_PIN, 'top', 'center'],
         'text-offset': ['case', IS_PIN, ['literal', [0, 1]], ['literal', [0, 0]]],
       },
-      paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1 },
+      paint: {
+        // The number of a pin is under it, not on it.
+        'text-color': ['case', ['all', IS_HOME, IS_SHAPE], colors.paper, colors.ink],
+        'text-halo-color': ['case', ['all', IS_HOME, IS_SHAPE], colors.brand, colors.paper],
+        'text-halo-width': 1,
+      },
     },
   ];
 }
@@ -350,7 +378,13 @@ function placeLayers(colors: MapColors): LayerSpecification[] {
         'text-font': BOLD,
         'text-size': 12,
         'text-anchor': 'top',
-        'text-offset': [0, 1],
+        // An icon is larger than a pin.
+        'text-offset': [
+          'case',
+          ['==', ['get', 'type'], ''],
+          ['literal', [0, 1]],
+          ['literal', [0, 1.6]],
+        ],
       },
       paint: {
         'text-color': colors.brand,

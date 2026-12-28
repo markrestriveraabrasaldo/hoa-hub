@@ -11,7 +11,7 @@ import { JoinPage } from './features/auth/join-page.tsx';
 import { LotsPage } from './features/auth/lots-page.tsx';
 import { MembersPage } from './features/auth/members-page.tsx';
 import { RequestsPage } from './features/auth/requests-page.tsx';
-import { MemberTabs, RequireRole } from './features/auth/require-role.tsx';
+import { MemberTabs, RequireHoa, RequireRole } from './features/auth/require-role.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
 import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
@@ -30,6 +30,7 @@ import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 
 /** The map engine is large, so it loads with the pages that need it (WEB-13). */
 const loadMapPages = () => import('./pages/edit-map-page.tsx');
+const loadMapPage = () => import('./pages/map-page.tsx');
 
 /** Every page of the app. A page that needs a session goes under `RequireSignIn`. */
 export const routes: RouteObject[] = [
@@ -57,6 +58,12 @@ export const routes: RouteObject[] = [
               { path: '/bills/payments', element: <BillsPage shown="payments" /> },
             ],
           },
+        ],
+      },
+      {
+        element: <RequireHoa />,
+        children: [
+          { path: '/map', lazy: async () => ({ Component: (await loadMapPage()).MapPage }) },
         ],
       },
       {

@@ -37,3 +37,49 @@
   font-size: var(--text-body-small-size);
   line-height: var(--text-body-small-line);
 }
+
+.pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--color-brand);
+  border-radius: var(--radius-small);
+  background: var(--color-tint);
+  color: var(--color-brand);
+  cursor: pointer;
+}
+
+/* The part that takes a tap is larger than what shows (UI-7). */
+.pin::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
+.pin[aria-pressed='true'] {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.pin svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+}
