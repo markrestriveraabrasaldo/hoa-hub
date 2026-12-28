@@ -75,7 +75,10 @@ describe('the first page after signing in', () => {
 
     expect(await heading('Bills')).toBeVisible();
     expect(address()).toBe('/bills');
-    expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET bills/own?page=1&pageSize=50']);
+    // The page asks for its data just after it is drawn.
+    await waitFor(() => {
+      expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET bills/own?page=1&pageSize=50']);
+    });
   });
 
   it('goes to the sign-in page when the session ends while a page is open', async () => {
