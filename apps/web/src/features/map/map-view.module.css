@@ -29,6 +29,10 @@
   min-height: 0;
 }
 
+.full .over {
+  padding: 12px var(--size-page-padding);
+}
+
 .full .map {
   flex: 1;
   height: auto;
@@ -143,6 +147,10 @@
   .full .map {
     height: 70dvh;
     border: 1px solid var(--color-line);
+  }
+
+  .full .over {
+    padding: 0;
   }
 
   .full .panel {

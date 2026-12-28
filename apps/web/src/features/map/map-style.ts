@@ -112,6 +112,16 @@ export function readMapColors(element: Element): MapColors {
 const BOLD = ['Archivo ExtraBold', 'Archivo'];
 const REGULAR = ['Archivo SemiBold', 'Archivo'];
 
+/** The way to one lot. */
+export interface ShownRoute {
+  readonly to: ShapeId;
+  /** The gate it starts at. */
+  readonly from: ShapeId | null;
+  readonly line: LineShape | null;
+  /** Otherwise it is a straight line that only shows the direction. */
+  readonly isAlongRoads: boolean;
+}
+
 /** What is on the map besides the HOA's own shapes. */
 interface AlsoShown {
   readonly streets?: StreetTiles | undefined;
@@ -119,6 +129,7 @@ interface AlsoShown {
   readonly chosen?: ShapeId | null;
   /** Colors each lot by its dues. A lot without one keeps the plain color. */
   readonly dues?: DuesOfLots | undefined;
+  readonly route?: ShownRoute | undefined;
 }
 
 /**
@@ -132,7 +143,7 @@ interface AlsoShown {
 export function hoaMapStyle(
   colors: MapColors,
   shapes: HoaShapes,
-  { streets, chosen = null, dues }: AlsoShown = {},
+  { streets, chosen = null, dues, route }: AlsoShown = {},
 ): StyleSpecification {
   const data = shapeData(shapes, dues);
   return {
@@ -143,14 +154,16 @@ export function hoaMapStyle(
       lots: { type: 'geojson', data: data.lots },
       blocks: { type: 'geojson', data: data.blocks },
       places: { type: 'geojson', data: data.places },
+      route: { type: 'geojson', data: routeData(route) },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': colors.ground } },
       ...(streets === undefined ? [] : streetLayers(colors)),
       ...roadLayers(colors),
-      ...lotLayers(colors, chosen),
+      ...lotLayers(colors, chosen, route?.to),
       ...(streets === undefined ? [] : streetNameLayers(colors)),
       ...blockLayers(colors),
+      ...routeLayers(colors),
       ...placeLayers(colors),
     ],
   };
@@ -173,6 +186,15 @@ export function shapeData({ lots, places, roads }: HoaShapes, dues?: DuesOfLots)
     blocks: collection(blockLabels, ({ name }) => ({ name })),
     places: collection(places, ({ name, mark = '', type = '' }) => ({ name, mark, type })),
   };
+}
+
+function routeData(route: ShownRoute | undefined) {
+  return collection(
+    route === undefined || route.line === null
+      ? []
+      : [{ id: 'route', shape: route.line, isAlongRoads: route.isAlongRoads }],
+    ({ isAlongRoads }) => ({ kind: isAlongRoads ? 'along_roads' : 'straight' }),
+  );
 }
 
 function collection<T extends { readonly id: ShapeId; readonly shape: Shape }>(
@@ -289,8 +311,6 @@ export function onlyChosen(id: ShapeId | null): ExpressionSpecification {
   return ['==', ['get', 'id'], id ?? ''];
 }
 
-const IS_HOME: ExpressionSpecification = ['==', ['get', 'mark'], 'home'];
-
 const IS_OVERDUE: ExpressionSpecification = ['==', ['get', 'dues'], 'overdue'];
 
 /** The images that `addDuesPatterns` puts on the map. */
@@ -319,9 +339,19 @@ function byDues(
   ];
 }
 
-function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecification[] {
-  const fill = byDues(colors, ['case', IS_HOME, colors.brand, colors.paper]);
-  const homeShape: ExpressionSpecification = ['all', IS_HOME, IS_SHAPE];
+function lotLayers(
+  colors: MapColors,
+  chosen: ShapeId | null,
+  goal: ShapeId | undefined,
+): LayerSpecification[] {
+  /** One's own home, or the lot that a route leads to. */
+  const isHome: ExpressionSpecification = [
+    'any',
+    ['==', ['get', 'mark'], 'home'],
+    onlyChosen(goal ?? null),
+  ];
+  const fill = byDues(colors, ['case', isHome, colors.brand, colors.paper]);
+  const homeShape: ExpressionSpecification = ['all', isHome, IS_SHAPE];
   const outline: ExpressionSpecification = [
     'match',
     ['get', 'mark'],
@@ -406,7 +436,7 @@ function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecificatio
       layout: {
         'text-field': ['get', 'label'],
         // One's own number stays when there is no room for all.
-        'symbol-sort-key': ['case', IS_HOME, 0, 1],
+        'symbol-sort-key': ['case', isHome, 0, 1],
         'text-font': REGULAR,
         // Small at first, so that the numbers of narrow lots fit.
         'text-size': ['interpolate', ['linear'], ['zoom'], LABELS_FROM_ZOOM, 9, 20, 14],
@@ -428,7 +458,7 @@ function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecificatio
           'case',
           IS_PIN,
           colors.paper,
-          byDues(colors, ['case', IS_HOME, colors.brand, colors.paper], colors.stripes),
+          byDues(colors, ['case', isHome, colors.brand, colors.paper], colors.stripes),
         ],
         'text-halo-width': ['match', ['get', 'dues'], ['partly_paid', 'overdue'], 2, 1],
       },
@@ -451,6 +481,50 @@ function blockLayers(colors: MapColors): LayerSpecification[] {
         'text-padding': 0,
       },
       paint: { 'text-color': colors.brand, 'text-halo-color': colors.paper, 'text-halo-width': 2 },
+    },
+  ];
+}
+
+/** The image that `addRouteArrow` puts on the map. It points east. */
+export const ROUTE_ARROW = 'route-arrow';
+
+/** Over the lots and their numbers, because a straight line crosses them. */
+function routeLayers(colors: MapColors): LayerSpecification[] {
+  const isAlongRoads: ExpressionSpecification = ['==', ['get', 'kind'], 'along_roads'];
+  return [
+    {
+      id: 'route-edge',
+      type: 'line',
+      source: 'route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': colors.paper, 'line-width': 9 },
+    },
+    {
+      id: 'route-dots',
+      type: 'line',
+      source: 'route',
+      filter: isAlongRoads,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': colors.brand, 'line-width': 5, 'line-dasharray': [0, 1.8] },
+    },
+    {
+      id: 'route-dashes',
+      type: 'line',
+      source: 'route',
+      filter: ['!', isAlongRoads],
+      paint: { 'line-color': colors.brand, 'line-width': 4, 'line-dasharray': [3, 2] },
+    },
+    {
+      id: 'route-arrow',
+      type: 'symbol',
+      source: 'route',
+      filter: ['!', isAlongRoads],
+      layout: {
+        'symbol-placement': 'line-center',
+        'icon-image': ROUTE_ARROW,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
     },
   ];
 }

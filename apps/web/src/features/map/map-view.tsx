@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Loaded } from '../../components/loaded.tsx';
 import { Stamp } from '../../components/rows.tsx';
+import { Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { DuesLegend, LotDuesSheet, useDues } from './dues-view.tsx';
+import { FindLot, RouteNote, useRoute } from './find-lot.tsx';
 import { HoaMap } from './hoa-map.tsx';
 import {
   fetchMap,
@@ -63,7 +65,19 @@ interface PublishedProps {
 }
 
 function Published({ hoaId, map, homeKey, role, isDuesView }: PublishedProps) {
-  const [selected, setSelected] = useState<ShapeId | null>(null);
+  const [tapped, setTapped] = useState<ShapeId | null>(null);
+  // Guards and admins find lots. Gate Pass will open this address after a scan.
+  const canFindLots = role !== 'hoa_member' && !isDuesView;
+  const [address, setAddress] = useSearchParams();
+  const goal = canFindLots ? address.get('lot') : null;
+  const route = useRoute(hoaId, goal, address.get('from'));
+  const selected = goal ?? tapped;
+  const select = (key: ShapeId | null) => {
+    setTapped(key);
+    if (goal !== null) {
+      setAddress({});
+    }
+  };
   const shapes = useMemo(() => toShapes(map, homeKey), [map, homeKey]);
   const dues = useDues(hoaId, isDuesView);
   const place = map.places.find(({ key }) => key === selected);
@@ -84,22 +98,43 @@ function Published({ hoaId, map, homeKey, role, isDuesView }: PublishedProps) {
           <DuesLegend query={dues.query} />
         </div>
       ) : null}
+      {canFindLots ? (
+        <div className={styles.over}>
+          <FindLot
+            lots={map.lots}
+            onPick={(lotKey) => {
+              setAddress({ lot: lotKey });
+            }}
+          />
+        </div>
+      ) : null}
       <div className={styles.map}>
-        <LotList lots={map.lots} selected={selected} onPick={setSelected} />
+        <LotList lots={map.lots} selected={selected} onPick={select} />
         <div className={styles.fill}>
           <HoaMap
             label="HOA map"
             shapes={shapes}
             dues={dues.colors}
+            route={route.shown}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={select}
           />
         </div>
       </div>
       <section aria-label="On the map" aria-live="polite" className={styles.panel}>
         {place === undefined ? null : <PlaceSheet key={place.key} hoaId={hoaId} place={place} />}
+        {goal === null || map.lots.some(({ key }) => key === goal) ? null : (
+          <Warning>That lot is not on the map.</Warning>
+        )}
         {lot === undefined || lotDues !== undefined ? null : (
-          <LotSheet lot={lot} isHome={lot.key === homeKey} hasBills={role === 'hoa_member'} />
+          <LotSheet lot={lot} isHome={lot.key === homeKey} hasBills={role === 'hoa_member'}>
+            {goal === null ? null : <RouteNote query={route.query} />}
+            {goal === null && canFindLots ? (
+              <Link to={{ search: new URLSearchParams({ lot: lot.key }).toString() }}>
+                Show the route
+              </Link>
+            ) : null}
+          </LotSheet>
         )}
         {lot === undefined || lotDues === undefined ? null : (
           <LotDuesSheet key={lot.key} hoaId={hoaId} lot={lot} dues={lotDues} />
@@ -118,11 +153,14 @@ function LotSheet({
   lot,
   isHome,
   hasBills,
+  children,
 }: {
   readonly lot: PublishedLot;
   readonly isHome: boolean;
   /** Whether the person who looks has a page with their own bills. */
   readonly hasBills: boolean;
+  /** What else there is to know or do about the lot. */
+  readonly children?: ReactNode;
 }) {
   return (
     <div className={styles.sheet}>
@@ -132,6 +170,7 @@ function LotSheet({
       </div>
       {lot.street === null ? null : <p className={styles.line}>{lot.street}</p>}
       {isHome && hasBills ? <Link to="/bills">View my bills</Link> : null}
+      {children}
     </div>
   );
 }

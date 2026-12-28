@@ -42,7 +42,7 @@ describe('hoaMapStyle', () => {
   it('is a plain background with the HOA on it when there is no street map', () => {
     const style = hoaMapStyle(COLORS, SHAPES);
 
-    expect(Object.keys(style.sources)).toEqual(['roads', 'lots', 'blocks', 'places']);
+    expect(Object.keys(style.sources)).toEqual(['roads', 'lots', 'blocks', 'places', 'route']);
     expect(style.layers[0]).toMatchObject({ type: 'background' });
     // Fonts from the street map's address would take the labels down with it.
     expect(style).not.toHaveProperty('glyphs');
@@ -88,6 +88,33 @@ describe('hoaMapStyle', () => {
       { properties: { label: 'Lot 7', dues: 'partly_paid' } },
       { properties: { label: 'Lot 7', dues: '', duesWord: '' } },
     ]);
+  });
+
+  it('draws a route over the lots, and marks the lot it leads to', () => {
+    const line = { type: 'LineString' as const, coordinates: [[120.7, 15.2] as Position] };
+    const { sources, layers } = hoaMapStyle(COLORS, SHAPES, {
+      route: { to: 5, from: null, line, isAlongRoads: false },
+    });
+    const ids = layers.map(({ id }) => id);
+
+    expect(sources['route']).toMatchObject({
+      data: { features: [{ geometry: line, properties: { kind: 'straight' } }] },
+    });
+    expect(ids.indexOf('route-dashes')).toBeGreaterThan(ids.indexOf('lot-names'));
+    expect(JSON.stringify(layers.find(({ id }) => id === 'lot-shapes'))).toContain(
+      '["get","id"],5',
+    );
+    expect(hoaMapStyle(COLORS, SHAPES).sources['route']).toMatchObject({ data: { features: [] } });
+  });
+
+  it('puts a pattern over the lots that are partly paid or overdue', () => {
+    const { layers } = hoaMapStyle(COLORS, SHAPES);
+    const ids = layers.map(({ id }) => id);
+
+    expect(ids.indexOf('lot-patterns')).toBe(ids.indexOf('lot-shapes') + 1);
+    expect(JSON.stringify(layers.find(({ id }) => id === 'lot-patterns'))).toContain(
+      '["partly_paid","overdue"]',
+    );
   });
 
   it('shows lot numbers and block names from street level only', () => {

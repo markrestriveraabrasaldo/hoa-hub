@@ -126,6 +126,10 @@ export type FileParam = z.infer<typeof fileParamSchema>;
 export const placeParamSchema = fileParamSchema;
 export type PlaceParam = z.infer<typeof placeParamSchema>;
 
+/** Which gate a route starts at, by its key. Left out, it is the main gate. */
+export const routeFromSchema = z.strictObject({ from: z.uuid().optional() });
+export type RouteFrom = z.infer<typeof routeFromSchema>;
+
 /** A lot, where the HOA is in the address too. */
 export const lotOfHoaParamSchema = idParamSchema.extend({ lotId: idParamSchema.shape.id });
 export type LotOfHoaParam = z.infer<typeof lotOfHoaParamSchema>;
