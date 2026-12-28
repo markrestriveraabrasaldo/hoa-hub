@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -7,6 +7,8 @@ import {
   index,
   integer,
   jsonb,
+  type PgColumn,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
@@ -23,6 +25,27 @@ import {
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+/**
+ * Row security: the database's own copy of the rule that one HOA never sees
+ * another (design Decision 2). A transaction sees a row of an HOA-owned table
+ * only if it named that HOA (`app.hoa_id`) or said it works across all HOAs
+ * (`app.all_hoas`). `HoaScope` in `hoa-scope.ts` is the only code that sets
+ * either. With neither set, no row is visible and every write is refused.
+ *
+ * Every table with an `hoa_id` column needs this policy, and a migration that
+ * forces row security on it. A test fails if a table has neither.
+ */
+function hoaRowSecurity(name: string, hoaIdColumn: PgColumn) {
+  const inScope: SQL = sql`current_setting('app.all_hoas', true) = 'on' OR ${hoaIdColumn} = NULLIF(current_setting('app.hoa_id', true), '')::bigint`;
+  return pgPolicy(name, {
+    as: 'permissive',
+    for: 'all',
+    to: 'public',
+    using: inScope,
+    withCheck: inScope,
+  });
+}
 
 export const MEMBERSHIP_ROLES = ['hoa_admin', 'hoa_member', 'security'] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
@@ -41,7 +64,10 @@ export const hoas = pgTable(
     name: text().notNull(),
     createdAt: createdAt(),
   },
-  (table) => [check('hoas_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`)],
+  (table) => [
+    check('hoas_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
+    hoaRowSecurity('hoas_hoa_scope', table.id),
+  ],
 );
 
 /** A lot in an HOA's lot list. Residents pick their lot from this list. */
@@ -61,6 +87,7 @@ export const lots = pgTable(
     unique('lots_hoa_id_name_unique').on(table.hoaId, table.name),
     // Lets a membership prove its lot belongs to its own HOA.
     unique('lots_id_hoa_id_unique').on(table.id, table.hoaId),
+    hoaRowSecurity('lots_hoa_scope', table.hoaId),
   ],
 );
 
@@ -212,6 +239,7 @@ export const memberships = pgTable(
       .where(sql`${table.status} <> 'removed'`),
     index('memberships_hoa_id_status_index').on(table.hoaId, table.status),
     index('memberships_lot_id_index').on(table.lotId),
+    hoaRowSecurity('memberships_hoa_scope', table.hoaId),
   ],
 );
 
@@ -237,5 +265,7 @@ export const auditEntries = pgTable(
   (table) => [
     index('audit_entries_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
     index('audit_entries_actor_account_id_index').on(table.actorAccountId),
+    // An entry that belongs to no HOA is visible only to work across all HOAs.
+    hoaRowSecurity('audit_entries_hoa_scope', table.hoaId),
   ],
 );

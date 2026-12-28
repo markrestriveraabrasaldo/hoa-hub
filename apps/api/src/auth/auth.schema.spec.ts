@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
 import { accounts, hoas, lots, memberships } from './auth.schema.js';
@@ -14,6 +14,8 @@ afterAll(async () => {
   await testDatabase.close();
 });
 
+type NewMembership = typeof memberships.$inferInsert;
+
 async function createAccount(email: string): Promise<number> {
   const [row] = await db.insert(accounts).values({ name: 'Ana Reyes', email }).returning();
   if (row === undefined) {
@@ -22,16 +24,27 @@ async function createAccount(email: string): Promise<number> {
   return row.id;
 }
 
-async function createHoaWithLot(name: string): Promise<{ hoaId: number; lotId: number }> {
-  const [hoa] = await db.insert(hoas).values({ name }).returning();
-  if (hoa === undefined) {
-    throw new Error('The HOA was not created.');
-  }
-  const [lot] = await db.insert(lots).values({ hoaId: hoa.id, name: 'Lot 14' }).returning();
-  if (lot === undefined) {
-    throw new Error('The lot was not created.');
-  }
-  return { hoaId: hoa.id, lotId: lot.id };
+function createHoaWithLot(name: string): Promise<{ hoaId: number; lotId: number }> {
+  return testDatabase.across(async (tx) => {
+    const [hoa] = await tx.insert(hoas).values({ name }).returning();
+    if (hoa === undefined) {
+      throw new Error('The HOA was not created.');
+    }
+    const [lot] = await tx.insert(lots).values({ hoaId: hoa.id, name: 'Lot 14' }).returning();
+    if (lot === undefined) {
+      throw new Error('The lot was not created.');
+    }
+    return { hoaId: hoa.id, lotId: lot.id };
+  });
+}
+
+/** Each insert is its own transaction, so one that fails leaves the earlier ones in place. */
+async function addMembership(values: NewMembership): Promise<void> {
+  await testDatabase.across((tx) => tx.insert(memberships).values(values));
+}
+
+function countMemberships(): Promise<number> {
+  return testDatabase.across((tx) => tx.$count(memberships));
 }
 
 /** Runs a statement that must fail and gives back the name of the rule that stopped it. */
@@ -79,7 +92,7 @@ describe('memberships', () => {
     const accountId = await createAccount('ana.reyes@hoa-hub.test');
     const first = await createHoaWithLot('Greenfield Village');
     const second = await createHoaWithLot('Riverside Homes');
-    await db.insert(memberships).values({
+    await addMembership({
       accountId,
       hoaId: first.hoaId,
       role: 'hoa_member',
@@ -89,7 +102,7 @@ describe('memberships', () => {
     });
 
     const rejectedBy = await constraintThatRejects(
-      db.insert(memberships).values({
+      addMembership({
         accountId,
         hoaId: second.hoaId,
         role: 'hoa_member',
@@ -100,22 +113,21 @@ describe('memberships', () => {
     );
 
     expect(rejectedBy).toBe('memberships_one_per_account');
-    await expect(db.$count(memberships)).resolves.toBe(1);
+    await expect(countMemberships()).resolves.toBe(1);
   });
 
   it('allows a new membership once the earlier one is removed', async () => {
     const accountId = await createAccount('ana.reyes@hoa-hub.test');
     const { hoaId, lotId } = await createHoaWithLot('Greenfield Village');
     const member = { accountId, hoaId, role: 'hoa_member', lotId, residency: 'owner' } as const;
-    await db.insert(memberships).values({ ...member, status: 'active' });
-    await db
-      .update(memberships)
-      .set({ status: 'removed' })
-      .where(eq(memberships.accountId, accountId));
+    await addMembership({ ...member, status: 'active' });
+    await testDatabase.across((tx) =>
+      tx.update(memberships).set({ status: 'removed' }).where(eq(memberships.accountId, accountId)),
+    );
 
-    await db.insert(memberships).values({ ...member, status: 'pending' });
+    await addMembership({ ...member, status: 'pending' });
 
-    await expect(db.$count(memberships)).resolves.toBe(2);
+    await expect(countMemberships()).resolves.toBe(2);
   });
 
   it('refuses a resident without a lot, and allows an admin without one', async () => {
@@ -124,16 +136,12 @@ describe('memberships', () => {
     const { hoaId } = await createHoaWithLot('Greenfield Village');
 
     const rejectedBy = await constraintThatRejects(
-      db
-        .insert(memberships)
-        .values({ accountId: residentId, hoaId, role: 'hoa_member', status: 'pending' }),
+      addMembership({ accountId: residentId, hoaId, role: 'hoa_member', status: 'pending' }),
     );
-    await db
-      .insert(memberships)
-      .values({ accountId: adminId, hoaId, role: 'hoa_admin', status: 'active' });
+    await addMembership({ accountId: adminId, hoaId, role: 'hoa_admin', status: 'active' });
 
     expect(rejectedBy).toBe('memberships_member_has_lot');
-    await expect(db.$count(memberships)).resolves.toBe(1);
+    await expect(countMemberships()).resolves.toBe(1);
   });
 
   it('refuses a lot that belongs to another HOA', async () => {
@@ -142,7 +150,7 @@ describe('memberships', () => {
     const other = await createHoaWithLot('Riverside Homes');
 
     const rejectedBy = await constraintThatRejects(
-      db.insert(memberships).values({
+      addMembership({
         accountId,
         hoaId: own.hoaId,
         role: 'hoa_member',
@@ -158,18 +166,21 @@ describe('memberships', () => {
   it('refuses a role or a status outside the lists in the design', async () => {
     const accountId = await createAccount('ana.reyes@hoa-hub.test');
     const { hoaId } = await createHoaWithLot('Greenfield Village');
-    const insert = (role: string, status: string) =>
-      testDatabase.pool.query(
-        'INSERT INTO memberships (account_id, hoa_id, role, status) VALUES ($1, $2, $3, $4)',
-        [accountId, hoaId, role, status],
+    // Plain SQL, because the table definition will not accept these values.
+    const insert = (role: string, status: string): Promise<unknown> =>
+      testDatabase.across((tx) =>
+        tx.execute(
+          sql`INSERT INTO memberships (account_id, hoa_id, role, status)
+              VALUES (${accountId}, ${hoaId}, ${role}, ${status})`,
+        ),
       );
 
-    await expect(insert('product_owner', 'active')).rejects.toMatchObject({
-      constraint: 'memberships_role_valid',
-    });
-    await expect(insert('security', 'locked')).rejects.toMatchObject({
-      constraint: 'memberships_status_valid',
-    });
+    expect(await constraintThatRejects(insert('product_owner', 'active'))).toBe(
+      'memberships_role_valid',
+    );
+    expect(await constraintThatRejects(insert('security', 'locked'))).toBe(
+      'memberships_status_valid',
+    );
   });
 });
 
@@ -179,10 +190,10 @@ describe('lots', () => {
     await createHoaWithLot('Riverside Homes');
 
     const rejectedBy = await constraintThatRejects(
-      db.insert(lots).values({ hoaId: first.hoaId, name: 'Lot 14' }),
+      testDatabase.across((tx) => tx.insert(lots).values({ hoaId: first.hoaId, name: 'Lot 14' })),
     );
 
     expect(rejectedBy).toBe('lots_hoa_id_name_unique');
-    await expect(db.$count(lots)).resolves.toBe(2);
+    await expect(testDatabase.across((tx) => tx.$count(lots))).resolves.toBe(2);
   });
 });

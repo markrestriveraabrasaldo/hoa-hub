@@ -37,15 +37,17 @@ describe('seedDatabase', () => {
     const summary = await seedDatabase(db);
 
     expect(summary).toEqual({ hoas: 2, lots: 7, accounts: 11 });
-    expect(await db.$count(hoas)).toBe(2);
-    expect(await db.$count(lots)).toBe(7);
+    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(2);
+    expect(await testDatabase.across((tx) => tx.$count(lots))).toBe(7);
     expect(await db.$count(accounts)).toBe(11);
     expect(await db.$count(accounts, eq(accounts.isProductOwner, true))).toBe(1);
 
-    const rows = await db
-      .select({ hoa: hoas.name, role: memberships.role, status: memberships.status })
-      .from(memberships)
-      .innerJoin(hoas, eq(hoas.id, memberships.hoaId));
+    const rows = await testDatabase.across((tx) =>
+      tx
+        .select({ hoa: hoas.name, role: memberships.role, status: memberships.status })
+        .from(memberships)
+        .innerJoin(hoas, eq(hoas.id, memberships.hoaId)),
+    );
     const count = (hoa: string, role: string, status: string): number =>
       rows.filter((row) => row.hoa === hoa && row.role === role && row.status === status).length;
     for (const hoa of ['Greenfield Village', 'WC Village 3']) {
@@ -59,10 +61,12 @@ describe('seedDatabase', () => {
   it('puts every member on a lot of their own HOA', async () => {
     await seedDatabase(db);
 
-    const members = await db
-      .select({ memberHoa: memberships.hoaId, lotHoa: lots.hoaId })
-      .from(memberships)
-      .innerJoin(lots, eq(lots.id, memberships.lotId));
+    const members = await testDatabase.across((tx) =>
+      tx
+        .select({ memberHoa: memberships.hoaId, lotHoa: lots.hoaId })
+        .from(memberships)
+        .innerJoin(lots, eq(lots.id, memberships.lotId)),
+    );
 
     expect(members).toHaveLength(6);
     for (const member of members) {
@@ -101,7 +105,7 @@ describe('seedDatabase', () => {
 
     await expect(seedDatabase(db)).rejects.toBeInstanceOf(SeedNotAllowedError);
     expect(await db.$count(accounts)).toBe(11);
-    expect(await db.$count(hoas)).toBe(2);
+    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(2);
   });
 });
 
