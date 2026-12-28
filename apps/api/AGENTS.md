@@ -25,7 +25,6 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/reviews.service.ts`: an admin's queue and decisions. Lock the lot before the payment, as everything that touches a lot's money does.
 - `src/payments/records.service.ts`, `refunds.service.ts`: payments an admin records, reversals, and credit that goes back. Nothing approved is ever changed. A refund request is open until a refund is recorded or the credit is gone.
 - `src/payments/payment-mailer.service.ts`: emails about money. Call `saveNews` in the transaction and `send` after it; the hourly job retries what failed. Never put a reference number or a receipt in one.
-- `src/payments/since-joined.ts`: what a member may see of the past. Use it for every list of payments a member gets.
 - `src/payments/support-payments.service.ts`: how a Product Owner sees payments. Each read writes an audit entry.
 - `src/payments/receipt-file.ts`, `visual-fingerprint.ts`: what a receipt really is, and the two codes that find a reused one. The visual code is compared with `similarity`, and `LOOKS_ALIKE` was tuned with `test/receipts.ts`.
 - `src/payments/receipts.service.ts`: stores receipts and deletes them. Set `deleteAfter` to have the hourly job delete a file. Its fingerprints stay.
@@ -60,11 +59,16 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/auth/people.ts`: the one query that reads someone's name, email and phone, for `members.service.ts` and `support.service.ts`. Do not write another.
 - `src/auth/members.service.ts`: who may see what about a person, by role, and marking a resident as owner or tenant. A guard gets a name and a lot. A member gets only themselves.
 - `src/auth/leaving.service.ts`: removing someone (their sessions go in the same transaction, and the last admin stays) and erasing a removed person's details. A new table or column that holds a name, an email or a phone must be cleared in `eraseIn` too.
+- `src/auth/since-joined.ts`: what a member may see of the past. Use it for every list of payments or passes a member gets.
 - `src/auth/support.service.ts`: the Product Owner's read-only view of an HOA's people. It writes to the HOA's audit trail in the transaction that reads.
 - `src/auth/request-deadlines.service.ts`: the hourly job that reminds after 3 days and expires after 30. It takes the time as an argument, so tests can set it.
 - `src/jobs/`: `ScheduledJobs`. Inject it and call `everyHour` in `onModuleInit`. It runs on pg-boss, which keeps its own tables in a schema named `pgboss`. Those are not in our migrations.
 - `src/auth/audit-trail.service.ts`: what an HOA Admin sees of the audit trail. The database refuses to change or delete an entry. An entry holds ids and never a name, an email or a phone.
 - `src/auth/audit.ts`: the audit action names (a new one also needs its wording in the PWA's `audit-text.ts`), and `recordAccountEvent` for something that happened to an account. Write the entry in the same transaction as the change it records.
+- `src/gate-pass/`: the add-gate-pass module.
+- `src/gate-pass/gate-coverage.ts`: `checkGate` says whether a pass for a lot is valid at a gate, and `gatesForLot` which gates cover a lot. Both need a transaction across all HOAs.
+- `src/gate-pass/pass-codes.ts`: the link token and the backup code of a pass. They are worked out from a random seed and the server's secret, so the database alone never holds a working code. Never store or log either.
+- `src/gate-pass/passes.service.ts`: creating and reading passes. `statusAt` says what a pass is at a moment: its times count, whatever is stored. Never log a visitor's name, note or plate number.
 - `src/errors/`: the errors a service throws on purpose, the one filter that turns them into responses (API-10), and the pipe that checks input (API-5). A failed request answers with a status and `{ "code": "...", "message": "..." }`. A row of another HOA is `NotFoundError`, never "forbidden". To add an error, extend `AppError` with a status, a code and a plain sentence.
 - **Input.** Give every body, query and path value a Zod schema: `@Body({ schema: signInSchema }) body: SignInInput`. Use `z.strictObject` so unknown fields are refused. The exceptions are accepting an invite and signing up, where the membership spec says extra fields are ignored. Lists take `pageSchema` and answer with `Page<T>`.
 - **Requests that change data** (anything but GET) must carry an `Origin` header equal to `APP_URL`, or the guard refuses them (SEC-6). Browsers send it by themselves. Tests must set it.

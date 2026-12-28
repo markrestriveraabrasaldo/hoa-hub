@@ -14,7 +14,7 @@ import { NoCreditError } from './payment-errors.js';
 import { PaymentMailerService, saveNews } from './payment-mailer.service.js';
 import { type PaymentMethod, refundRequests, refunds, reversals } from './payments.schema.js';
 import { fieldProblem } from './payments.service.js';
-import { sinceTheyJoined } from './since-joined.js';
+import { sinceTheyJoined } from '../auth/since-joined.js';
 
 export interface WaitingRefund {
   readonly id: number;

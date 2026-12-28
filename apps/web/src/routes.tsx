@@ -23,6 +23,9 @@ import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
 import { GatePage } from './features/gate-pass/gate-page.tsx';
+import { NewPassPage } from './features/gate-pass/new-pass-page.tsx';
+import { PassPage } from './features/gate-pass/pass-page.tsx';
+import { PassesPage } from './features/gate-pass/passes-page.tsx';
 import { BillsPage } from './features/payments/bills-page.tsx';
 import { DuesPage } from './features/payments/dues-page.tsx';
 import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
@@ -68,6 +71,8 @@ export const routes: RouteObject[] = [
           {
             element: <RequireRole only="hoa_member" />,
             children: [
+              { path: '/passes', element: <PassesPage group="active" /> },
+              { path: '/passes/history', element: <PassesPage group="history" /> },
               { path: '/bills', element: <BillsPage shown="bills" /> },
               { path: '/bills/payments', element: <BillsPage shown="payments" /> },
             ],
@@ -88,6 +93,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireRole only="hoa_member" />,
         children: [
+          { path: '/passes/new', element: <NewPassPage /> },
+          { path: '/passes/:id', element: <PassPage /> },
           { path: '/bills/pay', element: <PayPage /> },
           { path: '/bills/payments/:id', element: <PaymentPage /> },
           { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },

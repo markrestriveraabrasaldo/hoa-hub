@@ -48,6 +48,10 @@
   letter-spacing: var(--text-bar-title-tracking);
 }
 
+.action {
+  margin-left: auto;
+}
+
 .main {
   display: flex;
   flex: 1;

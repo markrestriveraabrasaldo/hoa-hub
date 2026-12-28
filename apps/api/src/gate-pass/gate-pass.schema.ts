@@ -1,7 +1,27 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, check, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
-import { areas, estates, hoas, memberships, sessions } from '../auth/auth.schema.js';
-import { createdAt, id, ownerRowSecurity } from '../database/columns.js';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from 'drizzle-orm/pg-core';
+import {
+  accounts,
+  areas,
+  estates,
+  hoas,
+  lots,
+  memberships,
+  sessions,
+} from '../auth/auth.schema.js';
+import { createdAt, hoaRowSecurity, id, ownerRowSecurity, updatedAt } from '../database/columns.js';
 
 /** The HOA or the estate that a row belongs to: exactly one of the two. */
 const owner = () => ({
@@ -120,5 +140,85 @@ export const gateDuties = pgTable(
     index('gate_duties_estate_id_index').on(table.estateId),
     index('gate_duties_assignment_id_index').on(table.assignmentId),
     ownerRowSecurity('gate_duties_hoa_scope', table.hoaId, table.estateId),
+  ],
+);
+
+export const PASS_TYPES = ['guest', 'delivery', 'service', 'construction'] as const;
+export type PassType = (typeof PASS_TYPES)[number];
+
+/** `not_approved` is a pass that still waited for approval when it started. */
+export const PASS_STATUSES = [
+  'waiting_approval',
+  'active',
+  'rejected',
+  'not_approved',
+  'cancelled',
+  'ended',
+] as const;
+export type PassStatus = (typeof PASS_STATUSES)[number];
+
+export const MAX_PEOPLE = 20;
+
+/**
+ * A visitor's pass for one lot (add-gate-pass, Decision 4). Where it is valid
+ * follows the area the lot is in now (`gate-coverage.ts`).
+ */
+export const passes = pgTable(
+  'passes',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    lotId: bigint({ mode: 'number' }).notNull(),
+    createdByAccountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    visitorName: text().notNull(),
+    type: text({ enum: PASS_TYPES }).notNull(),
+    note: text(),
+    people: integer().notNull(),
+    plateNumber: text(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    // One entry a day, instead of one entry.
+    multiDay: boolean().notNull(),
+    // What was decided. `statusAt` in `passes.service.ts` adds what time does to it.
+    status: text({ enum: PASS_STATUSES }).notNull(),
+    // The codes themselves are nowhere in the database (`pass-codes.ts`).
+    codeSeed: text().notNull(),
+    linkTokenHash: text().notNull(),
+    backupCodeHash: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'passes_lot_id_hoa_id_fk',
+      columns: [table.lotId, table.hoaId],
+      foreignColumns: [lots.id, lots.hoaId],
+    }),
+    unique('passes_link_token_hash_unique').on(table.linkTokenHash),
+    unique('passes_backup_code_hash_unique').on(table.backupCodeHash),
+    index('passes_hoa_id_lot_id_ends_at_index').on(table.hoaId, table.lotId, table.endsAt),
+    index('passes_lot_id_index').on(table.lotId),
+    index('passes_created_by_account_id_index').on(table.createdByAccountId),
+    check('passes_visitor_name_length', sql`char_length(${table.visitorName}) BETWEEN 1 AND 100`),
+    check('passes_note_length', sql`char_length(${table.note}) BETWEEN 1 AND 200`),
+    check('passes_plate_number_valid', sql`${table.plateNumber} ~ '^[A-Z0-9]{1,10}$'`),
+    check('passes_people_valid', sql`${table.people} BETWEEN 1 AND ${sql.raw(String(MAX_PEOPLE))}`),
+    check(
+      'passes_type_valid',
+      sql`${table.type} IN ('guest', 'delivery', 'service', 'construction')`,
+    ),
+    check(
+      'passes_status_valid',
+      sql`${table.status} IN ('waiting_approval', 'active', 'rejected', 'not_approved', 'cancelled', 'ended')`,
+    ),
+    check(
+      'passes_times_valid',
+      sql`${table.endsAt} > ${table.startsAt} AND ${table.endsAt} <= ${table.startsAt} + CASE WHEN ${table.multiDay} THEN interval '168 hours' ELSE interval '24 hours' END`,
+    ),
+    hoaRowSecurity('passes_hoa_scope', table.hoaId),
   ],
 );

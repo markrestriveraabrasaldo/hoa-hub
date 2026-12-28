@@ -1,0 +1,264 @@
+.form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--size-stack-gap);
+}
+
+.intro,
+.helper {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.helper {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.type {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stubs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stub {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+/* The notches at both ends of the perforation. */
+.stub::before,
+.stub::after {
+  position: absolute;
+  left: 78px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  content: '';
+}
+
+.stub::before {
+  top: -6px;
+}
+
+.stub::after {
+  bottom: -6px;
+}
+
+.when {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  justify-content: center;
+  width: 85px;
+  padding: 13px 4px 13px 12px;
+  border-right: var(--border-perforation);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.when b {
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 13px 12px;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  overflow-wrap: anywhere;
+}
+
+.who b {
+  color: var(--color-ink);
+  font-size: var(--text-body-size);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.status {
+  align-self: center;
+  max-width: 96px;
+  padding-right: 12px;
+  font-size: var(--text-tag-size);
+  font-weight: var(--text-tag-weight);
+  letter-spacing: var(--text-tag-tracking);
+  line-height: 1.25;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.good {
+  color: var(--color-status-paid);
+}
+
+.waiting {
+  color: var(--color-status-waiting);
+}
+
+.problem {
+  color: var(--color-status-overdue);
+}
+
+.closed {
+  color: var(--color-muted);
+}
+
+.ticket {
+  margin: 0 4px;
+  filter: var(--shadow-ticket);
+}
+
+.front {
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-ticket) var(--radius-ticket) 0 0;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.head,
+.visitor,
+.going,
+.codeLabel,
+.code {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.head span:first-child {
+  flex-shrink: 0;
+  color: var(--color-gold);
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.visitor {
+  margin-top: 12px;
+  font-size: var(--text-ticket-name-size);
+  font-weight: var(--text-ticket-name-weight);
+  line-height: var(--text-ticket-name-line);
+  letter-spacing: var(--text-ticket-name-tracking);
+  overflow-wrap: anywhere;
+}
+
+.going {
+  margin-top: 4px;
+  font-size: var(--text-body-small-size);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin: 16px 0 0;
+}
+
+.fields dt {
+  color: var(--color-gold);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.fields dd {
+  margin: 0;
+  font-size: var(--text-total-row-size);
+  font-weight: var(--text-total-row-weight);
+}
+
+.back {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 18px 18px;
+  border-top: 2px dashed var(--color-bg);
+  border-radius: 0 0 var(--radius-ticket) var(--radius-ticket);
+  background: var(--color-surface);
+  /* Pine shows between the dashes, as on one sheet of paper. */
+  background-clip: padding-box;
+}
+
+/* A hole punched at each end of the perforation. */
+.back::before,
+.back::after {
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  content: '';
+}
+
+.back::before {
+  left: -11px;
+}
+
+.back::after {
+  right: -11px;
+}
+
+.codeLabel {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-code-size);
+  font-weight: var(--text-code-weight);
+  line-height: var(--text-code-line);
+}
+
+.stamp {
+  padding: 5px 10px;
+  border: 2.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
+}

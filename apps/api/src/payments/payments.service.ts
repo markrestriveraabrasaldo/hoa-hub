@@ -9,7 +9,7 @@ import { brokenConstraint } from '../database/postgres-error.js';
 import { ForbiddenError, InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { type Day, dayIn } from './hoa-calendar.js';
 import { type LotMoney, lockLots, moneyOf } from './ledger.js';
-import { sinceTheyJoined } from './since-joined.js';
+import { sinceTheyJoined } from '../auth/since-joined.js';
 import { type Centavos, formatAmount } from './money.js';
 import {
   PaymentChangedError,
