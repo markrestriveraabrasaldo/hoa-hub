@@ -100,7 +100,8 @@ export function runInHoa<T>(
   work: (data: HoaData) => Promise<T>,
 ): Promise<T> {
   if (!Number.isSafeInteger(hoaId) || hoaId <= 0) {
-    throw new TypeError('An HOA id is a positive whole number.');
+    // Rejected, not thrown, so every failure of this function arrives the same way.
+    return Promise.reject(new TypeError('An HOA id is a positive whole number.'));
   }
   return db.transaction(async (tx) => {
     // The third argument limits the setting to this transaction.
