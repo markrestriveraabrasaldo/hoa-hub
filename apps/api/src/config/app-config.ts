@@ -11,6 +11,16 @@ export interface GoogleCredentials {
   readonly clientSecret: string;
 }
 
+/** A private bucket at a provider that speaks the S3 standard. */
+export interface StorageSettings {
+  /** The provider's address, such as `http://localhost:8333`. Links to files start with it. */
+  readonly endpoint: string;
+  readonly region: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+}
+
 /** Every setting the backend takes from the environment. Inject this class to read one. */
 export class AppConfig {
   readonly port: number;
@@ -23,6 +33,8 @@ export class AppConfig {
   readonly appUrl: string;
   /** Signs session cookies and link tokens. Long, random, and different in every environment. */
   readonly authSecret: string;
+  /** Where private files are kept, such as receipt photos. */
+  readonly storage: StorageSettings;
   /** The app's own credentials at Google. Missing means Google sign-in is not available. */
   readonly google: GoogleCredentials | undefined;
 
@@ -41,6 +53,7 @@ export class AppConfig {
     mailFrom: string;
     appUrl: string;
     authSecret: string;
+    storage: StorageSettings;
     google?: GoogleCredentials | undefined;
     trustedProxies?: number;
   }) {
@@ -50,6 +63,7 @@ export class AppConfig {
     this.mailFrom = values.mailFrom;
     this.appUrl = values.appUrl;
     this.authSecret = values.authSecret;
+    this.storage = values.storage;
     this.google = values.google;
     this.trustedProxies = values.trustedProxies ?? 0;
   }
@@ -68,6 +82,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mailFrom: readMailFrom(env['MAIL_FROM']),
     appUrl: readAppUrl(env['APP_URL']),
     authSecret: readAuthSecret(env['AUTH_SECRET']),
+    storage: readStorage(env),
     google: readGoogle(env['GOOGLE_CLIENT_ID'], env['GOOGLE_CLIENT_SECRET']),
     trustedProxies: readTrustedProxies(env['TRUSTED_PROXIES']),
   });
@@ -129,6 +144,27 @@ function readAuthSecret(raw: string | undefined): string {
     );
   }
   return raw;
+}
+
+function readStorage(env: NodeJS.ProcessEnv): StorageSettings {
+  const read = (name: string): string => {
+    const value = env[name];
+    if (value === undefined || value === '') {
+      throw new Error(`${name} is not set. Copy it from apps/api/.env.example to apps/api/.env.`);
+    }
+    return value;
+  };
+  const endpoint = read('STORAGE_ENDPOINT');
+  if (!URL.canParse(endpoint) || !WEB_PROTOCOLS.includes(new URL(endpoint).protocol)) {
+    throw new Error('STORAGE_ENDPOINT must be an address that starts with https:// or http://.');
+  }
+  return {
+    endpoint,
+    region: read('STORAGE_REGION'),
+    bucket: read('STORAGE_BUCKET'),
+    accessKeyId: read('STORAGE_ACCESS_KEY_ID'),
+    secretAccessKey: read('STORAGE_SECRET_ACCESS_KEY'),
+  };
 }
 
 function readTrustedProxies(raw: string | undefined): number {

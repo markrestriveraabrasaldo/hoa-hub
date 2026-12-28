@@ -332,7 +332,7 @@ describe('the lots page', () => {
       'DELETE lots/2': refused(
         409,
         'lot_in_use',
-        'People belong to this lot, so it cannot be removed.',
+        'People or bills belong to this lot, so it cannot be removed.',
       ),
     });
     const { user } = openApp('/lots');
@@ -340,7 +340,9 @@ describe('the lots page', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit Lot 14' }));
     await user.click(button('Remove lot'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('People belong to this lot');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'People or bills belong to this lot',
+    );
   });
 });
 

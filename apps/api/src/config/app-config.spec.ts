@@ -6,7 +6,14 @@ const SMTP_URL = 'smtp://someone:made-up-password@localhost:1025';
 const MAIL_FROM = 'HOA Hub <no-reply@hoa-hub.test>';
 const APP_URL = 'http://localhost:5173';
 const AUTH_SECRET = 'made-up-secret-that-is-long-enough-000';
-const VALID = { DATABASE_URL, SMTP_URL, MAIL_FROM, APP_URL, AUTH_SECRET };
+const STORAGE = {
+  STORAGE_ENDPOINT: 'http://localhost:8333',
+  STORAGE_REGION: 'us-east-1',
+  STORAGE_BUCKET: 'hoa-hub-test',
+  STORAGE_ACCESS_KEY_ID: 'made-up-key-id',
+  STORAGE_SECRET_ACCESS_KEY: 'made-up-key',
+};
+const VALID = { DATABASE_URL, SMTP_URL, MAIL_FROM, APP_URL, AUTH_SECRET, ...STORAGE };
 
 describe('loadAppConfig', () => {
   it('reads the port and the database address', () => {
@@ -50,6 +57,27 @@ describe('loadAppConfig', () => {
     expect(() => loadAppConfig({ ...VALID, SMTP_URL: undefined })).toThrow('SMTP_URL is not set');
     expect(() => loadAppConfig({ ...VALID, SMTP_URL: wrong })).toThrow('must be an email server');
     expect(() => loadAppConfig({ ...VALID, SMTP_URL: wrong })).not.toThrow(/made-up-password/);
+  });
+
+  it('reads where files are kept', () => {
+    expect(loadAppConfig(VALID).storage).toEqual({
+      endpoint: 'http://localhost:8333',
+      region: 'us-east-1',
+      bucket: 'hoa-hub-test',
+      accessKeyId: 'made-up-key-id',
+      secretAccessKey: 'made-up-key',
+    });
+  });
+
+  it.each(Object.keys(STORAGE))('refuses to start without %s', (name) => {
+    expect(() => loadAppConfig({ ...VALID, [name]: undefined })).toThrow(`${name} is not set`);
+    expect(() => loadAppConfig({ ...VALID, [name]: '' })).toThrow(`${name} is not set`);
+  });
+
+  it('refuses a storage address that is not a web address', () => {
+    expect(() => loadAppConfig({ ...VALID, STORAGE_ENDPOINT: 'localhost:8333' })).toThrow(
+      'STORAGE_ENDPOINT must be',
+    );
   });
 
   it('refuses to start without a sender address', () => {

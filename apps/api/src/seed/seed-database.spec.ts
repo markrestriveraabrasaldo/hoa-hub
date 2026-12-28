@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
 import { FakeJobsModule } from '../../test/fake-jobs.module.js';
@@ -12,6 +12,7 @@ import { DatabaseModule } from '../database/database.module.js';
 import { EmailSender } from '../email/email-sender.js';
 import { EmailModule } from '../email/email.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
+import { allocations, charges, duesSettings, payments } from '../payments/payments.schema.js';
 import { SEED_PASSWORD } from './seed-data.js';
 import { assertLocalDatabase, seedDatabase, SeedNotAllowedError } from './seed-database.js';
 
@@ -50,7 +51,7 @@ describe('seedDatabase', () => {
   it('fills an empty database with two HOAs, their lots and an account for every role', async () => {
     const summary = await seedDatabase(db);
 
-    expect(summary).toEqual({ hoas: 2, lots: 7, accounts: 11 });
+    expect(summary).toEqual({ hoas: 2, lots: 7, accounts: 11, charges: 18, payments: 6 });
     expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(2);
     expect(await testDatabase.across((tx) => tx.$count(lots))).toBe(7);
     expect(await db.$count(accounts)).toBe(11);
@@ -96,6 +97,77 @@ describe('seedDatabase', () => {
     for (const row of rows) {
       expect(row.email).toMatch(/@hoa-hub\.test$/);
       expect(row.phone).toBeNull();
+    }
+  });
+
+  it('bills every lot of both HOAs for the last months, and pays some of it', async () => {
+    // Already January in Manila, still December in UTC.
+    await seedDatabase(db, new Date('2026-12-31T17:00:00Z'));
+
+    const bills = await testDatabase.across((tx) =>
+      tx
+        .select({
+          lot: lots.name,
+          month: charges.month,
+          dueOn: charges.dueOn,
+          amount: charges.amount,
+          paid: sql<number>`coalesce(sum(${allocations.amount}), 0)::int`,
+        })
+        .from(charges)
+        .innerJoin(lots, eq(lots.id, charges.lotId))
+        .leftJoin(allocations, eq(allocations.chargeId, charges.id))
+        .groupBy(charges.id, lots.name)
+        .orderBy(charges.month),
+    );
+    const ofLot = (lot: string) =>
+      bills
+        .filter((bill) => bill.lot === lot)
+        .map(({ month, dueOn, amount, paid }) => [month, dueOn, amount, paid]);
+
+    expect(ofLot('Phase 2, Lot 14')).toEqual([
+      ['2026-11-01', '2026-11-15', 150_000, 150_000],
+      ['2026-12-01', '2026-12-15', 150_000, 150_000],
+      ['2027-01-01', '2027-01-15', 150_000, 0],
+    ]);
+    // A custom amount, partly paid.
+    expect(ofLot('Phase 3, Lot 22')).toEqual([
+      ['2026-11-01', '2026-11-15', 200_000, 120_000],
+      ['2026-12-01', '2026-12-15', 200_000, 0],
+      ['2027-01-01', '2027-01-15', 200_000, 0],
+    ]);
+    expect(ofLot('Lot 9')).toEqual([
+      ['2026-12-01', '2026-12-15', 80_000, 80_000],
+      ['2027-01-01', '2027-01-15', 80_000, 0],
+    ]);
+    const statuses = await testDatabase.across((tx) =>
+      tx
+        .select({ hoaId: payments.hoaId, status: payments.status })
+        .from(payments)
+        .orderBy(payments.id),
+    );
+    expect(statuses.filter(({ status }) => status === 'pending')).toEqual([
+      { hoaId: 1, status: 'pending' },
+      { hoaId: 2, status: 'pending' },
+    ]);
+  });
+
+  it('has only made-up payment references, and nothing that looks like an account number', async () => {
+    await seedDatabase(db);
+
+    const rows = await testDatabase.across((tx) =>
+      tx.select({ reference: payments.referenceNumber }).from(payments),
+    );
+    const settings = await testDatabase.across((tx) =>
+      tx.select({ details: duesSettings.paymentDetails }).from(duesSettings),
+    );
+
+    for (const { reference } of rows) {
+      expect(reference).toMatch(/^(?:SAMPLE-\d{4}|CASH)$/);
+    }
+    expect(settings).toHaveLength(2);
+    for (const { details } of settings) {
+      expect(details).toMatch(/^Made-up details/);
+      expect(details).not.toMatch(/\d{4}/);
     }
   });
 

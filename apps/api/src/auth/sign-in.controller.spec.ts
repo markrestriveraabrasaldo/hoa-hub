@@ -591,6 +591,7 @@ describe('signing in with email and password', () => {
         mailFrom: local.mailFrom,
         appUrl: 'https://hoa-hub.test',
         authSecret: local.authSecret,
+        storage: local.storage,
       }),
     );
     const { email } = await createAccount(hosted, db, 'Liza Tan');

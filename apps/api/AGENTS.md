@@ -13,6 +13,10 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/app.module.ts`: the root module. Add your feature's module to its imports.
 - `src/config/`: `AppConfig`, the only place that reads the environment (API-11). Add a setting there, to `.env.example`, and to the tests beside it.
 - `src/email/`: `EmailSender`. Inject it to send an email. Tests that only need to see what was sent use the fake sender.
+- `src/files/`: `FileStorage`, private files such as receipt photos. `save` gives back a random key, `linkTo` a download link that works for a minute, `delete` is safe to repeat. Check who is asking before calling `linkTo`, and never log or email the link. `S3FileStorage` works with any provider that speaks the S3 standard.
+- `src/payments/`: the add-manual-payment module.
+- `src/payments/money.ts`: money is whole centavos (`Centavos`). Read a typed amount with `amountSchema` and show one with `formatAmount`. Never use a decimal number for money.
+- `src/payments/payments.schema.ts`: each lot's ledger. A balance or a credit is always worked out from these rows and never stored. Money of a payment that has a row in `reversals` no longer counts.
 - `src/auth/`: the add-auth module.
 - `src/auth/hoa-scope.ts`: `HoaScope`, the only way to reach a table that belongs to an HOA (DB-7). `scope.run(hoaId, (data) => ...)` is one transaction in which only that HOA's rows exist. Use `data.get(table, id)` to load a row by id, and `data.owns(table)` in every hand-written `where`. `runAcrossHoas` is only for work that is not about one HOA, and never for a request from an admin, a member or a guard.
 - **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.
@@ -39,8 +43,9 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/errors/`: the errors a service throws on purpose, the one filter that turns them into responses (API-10), and the pipe that checks input (API-5). A failed request answers with a status and `{ "code": "...", "message": "..." }`. A row of another HOA is `NotFoundError`, never "forbidden". To add an error, extend `AppError` with a status, a code and a plain sentence.
 - **Input.** Give every body, query and path value a Zod schema: `@Body({ schema: signInSchema }) body: SignInInput`. Use `z.strictObject` so unknown fields are refused. The exceptions are accepting an invite and signing up, where the membership spec says extra fields are ignored. Lists take `pageSchema` and answer with `Page<T>`.
 - **Requests that change data** (anything but GET) must carry an `Origin` header equal to `APP_URL`, or the guard refuses them (SEC-6). Browsers send it by themselves. Tests must set it.
-- `src/seed/`: made-up HOAs, lots and accounts for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. It only runs against a local, empty database.
+- `src/seed/`: made-up HOAs, lots, accounts, bills and payments for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. It only runs against a local, empty database.
 - `src/logging/`: `AppLogger`, the only way to write a log line. It hides passwords, tokens and email addresses. Log ids, not people (API-12).
+- `src/database/columns.ts`: the columns and the row security policy every module's tables share.
 - `src/database/`: the connection pool and the Drizzle database. Inject it with `@Inject(DATABASE) private readonly db: Database`. Outside `HoaScope`, a query on an HOA-owned table sees no rows. The app refuses to start as a database superuser, because row security does not apply to one.
 - `src/<feature>/`: one folder per change (API-1), holding its module, controllers, services, `<feature>.schema.ts` tables and `*.spec.ts` tests.
 - `drizzle/`: generated migrations. Never edit one that has been applied anywhere (DB-1).
@@ -50,6 +55,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `test/hoas.ts`: `createHoa`, `signedInAs` and `requestedBy`, for tests that need an HOA, someone signed in to it, or someone waiting to join.
 - `test/google.ts`: answers in Google's place.
 - `test/fake-jobs.module.ts`: stands in for `JobsModule`. Every test that loads `AuthModule` needs it. `testApp.hourlyJobs` gives a job to run by hand.
+- `test/fake-file-storage.ts`: stands in for the file storage in tests, and can pretend it is down.
 - `test/fake-email-sender.ts`: stands in for the email service in tests, and can pretend it is down.
 
 ## Things that are easy to get wrong

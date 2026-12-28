@@ -13,7 +13,8 @@ try {
   const db: Database = drizzle({ client: pool, casing: 'snake_case' });
   const added = await seedDatabase(db);
   process.stdout.write(
-    `Seeded ${added.hoas} HOAs, ${added.lots} lots and ${added.accounts} accounts. ` +
+    `Seeded ${added.hoas} HOAs, ${added.lots} lots, ${added.accounts} accounts, ` +
+      `${added.charges} bills and ${added.payments} payments. ` +
       'The README lists the sign-in details.\n',
   );
 } catch (error) {

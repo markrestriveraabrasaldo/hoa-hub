@@ -272,7 +272,7 @@ describe('signing in with Google', () => {
     });
 
     it('says so when this server has no Google credentials', async () => {
-      const { port, databaseUrl, smtpUrl, mailFrom, appUrl, authSecret } = loadAppConfig();
+      const { port, databaseUrl, smtpUrl, mailFrom, appUrl, authSecret, storage } = loadAppConfig();
       const config = new AppConfig({
         port,
         databaseUrl,
@@ -280,6 +280,7 @@ describe('signing in with Google', () => {
         mailFrom,
         appUrl,
         authSecret,
+        storage,
       });
       const service = new GoogleSignInService(createAuth(db, config), config, new AppLogger());
 

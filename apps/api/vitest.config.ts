@@ -18,6 +18,12 @@ export default defineConfig({
       MAIL_FROM: 'HOA Hub <no-reply@hoa-hub.test>',
       APP_URL: 'http://localhost:5173',
       AUTH_SECRET: 'test-only-not-a-real-secret-000000000000',
+      // The storage from compose.yaml, in a bucket only tests use.
+      STORAGE_ENDPOINT: process.env['TEST_STORAGE_ENDPOINT'] ?? 'http://localhost:8333',
+      STORAGE_REGION: 'us-east-1',
+      STORAGE_BUCKET: 'hoa-hub-test',
+      STORAGE_ACCESS_KEY_ID: 'hoa_hub_local',
+      STORAGE_SECRET_ACCESS_KEY: 'hoa_hub_local_only',
       // Made up. Tests answer in Google's place and never call it.
       GOOGLE_CLIENT_ID: 'test-only-client-id',
       GOOGLE_CLIENT_SECRET: 'test-only-client-secret',

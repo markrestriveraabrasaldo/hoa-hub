@@ -4,10 +4,10 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 
 ## 1. Foundation
 
-- [ ] 1.1 Choose a private file storage service and a fake for tests; verify a test can store, fetch through a short-lived signed link and delete a file
-- [ ] 1.2 Create the `DuesSetting`, `LotDuesOverride`, `Charge`, `Payment`, `Allocation`, `Refund` and `Reversal` tables with `hoa_id` on each (design Decision 1); verify migrations run and tests show the unique lot + month, unique submission key and unique normalised reference-per-HOA constraints reject duplicates
-- [ ] 1.3 Add a money type that stores whole centavos and parses text with at most 2 decimals (Decision 2); verify tests for valid amounts, zero, negative, 3 decimals, text and the PHP 10,000,000.00 upper limit
-- [ ] 1.4 Add fake seed data: two HOAs with lots, members, a few bills and payments, all fictional; verify the seed contains no real resident data or real receipts
+- [x] 1.1 Choose a private file storage service and a fake for tests; verify a test can store, fetch through a short-lived signed link and delete a file
+- [x] 1.2 Create the `DuesSetting`, `LotDuesOverride`, `Charge`, `Payment`, `Allocation`, `Refund` and `Reversal` tables with `hoa_id` on each (design Decision 1); verify migrations run and tests show the unique lot + month, unique submission key and unique normalised reference-per-HOA constraints reject duplicates
+- [x] 1.3 Add a money type that stores whole centavos and parses text with at most 2 decimals (Decision 2); verify tests for valid amounts, zero, negative, 3 decimals, text and the PHP 10,000,000.00 upper limit
+- [x] 1.4 Add fake seed data: two HOAs with lots, members, a few bills and payments, all fictional; verify the seed contains no real resident data or real receipts
 
 ## 2. Billing
 

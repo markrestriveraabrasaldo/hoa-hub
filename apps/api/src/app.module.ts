@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { ErrorsModule } from './errors/errors.module.js';
+import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
@@ -16,6 +17,7 @@ import { LoggingModule } from './logging/logging.module.js';
     DatabaseModule,
     ErrorsModule,
     EmailModule,
+    FilesModule,
     JobsModule,
     HealthModule,
     AuthModule,

@@ -231,7 +231,7 @@ describe('two HOAs side by side', () => {
     }
   });
 
-  it('refuses the pages of a Product Owner, for the other HOA and for their own', async () => {
+  it('keeps an HOA Admin out of the Product Owner pages, for the other HOA and for their own', async () => {
     const before = await everythingIn(wcVillage.hoaId);
     const member = String(wcVillage.memberId);
 
