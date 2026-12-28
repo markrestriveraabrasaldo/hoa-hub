@@ -18,6 +18,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.
 - `src/auth/access.ts`: who may call a route. Every route needs `@Allow('hoa_admin', ...)` or `@Public()`. A route with neither is refused for everyone (API-8). Take the caller with `@CurrentCaller() caller: Caller`, and open their HOA with `scope.runFor(caller, (data) => ...)`. The caller comes from the session and the database, never from the request (API-9).
 - `src/auth/sign-in-lockout.ts`: counts wrong passwords and blocks password sign-in for 15 minutes after five in a row. Any new way to check a password must go through it: `begin` before the check, then `passwordWasRight` or `passwordWasWrong`. A locked-out account gets the same answer as a wrong password.
+- `src/auth/link-tokens.ts`: `LinkTokens`, the secret tokens in emailed links. `issue` makes one (and enforces one email a minute), `redeem` uses it up together with the link's work in one transaction. Never store or log a token yourself (SEC-7). Put the token after `#` in the link, so it never reaches a server log.
 - `src/auth/auth-emails.ts`: the wording of every email add-auth sends. Add a function there, not a string in a service.
 - `src/errors/`: the errors a service throws on purpose, the one filter that turns them into responses (API-10), and the pipe that checks input (API-5). A failed request answers with a status and `{ "code": "...", "message": "..." }`. A row of another HOA is `NotFoundError`, never "forbidden". To add an error, extend `AppError` with a status, a code and a plain sentence.
 - **Input.** Give every body, query and path value a Zod schema: `@Body({ schema: signInSchema }) body: SignInInput`. Use `z.strictObject` so unknown fields are refused.
@@ -29,6 +30,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `drizzle/`: generated migrations. Never edit one that has been applied anywhere (DB-1).
 - `test/global-setup.ts`: migrates the test database before the tests run.
 - `test/test-database.ts`: opens the test database and empties it between tests.
+- `test/test-app.ts`: `startTestApp()` runs the backend over HTTP with the fake email sender and a log you can read. Use it for route tests.
 - `test/fake-email-sender.ts`: stands in for the email service in tests, and can pretend it is down.
 
 ## Things that are easy to get wrong

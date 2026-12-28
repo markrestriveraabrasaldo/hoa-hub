@@ -20,3 +20,26 @@ export function lockoutAlertEmail(to: string): EmailMessage {
     ].join('\n'),
   };
 }
+
+/** How long a verification link works (sign-in spec, "Email verification"). */
+export const VERIFICATION_LINK_HOURS = 24;
+
+/**
+ * Carries the link that verifies an email address. The token sits after the
+ * `#`, which browsers never send to a server, so it stays out of access logs
+ * (SEC-7).
+ */
+export function verificationEmail(to: string, appUrl: string, token: string): EmailMessage {
+  return {
+    to,
+    subject: 'Verify your email for HOA Hub',
+    text: [
+      'Open this link to verify your email address for HOA Hub:',
+      '',
+      `${appUrl}/verify-email#token=${token}`,
+      '',
+      `The link works once and expires in ${String(VERIFICATION_LINK_HOURS)} hours.`,
+      'If you did not sign up for HOA Hub, you can ignore this email.',
+    ].join('\n'),
+  };
+}

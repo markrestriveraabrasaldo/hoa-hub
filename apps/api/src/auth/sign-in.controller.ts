@@ -2,14 +2,14 @@ import type { ServerResponse } from 'node:http';
 import { Body, Controller, Get, Headers, HttpCode, Post, Res } from '@nestjs/common';
 import { z } from 'zod';
 import { Allow, CurrentCaller, Public } from './access.js';
+import { emailSchema } from './auth-input.js';
 import type { MembershipRole } from './auth.schema.js';
 import type { Caller } from './caller.js';
 import { MAX_PASSWORD_LENGTH } from './password-rules.js';
 import { SignInService } from './sign-in.service.js';
 
 const signInSchema = z.strictObject({
-  // Capitals and stray spaces are the same address.
-  email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.').max(254)),
+  email: emailSchema,
   // Only that there is one. The rules for a new password are not hinted at here.
   password: z.string().min(1, 'Enter your password.').max(MAX_PASSWORD_LENGTH),
 });

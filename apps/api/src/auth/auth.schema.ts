@@ -194,7 +194,12 @@ export const linkTokens = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('link_tokens_identifier_index').on(table.identifier)],
+  (table) => [
+    index('link_tokens_identifier_index').on(table.identifier),
+    // Finds the links sent to one account, to limit how often one is emailed.
+    // A hash index, because the auth library also keeps long values here.
+    index('link_tokens_value_index').using('hash', table.value),
+  ],
 );
 
 /** Links an account to one HOA with a role, and for residents a lot. */

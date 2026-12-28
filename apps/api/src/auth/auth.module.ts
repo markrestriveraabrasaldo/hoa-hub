@@ -5,14 +5,17 @@ import { DATABASE, type Database } from '../database/database.js';
 import { AccessGuard } from './access.guard.js';
 import { AUTH, createAuth } from './auth.js';
 import { CallerService } from './caller.js';
+import { EmailVerificationController } from './email-verification.controller.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { HoaScope } from './hoa-scope.js';
+import { LinkTokens } from './link-tokens.js';
 import { SignInController } from './sign-in.controller.js';
 import { SignInLockout } from './sign-in-lockout.js';
 import { SignInService } from './sign-in.service.js';
 
 /** The add-auth module: accounts, sign-in, memberships and the audit trail. */
 @Module({
-  controllers: [SignInController],
+  controllers: [SignInController, EmailVerificationController],
   providers: [
     {
       provide: AUTH,
@@ -22,6 +25,8 @@ import { SignInService } from './sign-in.service.js';
     HoaScope,
     CallerService,
     SignInLockout,
+    LinkTokens,
+    EmailVerificationService,
     SignInService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },

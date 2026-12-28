@@ -35,3 +35,38 @@ export class AccessEndedError extends AppError {
     super('Your access has ended. Contact your HOA if you think this is a mistake.');
   }
 }
+
+/** An emailed link that is unknown, changed, already used or expired. One answer for all four. */
+export class LinkNotValidError extends AppError {
+  override readonly name = 'LinkNotValidError';
+  readonly status = 400;
+  readonly code = 'link_not_valid';
+
+  constructor() {
+    super('This link has expired or was already used. Ask for a new one.');
+  }
+}
+
+/** The same kind of email went to this account less than a minute ago (design Decision 8). */
+export class EmailSentRecentlyError extends AppError {
+  override readonly name = 'EmailSentRecentlyError';
+  readonly status = 429;
+  readonly code = 'email_sent_recently';
+
+  constructor(readonly secondsToWait: number) {
+    super(
+      `We sent you an email less than a minute ago. You can ask again in ${String(secondsToWait)} ${secondsToWait === 1 ? 'second' : 'seconds'}.`,
+    );
+  }
+}
+
+/** The email service did not take the email. The step it belongs to is not done. */
+export class EmailCouldNotBeSentError extends AppError {
+  override readonly name = 'EmailCouldNotBeSentError';
+  readonly status = 503;
+  readonly code = 'email_not_sent';
+
+  constructor() {
+    super('The email could not be sent. Try again in a few minutes.');
+  }
+}

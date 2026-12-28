@@ -1,0 +1,113 @@
+import { type INestApplication, Logger, type LoggerService } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AUTH, type Auth } from '../src/auth/auth.js';
+import { AuthModule } from '../src/auth/auth.module.js';
+import { ConfigModule } from '../src/config/config.module.js';
+import { DatabaseModule } from '../src/database/database.module.js';
+import { EmailSender } from '../src/email/email-sender.js';
+import { EmailModule } from '../src/email/email.module.js';
+import { ErrorsModule } from '../src/errors/errors.module.js';
+import { LoggingModule } from '../src/logging/logging.module.js';
+import { FakeEmailSender } from './fake-email-sender.js';
+
+/** The PWA's address in tests, from `vitest.config.ts`. */
+export const APP_ORIGIN = 'http://localhost:5173';
+
+/** One answer from the backend, as a browser would get it. */
+export interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+  /** The `Cookie` header a browser would send after this answer. */
+  readonly cookie: string;
+  readonly setCookie: readonly string[];
+}
+
+export interface SendOptions {
+  readonly body?: unknown;
+  readonly cookie?: string;
+  /** Left out, the request comes from the PWA. `null` sends no `Origin` at all. */
+  readonly origin?: string | null;
+}
+
+/** Keeps every log line, to check what a request writes to the log. */
+class RecordingLogger implements LoggerService {
+  readonly lines: string[] = [];
+
+  log(message: unknown): void {
+    this.lines.push(String(message));
+  }
+
+  warn(message: unknown): void {
+    this.lines.push(String(message));
+  }
+
+  error(message: unknown): void {
+    this.lines.push(String(message));
+  }
+}
+
+/** The backend, listening on a free port, with the fake email sender. */
+export interface TestApp {
+  readonly auth: Auth;
+  /** What the app tried to email. Empty it in `beforeEach`. */
+  readonly emails: FakeEmailSender;
+  /** Every log line written so far. Empty it in `beforeEach`. */
+  readonly logged: string[];
+  /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
+  send(method: 'GET' | 'POST', path: string, options?: SendOptions): Promise<Answer>;
+  close(): Promise<void>;
+}
+
+/**
+ * Starts the auth module the way the real app runs it: over HTTP, behind the
+ * guard, the input pipe and the error filter. Call `close` in `afterAll`.
+ */
+export async function startTestApp(): Promise<TestApp> {
+  const emails = new FakeEmailSender();
+  const logger = new RecordingLogger();
+  const moduleRef = await Test.createTestingModule({
+    imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, ErrorsModule, AuthModule],
+  })
+    .overrideProvider(EmailSender)
+    .useValue(emails)
+    .compile();
+  const app: INestApplication = moduleRef.createNestApplication();
+  await app.listen(0);
+  const baseUrl = await app.getUrl();
+  Logger.overrideLogger(logger);
+
+  return {
+    auth: moduleRef.get<Auth>(AUTH),
+    emails,
+    logged: logger.lines,
+    async send(method, path, options = {}) {
+      const headers = new Headers();
+      if (options.origin !== null) {
+        headers.set('origin', options.origin ?? APP_ORIGIN);
+      }
+      if (options.cookie !== undefined) {
+        headers.set('cookie', options.cookie);
+      }
+      if (options.body !== undefined) {
+        headers.set('content-type', 'application/json');
+      }
+      const response = await fetch(`${baseUrl}/${path}`, {
+        method,
+        headers,
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      });
+      const text = await response.text();
+      const setCookie = response.headers.getSetCookie();
+      return {
+        status: response.status,
+        body: text === '' ? undefined : (JSON.parse(text) as unknown),
+        setCookie,
+        cookie: setCookie.map((value) => value.split(';')[0]).join('; '),
+      };
+    },
+    async close() {
+      Logger.overrideLogger(false);
+      await app.close();
+    },
+  };
+}
