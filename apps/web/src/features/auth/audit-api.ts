@@ -28,9 +28,11 @@ const personEntry = common.extend({
     'details_erased',
     'support_members_viewed',
     'support_member_viewed',
+    'map_editing_taken_over',
+    'map_edited_by_support',
   ]),
 });
-/** Something about people and access. */
+/** Something about people and access, or about who edits the map. */
 export type PersonEntry = z.infer<typeof personEntry>;
 
 // What a payment action changed. Amounts are in centavos.

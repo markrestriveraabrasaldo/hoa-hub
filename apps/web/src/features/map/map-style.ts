@@ -8,7 +8,7 @@ export const LABELS_FROM_ZOOM = 17;
 /** The source that draws the streets. An error that names it means the street map is unavailable. */
 export const STREETS = 'streets';
 
-type Position = [longitude: number, latitude: number];
+export type Position = [longitude: number, latitude: number];
 
 export interface PointShape {
   type: 'Point';
@@ -27,20 +27,26 @@ export interface LineShape {
 
 export type Shape = PointShape | PolygonShape | LineShape;
 
+export type ShapeId = number | string;
+
+/** Why a shape stands out in the editor. */
+export type Mark = 'selected' | 'problem';
+
 export interface MapLot {
-  readonly id: number;
+  readonly id: ShapeId;
   readonly name: string;
   readonly shape: PolygonShape | PointShape;
+  readonly mark?: Mark | undefined;
 }
 
 export interface MapPlace {
-  readonly id: number;
+  readonly id: ShapeId;
   readonly name: string;
   readonly shape: PointShape;
 }
 
 export interface MapRoad {
-  readonly id: number;
+  readonly id: ShapeId;
   readonly shape: LineShape;
 }
 
@@ -62,6 +68,7 @@ const TOKENS = {
   place: '--color-tint',
   street: '--color-bg',
   building: '--color-tab-idle',
+  problem: '--color-status-overdue',
 } as const;
 
 export type MapColors = Readonly<Record<keyof typeof TOKENS, string>>;
@@ -79,6 +86,7 @@ export function readMapColors(element: Element): MapColors {
     place: read(TOKENS.place),
     street: read(TOKENS.street),
     building: read(TOKENS.building),
+    problem: read(TOKENS.problem),
   };
 }
 
@@ -95,21 +103,18 @@ const REGULAR = ['Archivo SemiBold', 'Archivo'];
  */
 export function hoaMapStyle(
   colors: MapColors,
-  { lots, places, roads }: HoaShapes,
+  shapes: HoaShapes,
   streets?: StreetTiles,
 ): StyleSpecification {
-  const { lotLabels, blockLabels } = labelLots(lots);
+  const data = shapeData(shapes);
   return {
     version: 8,
     sources: {
       ...(streets === undefined ? {} : { [STREETS]: { ...streets } }),
-      roads: { type: 'geojson', data: collection(roads, () => ({})) },
-      lots: {
-        type: 'geojson',
-        data: collection(lots, ({ id, name }) => ({ label: lotLabels.get(id) ?? name })),
-      },
-      blocks: { type: 'geojson', data: collection(blockLabels, ({ name }) => ({ name })) },
-      places: { type: 'geojson', data: collection(places, ({ name }) => ({ name })) },
+      roads: { type: 'geojson', data: data.roads },
+      lots: { type: 'geojson', data: data.lots },
+      blocks: { type: 'geojson', data: data.blocks },
+      places: { type: 'geojson', data: data.places },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': colors.ground } },
@@ -123,7 +128,21 @@ export function hoaMapStyle(
   };
 }
 
-function collection<T extends { readonly id: number; readonly shape: Shape }>(
+/** What the HOA drew, as the data of the style's own sources. */
+export function shapeData({ lots, places, roads }: HoaShapes) {
+  const { lotLabels, blockLabels } = labelLots(lots);
+  return {
+    roads: collection(roads, () => ({})),
+    lots: collection(lots, ({ id, name, mark = '' }) => ({
+      label: lotLabels.get(id) ?? name,
+      mark,
+    })),
+    blocks: collection(blockLabels, ({ name }) => ({ name })),
+    places: collection(places, ({ name }) => ({ name })),
+  };
+}
+
+function collection<T extends { readonly id: ShapeId; readonly shape: Shape }>(
   items: readonly T[],
   properties: (item: T) => Record<string, string>,
 ) {
@@ -133,7 +152,8 @@ function collection<T extends { readonly id: number; readonly shape: Shape }>(
       type: 'Feature' as const,
       id: item.id,
       geometry: item.shape,
-      properties: properties(item),
+      // Only a number survives as the id of a drawn feature, so it is a property too.
+      properties: { ...properties(item), id: item.id },
     })),
   };
 }
@@ -230,6 +250,16 @@ function roadLayers(colors: MapColors): LayerSpecification[] {
 }
 
 function lotLayers(colors: MapColors): LayerSpecification[] {
+  const outline: ExpressionSpecification = [
+    'match',
+    ['get', 'mark'],
+    'problem',
+    colors.problem,
+    'selected',
+    colors.brand,
+    colors.outline,
+  ];
+  const width: ExpressionSpecification = ['match', ['get', 'mark'], '', 1, 3];
   return [
     {
       id: 'lot-shapes',
@@ -243,7 +273,7 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
       type: 'line',
       source: 'lots',
       filter: IS_SHAPE,
-      paint: { 'line-color': colors.outline, 'line-width': 1 },
+      paint: { 'line-color': outline, 'line-width': width },
     },
     {
       id: 'lot-pins',
@@ -253,8 +283,8 @@ function lotLayers(colors: MapColors): LayerSpecification[] {
       paint: {
         'circle-color': colors.paper,
         'circle-radius': widthByZoom({ zoom: 14, width: 3 }, { zoom: 20, width: 16 }),
-        'circle-stroke-color': colors.outline,
-        'circle-stroke-width': 1,
+        'circle-stroke-color': outline,
+        'circle-stroke-width': width,
       },
     },
     {

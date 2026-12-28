@@ -18,6 +18,7 @@ const COLORS: MapColors = {
   place: 'lightgreen',
   street: 'beige',
   building: 'silver',
+  problem: 'red',
 };
 const SHAPES: HoaShapes = {
   lots: [{ id: 5, name: 'Lot 5', shape: { type: 'Point', coordinates: [120.735, 15.205] } }],

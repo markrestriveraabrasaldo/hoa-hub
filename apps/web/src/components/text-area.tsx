@@ -6,12 +6,23 @@ interface TextAreaProps {
   /** The name the backend knows this field by. */
   readonly name: string;
   readonly defaultValue?: string;
+  /** Called with the text as it is typed, for a field that acts at once. */
+  readonly onType?: (text: string) => void;
+  readonly maxLength?: number;
   readonly hint?: string;
   readonly error?: string | undefined;
 }
 
 /** A few labelled lines to write on. */
-export function TextArea({ label, name, defaultValue, hint, error }: TextAreaProps) {
+export function TextArea({
+  label,
+  name,
+  defaultValue,
+  onType,
+  maxLength,
+  hint,
+  error,
+}: TextAreaProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -29,6 +40,8 @@ export function TextArea({ label, name, defaultValue, hint, error }: TextAreaPro
         name={name}
         rows={4}
         defaultValue={defaultValue}
+        onChange={(event) => onType?.(event.target.value)}
+        maxLength={maxLength}
         aria-invalid={error !== undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
         className={`${styles.input} ${styles.area}`}

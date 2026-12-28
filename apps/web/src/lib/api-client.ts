@@ -92,6 +92,8 @@ function send(method: string, path: string, body?: object | FormData): Promise<R
   }
   return request(path, {
     method,
+    // Lets the last request of a page that is being closed still arrive.
+    ...(method === 'DELETE' ? { keepalive: true } : {}),
     ...(body === undefined
       ? {}
       : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),

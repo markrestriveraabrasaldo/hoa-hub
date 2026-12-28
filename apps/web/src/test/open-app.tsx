@@ -10,14 +10,26 @@ import { routes } from '../routes.tsx';
 /** Opens the whole app at an address, as a browser would. */
 export function openApp(address: string) {
   const router = createMemoryRouter(routes, { initialEntries: [address] });
-  render(
+  const { unmount } = render(
     <StrictMode>
       <QueryClientProvider client={createQueryClient()}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </StrictMode>,
   );
-  return { user: userEvent.setup(), address: () => router.state.location.pathname };
+  return {
+    // Tests that set the clock let it run on as someone types.
+    user: userEvent.setup({ advanceTimers: advanceSetClock }),
+    address: () => router.state.location.pathname,
+    /** Closes the app, as when someone closes the tab. */
+    close: unmount,
+  };
+}
+
+function advanceSetClock(milliseconds: number): void {
+  if (vi.isFakeTimers()) {
+    vi.advanceTimersByTime(milliseconds);
+  }
 }
 
 type Reply = () => Response | Promise<Response>;

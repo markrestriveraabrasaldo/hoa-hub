@@ -1,0 +1,436 @@
+import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import {
+  type GeoJSONStoreGeometries,
+  type HexColor,
+  type SnapToCustom,
+  TerraDraw,
+  TerraDrawLineStringMode,
+  TerraDrawPointMode,
+  TerraDrawPolygonMode,
+  TerraDrawSelectMode,
+} from 'terra-draw';
+import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+import { loadStreetTiles } from './base-map.ts';
+import {
+  hoaMapStyle,
+  type HoaShapes,
+  type MapColors,
+  type Position,
+  readMapColors,
+  type Shape,
+  shapeData,
+} from './map-style.ts';
+import { boundsOf, loadMapFonts, openMap, positionsOf } from './open-map.ts';
+
+export type Tool = 'select' | 'trace' | 'pin' | 'place' | 'road';
+
+/** What the canvas shows. */
+export interface CanvasView {
+  readonly shapes: HoaShapes;
+  /** Empty when the map can only be looked at. */
+  readonly tool: Tool | null;
+  /** The key of the shape that is open. With the select tool its corners can be moved. */
+  readonly selected: string | null;
+}
+
+export interface CanvasEvents {
+  readonly onDraw: (shape: Shape) => void;
+  readonly onSelect: (key: string | null) => void;
+  readonly onReshape: (key: string, shape: Shape) => void;
+  readonly onStreetsMissing: (missing: boolean) => void;
+  readonly onFailure: (error: Error) => void;
+}
+
+const MODES = {
+  select: 'select',
+  trace: 'polygon',
+  pin: 'point',
+  place: 'point',
+  road: 'linestring',
+} as const satisfies Record<Tool, string>;
+/** The drawing library's own mode for doing nothing. */
+const LOOK_ONLY = 'static';
+
+const MODE_OF_SHAPE = { Polygon: 'polygon', Point: 'point', LineString: 'linestring' } as const;
+/** The layers a shape can be picked from, places over lots over roads. */
+const PICKABLE = ['place-pins', 'lot-pins', 'lot-shapes', 'roads'];
+/** How near a tap or a new corner has to be, in pixels. */
+const NEAR = 14;
+/** About a centimetre, which is what the backend keeps. */
+const DECIMALS = 7;
+
+/**
+ * The map of the editor. Our own layers draw the whole draft, and the drawing
+ * library holds only the one shape that is being drawn or moved, so the
+ * editor stays quick with thousands of lots. Gives back how to show something
+ * else, and how to close it.
+ */
+export function openEditorCanvas(
+  container: HTMLElement,
+  label: string,
+  first: CanvasView,
+  events: CanvasEvents,
+): { readonly show: (view: CanvasView) => void; readonly close: () => void } {
+  const closing = new AbortController();
+  let view = first;
+  let desk: DrawingDesk | undefined;
+
+  const open = async () => {
+    await loadMapFonts();
+    if (closing.signal.aborted) {
+      return;
+    }
+    const colors = readMapColors(container);
+    const map = openMap(
+      container,
+      label,
+      view.shapes,
+      hoaMapStyle(colors, view.shapes),
+      events.onStreetsMissing,
+    );
+    closing.signal.addEventListener('abort', () => {
+      desk?.stop();
+      map.remove();
+    });
+    await map.once('style.load');
+    if (closing.signal.aborted) {
+      return;
+    }
+    desk = new DrawingDesk(map, colors, events);
+    desk.show(view);
+    try {
+      addStreets(map, hoaMapStyle(colors, view.shapes, await loadStreetTiles(closing.signal)));
+    } catch {
+      if (!closing.signal.aborted) {
+        events.onStreetsMissing(true);
+      }
+    }
+  };
+  open().catch((error: unknown) => {
+    events.onFailure(error instanceof Error ? error : new Error('The map did not open.'));
+  });
+
+  return {
+    show(next) {
+      view = next;
+      desk?.show(next);
+    },
+    close() {
+      closing.abort();
+    },
+  };
+}
+
+/** Puts the street map under and between our own layers, and leaves what is being drawn alone. */
+function addStreets(map: MapLibreMap, style: ReturnType<typeof hoaMapStyle>): void {
+  for (const [name, source] of Object.entries(style.sources)) {
+    if (map.getSource(name) === undefined) {
+      map.addSource(name, source);
+    }
+  }
+  let above: string | undefined;
+  for (const layer of style.layers.toReversed()) {
+    if (map.getLayer(layer.id) === undefined) {
+      map.addLayer(layer, above);
+    }
+    above = layer.id;
+  }
+}
+
+class DrawingDesk {
+  private readonly map: MapLibreMap;
+  private readonly events: CanvasEvents;
+  private readonly draw: TerraDraw;
+  private shown: CanvasView | undefined;
+  /** The tool as the finger or the mouse button went down. */
+  private pressedWith: Tool | null = null;
+  /** The shape the drawing library holds, as it was given or last changed. */
+  private inHand: { readonly key: string; readonly shape: Shape } | undefined;
+
+  constructor(map: MapLibreMap, colors: MapColors, events: CanvasEvents) {
+    this.map = map;
+    this.events = events;
+    this.draw = new TerraDraw({
+      adapter: new TerraDrawMapLibreGLAdapter({ map }),
+      modes: drawingModes(colors, this.snap),
+    });
+    this.draw.start();
+    this.draw.setMode(LOOK_ONLY);
+    this.draw.on('finish', (id, { action }) => {
+      const drawn = this.draw.getSnapshotFeature(id);
+      const shape = drawn === undefined ? undefined : toShape(drawn.geometry);
+      if (shape === undefined) {
+        return;
+      }
+      if (action !== 'draw') {
+        const key = String(id);
+        this.inHand = { key, shape };
+        this.events.onReshape(key, shape);
+        return;
+      }
+      // After the library is done with it. From then on our own layers draw it.
+      queueMicrotask(() => {
+        if (this.draw.enabled && this.draw.hasFeature(id)) {
+          this.draw.removeFeatures([id]);
+        }
+        this.events.onDraw(shape);
+      });
+    });
+    map.getCanvasContainer().addEventListener('pointerdown', this.notePress, { capture: true });
+    map.on('click', this.pick);
+  }
+
+  show(view: CanvasView): void {
+    const before = this.shown;
+    this.shown = view;
+    if (before?.tool !== view.tool) {
+      this.putDown();
+      this.draw.setMode(view.tool === null ? LOOK_ONLY : MODES[view.tool]);
+    }
+    const held = this.inHand?.key;
+    this.takeInHand(view);
+    if (before?.shapes !== view.shapes || held !== this.inHand?.key) {
+      this.drawShapes(view.shapes);
+    }
+    if (before !== undefined && before.selected !== view.selected) {
+      this.bringIntoView(view);
+    }
+  }
+
+  stop(): void {
+    this.map
+      .getCanvasContainer()
+      .removeEventListener('pointerdown', this.notePress, { capture: true });
+    this.map.off('click', this.pick);
+    if (this.draw.enabled) {
+      this.draw.stop();
+    }
+  }
+
+  /** Gives the selected shape to the drawing library, so its corners can be moved. */
+  private takeInHand({ shapes, tool, selected }: CanvasView): void {
+    const shape =
+      tool === 'select' && selected !== null ? shapeWithKey(shapes, selected) : undefined;
+    if (selected === null || shape === undefined) {
+      this.putDown();
+      return;
+    }
+    if (this.inHand?.key === selected && this.inHand.shape === shape) {
+      return;
+    }
+    this.putDown();
+    const [added] = this.draw.addFeatures([
+      {
+        id: selected,
+        type: 'Feature',
+        geometry: shape,
+        properties: { mode: MODE_OF_SHAPE[shape.type] },
+      },
+    ]);
+    // A shape it cannot hold still shows on our own layers, and can be drawn again.
+    if (added?.valid === true) {
+      this.draw.selectFeature(selected);
+      this.inHand = { key: selected, shape };
+    }
+  }
+
+  private putDown(): void {
+    if (this.inHand !== undefined) {
+      const { key } = this.inHand;
+      this.inHand = undefined;
+      this.draw.deselectFeature(key);
+      this.draw.removeFeatures([key]);
+    }
+  }
+
+  private drawShapes(shapes: HoaShapes): void {
+    const held = this.inHand?.key;
+    const rest = <T extends { readonly id: unknown }>(items: readonly T[]) =>
+      items.filter(({ id }) => id !== held);
+    const data = shapeData({
+      lots: rest(shapes.lots),
+      places: rest(shapes.places),
+      roads: rest(shapes.roads),
+    });
+    for (const name of ['roads', 'lots', 'blocks', 'places'] as const) {
+      const source = this.map.getSource(name);
+      if (source !== undefined && 'setData' in source && typeof source.setData === 'function') {
+        source.setData(data[name]);
+      }
+    }
+  }
+
+  /** Moves the map when a shape was picked from a list and is out of sight. */
+  private bringIntoView({ shapes, selected }: CanvasView): void {
+    const lot = shapes.lots.filter(({ id }) => id === selected);
+    const places = shapes.places.filter(({ id }) => id === selected);
+    const bounds = boundsOf({ lots: lot, places, roads: [] });
+    if (!bounds.isEmpty() && !this.map.getBounds().contains(bounds.getCenter())) {
+      this.map.easeTo({ center: bounds.getCenter() });
+    }
+  }
+
+  private readonly notePress = (): void => {
+    this.pressedWith = this.shown?.tool ?? null;
+  };
+
+  private readonly pick = ({ point, lngLat }: MapMouseEvent): void => {
+    // The tap that drops a place goes back to selecting before its click
+    // arrives here, and that click must not close the new place again.
+    if (this.shown?.tool !== 'select' || this.pressedWith !== 'select') {
+      return;
+    }
+    const onOpenShape = this.draw.getFeaturesAtLngLat(lngLat, { pointerDistance: NEAR });
+    if (onOpenShape.length > 0) {
+      return;
+    }
+    const near = this.map.queryRenderedFeatures(
+      [
+        [point.x - NEAR / 2, point.y - NEAR / 2],
+        [point.x + NEAR / 2, point.y + NEAR / 2],
+      ],
+      { layers: PICKABLE },
+    );
+    // What is right under the pointer goes before what is only near it.
+    const [exact] = this.map.queryRenderedFeatures(point, { layers: PICKABLE });
+    const key: unknown = (exact ?? near[0])?.properties['id'];
+    this.events.onSelect(typeof key === 'string' ? key : null);
+  };
+
+  /**
+   * Puts a new corner exactly on a corner that is there already, so that lots
+   * share an edge and roads meet, with no gap and no overlap.
+   */
+  private readonly snap: SnapToCustom = ({ lng, lat, containerX, containerY }, { unproject }) => {
+    if (this.shown === undefined) {
+      return undefined;
+    }
+    const { shapes, tool } = this.shown;
+    const isRoad = tool === 'road' || this.inHand?.shape.type === 'LineString';
+    const reach = Math.abs(unproject(containerX + NEAR, containerY).lng - lng);
+    // A degree of longitude is shorter than one of latitude.
+    const squeeze = Math.cos((lat * Math.PI) / 180);
+    let nearest: Position | undefined;
+    let shortest = reach * squeeze;
+    for (const { id, shape } of isRoad ? shapes.roads : shapes.lots) {
+      if (id === this.inHand?.key || shape.type === 'Point') {
+        continue;
+      }
+      for (const position of positionsOf(shape)) {
+        const distance = Math.hypot((position[0] - lng) * squeeze, position[1] - lat);
+        if (distance < shortest) {
+          shortest = distance;
+          nearest = position;
+        }
+      }
+    }
+    return nearest;
+  };
+}
+
+function shapeWithKey({ lots, places, roads }: HoaShapes, key: string): Shape | undefined {
+  return [...lots, ...places, ...roads].find(({ id }) => id === key)?.shape;
+}
+
+function drawingModes(colors: MapColors, snap: SnapToCustom) {
+  const brand = toHex(colors.brand);
+  const paper = toHex(colors.paper);
+  const snapping = { toCustom: snap, showSnappingPoint: true };
+  const corners = { snappable: { toCustom: snap }, draggable: true, deletable: true };
+  // Only corners move. A finger that pans the map must not push a whole lot aside.
+  const byCorners = { feature: { coordinates: { ...corners, midpoints: true } } };
+  return [
+    new TerraDrawSelectMode({
+      // Picking a shape, and taking one off the map, is up to the editor.
+      pointerDistance: NEAR,
+      allowManualSelection: false,
+      allowManualDeselection: false,
+      keyEvents: null,
+      flags: { polygon: byCorners, linestring: byCorners, point: { feature: { draggable: true } } },
+      styles: {
+        selectedPolygonColor: paper,
+        selectedPolygonFillOpacity: 0.7,
+        selectedPolygonOutlineColor: brand,
+        selectedPolygonOutlineWidth: 3,
+        selectedLineStringColor: brand,
+        selectedLineStringWidth: 5,
+        selectedPointColor: paper,
+        selectedPointWidth: 9,
+        selectedPointOutlineColor: brand,
+        selectedPointOutlineWidth: 4,
+        selectionPointColor: paper,
+        selectionPointWidth: 7,
+        selectionPointOutlineColor: brand,
+        selectionPointOutlineWidth: 2,
+        midPointColor: brand,
+        midPointWidth: 4,
+        midPointOutlineColor: paper,
+        midPointOutlineWidth: 1,
+      },
+    }),
+    new TerraDrawPolygonMode({
+      snapping,
+      pointerDistance: NEAR,
+      showCoordinatePoints: true,
+      styles: {
+        fillColor: paper,
+        fillOpacity: 0.5,
+        outlineColor: brand,
+        outlineWidth: 3,
+        closingPointColor: brand,
+        closingPointWidth: 7,
+        closingPointOutlineColor: paper,
+        closingPointOutlineWidth: 2,
+        coordinatePointColor: paper,
+        coordinatePointWidth: 5,
+        coordinatePointOutlineColor: brand,
+        coordinatePointOutlineWidth: 2,
+        snappingPointColor: brand,
+        snappingPointWidth: 6,
+        snappingPointOutlineColor: paper,
+      },
+    }),
+    new TerraDrawLineStringMode({
+      snapping,
+      pointerDistance: NEAR,
+      showCoordinatePoints: true,
+      styles: {
+        lineStringColor: brand,
+        lineStringWidth: 5,
+        closingPointColor: brand,
+        closingPointWidth: 7,
+        closingPointOutlineColor: paper,
+        snappingPointColor: brand,
+        snappingPointWidth: 6,
+        snappingPointOutlineColor: paper,
+      },
+    }),
+    new TerraDrawPointMode({ styles: { pointColor: brand, pointOutlineColor: paper } }),
+  ];
+}
+
+const isHex = (color: string): color is HexColor => /^#[\da-f]{6}$/i.test(color);
+
+function toHex(color: string): HexColor {
+  if (!isHex(color)) {
+    throw new TypeError(`The drawing tools need a color like #173B2D, not "${color}".`);
+  }
+  return color;
+}
+
+function round([longitude = 0, latitude = 0]: readonly number[]): Position {
+  return [Number(longitude.toFixed(DECIMALS)), Number(latitude.toFixed(DECIMALS))];
+}
+
+/** A drawn geometry as the draft keeps it. */
+function toShape(geometry: GeoJSONStoreGeometries): Shape {
+  switch (geometry.type) {
+    case 'Polygon':
+      return { type: 'Polygon', coordinates: geometry.coordinates.map((ring) => ring.map(round)) };
+    case 'LineString':
+      return { type: 'LineString', coordinates: geometry.coordinates.map(round) };
+    case 'Point':
+    default:
+      return { type: 'Point', coordinates: round(geometry.coordinates) };
+  }
+}
