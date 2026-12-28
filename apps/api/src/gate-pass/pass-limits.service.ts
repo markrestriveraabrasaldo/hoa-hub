@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { lots, memberships } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { UnauthenticatedError } from '../errors/app-errors.js';
 import { PASS_AUDIT_ACTIONS, recordPassEvent } from './gate-pass-audit.js';
 import { TooManyActivePassesError } from './gate-pass-errors.js';
 import { lotPassLimits, passes, USUAL_PASS_LIMIT } from './gate-pass.schema.js';
@@ -75,19 +76,35 @@ export function activePassesOf(
   );
 }
 
-/** Refuses a new pass to a member who has as many as they can have. */
+/**
+ * Holds the caller's place in the HOA until the pass is saved. So of two passes
+ * sent at once the second counts the first, and a removal at this moment waits
+ * and cancels the pass, or was first and nothing is saved.
+ */
+export async function holdPlace(data: HoaData, caller: Caller): Promise<void> {
+  const held = await data.tx
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(
+      data.owns(
+        memberships,
+        eq(memberships.id, caller.membership?.id ?? 0),
+        eq(memberships.status, 'active'),
+      ),
+    )
+    .for('no key update');
+  if (held.length === 0) {
+    throw new UnauthenticatedError();
+  }
+}
+
+/** Call `holdPlace` first. Refuses a new pass to a member who has as many as they can have. */
 export async function keepToLimit(
   data: HoaData,
   caller: Caller,
   lotId: number,
   now: Date,
 ): Promise<void> {
-  // Locked, so that of two passes sent at once the second counts the first.
-  await data.tx
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(data.owns(memberships, eq(memberships.id, caller.membership?.id ?? 0)))
-    .for('no key update');
   const active = await activePassesOf(data, caller, lotId, now);
   if (active >= (await activeLimitOf(data, lotId))) {
     throw new TooManyActivePassesError(active);
