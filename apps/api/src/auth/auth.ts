@@ -1,9 +1,11 @@
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { eq, sql } from 'drizzle-orm';
 import type { AppConfig } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
-import { accountCredentials, accounts, linkTokens, sessions } from './auth.schema.js';
+import { accountCredentials, accounts, linkTokens, memberships, sessions } from './auth.schema.js';
+import { runAcrossHoas } from './hoa-scope.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
 import {
   MAX_PASSWORD_LENGTH,
@@ -63,9 +65,15 @@ export function createAuth(db: Database, config: AppConfig) {
     databaseHooks: {
       session: {
         create: {
-          // No proposal stores a network address or a browser name.
-          before: (session) =>
-            Promise.resolve({ data: { ...session, ipAddress: null, userAgent: null } }),
+          before: async (session) => {
+            // Checked here, where every way of signing in ends up, so a removed
+            // person gets no session by password or by Google.
+            if (await accessHasEnded(db, Number(session.userId))) {
+              throw new APIError('FORBIDDEN', { code: ACCESS_ENDED });
+            }
+            // No proposal stores a network address or a browser name.
+            return { data: { ...session, ipAddress: null, userAgent: null } };
+          },
         },
       },
     },
@@ -73,6 +81,8 @@ export function createAuth(db: Database, config: AppConfig) {
     hooks: { before: checkNewPassword },
     emailAndPassword: {
       enabled: true,
+      // Signing up does not sign anyone in, and an unverified email cannot sign in.
+      requireEmailVerification: true,
       // The hook above gives the message. These are the library's own backstop.
       minPasswordLength: MIN_PASSWORD_LENGTH,
       maxPasswordLength: MAX_PASSWORD_LENGTH,
@@ -114,3 +124,25 @@ const checkNewPassword = createAuthMiddleware((ctx) => {
   }
   return Promise.resolve();
 });
+
+/** The code on the error a removed person gets when a session would have been created. */
+export const ACCESS_ENDED = 'ACCESS_ENDED';
+
+/**
+ * True when an HOA has removed this person and they have not joined again:
+ * they have memberships, and every one of them is removed (sign-in spec,
+ * "Removed account").
+ */
+async function accessHasEnded(db: Database, accountId: number): Promise<boolean> {
+  // Not about one HOA: it is asked before the server knows which HOA applies.
+  const [row] = await runAcrossHoas(db, (tx) =>
+    tx
+      .select({
+        total: sql<number>`count(*)::int`,
+        live: sql<number>`(count(*) FILTER (WHERE ${memberships.status} <> 'removed'))::int`,
+      })
+      .from(memberships)
+      .where(eq(memberships.accountId, accountId)),
+  );
+  return row !== undefined && row.total > 0 && row.live === 0;
+}
