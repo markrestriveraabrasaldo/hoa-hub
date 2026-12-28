@@ -73,14 +73,17 @@ describe('AppExceptionFilter', () => {
   }
 
   it('turns each typed error into its status and a plain message', async () => {
-    expect(await get('not-found')).toEqual({ status: 404, body: { message: 'Not found.' } });
+    expect(await get('not-found')).toEqual({
+      status: 404,
+      body: { code: 'not_found', message: 'Not found.' },
+    });
     expect(await get('unauthenticated')).toEqual({
       status: 401,
-      body: { message: 'Sign in to continue.' },
+      body: { code: 'not_signed_in', message: 'Sign in to continue.' },
     });
     expect(await get('forbidden')).toEqual({
       status: 403,
-      body: { message: 'You are not allowed to do that.' },
+      body: { code: 'not_allowed', message: 'You are not allowed to do that.' },
     });
   });
 
@@ -89,7 +92,7 @@ describe('AppExceptionFilter', () => {
 
     expect(result).toEqual({
       status: 500,
-      body: { message: 'Something went wrong. Please try again.' },
+      body: { code: 'unexpected', message: 'Something went wrong. Please try again.' },
     });
     expect(written.errors).toHaveLength(1);
     expect(written.errors[0]).toContain('"event":"request_failed"');

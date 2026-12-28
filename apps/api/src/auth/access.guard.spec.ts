@@ -1,7 +1,8 @@
 import { Controller, Get, type INestApplication, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createAccount, signInCookie } from '../../test/accounts.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
@@ -60,7 +61,8 @@ class ProbeController {
   }
 }
 
-const PASSWORD = 'made-up-test-password';
+/** The PWA's address in tests, from `vitest.config.ts`. */
+const APP_ORIGIN = 'http://localhost:5173';
 const testDatabase = openTestDatabase();
 const { db } = testDatabase;
 
@@ -107,20 +109,16 @@ describe('AccessGuard', () => {
     await testDatabase.close();
   });
 
-  /** Signs a new person up and gives back their account id and session cookie. */
-  async function signUp(name: string): Promise<{ accountId: number; cookie: string }> {
-    const email = `${name.toLowerCase().replaceAll(' ', '.')}@hoa-hub.test`;
-    const { headers, response } = await auth.api.signUpEmail({
-      body: { name, email, password: PASSWORD },
-      returnHeaders: true,
-    });
-    const cookie = headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    return { accountId: Number(response.user.id), cookie };
+  /** A new person with a verified email, signed in. */
+  async function signUp(
+    name: string,
+    options: { productOwner?: boolean } = {},
+  ): Promise<{ accountId: number; cookie: string }> {
+    const { accountId, email } = await createAccount(auth, db, name, options);
+    return { accountId, cookie: await signInCookie(auth, email) };
   }
 
+  /** Signs the person in first, so the tests also cover a membership that changes afterwards. */
   async function signUpWithMembership(
     name: string,
     role: MembershipRole,
@@ -140,13 +138,8 @@ describe('AccessGuard', () => {
     return person;
   }
 
-  async function signUpProductOwner(name: string): Promise<{ accountId: number; cookie: string }> {
-    const person = await signUp(name);
-    await db
-      .update(accounts)
-      .set({ isProductOwner: true })
-      .where(eq(accounts.id, person.accountId));
-    return person;
+  function signUpProductOwner(name: string): Promise<{ accountId: number; cookie: string }> {
+    return signUp(name, { productOwner: true });
   }
 
   async function call(
@@ -157,13 +150,19 @@ describe('AccessGuard', () => {
   ): Promise<{ status: number; body: unknown }> {
     const response = await fetch(`${baseUrl}/probe/${path}`, {
       method,
-      headers: { ...(cookie === undefined ? {} : { cookie }), ...extraHeaders },
+      headers: { origin: APP_ORIGIN, ...(cookie === undefined ? {} : { cookie }), ...extraHeaders },
     });
     return { status: response.status, body: await response.json() };
   }
 
-  const REFUSED = { status: 403, body: { message: 'You are not allowed to do that.' } };
-  const SIGN_IN_FIRST = { status: 401, body: { message: 'Sign in to continue.' } };
+  const REFUSED = {
+    status: 403,
+    body: { code: 'not_allowed', message: 'You are not allowed to do that.' },
+  };
+  const SIGN_IN_FIRST = {
+    status: 401,
+    body: { code: 'not_signed_in', message: 'Sign in to continue.' },
+  };
 
   describe('with nobody signed in', () => {
     it('serves a public route', async () => {
@@ -300,6 +299,29 @@ describe('AccessGuard', () => {
     });
   });
 
+  describe('a request that changes data', () => {
+    it('is refused when it comes from another site or names no site, even with a valid session', async () => {
+      const { cookie } = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active');
+
+      expect(
+        await call('POST', 'admin-action', cookie, { origin: 'https://evil.example' }),
+      ).toEqual(REFUSED);
+      const noOrigin = await fetch(`${baseUrl}/probe/admin-action`, {
+        method: 'POST',
+        headers: { cookie },
+      });
+      expect(noOrigin.status).toBe(403);
+    });
+
+    it('is not needed for a request that only reads', async () => {
+      const { cookie } = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active');
+
+      const response = await fetch(`${baseUrl}/probe/hoa`, { headers: { cookie } });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
   it('gives each caller their own HOA', async () => {
     const adminA = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active', hoaA);
     const adminB = await signUpWithMembership('Liza Tan', 'hoa_admin', 'active', hoaB);
@@ -312,6 +334,9 @@ describe('AccessGuard', () => {
     const response = await fetch(`${baseUrl}/no-such-route`);
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ message: 'Cannot GET /no-such-route' });
+    expect(await response.json()).toEqual({
+      code: 'not_found',
+      message: 'Cannot GET /no-such-route',
+    });
   });
 });

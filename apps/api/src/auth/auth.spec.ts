@@ -1,6 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createAccount, TEST_PASSWORD } from '../../test/accounts.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
@@ -96,8 +97,9 @@ describe('the auth library on our tables', () => {
   });
 
   it('stores a session without a network address or a browser name', async () => {
-    await auth.api.signUpEmail({
-      body: { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test', password: PASSWORD },
+    const { email } = await createAccount(auth, db, 'Ana Reyes');
+    await auth.api.signInEmail({
+      body: { email, password: TEST_PASSWORD },
       headers: new Headers({
         'user-agent': 'Made-up Browser 1.0',
         'x-forwarded-for': '203.0.113.9',
