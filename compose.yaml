@@ -4,8 +4,8 @@
 #   docker compose up -d      start it
 #   docker compose down       stop it (add -v to also delete the data)
 #
-# The user and password below are for this local database only. Never reuse
-# them anywhere else.
+# The users and passwords here and in docker/postgres/init are for this local
+# database only. Never reuse them anywhere else.
 services:
   db:
     # PostgreSQL 18 with PostGIS 3.6. The image is built for Intel chips, so on
@@ -13,9 +13,11 @@ services:
     image: postgis/postgis:18-3.6
     platform: linux/amd64
     environment:
-      POSTGRES_USER: hoa_hub
-      POSTGRES_PASSWORD: hoa_hub_local
-      POSTGRES_DB: hoa_hub
+      # The database's own all-powerful user. The app never connects as this
+      # user: row security does not apply to it. The setup script in
+      # docker/postgres/init creates the user the app connects as, hoa_hub.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local
     ports:
       # Reachable from this computer only.
       - '127.0.0.1:5432:5432'
