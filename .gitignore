@@ -5,3 +5,14 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Dependencies and build output
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# Local settings and secrets (see AGENTS.md: never commit .env files)
+.env
+.env.*
+!.env.example

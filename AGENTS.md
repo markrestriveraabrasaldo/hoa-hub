@@ -16,11 +16,13 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Package manager: pnpm, with one repo holding both the PWA and the backend.
   - Database library: Drizzle ORM, pinned to the stable 0.45 line until 1.0 is stable. Use the SQL-style query builder, not the relational query API (`db.query`), which 1.0 replaces. Change the schema with generated migrations, not `push`. Only points are built in, so lot shapes and roads use one custom PostGIS type in the map module.
   - _Still to decide: hosting, email service and file storage provider._
-- **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
-  - `install`: …
-  - `dev`: …
-  - `test`: …
-  - `lint`: …
+- **Commands** (run from the repo root; Node.js 22.12 or newer, and `corepack enable` once per machine for the pinned pnpm):
+  - `install`: `pnpm install`
+  - `dev`: `pnpm dev` (backend on port 3000, PWA on port 5173 with `/api` sent to the backend)
+  - `build`: `pnpm build`
+  - `typecheck`: `pnpm typecheck`
+  - `test`: _TBD, added with the test runner._
+  - `lint`: _TBD, added with the linter._
 
 ## How we work: one change, one folder (OpenSpec)
 
@@ -73,6 +75,8 @@ Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the f
 - `AGENTS.md`: this file, the shared rules.
 - `CLAUDE.md`: imports this file for Claude Code.
 - `docs/TEAM-WORKFLOW.md`: the human walkthrough of this setup.
+- `apps/api/`: the backend (NestJS). One folder per feature module under `src/`.
+- `apps/web/`: the PWA (React and Vite).
 - `docs/standards/`: code standards, one file per area.
 - `docs/design/`: app flow, screens and the chosen design direction.
 - `REVIEW.md`: what the pull request reviewer flags.

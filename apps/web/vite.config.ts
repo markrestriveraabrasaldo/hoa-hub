@@ -1,0 +1,48 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// In development and preview the PWA sends /api to the backend, so the browser
+// sees one domain, as it will when the app is hosted.
+const API_PROXY = { '/api': 'http://localhost:3000' };
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      // A new version waits until every open tab of the app is closed, so a
+      // form that is being filled in is never reloaded.
+      registerType: 'prompt',
+      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        name: 'HOA Hub',
+        short_name: 'HOA Hub',
+        description: 'The website for your homeowners association.',
+        lang: 'en',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        theme_color: '#173B2D',
+        background_color: '#EDE6D3',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        // The service worker stores the app's own files only. It never answers
+        // for /api and never stores an API response (WEB-12).
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+  ],
+  server: { proxy: API_PROXY },
+  preview: { proxy: API_PROXY },
+});
