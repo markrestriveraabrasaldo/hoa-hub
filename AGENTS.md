@@ -12,6 +12,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Auth: Better Auth, with password hashing set to Argon2id. The lockout rule in `add-auth` is not built in and is ours to write.
   - Scheduled jobs: pg-boss, on the same Postgres.
   - Set by the proposals, not chosen here: MapLibre GL JS, OpenFreeMap tiles and Terra Draw (`add-map`); a free browser QR scanner and generator (`add-gate-pass`).
+  - Design: the Paper pass direction. Read `docs/design/foundations.md`, then `docs/design/paper-pass.md`, and use `docs/design/tokens/paper-pass.css`.
   - _Still to decide: hosting, email service, file storage provider, database library (ORM) and package manager._
 - **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
   - `install`: …
