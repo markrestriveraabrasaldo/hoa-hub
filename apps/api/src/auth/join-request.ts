@@ -102,10 +102,11 @@ export async function requestToJoin(
     await tx
       .update(accounts)
       .set({
-        phone: request.phone,
         // Someone the HOA removed keeps the name its history knows them by.
-        // Anyone can type any name here before the email is verified.
         ...(existing.wasRemoved ? {} : { name: applicant.name }),
+        // Their phone changes only once the email is proved. Before that,
+        // anyone who knows the email could change it.
+        ...(existing.wasRemoved && !emailVerified ? {} : { phone: request.phone }),
         emailVerified,
         failedSignInCount: 0,
         lockedUntil: null,

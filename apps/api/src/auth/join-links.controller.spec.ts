@@ -394,11 +394,29 @@ describe('signing up through a join link', () => {
         expect(pending?.accountId).toBe(removed?.accountId);
       });
 
+      it('changes none of their details on the word of someone who has not proved the email', async () => {
+        const details = () =>
+          db
+            .select({ name: accounts.name, phone: accounts.phone })
+            .from(accounts)
+            .where(eq(accounts.email, EMAIL));
+        await db.update(accounts).set({ phone: '09170000000' }).where(eq(accounts.email, EMAIL));
+
+        await signUp({ name: 'A Stranger', phone: '0999 999 9999' });
+
+        expect(await details()).toEqual([{ name: 'Pedro Cruz', phone: '09170000000' }]);
+      });
+
       it('works with Google too, and keeps the name', async () => {
         await goAndComeBack({ email: EMAIL, name: 'Somebody Else' });
 
         const [account] = await db.select().from(accounts).where(eq(accounts.email, EMAIL));
-        expect(account).toMatchObject({ name: 'Pedro Cruz', emailVerified: true });
+        // Google has proved the email, so the new phone number is theirs.
+        expect(account).toMatchObject({
+          name: 'Pedro Cruz',
+          phone: '+639170000000',
+          emailVerified: true,
+        });
         expect((await requests()).map(({ status }) => status)).toEqual(['removed', 'pending']);
       });
 
