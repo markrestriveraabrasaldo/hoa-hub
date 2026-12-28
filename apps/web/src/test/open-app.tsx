@@ -30,8 +30,22 @@ export function refused(status: number, code: string, message: string, fields?: 
 }
 
 export const notSignedIn = refused(401, 'not_signed_in', 'Sign in to continue.');
-export const signedIn: Reply = () =>
-  Response.json({ isProductOwner: false, membership: { hoaId: 1, role: 'hoa_member' } });
+/** An answer with a body. */
+export function answer(body: object): Reply {
+  return () => Response.json(body);
+}
+
+function signedInWithRole(role: string): Reply {
+  return answer({
+    isProductOwner: false,
+    membership: { hoaId: 1, hoaName: 'Greenfield Village', role },
+  });
+}
+
+/** A member, whose pages are not built yet. */
+export const signedIn = signedInWithRole('hoa_member');
+export const signedInAsAdmin = signedInWithRole('hoa_admin');
+export const signedInAsProductOwner = answer({ isProductOwner: true, membership: null });
 
 /**
  * Answers in the backend's place, by method and path, such as

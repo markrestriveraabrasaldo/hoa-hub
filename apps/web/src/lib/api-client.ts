@@ -65,8 +65,20 @@ export async function apiGet<T>(
 
 /** Sends something that changes data. Gives back the response, for the few that answer with a body. */
 export function apiPost(path: string, body?: object): Promise<Response> {
+  return send('POST', path, body);
+}
+
+export function apiPatch(path: string, body: object): Promise<Response> {
+  return send('PATCH', path, body);
+}
+
+export function apiDelete(path: string): Promise<Response> {
+  return send('DELETE', path);
+}
+
+function send(method: string, path: string, body?: object): Promise<Response> {
   return request(path, {
-    method: 'POST',
+    method,
     ...(body === undefined
       ? {}
       : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
