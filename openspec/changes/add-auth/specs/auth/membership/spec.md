@@ -121,6 +121,10 @@ A pending member SHALL NOT see any HOA or household data. Only an HOA Admin of t
 - **WHEN** an HOA Admin rejects a pending member
 - **THEN** the member gets no access and is told their request was not approved
 
+#### Scenario: Rejected person asks again
+- **WHEN** someone whose request was rejected signs up again with the same email
+- **THEN** no second account is created, their email must be verified again unless they use Google, and a new pending request appears for the admins
+
 #### Scenario: Lot already has members
 - **WHEN** an HOA Admin opens a request for a lot that already has approved members
 - **THEN** they see how many members that lot already has before deciding

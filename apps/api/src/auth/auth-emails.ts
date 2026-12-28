@@ -134,7 +134,7 @@ export function requestRejectedEmail(to: string, hoaName: string): EmailMessage 
     subject: `Your request to join ${hoaName}`,
     text: [
       `Your request to join ${hoaName} on HOA Hub was not approved.`,
-      'If you think this is a mistake, contact your HOA.',
+      'If you think this is a mistake, contact your HOA. You can ask again through its join link.',
     ].join('\n'),
   };
 }

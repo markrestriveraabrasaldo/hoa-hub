@@ -66,7 +66,7 @@ export function RequestsPage() {
                     end={
                       rejecting === request.id ? (
                         <AskFirst
-                          question={`Reject ${request.name}? This cannot be undone.`}
+                          question={`Reject ${request.name}? They can ask to join again.`}
                           yes="Reject"
                           busy={decide.isPending}
                           onYes={() => {

@@ -25,7 +25,7 @@ See `proposal.md` for why, who it is for, and what is out of scope. The behaviou
 
 Entities: `Hoa`, `Lot` (belongs to an HOA), `Account` (one per email, holds name, email, phone, password hash, verified flag), and `Membership` (links an account to one HOA, a role, optionally a lot, owner or tenant, and a status: pending, active, rejected, removed, expired). Product Owners are a flag on `Account` with no membership.
 
-- **Why:** keeping membership separate from the account means "one person in two HOAs" later is just a second membership row, not a schema rewrite. For now, a uniqueness rule allows one membership per account, not counting removed and expired ones: someone whose request expired must be able to sign up again.
+- **Why:** keeping membership separate from the account means "one person in two HOAs" later is just a second membership row, not a schema rewrite. For now, a uniqueness rule allows one membership per account, not counting removed, rejected and expired ones: someone whose request was rejected or expired can sign up again.
 - **Alternative considered:** putting `hoa_id` and `role` directly on the account. Simpler today, but blocks multi-HOA later.
 
 ### 2. HOA isolation: every query is scoped by HOA
@@ -51,7 +51,7 @@ Google sign-in uses OpenID Connect. Only Google accounts with a verified email a
 
 The sign-up page gives the same answer whether or not the email has an account, because anyone can type any address there. When it has one, no account is made and the owner of the address gets an email that says so, without naming the other HOA. Someone who signs up with Google has just proved that the email is theirs, so the page tells them directly.
 
-An account that nobody has verified, or whose request expired, does not hold the email: signing up again replaces its password, its details and its unanswered request, and the email must be verified again. Otherwise anyone could keep a resident out by signing up first with their address.
+An account that nobody has verified, or whose request was rejected or expired, does not hold the email: signing up again replaces its password, its details and its unanswered request, and the email must be verified again. Otherwise anyone could keep a resident out by signing up first with their address.
 
 ### 6. Sessions: server-side and revocable
 

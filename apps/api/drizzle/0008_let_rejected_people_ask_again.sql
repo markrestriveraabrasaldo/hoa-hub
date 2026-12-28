@@ -1,0 +1,2 @@
+DROP INDEX "memberships_one_per_account";--> statement-breakpoint
+CREATE UNIQUE INDEX "memberships_one_per_account" ON "memberships" USING btree ("account_id") WHERE "memberships"."status" NOT IN ('removed', 'rejected', 'expired');

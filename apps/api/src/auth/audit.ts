@@ -36,7 +36,7 @@ export async function recordAccountEvent(
     .select({ hoaId: memberships.hoaId })
     .from(memberships)
     .where(and(eq(memberships.accountId, event.accountId), ne(memberships.status, 'removed')))
-    // Someone whose request expired may have signed up again. The newest one counts.
+    // Someone whose request was rejected or expired may have signed up again. The newest one counts.
     .orderBy(desc(memberships.id))
     .limit(1);
   await tx.insert(auditEntries).values({

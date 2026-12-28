@@ -248,11 +248,12 @@ export const memberships = pgTable(
       columns: [table.lotId, table.hoaId],
       foreignColumns: [lots.id, lots.hoaId],
     }),
-    // Design Decision 1: one membership per account. An expired request does
-    // not count, because the person must sign up again. A removed one does not either.
+    // Design Decision 1: one membership per account. A rejected or
+    // expired request does not count, because the person may ask to join again. A
+    // removed one does not either.
     uniqueIndex('memberships_one_per_account')
       .on(table.accountId)
-      .where(sql`${table.status} NOT IN ('removed', 'expired')`),
+      .where(sql`${table.status} NOT IN ('removed', 'rejected', 'expired')`),
     index('memberships_hoa_id_status_index').on(table.hoaId, table.status),
     index('memberships_lot_id_index').on(table.lotId),
     hoaRowSecurity('memberships_hoa_scope', table.hoaId),

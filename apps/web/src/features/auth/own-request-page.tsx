@@ -33,7 +33,7 @@ export function OwnRequestPage() {
             return (
               <StateMessage kind="refused" title="Not approved">
                 {hoaName} did not approve your request to join. If you think this is a mistake,
-                contact your HOA.
+                contact your HOA. You can ask again through its join link.
               </StateMessage>
             );
           }

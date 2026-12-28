@@ -328,39 +328,42 @@ describe('signing up through a join link', () => {
       expect(testApp.emails.sentTo(EMAIL)).toHaveLength(2);
     });
 
-    it.each(['rejected', 'removed'] as const)('changes nothing for someone %s', async (status) => {
-      await setStatus(status);
+    it('changes nothing for someone their HOA removed', async () => {
+      await setStatus('removed');
 
       expect((await signUp()).status).toBe(204);
 
-      expect(await requests()).toMatchObject([{ hoaId: westwood.hoaId, status }]);
+      expect(await requests()).toMatchObject([{ hoaId: westwood.hoaId, status: 'removed' }]);
     });
   });
 
   describe('again', () => {
-    it('is possible after a request expired', async () => {
-      await signUp();
-      await verifyNewestLink();
-      const { cookie } = await signIn();
-      await setStatus('expired');
-      await letTimePass('2 minutes');
+    it.each(['rejected', 'expired'] as const)(
+      'is possible after a request was %s',
+      async (status) => {
+        await signUp();
+        await verifyNewestLink();
+        const { cookie } = await signIn();
+        await setStatus(status);
+        await letTimePass('2 minutes');
 
-      await signUp({ lotId: greenfield.lotIds[1], password: 'another-made-up-one' });
+        await signUp({ lotId: greenfield.lotIds[1], password: 'another-made-up-one' });
 
-      // The address must be proved again, and the old password and session are gone.
-      expect((await testApp.send('GET', 'auth/me', { cookie })).status).toBe(401);
-      expect((await signIn('another-made-up-one')).body).toMatchObject({
-        code: 'email_not_verified',
-      });
-      await verifyNewestLink();
-      expect((await signIn()).status).toBe(401);
-      expect((await signIn('another-made-up-one')).status).toBe(204);
-      expect(await requests()).toMatchObject([
-        { status: 'expired', lotId: greenfield.lotIds[0] },
-        { status: 'pending', lotId: greenfield.lotIds[1] },
-      ]);
-      await expect(db.$count(accounts)).resolves.toBe(1);
-    });
+        // The address must be proved again, and the old password and session are gone.
+        expect((await testApp.send('GET', 'auth/me', { cookie })).status).toBe(401);
+        expect((await signIn('another-made-up-one')).body).toMatchObject({
+          code: 'email_not_verified',
+        });
+        await verifyNewestLink();
+        expect((await signIn()).status).toBe(401);
+        expect((await signIn('another-made-up-one')).status).toBe(204);
+        expect(await requests()).toMatchObject([
+          { status, lotId: greenfield.lotIds[0] },
+          { status: 'pending', lotId: greenfield.lotIds[1] },
+        ]);
+        await expect(db.$count(accounts)).resolves.toBe(1);
+      },
+    );
 
     it('lets the owner of an address take over from someone who used it first and never proved it', async () => {
       const theirs = { name: 'A Stranger', password: 'the-strangers-own' };
@@ -430,6 +433,19 @@ describe('signing up through a join link', () => {
       expect((await signIn('the-strangers-own')).status).toBe(401);
       await expect(requests()).resolves.toHaveLength(1);
     });
+
+    it.each(['rejected', 'expired'] as const)(
+      'asks again after a request was %s',
+      async (status) => {
+        await goAndComeBack({ email: EMAIL });
+        await setStatus(status);
+
+        expect((await goAndComeBack({ email: EMAIL })).location).toBe(`${PAGE}/`);
+
+        await expect(db.$count(accounts)).resolves.toBe(1);
+        expect(await requests()).toMatchObject([{ status }, { status: 'pending' }]);
+      },
+    );
 
     it('makes no account for an email that has one in another HOA, and says so', async () => {
       await signedInAs(testDatabase, testApp.auth, {

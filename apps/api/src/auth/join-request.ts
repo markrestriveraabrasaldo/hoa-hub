@@ -6,6 +6,7 @@ import {
   hoas,
   linkTokens,
   memberships,
+  type MembershipStatus,
   sessions,
   signUpAttempts,
 } from './auth.schema.js';
@@ -157,7 +158,7 @@ type ExistingAccount =
   | { readonly state: 'taken'; readonly accountId: number; readonly hoaId: number | undefined }
   /** Signed up less than a minute ago and has not opened the link yet. */
   | { readonly state: 'just_asked'; readonly accountId: number }
-  /** Its request expired, or nobody ever proved the email is theirs. */
+  /** Its request was rejected or expired, or nobody ever proved the email is theirs. */
   | { readonly state: 'can_start_over'; readonly accountId: number };
 
 /** The account that has this email. Locks it until the transaction ends. */
@@ -181,13 +182,12 @@ async function findExisting(tx: Transaction, email: string): Promise<ExistingAcc
     .where(eq(memberships.accountId, accountId))
     .orderBy(desc(memberships.id));
 
-  const expired = places.length > 0 && places.every(({ status }) => status === 'expired');
+  const turnedDown = places.length > 0 && places.every(({ status }) => isOver(status));
   // Without this, anyone could keep a resident out by signing up with their
   // address first, or wait inside the account until the resident verifies it.
   const unproven =
-    !account.emailVerified &&
-    places.every(({ status }) => status === 'expired' || status === 'pending');
-  if (account.isProductOwner || !(expired || unproven)) {
+    !account.emailVerified && places.every(({ status }) => isOver(status) || status === 'pending');
+  if (account.isProductOwner || !(turnedDown || unproven)) {
     return { state: 'taken', accountId, hoaId: places[0]?.hoaId };
   }
   const recentLinks = await tx.$count(
@@ -199,6 +199,11 @@ async function findExisting(tx: Transaction, email: string): Promise<ExistingAcc
     ),
   );
   return { state: recentLinks > 0 ? 'just_asked' : 'can_start_over', accountId };
+}
+
+/** True for a request that ended without letting the person in. They may ask again. */
+function isOver(status: MembershipStatus): boolean {
+  return status === 'rejected' || status === 'expired';
 }
 
 /** Takes away every way into the account, and a request no admin has seen. */
