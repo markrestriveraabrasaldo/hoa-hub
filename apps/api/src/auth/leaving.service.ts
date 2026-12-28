@@ -19,6 +19,8 @@ import { peopleOf } from './people.js';
 
 /** What history shows in place of the name of a person whose details were erased. */
 export const ERASED_NAME = 'Former resident';
+/** Ends the email that stands in for an erased one. `.invalid` can never be a real address. */
+export const ERASED_EMAIL_ENDING = '@erased.invalid';
 
 /** Leaving an HOA (membership spec, "Removing someone from an HOA" and "Erasing personal details on request"). */
 @Injectable()
@@ -156,8 +158,8 @@ export class LeavingService {
         ),
       );
 
-    // An account must have an email of its own. `.invalid` can never be a real one.
-    const placeholder = `erased-${String(accountId)}@erased.invalid`;
+    // An account must have an email of its own.
+    const placeholder = `erased-${String(accountId)}${ERASED_EMAIL_ENDING}`;
     await tx
       .update(accounts)
       .set({
