@@ -1,0 +1,1 @@
+CREATE INDEX "link_tokens_value_index" ON "link_tokens" USING hash ("value");

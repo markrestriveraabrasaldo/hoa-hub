@@ -1,28 +1,83 @@
-/** Whether the backend answered its health route. */
-export type ApiStatus = 'connected' | 'unreachable';
+import { z } from 'zod';
 
-const HEALTH_PATH = '/api/health';
+/** What is wrong with one field of a form, as the backend reports it. */
+export interface FieldProblem {
+  readonly field: string;
+  readonly message: string;
+}
 
 /**
- * Asks the backend whether it is running. Any failure, including no
- * connection, is reported as `unreachable` instead of thrown.
+ * A request that did not go through. `code` is the backend's fixed word for
+ * the reason, and `message` is a plain sentence that can be shown as it is.
  */
-export async function fetchApiStatus(signal: AbortSignal): Promise<ApiStatus> {
-  try {
-    const response = await fetch(HEALTH_PATH, { signal });
-    if (!response.ok) {
-      return 'unreachable';
-    }
-    const body: unknown = await response.json();
-    return isHealthy(body) ? 'connected' : 'unreachable';
-  } catch (error) {
-    if (signal.aborted) {
-      throw error;
-    }
-    return 'unreachable';
+export class ApiError extends Error {
+  override readonly name = 'ApiError';
+
+  readonly code: string;
+  readonly fields: readonly FieldProblem[];
+
+  constructor(code: string, message: string, fields: readonly FieldProblem[] = []) {
+    super(message);
+    this.code = code;
+    this.fields = fields;
   }
 }
 
-function isHealthy(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'status' in body && body.status === 'ok';
+const errorBody = z.object({
+  code: z.string(),
+  message: z.string(),
+  fields: z.array(z.object({ field: z.string(), message: z.string() })).default([]),
+});
+
+/**
+ * The only place that calls `fetch` (WEB-7). Sends a request to a path under
+ * `/api` and gives back the response. Throws `ApiError` for anything else,
+ * including no connection.
+ */
+async function request(path: string, init: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/${path}`, init);
+  } catch (error) {
+    if (init.signal?.aborted === true) {
+      throw error;
+    }
+    throw new ApiError('no_connection', 'No connection. Check your internet and try again.');
+  }
+  if (response.ok) {
+    return response;
+  }
+  const body = errorBody.safeParse(await readJson(response));
+  throw body.success
+    ? new ApiError(body.data.code, body.data.message, body.data.fields)
+    : new ApiError('unexpected', 'Something went wrong. Please try again.');
+}
+
+/** Loads data and checks it has the shape the caller expects. */
+export async function apiGet<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await request(path, signal === undefined ? {} : { signal });
+  return schema.parse(await readJson(response));
+}
+
+/** Sends something that changes data. Gives back the response, for the few that answer with a body. */
+export function apiPost(path: string, body?: object): Promise<Response> {
+  return request(path, {
+    method: 'POST',
+    ...(body === undefined
+      ? {}
+      : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+}
+
+/** The body as JSON, or nothing when it is not JSON, such as a proxy's error page. */
+export async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
 }

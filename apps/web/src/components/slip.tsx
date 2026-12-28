@@ -1,0 +1,29 @@
+import type { ReactNode } from 'react';
+import styles from './slip.module.css';
+
+/** A yellow paper slip with something good to know. */
+export function Note({ children }: { readonly children: ReactNode }) {
+  return (
+    <p className={`${styles.slip} ${styles.note}`}>
+      <b>Note.</b> {children}
+    </p>
+  );
+}
+
+/** A red-edged slip for something that went wrong. Screen readers say it as soon as it appears. */
+export function Warning({ children }: { readonly children: ReactNode }) {
+  return (
+    <p role="alert" className={`${styles.slip} ${styles.warning}`}>
+      <b>Check.</b> {children}
+    </p>
+  );
+}
+
+/** A note that appears after an action, so screen readers say it too. */
+export function Confirmation({ children }: { readonly children: ReactNode }) {
+  return (
+    <output className={`${styles.slip} ${styles.note}`}>
+      <b>Note.</b> {children}
+    </output>
+  );
+}

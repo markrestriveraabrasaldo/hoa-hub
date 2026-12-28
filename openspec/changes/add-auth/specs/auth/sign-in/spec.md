@@ -60,13 +60,18 @@ The system SHALL require every account's email to be verified through a single-u
 - **THEN** it is rejected and the user can request a new one
 
 #### Scenario: Email service is down
-- **WHEN** the verification email cannot be sent
+- **WHEN** the verification email cannot be sent during sign-up
 - **THEN** the user is told the email could not be sent and to try again in a few minutes
 - **AND** the account stays unverified
 
+#### Scenario: Asking for the email again never reveals an account
+- **WHEN** someone asks to resend the verification email for any address: unverified, verified or unknown
+- **THEN** they get the same answer every time: a link was sent if the email needs verifying, and they can ask again in a minute
+- **AND** the answer stays the same when the email could not be sent
+
 #### Scenario: Resending too often
 - **WHEN** a user asks to resend within one minute of the last email
-- **THEN** no email is sent and they are told when they can try again
+- **THEN** no email is sent and they get the same answer as always, which says to wait a minute
 
 ### Requirement: Password rules
 The system SHALL require passwords of at least 10 characters and SHALL reject passwords on a list of common passwords. Passwords SHALL be stored only as a one-way hash.

@@ -29,6 +29,13 @@
       "when": 1798439173075,
       "tag": "0003_force_hoa_row_security",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798441397155,
+      "tag": "0004_index_link_tokens_by_account",
+      "breakpoints": true
     }
   ]
 }

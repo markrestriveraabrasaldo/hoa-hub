@@ -4,10 +4,13 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
+import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { ConfigModule } from '../config/config.module.js';
 import type { Database } from '../database/database.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { ForbiddenError, NotFoundError } from '../errors/app-errors.js';
+import { EmailSender } from '../email/email-sender.js';
+import { EmailModule } from '../email/email.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { AuthModule } from './auth.module.js';
 import { accounts, auditEntries, hoas, lots, memberships } from './auth.schema.js';
@@ -56,7 +59,6 @@ function memberOf(hoa: SeededHoa): Caller {
   return {
     accountId: 1,
     isProductOwner: false,
-    locked: false,
     membership: { id: hoa.membershipId, hoaId: hoa.hoaId, role: 'hoa_member', lotId: hoa.lotId },
   };
 }
@@ -80,8 +82,11 @@ describe('HoaScope', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, AuthModule],
-    }).compile();
+      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, AuthModule],
+    })
+      .overrideProvider(EmailSender)
+      .useValue(new FakeEmailSender())
+      .compile();
     scope = moduleRef.get(HoaScope);
   });
 
@@ -187,7 +192,7 @@ describe('HoaScope', () => {
     it('does not see an audit entry that belongs to no HOA', async () => {
       await testDatabase.across((tx) =>
         tx.insert(auditEntries).values([
-          { hoaId: null, action: 'account_locked', targetType: 'account' },
+          { hoaId: null, action: 'account_locked_out', targetType: 'account' },
           { hoaId: hoaA.hoaId, action: 'member_approved', targetType: 'membership' },
           { hoaId: hoaB.hoaId, action: 'member_approved', targetType: 'membership' },
         ]),
@@ -249,12 +254,11 @@ describe('HoaScope', () => {
       expect(seen).toEqual([{ id: hoaB.lotId }]);
     });
 
-    it('refuses a caller with no active membership, a locked caller and a Product Owner', async () => {
+    it('refuses a caller with no active membership, and a Product Owner', async () => {
       const pending: Caller = { ...memberOf(hoaA), membership: undefined };
-      const locked: Caller = { ...memberOf(hoaA), locked: true };
       const productOwner: Caller = { ...pending, isProductOwner: true };
 
-      for (const caller of [pending, locked, productOwner]) {
+      for (const caller of [pending, productOwner]) {
         await expect(
           scope.runFor(caller, (data) => data.tx.select().from(lots)),
         ).rejects.toBeInstanceOf(ForbiddenError);
@@ -272,12 +276,10 @@ describe('HoaScope', () => {
     await expect(testDatabase.across((tx) => tx.$count(lots))).resolves.toBe(2);
   });
 
-  it('refuses an HOA id that is not a positive whole number', () => {
-    for (const bad of [0, -1, 1.5, Number.NaN]) {
-      expect(() => runInHoa(db, bad, () => Promise.resolve())).toThrow(
-        'An HOA id is a positive whole number.',
-      );
-    }
+  it.each([0, -1, 1.5, Number.NaN])('refuses %s as an HOA id', async (bad) => {
+    await expect(runInHoa(db, bad, () => Promise.resolve())).rejects.toThrow(
+      'An HOA id is a positive whole number.',
+    );
   });
 
   it('is on, and forced, for every table that belongs to an HOA', async () => {

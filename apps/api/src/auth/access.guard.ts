@@ -1,16 +1,20 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { AppConfig } from '../config/app-config.js';
 import { ForbiddenError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { type Access, ACCESS_RULE, type AccessRule, type RequestWithCaller } from './access.js';
 import { AUTH, type Auth } from './auth.js';
 import { type Caller, CallerService } from './caller.js';
+import { type LiveSession, SessionLimits } from './session-limits.js';
 
 /**
  * Stands in front of every route (API-8, SEC-1, design Decision 3). A route
  * is refused unless it says who may call it and the caller is one of them.
  * Who the caller is comes from the session cookie and the database, and from
- * nothing else in the request (API-9).
+ * nothing else in the request (API-9). A request that changes data must also
+ * come from the app's own address, so another site cannot act with a
+ * signed-in person's cookie (SEC-6).
  */
 @Injectable()
 export class AccessGuard implements CanActivate {
@@ -18,7 +22,9 @@ export class AccessGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(AUTH) private readonly auth: Auth,
     private readonly callers: CallerService,
+    private readonly sessionLimits: SessionLimits,
     private readonly logger: AppLogger,
+    private readonly config: AppConfig,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -26,24 +32,34 @@ export class AccessGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    const request = context.switchToHttp().getRequest<RequestWithCaller>();
+    const route = `${context.getClass().name}.${context.getHandler().name}`;
+    if (changesData(request) && request.headers.origin !== this.config.appUrl) {
+      // A request that changes something must come from our own pages (SEC-6).
+      this.logger.warn('request_from_another_site_refused', { route });
+      throw new ForbiddenError();
+    }
     if (rule === 'public') {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<RequestWithCaller>();
-    const accountId = await this.accountIdFromSession(request);
-    const caller = accountId === undefined ? undefined : await this.callers.resolve(accountId);
-    if (caller === undefined) {
+    const session = await this.sessionFromCookie(request);
+    const caller =
+      session === undefined ? undefined : await this.callers.resolve(session.accountId);
+    if (
+      session === undefined ||
+      caller === undefined ||
+      !(await this.sessionLimits.allow(session, caller))
+    ) {
       throw new UnauthenticatedError();
     }
 
-    const route = `${context.getClass().name}.${context.getHandler().name}`;
     if (rule === undefined) {
       // A developer forgot to say who the route is for. Closed until they do.
       this.logger.warn('route_without_access_rule', { route });
       throw new ForbiddenError();
     }
-    if (caller.locked || !rule.some((access) => has(caller, access))) {
+    if (!rule.some((access) => has(caller, access))) {
       this.logger.warn('access_refused', {
         route,
         accountId: caller.accountId,
@@ -53,19 +69,28 @@ export class AccessGuard implements CanActivate {
     }
 
     request.caller = caller;
+    request.sessionId = session.id;
     return true;
   }
 
-  /** The account the session cookie belongs to, if the session is still alive on the server. */
-  private async accountIdFromSession(request: RequestWithCaller): Promise<number | undefined> {
+  /** The session the cookie points to and its account, if it is still alive on the server. */
+  private async sessionFromCookie(
+    request: RequestWithCaller,
+  ): Promise<(LiveSession & { readonly accountId: number }) | undefined> {
     const { cookie } = request.headers;
     if (cookie === undefined) {
       return undefined;
     }
     // Only the cookie is passed on. No other header can say who the caller is.
-    const session = await this.auth.api.getSession({ headers: new Headers({ cookie }) });
-    const accountId = Number(session?.user.id);
-    return Number.isSafeInteger(accountId) ? accountId : undefined;
+    const found = await this.auth.api.getSession({ headers: new Headers({ cookie }) });
+    if (found === null) {
+      return undefined;
+    }
+    return {
+      id: Number(found.session.id),
+      updatedAt: found.session.updatedAt,
+      accountId: Number(found.user.id),
+    };
   }
 }
 
@@ -78,4 +103,10 @@ function has(caller: Caller, access: Access): boolean {
   }
   // What is left is an HOA role, which only an active membership gives.
   return caller.membership?.role === access;
+}
+
+const READ_ONLY_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function changesData(request: RequestWithCaller): boolean {
+  return !READ_ONLY_METHODS.has(request.method ?? '');
 }

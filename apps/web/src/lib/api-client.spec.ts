@@ -1,43 +1,74 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchApiStatus } from './api-client.ts';
+import { z } from 'zod';
+import { apiGet, apiPost } from './api-client.ts';
 
 function stubFetch(answer: () => Promise<Response>): void {
-  vi.stubGlobal('fetch', vi.fn(answer));
+  vi.stubGlobal('fetch', vi.fn<() => Promise<Response>>(answer));
 }
 
-const signal = new AbortController().signal;
+const thing = z.object({ name: z.string() });
 
-describe('fetchApiStatus', () => {
-  it('is connected when the backend says it is running', async () => {
-    stubFetch(() => Promise.resolve(Response.json({ status: 'ok' })));
+describe('the API client', () => {
+  it('loads data from the backend and checks its shape', async () => {
+    stubFetch(() => Promise.resolve(Response.json({ name: 'Lot 14' })));
 
-    await expect(fetchApiStatus(signal)).resolves.toBe('connected');
-    expect(fetch).toHaveBeenCalledWith('/api/health', { signal });
+    await expect(apiGet('things', thing)).resolves.toEqual({ name: 'Lot 14' });
+    expect(fetch).toHaveBeenCalledWith('/api/things', {});
   });
 
-  it('is unreachable when the backend answers with an error', async () => {
-    stubFetch(() => Promise.resolve(new Response('', { status: 502 })));
+  it('refuses data that is not what was expected', async () => {
+    stubFetch(() => Promise.resolve(Response.json({ name: 14 })));
 
-    await expect(fetchApiStatus(signal)).resolves.toBe('unreachable');
+    await expect(apiGet('things', thing)).rejects.toThrow('expected string');
   });
 
-  it('is unreachable when the answer is not what the backend sends', async () => {
-    stubFetch(() => Promise.resolve(Response.json({ status: 'down' })));
+  it('sends a body as JSON', async () => {
+    stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
 
-    await expect(fetchApiStatus(signal)).resolves.toBe('unreachable');
+    await apiPost('things', { name: 'Lot 14' });
+
+    expect(fetch).toHaveBeenCalledWith('/api/things', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"name":"Lot 14"}',
+    });
   });
 
-  it('is unreachable when there is no connection', async () => {
+  it("passes on the backend's code, message and field problems", async () => {
+    const fields = [{ field: 'email', message: 'Enter a valid email address.' }];
+    stubFetch(() =>
+      Promise.resolve(
+        Response.json({ code: 'invalid_input', message: 'Check it.', fields }, { status: 400 }),
+      ),
+    );
+
+    await expect(apiPost('things')).rejects.toMatchObject({
+      code: 'invalid_input',
+      message: 'Check it.',
+      fields,
+    });
+  });
+
+  it('gives a plain message when the answer is not from the backend', async () => {
+    stubFetch(() => Promise.resolve(new Response('<h1>Bad gateway</h1>', { status: 502 })));
+
+    await expect(apiPost('things')).rejects.toMatchObject({
+      code: 'unexpected',
+      message: 'Something went wrong. Please try again.',
+    });
+  });
+
+  it('says so when there is no connection', async () => {
     stubFetch(() => Promise.reject(new TypeError('Failed to fetch')));
 
-    await expect(fetchApiStatus(signal)).resolves.toBe('unreachable');
+    await expect(apiPost('things')).rejects.toMatchObject({ code: 'no_connection' });
   });
 
-  it('passes the cancellation on when the caller cancelled', async () => {
+  it('passes a cancellation on when the caller cancelled', async () => {
     const controller = new AbortController();
     controller.abort();
     stubFetch(() => Promise.reject(new DOMException('Aborted', 'AbortError')));
 
-    await expect(fetchApiStatus(controller.signal)).rejects.toThrow('Aborted');
+    await expect(apiGet('things', thing, controller.signal)).rejects.toThrow('Aborted');
   });
 });

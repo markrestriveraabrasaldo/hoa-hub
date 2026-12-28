@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { accounts, type MembershipRole, memberships } from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 
@@ -20,8 +20,6 @@ export interface CallerMembership {
 export interface Caller {
   readonly accountId: number;
   readonly isProductOwner: boolean;
-  /** Locked out after too many wrong passwords. A locked account is refused everything. */
-  readonly locked: boolean;
   /** Missing for Product Owners, and while a membership is pending, rejected, removed or expired. */
   readonly membership: CallerMembership | undefined;
 }
@@ -40,7 +38,6 @@ export class CallerService {
       const [row] = await tx
         .select({
           isProductOwner: accounts.isProductOwner,
-          locked: sql<boolean>`coalesce(${accounts.lockedUntil} > now(), false)`,
           membershipId: memberships.id,
           hoaId: memberships.hoaId,
           role: memberships.role,
@@ -61,7 +58,7 @@ export class CallerService {
         row.membershipId === null || row.hoaId === null || row.role === null
           ? undefined
           : { id: row.membershipId, hoaId: row.hoaId, role: row.role, lotId: row.lotId };
-      return { accountId, isProductOwner: row.isProductOwner, locked: row.locked, membership };
+      return { accountId, isProductOwner: row.isProductOwner, membership };
     });
   }
 }

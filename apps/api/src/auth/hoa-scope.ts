@@ -72,10 +72,10 @@ export class HoaScope {
   /**
    * `run` for the HOA the signed-in caller belongs to, which is how a request
    * handler opens its scope. Refuses a caller with no active membership, so a
-   * pending, removed or locked account never reaches HOA data.
+   * pending or removed account never reaches HOA data.
    */
   runFor<T>(caller: Caller, work: (data: HoaData) => Promise<T>): Promise<T> {
-    if (caller.locked || caller.membership === undefined) {
+    if (caller.membership === undefined) {
       return Promise.reject(new ForbiddenError());
     }
     return runInHoa(this.db, caller.membership.hoaId, work);
@@ -100,7 +100,8 @@ export function runInHoa<T>(
   work: (data: HoaData) => Promise<T>,
 ): Promise<T> {
   if (!Number.isSafeInteger(hoaId) || hoaId <= 0) {
-    throw new TypeError('An HOA id is a positive whole number.');
+    // Rejected, not thrown, so every failure of this function arrives the same way.
+    return Promise.reject(new TypeError('An HOA id is a positive whole number.'));
   }
   return db.transaction(async (tx) => {
     // The third argument limits the setting to this transaction.

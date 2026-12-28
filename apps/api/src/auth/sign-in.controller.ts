@@ -1,0 +1,65 @@
+import type { ServerResponse } from 'node:http';
+import { Body, Controller, Get, Headers, HttpCode, Post, Res } from '@nestjs/common';
+import { z } from 'zod';
+import { Allow, CurrentCaller, Public } from './access.js';
+import { emailSchema } from './auth-input.js';
+import type { MembershipRole } from './auth.schema.js';
+import type { Caller } from './caller.js';
+import { MAX_PASSWORD_LENGTH } from './password-rules.js';
+import { SignInService } from './sign-in.service.js';
+
+const signInSchema = z.strictObject({
+  email: emailSchema,
+  // Only that there is one. The rules for a new password are not hinted at here.
+  password: z.string().min(1, 'Enter your password.').max(MAX_PASSWORD_LENGTH),
+});
+type SignInInput = z.infer<typeof signInSchema>;
+
+/** What the PWA needs to pick the first page: who the caller is to this app, and no more. */
+export interface MeResponse {
+  readonly isProductOwner: boolean;
+  /** Empty for a Product Owner, and until an HOA Admin approves the person. */
+  readonly membership: { readonly hoaId: number; readonly role: MembershipRole } | null;
+}
+
+@Controller('auth')
+export class SignInController {
+  constructor(private readonly signInService: SignInService) {}
+
+  /**
+   * The session travels in an HTTP-only cookie and nowhere else: nothing in
+   * the answer or the address holds it (WEB-11).
+   */
+  @Public()
+  @Post('sign-in')
+  @HttpCode(204)
+  async signIn(
+    @Body({ schema: signInSchema }) body: SignInInput,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const cookies = await this.signInService.signIn(body.email, body.password);
+    response.setHeader('Set-Cookie', cookies);
+  }
+
+  @Allow('signed_in')
+  @Post('sign-out')
+  @HttpCode(204)
+  async signOut(
+    @Headers('cookie') cookie: string,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const cookies = await this.signInService.signOut(cookie);
+    response.setHeader('Set-Cookie', cookies);
+  }
+
+  @Allow('signed_in')
+  @Get('me')
+  me(@CurrentCaller() caller: Caller): MeResponse {
+    const { membership } = caller;
+    return {
+      isProductOwner: caller.isProductOwner,
+      membership:
+        membership === undefined ? null : { hoaId: membership.hoaId, role: membership.role },
+    };
+  }
+}

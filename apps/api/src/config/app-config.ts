@@ -5,6 +5,11 @@ const SMTP_PROTOCOLS = ['smtp:', 'smtps:'];
 const WEB_PROTOCOLS = ['http:', 'https:'];
 const MIN_AUTH_SECRET_LENGTH = 32;
 
+export interface GoogleCredentials {
+  readonly clientId: string;
+  readonly clientSecret: string;
+}
+
 /** Every setting the backend takes from the environment. Inject this class to read one. */
 export class AppConfig {
   readonly port: number;
@@ -17,6 +22,8 @@ export class AppConfig {
   readonly appUrl: string;
   /** Signs session cookies and link tokens. Long, random, and different in every environment. */
   readonly authSecret: string;
+  /** The app's own credentials at Google. Missing means Google sign-in is not available. */
+  readonly google: GoogleCredentials | undefined;
 
   constructor(values: {
     port: number;
@@ -25,6 +32,7 @@ export class AppConfig {
     mailFrom: string;
     appUrl: string;
     authSecret: string;
+    google?: GoogleCredentials | undefined;
   }) {
     this.port = values.port;
     this.databaseUrl = values.databaseUrl;
@@ -32,6 +40,7 @@ export class AppConfig {
     this.mailFrom = values.mailFrom;
     this.appUrl = values.appUrl;
     this.authSecret = values.authSecret;
+    this.google = values.google;
   }
 }
 
@@ -48,6 +57,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mailFrom: readMailFrom(env['MAIL_FROM']),
     appUrl: readAppUrl(env['APP_URL']),
     authSecret: readAuthSecret(env['AUTH_SECRET']),
+    google: readGoogle(env['GOOGLE_CLIENT_ID'], env['GOOGLE_CLIENT_SECRET']),
   });
 }
 
@@ -107,4 +117,18 @@ function readAuthSecret(raw: string | undefined): string {
     );
   }
   return raw;
+}
+
+/** Google sign-in is optional (add-auth Decision 5), so both values may be left out, but not one. */
+function readGoogle(
+  clientId: string | undefined = '',
+  clientSecret: string | undefined = '',
+): GoogleCredentials | undefined {
+  if (clientId === '' && clientSecret === '') {
+    return undefined;
+  }
+  if (clientId === '' || clientSecret === '') {
+    throw new Error('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.');
+  }
+  return { clientId, clientSecret };
 }

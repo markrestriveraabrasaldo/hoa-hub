@@ -129,7 +129,9 @@ export const accountCredentials = pgTable(
   'account_credentials',
   {
     id: id(),
-    accountId: bigint({ mode: 'number' })
+    // Not named `accountId` in code: the auth library uses that name for the
+    // provider's id, and would look a person up by the wrong one of the two.
+    ownerAccountId: bigint('account_id', { mode: 'number' })
       .notNull()
       .references(() => accounts.id),
     // 'credential' for a password, or the name of the outside provider.
@@ -151,7 +153,7 @@ export const accountCredentials = pgTable(
   },
   (table) => [
     unique('account_credentials_provider_unique').on(table.providerId, table.providerAccountId),
-    index('account_credentials_account_id_index').on(table.accountId),
+    index('account_credentials_account_id_index').on(table.ownerAccountId),
   ],
 );
 
@@ -194,7 +196,12 @@ export const linkTokens = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('link_tokens_identifier_index').on(table.identifier)],
+  (table) => [
+    index('link_tokens_identifier_index').on(table.identifier),
+    // Finds the links sent to one account, to limit how often one is emailed.
+    // A hash index, because the auth library also keeps long values here.
+    index('link_tokens_value_index').using('hash', table.value),
+  ],
 );
 
 /** Links an account to one HOA with a role, and for residents a lot. */

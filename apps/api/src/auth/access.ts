@@ -31,7 +31,7 @@ export const Public = (): MethodDecorator & ClassDecorator =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, 'public');
 
 /** A request after the guard has worked out who is calling. */
-export type RequestWithCaller = IncomingMessage & { caller?: Caller };
+export type RequestWithCaller = IncomingMessage & { caller?: Caller; sessionId?: number };
 
 /**
  * The signed-in caller, for a controller method:
@@ -44,5 +44,16 @@ export const CurrentCaller = createParamDecorator(
       throw new UnauthenticatedError();
     }
     return caller;
+  },
+);
+
+/** The id of the session this request came in on, for work that must leave that one session alone. */
+export const CurrentSessionId = createParamDecorator(
+  (_: unknown, context: ExecutionContext): number => {
+    const { sessionId } = context.switchToHttp().getRequest<RequestWithCaller>();
+    if (sessionId === undefined) {
+      throw new UnauthenticatedError();
+    }
+    return sessionId;
   },
 );

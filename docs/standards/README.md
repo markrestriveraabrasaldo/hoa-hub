@@ -56,8 +56,10 @@ The stack in [`AGENTS.md`](../../AGENTS.md) is decided. The tools marked Confirm
 | Linter | oxlint, with type-aware rules | NestJS 12 and Vite 8 both generate it for new projects. Its config is `.oxlintrc.json` at the repo root | Confirmed, set up |
 | Formatter | Prettier | NestJS 12 generates it. Its config is `.prettierrc.json` at the repo root | Confirmed, set up |
 | Request and response validation | Zod, through NestJS 12's Standard Schema support | One schema checks the request on the server and types the PWA's API client | Confirmed, installed with the first route that takes input |
-| PWA data fetching and caching | Not picked | `WEB-3` needs one, whichever it is | Open |
-| PWA styling method | Not picked | `UI-10` applies to any of them | Open |
+| PWA data fetching and caching | TanStack Query | `WEB-3` needs one data layer | Confirmed Dec 28, 2026 |
+| PWA styling method | CSS Modules with the Paper pass tokens | Styles stay with their component (`UI-10`) and need no extra tool | Confirmed Dec 28, 2026 |
+| PWA pages and navigation | React Router | Each route gets its own error boundary (`WEB-8`) and loads on its own (`WEB-13`) | Confirmed Dec 28, 2026 |
+| Fonts | Archivo and DM Mono, shipped inside the app | The app opens offline, and residents' phones make no call to a font service | Confirmed Dec 28, 2026 |
 | Accessibility reference beyond the design docs | WCAG 2.2 level AA | The design docs set a baseline but do not cover everything | Proposed |
 
 Both apps use TypeScript 6.0, because the NestJS command line tool does not support TypeScript 7 yet. Move both together when it does.

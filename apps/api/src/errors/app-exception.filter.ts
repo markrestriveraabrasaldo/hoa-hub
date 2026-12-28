@@ -1,19 +1,27 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { AppLogger } from '../logging/app-logger.js';
-import { ForbiddenError, NotFoundError, UnauthenticatedError } from './app-errors.js';
+import { AppError, type FieldProblem, InvalidInputError } from './app-errors.js';
 
-/** What every failed request sends back: one plain sentence and nothing else. */
+/** What every failed request sends back, and nothing else. */
 export interface ErrorResponse {
+  /** A short fixed word the PWA can switch on, such as `not_found`. */
+  readonly code: string;
+  /** One plain sentence for the person. */
   readonly message: string;
+  /** Only for `invalid_input`: what is wrong with each field. */
+  readonly fields?: readonly FieldProblem[];
 }
 
-const UNEXPECTED: ErrorResponse = { message: 'Something went wrong. Please try again.' };
+const UNEXPECTED: ErrorResponse = {
+  code: 'unexpected',
+  message: 'Something went wrong. Please try again.',
+};
 
 /**
  * The one place that turns an error into a response (API-10). The caller gets
- * a status and a plain message. Stack traces, SQL and internal details stay in
- * the log (SEC-14).
+ * a status, a code and a plain message. Stack traces, SQL and internal
+ * details stay in the log (SEC-14).
  */
 @Catch()
 export class AppExceptionFilter implements ExceptionFilter {
@@ -29,18 +37,20 @@ export class AppExceptionFilter implements ExceptionFilter {
   }
 
   private shape(error: unknown): { status: number; body: ErrorResponse } {
-    if (error instanceof NotFoundError) {
-      return { status: 404, body: { message: error.message } };
+    if (error instanceof InvalidInputError) {
+      const { code, message, fields } = error;
+      return { status: error.status, body: { code, message, fields } };
     }
-    if (error instanceof UnauthenticatedError) {
-      return { status: 401, body: { message: error.message } };
-    }
-    if (error instanceof ForbiddenError) {
-      return { status: 403, body: { message: error.message } };
+    if (error instanceof AppError) {
+      return { status: error.status, body: { code: error.code, message: error.message } };
     }
     // Errors Nest raises itself, such as an address that has no route.
     if (error instanceof HttpException && error.getStatus() < 500) {
-      return { status: error.getStatus(), body: { message: error.message } };
+      const status = error.getStatus();
+      return {
+        status,
+        body: { code: status === 404 ? 'not_found' : 'bad_request', message: error.message },
+      };
     }
     this.logger.error('request_failed', error);
     return { status: 500, body: UNEXPECTED };

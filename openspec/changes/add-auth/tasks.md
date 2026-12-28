@@ -16,13 +16,13 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 3. Sign-in
 
-- [ ] 3.1 Implement password rules and hashing; verify tests for the 10-character minimum, common-password rejection and no readable password in storage
-- [ ] 3.2 Implement email and password sign-in with server-side sessions in secure cookies; verify tests for correct sign-in, the identical message for wrong password and unknown email, unverified email and removed account
-- [ ] 3.3 Implement lockout after 5 wrong passwords with the alert email and audit entry; verify tests for the fifth wrong try, correct password during lockout, unknown-email lockout looking the same, and the count resetting after success
-- [ ] 3.4 Implement email verification and resend; verify tests for valid, used and expired links, email service failure and resending within a minute
-- [ ] 3.5 Implement password reset; verify tests for a valid reset ending other sessions, unknown email, expired, used and altered links, and another user's link
-- [ ] 3.6 Implement session limits by role and sign-out on password change; verify tests for the 30-day member session, the 12-hour admin idle limit and the password-change sign-out
-- [ ] 3.7 Implement Google sign-in (Decision 5); verify tests with a faked Google response for matching an existing account, no account without a join link, Google unavailable and an unverified Google email
+- [x] 3.1 Implement password rules and hashing; verify tests for the 10-character minimum, common-password rejection and no readable password in storage
+- [x] 3.2 Implement email and password sign-in with server-side sessions in secure cookies; verify tests for correct sign-in, the identical message for wrong password and unknown email, unverified email and removed account
+- [x] 3.3 Implement lockout after 5 wrong passwords with the alert email and audit entry; verify tests for the fifth wrong try, correct password during lockout, unknown-email lockout looking the same, and the count resetting after success
+- [x] 3.4 Implement email verification and resend; verify tests for valid, used and expired links, email service failure and resending within a minute
+- [x] 3.5 Implement password reset; verify tests for a valid reset ending other sessions, unknown email, expired, used and altered links, and another user's link
+- [x] 3.6 Implement session limits by role and sign-out on password change; verify tests for the 30-day member session, the 12-hour admin idle limit and the password-change sign-out
+- [x] 3.7 Implement Google sign-in (Decision 5); verify tests with a faked Google response for matching an existing account, no account without a join link, Google unavailable and an unverified Google email
 
 ## 4. HOA setup and invitations
 

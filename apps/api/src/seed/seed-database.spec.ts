@@ -2,11 +2,14 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
+import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { AUTH, type Auth } from '../auth/auth.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
 import { ConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { EmailSender } from '../email/email-sender.js';
+import { EmailModule } from '../email/email.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { SEED_PASSWORD } from './seed-data.js';
 import { assertLocalDatabase, seedDatabase, SeedNotAllowedError } from './seed-database.js';
@@ -19,8 +22,11 @@ describe('seedDatabase', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, AuthModule],
-    }).compile();
+      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, AuthModule],
+    })
+      .overrideProvider(EmailSender)
+      .useValue(new FakeEmailSender())
+      .compile();
     auth = moduleRef.get<Auth>(AUTH);
   });
 

@@ -1,11 +1,15 @@
 import { Controller, Get, type INestApplication, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createAccount, signInCookie } from '../../test/accounts.js';
+import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { ErrorsModule } from '../errors/errors.module.js';
+import { EmailSender } from '../email/email-sender.js';
+import { EmailModule } from '../email/email.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { Allow, CurrentCaller, Public } from './access.js';
 import { AUTH, type Auth } from './auth.js';
@@ -60,7 +64,8 @@ class ProbeController {
   }
 }
 
-const PASSWORD = 'made-up-test-password';
+/** The PWA's address in tests, from `vitest.config.ts`. */
+const APP_ORIGIN = 'http://localhost:5173';
 const testDatabase = openTestDatabase();
 const { db } = testDatabase;
 
@@ -85,9 +90,12 @@ describe('AccessGuard', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, ErrorsModule, AuthModule],
+      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, ErrorsModule, AuthModule],
       controllers: [ProbeController],
-    }).compile();
+    })
+      .overrideProvider(EmailSender)
+      .useValue(new FakeEmailSender())
+      .compile();
     app = moduleRef.createNestApplication();
     // The refusals these tests cause on purpose would otherwise fill the output.
     app.useLogger(false);
@@ -107,20 +115,16 @@ describe('AccessGuard', () => {
     await testDatabase.close();
   });
 
-  /** Signs a new person up and gives back their account id and session cookie. */
-  async function signUp(name: string): Promise<{ accountId: number; cookie: string }> {
-    const email = `${name.toLowerCase().replaceAll(' ', '.')}@hoa-hub.test`;
-    const { headers, response } = await auth.api.signUpEmail({
-      body: { name, email, password: PASSWORD },
-      returnHeaders: true,
-    });
-    const cookie = headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    return { accountId: Number(response.user.id), cookie };
+  /** A new person with a verified email, signed in. */
+  async function signUp(
+    name: string,
+    options: { productOwner?: boolean } = {},
+  ): Promise<{ accountId: number; cookie: string }> {
+    const { accountId, email } = await createAccount(auth, db, name, options);
+    return { accountId, cookie: await signInCookie(auth, email) };
   }
 
+  /** Signs the person in first, so the tests also cover a membership that changes afterwards. */
   async function signUpWithMembership(
     name: string,
     role: MembershipRole,
@@ -140,13 +144,8 @@ describe('AccessGuard', () => {
     return person;
   }
 
-  async function signUpProductOwner(name: string): Promise<{ accountId: number; cookie: string }> {
-    const person = await signUp(name);
-    await db
-      .update(accounts)
-      .set({ isProductOwner: true })
-      .where(eq(accounts.id, person.accountId));
-    return person;
+  function signUpProductOwner(name: string): Promise<{ accountId: number; cookie: string }> {
+    return signUp(name, { productOwner: true });
   }
 
   async function call(
@@ -157,13 +156,19 @@ describe('AccessGuard', () => {
   ): Promise<{ status: number; body: unknown }> {
     const response = await fetch(`${baseUrl}/probe/${path}`, {
       method,
-      headers: { ...(cookie === undefined ? {} : { cookie }), ...extraHeaders },
+      headers: { origin: APP_ORIGIN, ...(cookie === undefined ? {} : { cookie }), ...extraHeaders },
     });
     return { status: response.status, body: await response.json() };
   }
 
-  const REFUSED = { status: 403, body: { message: 'You are not allowed to do that.' } };
-  const SIGN_IN_FIRST = { status: 401, body: { message: 'Sign in to continue.' } };
+  const REFUSED = {
+    status: 403,
+    body: { code: 'not_allowed', message: 'You are not allowed to do that.' },
+  };
+  const SIGN_IN_FIRST = {
+    status: 401,
+    body: { code: 'not_signed_in', message: 'Sign in to continue.' },
+  };
 
   describe('with nobody signed in', () => {
     it('serves a public route', async () => {
@@ -260,7 +265,7 @@ describe('AccessGuard', () => {
         expect(await call('POST', 'admin-action', cookie)).toEqual(REFUSED);
         expect(await call('GET', 'me', cookie)).toEqual({
           status: 200,
-          body: { accountId, isProductOwner: false, locked: false },
+          body: { accountId, isProductOwner: false },
         });
       },
     );
@@ -272,21 +277,12 @@ describe('AccessGuard', () => {
     });
   });
 
-  describe('a locked account', () => {
-    it('is refused everything until the lockout ends', async () => {
+  describe('an account locked out after wrong passwords', () => {
+    it('keeps the sessions it already has, so nobody can freeze a phone by guessing', async () => {
       const admin = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active');
-      const owner = await signUpProductOwner('Sam Navarro');
       await db.update(accounts).set({ lockedUntil: sql`now() + interval '15 minutes'` });
 
-      expect(await call('GET', 'hoa', admin.cookie)).toEqual(REFUSED);
-      expect(await call('POST', 'admin-action', admin.cookie)).toEqual(REFUSED);
-      expect(await call('GET', 'me', admin.cookie)).toEqual(REFUSED);
-      expect(await call('POST', 'create-hoa', owner.cookie)).toEqual(REFUSED);
-
-      await db.update(accounts).set({ lockedUntil: sql`now() - interval '1 second'` });
-
       expect((await call('GET', 'hoa', admin.cookie)).status).toBe(200);
-      expect((await call('POST', 'create-hoa', owner.cookie)).status).toBe(201);
     });
   });
 
@@ -297,6 +293,29 @@ describe('AccessGuard', () => {
 
       expect(await call('GET', 'forgotten', admin.cookie)).toEqual(REFUSED);
       expect(await call('GET', 'forgotten', owner.cookie)).toEqual(REFUSED);
+    });
+  });
+
+  describe('a request that changes data', () => {
+    it('is refused when it comes from another site or names no site, even with a valid session', async () => {
+      const { cookie } = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active');
+
+      expect(
+        await call('POST', 'admin-action', cookie, { origin: 'https://evil.example' }),
+      ).toEqual(REFUSED);
+      const noOrigin = await fetch(`${baseUrl}/probe/admin-action`, {
+        method: 'POST',
+        headers: { cookie },
+      });
+      expect(noOrigin.status).toBe(403);
+    });
+
+    it('is not needed for a request that only reads', async () => {
+      const { cookie } = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active');
+
+      const response = await fetch(`${baseUrl}/probe/hoa`, { headers: { cookie } });
+
+      expect(response.status).toBe(200);
     });
   });
 
@@ -312,6 +331,9 @@ describe('AccessGuard', () => {
     const response = await fetch(`${baseUrl}/no-such-route`);
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ message: 'Cannot GET /no-such-route' });
+    expect(await response.json()).toEqual({
+      code: 'not_found',
+      message: 'Cannot GET /no-such-route',
+    });
   });
 });

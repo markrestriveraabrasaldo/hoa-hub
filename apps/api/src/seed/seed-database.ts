@@ -64,7 +64,7 @@ export async function seedDatabase(db: Database): Promise<SeedSummary> {
         throw new Error('The database did not return the new account.');
       }
       await tx.insert(accountCredentials).values({
-        accountId: account.id,
+        ownerAccountId: account.id,
         providerId: 'credential',
         providerAccountId: String(account.id),
         passwordHash,
