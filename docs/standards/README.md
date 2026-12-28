@@ -46,16 +46,16 @@ Open a pull request that edits the file, like any other change. Say what went wr
 
 ## Tool choices these files assume
 
-The stack in [`AGENTS.md`](../../AGENTS.md) is decided. The tools below were set up with the project on Dec 28, 2026 as the default choice. **None of them has been confirmed by Mark yet, and any of them can still be swapped.** The two marked Open are not picked.
+The stack in [`AGENTS.md`](../../AGENTS.md) is decided. The tools marked Confirmed were chosen by Mark on Dec 28, 2026 and set up with the project. The two marked Open are not picked.
 
 | Need | Tool | Why | State |
 | --- | --- | --- | --- |
-| Unit and integration tests | Vitest | NestJS 12 uses it by default for new projects, and Vite uses it on the PWA side, so one runner covers both | Set up, default choice |
-| Component tests | Testing Library, with jsdom | Tests the screen the way a person uses it | Set up, default choice |
-| End-to-end tests | Playwright | Runs real browsers, including a phone-sized one | Set up, default choice |
-| Linter | oxlint, with type-aware rules | NestJS 12 and Vite 8 both generate it for new projects. Its config is `.oxlintrc.json` at the repo root | Set up, default choice |
-| Formatter | Prettier | NestJS 12 generates it. Its config is `.prettierrc.json` at the repo root | Set up, default choice |
-| Request and response validation | Zod, through NestJS 12's Standard Schema support | One schema checks the request on the server and types the PWA's API client | Default choice, installed with the first route that takes input |
+| Unit and integration tests | Vitest | NestJS 12 uses it by default for new projects, and Vite uses it on the PWA side, so one runner covers both | Confirmed, set up |
+| Component tests | Testing Library, with jsdom | Tests the screen the way a person uses it | Confirmed, set up |
+| End-to-end tests | Playwright | Runs real browsers, including a phone-sized one | Confirmed, set up |
+| Linter | oxlint, with type-aware rules | NestJS 12 and Vite 8 both generate it for new projects. Its config is `.oxlintrc.json` at the repo root | Confirmed, set up |
+| Formatter | Prettier | NestJS 12 generates it. Its config is `.prettierrc.json` at the repo root | Confirmed, set up |
+| Request and response validation | Zod, through NestJS 12's Standard Schema support | One schema checks the request on the server and types the PWA's API client | Confirmed, installed with the first route that takes input |
 | PWA data fetching and caching | Not picked | `WEB-3` needs one, whichever it is | Open |
 | PWA styling method | Not picked | `UI-10` applies to any of them | Open |
 | Accessibility reference beyond the design docs | WCAG 2.2 level AA | The design docs set a baseline but do not cover everything | Proposed |

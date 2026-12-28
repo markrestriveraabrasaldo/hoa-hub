@@ -94,5 +94,5 @@ The backend is in [apps/api](apps/api) and the PWA is in [apps/web](apps/web).
 ## Still to decide
 
 - Hosting, email service and file storage provider (the rest of the stack is in [AGENTS.md](AGENTS.md))
-- The tools in [docs/standards/](docs/standards/README.md) were set up as the default choice and can still be swapped. The PWA data fetching library and styling method are not picked
+- The PWA data fetching library and styling method (the other tools are confirmed, see [docs/standards/](docs/standards/README.md))
 - CI checks and the pull request reviewer (added when the project is set up)
