@@ -1,0 +1,17 @@
+.question {
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.question legend {
+  padding: 0 0 8px;
+  font-size: var(--text-body-small-size);
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

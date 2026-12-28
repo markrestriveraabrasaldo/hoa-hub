@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
+import { FakeJobsModule } from '../../test/fake-jobs.module.js';
 import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { ConfigModule } from '../config/config.module.js';
 import type { Database } from '../database/database.js';
@@ -88,7 +89,14 @@ describe('HoaScope', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, AuthModule],
+      imports: [
+        ConfigModule,
+        LoggingModule,
+        DatabaseModule,
+        EmailModule,
+        FakeJobsModule,
+        AuthModule,
+      ],
     })
       .overrideProvider(EmailSender)
       .useValue(new FakeEmailSender())

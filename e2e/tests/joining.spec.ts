@@ -1,0 +1,71 @@
+import { expect, type Page, test } from '@playwright/test';
+
+// Made up by `pnpm db:seed`, for local use and CI only.
+const PASSWORD = 'hoa-hub-local-only';
+
+async function signIn(page: Page, email: string): Promise<void> {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
+/** The link in the newest email to this address, from the local test inbox. */
+async function emailedLink(page: Page, email: string): Promise<string> {
+  const query = encodeURIComponent(`to:"${email}"`);
+  let link: string | undefined;
+  await expect(async () => {
+    const response = await page.request.get(`http://localhost:8025/view/latest.txt?query=${query}`);
+    link = /http:\/\/localhost:5173\S+/.exec(await response.text())?.[0];
+    expect(link).toBeDefined();
+  }).toPass({ timeout: 10_000 });
+  return link ?? '';
+}
+
+test('a resident signs up, waits, and gets in once an admin approves', async ({
+  page,
+  browser,
+}, testInfo) => {
+  // Its own person for every run, because the database is shared.
+  const run = `${testInfo.project.name} ${String(Date.now())}`;
+  const name = `Test Resident ${run}`;
+  const email = `resident.${run.replace(' ', '.')}@hoa-hub.test`;
+  const adminContext = await browser.newContext(testInfo.project.use);
+  const admin = await adminContext.newPage();
+  await signIn(admin, 'maria.lim@hoa-hub.test');
+  const joinLink = await admin.getByText(/\/join\/[0-9a-f]{32}$/).innerText();
+
+  await page.goto(joinLink);
+  await expect(page.getByRole('heading', { name: 'Join Greenfield Village' })).toBeVisible();
+  await page.getByLabel('Find your lot').fill('2 14');
+  await page.getByRole('radio', { name: 'Phase 2, Lot 14' }).check();
+  await page.getByRole('radio', { name: 'Tenant' }).check();
+  await page.getByLabel('Full name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Request to join' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+  await page.goto(await emailedLink(page, email));
+  await expect(page.getByText('Email verified')).toBeVisible();
+  await signIn(page, email);
+  await expect(page.getByText('Waiting for your HOA to approve you')).toBeVisible();
+
+  await admin.reload();
+  const request = admin.getByRole('listitem').filter({ hasText: name });
+  await expect(request).toContainText('Phase 2, Lot 14 · Tenant · today');
+  await expect(request).toContainText(/Lot already has \d+ members?/);
+  await admin.getByRole('button', { name: `Approve ${name}` }).click();
+  await expect(admin.getByText(`${name} is approved`)).toBeVisible();
+  await adminContext.close();
+
+  await page.reload();
+  await expect(page.getByText('You are signed in.')).toBeVisible();
+});
+
+test('a join link that does not exist offers no form', async ({ page }) => {
+  await page.goto('/join/no-such-link');
+
+  await expect(page.getByRole('alert')).toContainText('This join link is not valid');
+  await expect(page.getByRole('button', { name: 'Request to join' })).toBeHidden();
+});

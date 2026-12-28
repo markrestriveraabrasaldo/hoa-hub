@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, TEST_PASSWORD, type TestAccount } from '../../test/accounts.js';
+import { FakeJobsModule } from '../../test/fake-jobs.module.js';
 import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { AppConfig, loadAppConfig } from '../config/app-config.js';
@@ -112,7 +113,15 @@ describe('signing in with email and password', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, ErrorsModule, AuthModule],
+      imports: [
+        ConfigModule,
+        LoggingModule,
+        DatabaseModule,
+        EmailModule,
+        ErrorsModule,
+        FakeJobsModule,
+        AuthModule,
+      ],
     })
       .overrideProvider(EmailSender)
       .useValue(emails)

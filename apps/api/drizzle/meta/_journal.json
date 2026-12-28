@@ -50,6 +50,20 @@
       "when": 1798443040213,
       "tag": "0006_force_invites_row_security_and_order_lots",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798444134391,
+      "tag": "0007_add_sign_ups_and_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798444836740,
+      "tag": "0008_let_rejected_people_ask_again",
+      "breakpoints": true
     }
   ]
 }

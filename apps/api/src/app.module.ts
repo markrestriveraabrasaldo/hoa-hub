@@ -5,6 +5,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { ErrorsModule } from './errors/errors.module.js';
 import { HealthModule } from './health/health.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
 
 /** The root module. Each change in `openspec/changes/` adds one module here (API-1). */
@@ -15,6 +16,7 @@ import { LoggingModule } from './logging/logging.module.js';
     DatabaseModule,
     ErrorsModule,
     EmailModule,
+    JobsModule,
     HealthModule,
     AuthModule,
   ],

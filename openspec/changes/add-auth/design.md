@@ -25,7 +25,7 @@ See `proposal.md` for why, who it is for, and what is out of scope. The behaviou
 
 Entities: `Hoa`, `Lot` (belongs to an HOA), `Account` (one per email, holds name, email, phone, password hash, verified flag), and `Membership` (links an account to one HOA, a role, optionally a lot, owner or tenant, and a status: pending, active, rejected, removed, expired). Product Owners are a flag on `Account` with no membership.
 
-- **Why:** keeping membership separate from the account means "one person in two HOAs" later is just a second membership row, not a schema rewrite. For now, a uniqueness rule allows one non-removed membership per account.
+- **Why:** keeping membership separate from the account means "one person in two HOAs" later is just a second membership row, not a schema rewrite. For now, a uniqueness rule allows one membership per account, not counting removed, rejected and expired ones: someone whose request was rejected or expired can sign up again.
 - **Alternative considered:** putting `hoa_id` and `role` directly on the account. Simpler today, but blocks multi-HOA later.
 
 ### 2. HOA isolation: every query is scoped by HOA
@@ -46,6 +46,12 @@ Passwords are hashed with a slow, salted, modern algorithm (Argon2id or bcrypt) 
 ### 5. Google sign-in
 
 Google sign-in uses OpenID Connect. Only Google accounts with a verified email are accepted. The match to an existing account is by that verified email. A brand-new Google user must come through a join link, which carries the HOA, so Google never creates an account without an HOA and a pending approval.
+
+### 5a. Signing up with an email that is already known
+
+The sign-up page gives the same answer whether or not the email has an account, because anyone can type any address there. When it has one, no account is made and the owner of the address gets an email that says so, without naming the other HOA. Someone who signs up with Google has just proved that the email is theirs, so the page tells them directly.
+
+An account that nobody has verified, or whose request was rejected or expired, does not hold the email: signing up again replaces its password, its details and its unanswered request, and the email must be verified again. Otherwise anyone could keep a resident out by signing up first with their address.
 
 ### 6. Sessions: server-side and revocable
 
@@ -88,7 +94,7 @@ Log a user ID, HOA ID and an event name, never passwords, tokens, or full email 
 | Revealing which emails exist | Decision 4: same message and code path for unknown emails. |
 | Stranger claiming a house | Pending status (Decision 1) blocks all data until approval; admin sees the lot's member count. |
 | Leaked join link | Decision 7: admin regenerates it; it only creates pending requests. |
-| Spam sign-ups | Rate limit by network address; requests expire after 30 days. |
+| Spam sign-ups | Rate limit by network address, counted with a keyed hash that is deleted after an hour; requests expire after 30 days. |
 | Malicious or careless admin | Decision 10: audit trail. **Accepted risk:** admins can still misuse their own HOA's access. |
 | Cross-HOA access | Decision 2: HOA-scoped data layer, "not found" for other HOAs. |
 | Members or guards doing admin actions | Decision 3: server-side role checks. |

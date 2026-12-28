@@ -23,9 +23,9 @@
 }
 
 .organisation {
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
   overflow-wrap: anywhere;
 }
 
@@ -43,8 +43,8 @@
   min-height: var(--size-tap-min);
   padding: 0 12px;
   color: var(--color-ink);
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: var(--text-menu-item-size);
+  font-weight: var(--text-menu-item-weight);
   text-decoration: none;
 }
 
@@ -80,7 +80,7 @@
 
 .title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--text-page-title-phone-size);
   font-weight: var(--text-page-title-weight);
   line-height: var(--text-page-title-line);
   letter-spacing: var(--text-page-title-tracking);
@@ -90,7 +90,7 @@
 .summary {
   margin: 4px 0 0;
   color: var(--color-muted);
-  font-size: 15px;
+  font-size: var(--text-page-summary-size);
 }
 
 .sheets {

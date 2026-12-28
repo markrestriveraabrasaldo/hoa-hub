@@ -50,6 +50,10 @@
   --text-ticket-name-size: 35px; --text-ticket-name-weight: 800; --text-ticket-name-line: 1.05; --text-ticket-name-tracking: -.02em; --text-ticket-name-font: var(--font-sans); --text-ticket-name-case: none;
   --text-page-title-size: 36px; --text-page-title-weight: 800; --text-page-title-line: 1.05; --text-page-title-tracking: -.02em; --text-page-title-font: var(--font-sans); --text-page-title-case: none;
   --text-count-size: 42px; --text-count-weight: 800; --text-count-line: 1; --text-count-tracking: -.02em; --text-count-font: var(--font-sans); --text-count-case: none;
+  --text-desk-name-size: 20px; --text-desk-name-weight: 800; --text-desk-name-line: 1.2; --text-desk-name-tracking: 0; --text-desk-name-font: var(--font-sans); --text-desk-name-case: none;
+  --text-menu-item-size: 14.5px; --text-menu-item-weight: 600; --text-menu-item-line: 1.25; --text-menu-item-tracking: 0; --text-menu-item-font: var(--font-sans); --text-menu-item-case: none;
+  --text-page-title-phone-size: 22px; --text-page-title-phone-weight: 800; --text-page-title-phone-line: 1.05; --text-page-title-phone-tracking: -.02em; --text-page-title-phone-font: var(--font-sans); --text-page-title-phone-case: none;
+  --text-page-summary-size: 15px; --text-page-summary-weight: 400; --text-page-summary-line: 1.45; --text-page-summary-tracking: 0; --text-page-summary-font: var(--font-sans); --text-page-summary-case: none;
   /* radius */
   --radius-panel: 0;
   --radius-button: 4px;

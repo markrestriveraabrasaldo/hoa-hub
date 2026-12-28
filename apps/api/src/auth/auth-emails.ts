@@ -92,3 +92,70 @@ export function inviteEmail(
     ].join('\n'),
   };
 }
+
+/**
+ * For someone whose email already has an account when a sign-up arrives with
+ * it. The sign-up page never says so, because anyone can type any address
+ * there (SEC-8). Only the owner of the address is told.
+ */
+export function emailHasAccountEmail(to: string, appUrl: string): EmailMessage {
+  return {
+    to,
+    subject: 'This email already has an HOA Hub account',
+    text: [
+      'Someone asked to join an HOA on HOA Hub with this email address.',
+      'This email already has an account, so no new one was made. An account can belong to one HOA only.',
+      '',
+      `If this was you, sign in here: ${appUrl}/sign-in`,
+      `If you forgot your password, choose a new one here: ${appUrl}/forgot-password`,
+      '',
+      'If this was not you, you can ignore this email.',
+    ].join('\n'),
+  };
+}
+
+/** Tells a resident that they are in. */
+export function requestApprovedEmail(to: string, appUrl: string, hoaName: string): EmailMessage {
+  return {
+    to,
+    subject: `You are approved for ${hoaName}`,
+    text: [
+      `${hoaName} approved your request to join on HOA Hub.`,
+      '',
+      `Sign in here: ${appUrl}/sign-in`,
+    ].join('\n'),
+  };
+}
+
+/** Tells a resident that they are not in. */
+export function requestRejectedEmail(to: string, hoaName: string): EmailMessage {
+  return {
+    to,
+    subject: `Your request to join ${hoaName}`,
+    text: [
+      `Your request to join ${hoaName} on HOA Hub was not approved.`,
+      'If you think this is a mistake, contact your HOA. You can ask again through its join link.',
+    ].join('\n'),
+  };
+}
+
+/** Reminds an HOA Admin of requests nobody has answered. Names nobody: the page shows who they are. */
+export function requestsWaitingEmail(
+  to: string,
+  appUrl: string,
+  waiting: { readonly hoaName: string; readonly count: number },
+): EmailMessage {
+  const { hoaName, count } = waiting;
+  return {
+    to,
+    subject: `Join requests are waiting at ${hoaName}`,
+    text: [
+      count === 1
+        ? `1 request to join ${hoaName} has been waiting for 3 days or more.`
+        : `${String(count)} requests to join ${hoaName} have been waiting for 3 days or more.`,
+      'A request expires after 30 days, and the person must then sign up again.',
+      '',
+      `Approve or reject them here: ${appUrl}/requests`,
+    ].join('\n'),
+  };
+}

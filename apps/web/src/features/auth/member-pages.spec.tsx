@@ -1,0 +1,342 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  answer,
+  done,
+  notSignedIn,
+  openApp,
+  refused,
+  signedInAsAdmin,
+  stubBackend,
+} from '../../test/open-app.tsx';
+
+const EMAIL = 'pedro.cruz@hoa-hub.test';
+const JOIN = 'GET join/abc123';
+const LOTS = 'GET join/abc123/lots?pageSize=6&search=';
+const SIGN_UP = 'POST join/abc123/sign-up';
+const GOOGLE = 'POST join/abc123/google';
+const REQUESTS = 'GET member-requests?page=1&pageSize=50';
+const MEMBERS = 'GET members?page=1&pageSize=50';
+const NONE = answer({ items: [], total: 0 });
+
+const hoa = answer({ hoaName: 'Greenfield Village', hasLots: true });
+const lots = answer({
+  items: [
+    { id: 1, name: 'Lot 2' },
+    { id: 2, name: 'Lot 14' },
+  ],
+  total: 2,
+});
+const noMembership = answer({ isProductOwner: false, membership: null });
+const REQUEST = {
+  id: 5,
+  name: 'Pedro Cruz',
+  email: EMAIL,
+  lotName: 'Lot 14',
+  residency: 'tenant',
+  requestedAt: '2026-12-25T04:00:00.000Z',
+  lotMemberCount: 0,
+  reminded: false,
+};
+const withRequest = (changes: object = {}) =>
+  answer({ items: [{ ...REQUEST, ...changes }], total: 1 });
+const joinLink = answer({ joinLink: 'https://hoa-hub.test/join/abc123' });
+
+const button = (name: string) => screen.getByRole('button', { name });
+const heading = (name: string) => screen.findByRole('heading', { name });
+
+describe('the join page', () => {
+  it('sends everything in the form, then says to check the email', async () => {
+    const { sent } = stubBackend({ [JOIN]: hoa, [LOTS]: lots, [SIGN_UP]: done });
+    const { user, address } = openApp('/join/abc123');
+    expect(await heading('Join Greenfield Village')).toBeVisible();
+
+    await user.click(await screen.findByRole('radio', { name: 'Lot 14' }));
+    await user.click(screen.getByRole('radio', { name: 'Tenant' }));
+    await user.type(screen.getByLabelText('Mobile number (optional)'), '0917 000 0000');
+    await user.type(screen.getByLabelText('Full name'), 'Pedro Cruz');
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.type(screen.getByLabelText('Password'), 'made-up-password');
+    await user.click(button('Request to join'));
+
+    expect(await heading('Verify your email')).toBeVisible();
+    expect(screen.getByText(new RegExp(EMAIL))).toBeVisible();
+    expect(address()).toBe('/verify-email');
+    expect(sent[SIGN_UP]).toEqual([
+      {
+        lotId: 2,
+        residency: 'tenant',
+        phone: '0917 000 0000',
+        name: 'Pedro Cruz',
+        email: EMAIL,
+        password: 'made-up-password',
+      },
+    ]);
+  });
+
+  it('shows each problem beside its field, and keeps what was typed', async () => {
+    stubBackend({
+      [JOIN]: hoa,
+      [LOTS]: lots,
+      [SIGN_UP]: refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'lotId', message: 'Pick your lot from the list.' },
+        { field: 'residency', message: 'Choose owner or tenant.' },
+        { field: 'phone', message: 'Enter a valid phone number.' },
+      ]),
+    });
+    const { user } = openApp('/join/abc123');
+
+    await user.type(await screen.findByLabelText('Full name'), 'Pedro Cruz');
+    await user.click(button('Request to join'));
+
+    expect(await screen.findByText('Choose owner or tenant.')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Your lot' })).toHaveAccessibleDescription(
+      'Pick your lot from the list.',
+    );
+    expect(screen.getByLabelText('Mobile number (optional)')).toHaveAccessibleDescription(
+      'Enter a valid phone number.',
+    );
+    expect(screen.getByLabelText('Full name')).toHaveValue('Pedro Cruz');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the picked lot while searching on, and Enter there does not send the form', async () => {
+    const { sent } = stubBackend({
+      [JOIN]: hoa,
+      [LOTS]: lots,
+      [`${LOTS}30`]: answer({ items: [{ id: 3, name: 'Lot 30' }], total: 40 }),
+    });
+    const { user } = openApp('/join/abc123');
+    await user.click(await screen.findByRole('radio', { name: 'Lot 2' }));
+
+    await user.type(screen.getByLabelText('Find your lot'), '30{Enter}');
+
+    expect(await screen.findByRole('radio', { name: 'Lot 30' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Lot 2' })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: 'Lot 14' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 of 40 lots/)).toBeVisible();
+    expect(sent).not.toHaveProperty([SIGN_UP]);
+  });
+
+  it('takes the lot along to Google', async () => {
+    const assign = vi.fn<(url: string) => void>();
+    vi.stubGlobal('location', { assign });
+    const { sent } = stubBackend({
+      [JOIN]: hoa,
+      [LOTS]: lots,
+      [GOOGLE]: answer({ url: 'https://accounts.google.com/made-up' }),
+    });
+    const { user } = openApp('/join/abc123');
+
+    await user.click(await screen.findByRole('radio', { name: 'Lot 14' }));
+    await user.click(screen.getByRole('radio', { name: 'Owner' }));
+    await user.click(button('Continue with Google'));
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith('https://accounts.google.com/made-up');
+    });
+    expect(sent[GOOGLE]).toEqual([{ lotId: 2, residency: 'owner', phone: '' }]);
+  });
+
+  it.each([
+    ['has_account', /already has an account/],
+    ['too_many_sign_ups', /Try again in an hour/],
+    ['unavailable', /Fill in the form instead/],
+  ])('explains why Google sent them back: %s', async (word, message) => {
+    stubBackend({ [JOIN]: hoa, [LOTS]: lots });
+
+    openApp(`/join/abc123?google=${word}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('says so when the link is not valid', async () => {
+    stubBackend({
+      [JOIN]: refused(404, 'join_link_not_valid', 'This join link is not valid.'),
+    });
+
+    openApp('/join/abc123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This join link is not valid.');
+    expect(screen.queryByRole('button', { name: 'Request to join' })).not.toBeInTheDocument();
+  });
+
+  it('offers no form while the HOA has no lots', async () => {
+    stubBackend({ [JOIN]: answer({ hoaName: 'New HOA', hasLots: false }) });
+
+    openApp('/join/abc123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('hasn’t set up lots yet');
+    expect(screen.queryByRole('button', { name: 'Request to join' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the page of someone with no access yet', () => {
+  it.each([
+    ['pending', 'Waiting for your HOA to approve you'],
+    ['rejected', 'Not approved'],
+    ['expired', 'Your request expired'],
+  ])('says that the request is %s', async (status, title) => {
+    const { sent } = stubBackend({
+      'GET auth/me': noMembership,
+      'GET member-requests/own': answer({
+        request: { ...REQUEST, hoaName: 'Greenfield Village', status },
+      }),
+    });
+
+    openApp('/');
+
+    expect(await heading(title)).toBeVisible();
+    expect(button('Sign out')).toBeVisible();
+    // Nothing else is even asked for.
+    expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET member-requests/own']);
+  });
+
+  it.each(['/requests', '/members', '/lots'])('is all they see at %s', async (page) => {
+    stubBackend({
+      'GET auth/me': noMembership,
+      'GET member-requests/own': answer({
+        request: { ...REQUEST, hoaName: 'Greenfield Village', status: 'pending' },
+      }),
+    });
+
+    const { address } = openApp(page);
+
+    expect(await heading('Waiting for your HOA to approve you')).toBeVisible();
+    expect(address()).toBe('/');
+  });
+});
+
+describe('the join requests page', () => {
+  it('shows what an admin needs to decide, and approves', async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET join-link': joinLink,
+      [REQUESTS]: withRequest({ lotMemberCount: 2, reminded: true }),
+      'POST member-requests/5/approve': answer({ emailSent: true }),
+    });
+    const { user } = openApp('/requests');
+    const list = within(await screen.findByRole('list', { name: 'Join requests' }));
+    expect(list.getByText(EMAIL)).toBeVisible();
+    expect(list.getByText(/Lot 14 · Tenant/)).toBeVisible();
+    expect(list.getByText('Lot already has 2 members')).toBeVisible();
+    expect(list.getByText('Reminder sent')).toBeVisible();
+
+    replies[REQUESTS] = NONE;
+    await user.click(button('Approve Pedro Cruz'));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Pedro Cruz is approved');
+    expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+    expect(sent['POST member-requests/5/approve']).toHaveLength(1);
+  });
+
+  it('asks before it rejects', async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET join-link': joinLink,
+      [REQUESTS]: withRequest(),
+      'POST member-requests/5/reject': answer({ emailSent: false }),
+    });
+    const { user } = openApp('/requests');
+
+    await user.click(await screen.findByRole('button', { name: 'Reject Pedro Cruz' }));
+    expect(screen.getByRole('group', { name: /Reject Pedro Cruz\?/ })).toHaveFocus();
+    await user.click(button('Cancel'));
+    expect(sent).not.toHaveProperty(['POST member-requests/5/reject']);
+
+    await user.click(button('Reject Pedro Cruz'));
+    replies[REQUESTS] = NONE;
+    await user.click(button('Reject'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not email them');
+    expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+  });
+
+  it('says so when another admin was first, and loads the list again', async () => {
+    const { replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET join-link': joinLink,
+      [REQUESTS]: withRequest(),
+      'POST member-requests/5/approve': refused(
+        409,
+        'request_already_handled',
+        'This request was already handled.',
+      ),
+    });
+    const { user } = openApp('/requests');
+    const approve = await screen.findByRole('button', { name: 'Approve Pedro Cruz' });
+
+    replies[REQUESTS] = NONE;
+    await user.click(approve);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('already handled');
+    expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+  });
+
+  describe('its join link', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('can be copied, and replaced after a question', async () => {
+      const { sent } = stubBackend({
+        'GET auth/me': signedInAsAdmin,
+        'GET join-link': joinLink,
+        [REQUESTS]: NONE,
+        'POST join-link/replace': answer({ joinLink: 'https://hoa-hub.test/join/new456' }),
+      });
+      const { user } = openApp('/requests');
+
+      await user.click(await screen.findByRole('button', { name: 'Copy link' }));
+      expect(await screen.findByText(/The link is copied/)).toBeVisible();
+      await expect(navigator.clipboard.readText()).resolves.toBe(
+        'https://hoa-hub.test/join/abc123',
+      );
+
+      await user.click(button('Replace link'));
+      expect(sent).not.toHaveProperty(['POST join-link/replace']);
+      await user.click(button('Replace'));
+
+      expect(await screen.findByText('https://hoa-hub.test/join/new456')).toBeVisible();
+      expect(screen.queryByText('https://hoa-hub.test/join/abc123')).not.toBeInTheDocument();
+      expect(screen.getByText(/The old one no longer works/)).toBeVisible();
+    });
+  });
+
+  it('goes to the sign-in page when the session has ended', async () => {
+    stubBackend({ 'GET auth/me': notSignedIn });
+
+    openApp('/requests');
+
+    expect(await heading('Sign in')).toBeVisible();
+  });
+});
+
+describe('the members page', () => {
+  const member = { id: 9, name: 'Pedro Cruz', lotName: 'Lot 14', residency: 'owner' };
+
+  it('changes an owner to a tenant', async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [MEMBERS]: answer({ items: [member], total: 1 }),
+      'PATCH members/9': done,
+    });
+    const { user } = openApp('/members');
+    expect(await screen.findByText('Lot 14 · Owner')).toBeVisible();
+
+    replies[MEMBERS] = answer({ items: [{ ...member, residency: 'tenant' }], total: 1 });
+    await user.click(button('Change Pedro Cruz to tenant'));
+
+    expect(await screen.findByText('Lot 14 · Tenant')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Pedro Cruz is now marked as tenant.');
+    expect(sent['PATCH members/9']).toEqual([{ residency: 'tenant' }]);
+  });
+
+  it('says so when there is nobody yet', async () => {
+    stubBackend({ 'GET auth/me': signedInAsAdmin, [MEMBERS]: NONE });
+
+    openApp('/members');
+
+    expect(await screen.findByText('No residents yet.')).toBeVisible();
+  });
+});

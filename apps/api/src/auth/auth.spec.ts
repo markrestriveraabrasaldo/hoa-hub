@@ -2,6 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, TEST_PASSWORD } from '../../test/accounts.js';
+import { FakeJobsModule } from '../../test/fake-jobs.module.js';
 import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
@@ -23,7 +24,14 @@ describe('the auth library on our tables', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, AuthModule],
+      imports: [
+        ConfigModule,
+        LoggingModule,
+        DatabaseModule,
+        EmailModule,
+        FakeJobsModule,
+        AuthModule,
+      ],
     })
       .overrideProvider(EmailSender)
       .useValue(new FakeEmailSender())

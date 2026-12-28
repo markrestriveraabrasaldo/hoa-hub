@@ -225,6 +225,8 @@ export const memberships = pgTable(
     status: text({ enum: MEMBERSHIP_STATUSES }).notNull(),
     lotId: bigint({ mode: 'number' }),
     residency: text({ enum: RESIDENCIES }),
+    // When the HOA's admins were reminded that this request is still waiting.
+    remindedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -246,13 +248,33 @@ export const memberships = pgTable(
       columns: [table.lotId, table.hoaId],
       foreignColumns: [lots.id, lots.hoaId],
     }),
-    // Design Decision 1: one membership per account that has not been removed.
+    // Design Decision 1: one membership per account. A rejected or
+    // expired request does not count, because the person may ask to join again. A
+    // removed one does not either.
     uniqueIndex('memberships_one_per_account')
       .on(table.accountId)
-      .where(sql`${table.status} <> 'removed'`),
+      .where(sql`${table.status} NOT IN ('removed', 'rejected', 'expired')`),
     index('memberships_hoa_id_status_index').on(table.hoaId, table.status),
     index('memberships_lot_id_index').on(table.lotId),
     hoaRowSecurity('memberships_hoa_scope', table.hoaId),
+  ],
+);
+
+/**
+ * One row for each sign-up of the last hour, to refuse more than 10 from one
+ * network address (membership spec, "Too many sign-ups"). It holds a keyed
+ * hash, never the address itself, and rows older than an hour are deleted.
+ */
+export const signUpAttempts = pgTable(
+  'sign_up_attempts',
+  {
+    id: id(),
+    networkHash: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('sign_up_attempts_network_hash_index').on(table.networkHash),
+    index('sign_up_attempts_created_at_index').on(table.createdAt),
   ],
 );
 

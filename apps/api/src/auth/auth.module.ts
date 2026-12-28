@@ -14,15 +14,21 @@ import { HoasController } from './hoas.controller.js';
 import { HoasService } from './hoas.service.js';
 import { InvitesController } from './invites.controller.js';
 import { InvitesService } from './invites.service.js';
-import { JoinLinksController } from './join-links.controller.js';
+import { JoinLinksController, OwnJoinLinkController } from './join-links.controller.js';
 import { JoinLinksService } from './join-links.service.js';
 import { LinkTokens } from './link-tokens.js';
 import { LotsController } from './lots.controller.js';
 import { LotsService } from './lots.service.js';
+import { MemberRequestsController } from './member-requests.controller.js';
+import { MemberRequestsService } from './member-requests.service.js';
+import { MemberSignUpService } from './member-sign-up.service.js';
+import { MembersController } from './members.controller.js';
+import { MembersService } from './members.service.js';
 import { PasswordChangeController } from './password-change.controller.js';
 import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { RequestDeadlinesService } from './request-deadlines.service.js';
 import { SessionLimits } from './session-limits.js';
 import { SignInController } from './sign-in.controller.js';
 import { SignInLockout } from './sign-in-lockout.js';
@@ -40,6 +46,9 @@ import { SignInService } from './sign-in.service.js';
     InvitesController,
     LotsController,
     JoinLinksController,
+    OwnJoinLinkController,
+    MemberRequestsController,
+    MembersController,
   ],
   providers: [
     {
@@ -61,6 +70,10 @@ import { SignInService } from './sign-in.service.js';
     InvitesService,
     LotsService,
     JoinLinksService,
+    MemberSignUpService,
+    MemberRequestsService,
+    MembersService,
+    RequestDeadlinesService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },
   ],

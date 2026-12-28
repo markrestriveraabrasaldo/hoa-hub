@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { auditEntries, memberships } from './auth.schema.js';
 import type { Transaction } from './hoa-scope.js';
 
@@ -8,6 +8,9 @@ export const AUDIT_ACTIONS = {
   passwordReset: 'password_reset',
   inviteSent: 'invite_sent',
   inviteAccepted: 'invite_accepted',
+  memberApproved: 'member_approved',
+  memberRejected: 'member_rejected',
+  residencyChanged: 'residency_changed',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 
@@ -33,6 +36,8 @@ export async function recordAccountEvent(
     .select({ hoaId: memberships.hoaId })
     .from(memberships)
     .where(and(eq(memberships.accountId, event.accountId), ne(memberships.status, 'removed')))
+    // Someone whose request was rejected or expired may have signed up again. The newest one counts.
+    .orderBy(desc(memberships.id))
     .limit(1);
   await tx.insert(auditEntries).values({
     hoaId: membership?.hoaId ?? null,

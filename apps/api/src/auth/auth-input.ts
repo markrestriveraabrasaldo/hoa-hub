@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RESIDENCIES } from './auth.schema.js';
 import { PASSWORD_PROBLEM_MESSAGES, passwordProblem } from './password-rules.js';
 
 /** An email address as typed. Capitals and stray spaces are the same address. */
@@ -49,3 +50,28 @@ export const newPasswordSchema = z.string().superRefine((password, context) => {
     context.addIssue({ code: 'custom', message: PASSWORD_PROBLEM_MESSAGES[problem] });
   }
 });
+
+/** Owner or tenant. */
+export const residencySchema = z.enum(RESIDENCIES, 'Choose owner or tenant.');
+
+/** An optional phone number. Kept as digits, with a `+` in front if it was typed. */
+export const phoneSchema = z
+  .string()
+  .max(50, 'Enter a valid phone number.')
+  .transform((typed) => typed.replaceAll(/[\s().-]/g, ''))
+  .pipe(z.union([z.literal(''), z.string().regex(/^\+?\d{7,15}$/)], 'Enter a valid phone number.'))
+  .transform((phone) => (phone === '' ? null : phone))
+  .nullish()
+  .transform((phone) => phone ?? null);
+
+/** Where a resident lives, as they sign up. */
+export const homeSchema = z.object({
+  lotId: z
+    .number('Pick your lot from the list.')
+    .int('Pick your lot from the list.')
+    .positive('Pick your lot from the list.')
+    .max(Number.MAX_SAFE_INTEGER, 'Pick your lot from the list.'),
+  residency: residencySchema,
+  phone: phoneSchema,
+});
+export type HomeInput = z.infer<typeof homeSchema>;

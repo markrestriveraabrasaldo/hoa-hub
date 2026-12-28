@@ -24,15 +24,15 @@ const hoaDetails = hoaSummary.extend({
   adminInvites: z.array(openInvite),
 });
 const createdHoa = z.object({ id: z.number(), emailSent: z.boolean() });
-const lot = z.object({ id: z.number(), name: z.string() });
+export const lot = z.object({ id: z.number(), name: z.string() });
 export type Lot = z.infer<typeof lot>;
 const inviteDetails = z.object({ hoaName: z.string(), role: inviteRole, email: z.string() });
 
-function pageOf<T extends z.ZodType>(item: T) {
+export function pageOf<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item), total: z.number() });
 }
 
-function listPath(path: string, page: number, more: Record<string, string> = {}): string {
+export function listPath(path: string, page: number, more: Record<string, string> = {}): string {
   const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), ...more });
   return `${path}?${query.toString()}`;
 }

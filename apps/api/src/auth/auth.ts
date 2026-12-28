@@ -1,12 +1,23 @@
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { AppConfig, GoogleCredentials } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
+import { AppError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
-import { accountCredentials, accounts, linkTokens, memberships, sessions } from './auth.schema.js';
+import { EmailHasAccountError } from './auth-errors.js';
+import {
+  accountCredentials,
+  accounts,
+  linkTokens,
+  memberships,
+  RESIDENCIES,
+  sessions,
+} from './auth.schema.js';
 import { runAcrossHoas } from './hoa-scope.js';
+import { requestToJoin } from './join-request.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
 import {
   MAX_PASSWORD_LENGTH,
@@ -63,7 +74,7 @@ export function createAuth(db: Database, config: AppConfig) {
     },
     ...(config.google === undefined
       ? {}
-      : { socialProviders: { google: googleProvider(config.google) } }),
+      : { socialProviders: { google: googleProvider(db, config.google) } }),
     session: {
       fields: { userId: 'accountId' },
       // 30 days from the sign-in, and not moved by use. `SessionLimits` adds
@@ -140,22 +151,81 @@ export function createAuth(db: Database, config: AppConfig) {
 /** The code on the error for a Google account whose email Google has not verified. */
 export const GOOGLE_EMAIL_NOT_VERIFIED = 'GOOGLE_EMAIL_NOT_VERIFIED';
 
+/** Where a sign-up through Google waits, in the library's own record of the trip, until the browser is back. */
+export const SIGN_UP_STATE = 'hoaHubSignUp';
+
+const signUpStateSchema = z.object({
+  [SIGN_UP_STATE]: z.object({
+    joinCode: z.string(),
+    networkHash: z.string(),
+    lotId: z.number(),
+    residency: z.enum(RESIDENCIES),
+    phone: z.string().nullable(),
+  }),
+});
+
+interface GoogleProfile {
+  /** Google's own id for the person. */
+  readonly sub: string;
+  readonly name: string;
+  readonly email: string;
+  readonly email_verified: boolean;
+}
+
 /**
- * Google sign-in (design Decision 5). It signs in to an account that exists
- * and never creates one: a new person must come through a join link.
+ * Google sign-in (design Decision 5). The library signs in to an account that
+ * exists and never creates one. A new person must come through a join link,
+ * and `signUpWithGoogle` makes their account before the library looks for it.
  */
-function googleProvider(credentials: GoogleCredentials) {
+function googleProvider(db: Database, credentials: GoogleCredentials) {
   return {
     ...credentials,
     disableSignUp: true,
     // Runs on every Google sign-in, before any account is looked up or linked.
-    mapProfileToUser: (profile: { email_verified: boolean }) => {
+    mapProfileToUser: async (profile: GoogleProfile) => {
+      const state = signUpStateSchema.safeParse(await getOAuthState());
+      const joinCode = state.data?.[SIGN_UP_STATE].joinCode;
       if (!profile.email_verified) {
-        throw new APIError('FORBIDDEN', { code: GOOGLE_EMAIL_NOT_VERIFIED });
+        throw new APIError('FORBIDDEN', { code: GOOGLE_EMAIL_NOT_VERIFIED, joinCode });
+      }
+      if (state.success) {
+        try {
+          await signUpWithGoogle(db, state.data[SIGN_UP_STATE], profile);
+        } catch (error) {
+          if (error instanceof AppError) {
+            // The library passes on only its own kind of error.
+            throw new APIError('FORBIDDEN', { code: error.code, joinCode });
+          }
+          throw error;
+        }
       }
       return {};
     },
   };
+}
+
+async function signUpWithGoogle(
+  db: Database,
+  request: z.infer<typeof signUpStateSchema>[typeof SIGN_UP_STATE],
+  profile: GoogleProfile,
+): Promise<void> {
+  const email = profile.email.toLowerCase();
+  // Some Google accounts have no name. The person's own address is the next best.
+  const name = (profile.name.trim() || email).slice(0, 100);
+  // Across HOAs: nobody is signed in, and the join link is what names the HOA.
+  const result = await runAcrossHoas(db, (tx) =>
+    requestToJoin(tx, request, { name, email, googleId: profile.sub }),
+  );
+  if (result.outcome === 'has_account' && !result.inThisHoa) {
+    // Safe to say: Google has just shown that the email is theirs.
+    throw new EmailHasAccountError();
+  }
+  // Someone who already asked to join this HOA is simply signed in.
+  libraryLog.event(result.outcome === 'requested' ? 'join_requested' : 'join_requested_again', {
+    accountId: result.accountId,
+    hoaId: result.hoaId,
+    with: 'google',
+  });
 }
 
 /** Where a new password arrives, and the field that holds it. */

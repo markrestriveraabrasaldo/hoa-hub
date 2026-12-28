@@ -16,7 +16,7 @@ Every account except a Product Owner SHALL belong to exactly one HOA. An email a
 #### Scenario: Same email tries to join a second HOA
 - **WHEN** someone whose email already has an account in HOA A signs up through HOA B's join link
 - **THEN** no second account is created
-- **AND** they are told this email already has an account, without naming HOA A
+- **AND** they are told this email already has an account, without naming HOA A: by email to that address, because the page gives everyone the same answer, or on the page itself when Google has just verified the email
 
 ### Requirement: Data isolation between HOAs
 The system SHALL show and change only data from the user's own HOA. Users of one HOA SHALL NOT see, search for, approve, invite or remove anyone in another HOA, even by guessing IDs or addresses.
@@ -120,6 +120,10 @@ A pending member SHALL NOT see any HOA or household data. Only an HOA Admin of t
 #### Scenario: Admin rejects
 - **WHEN** an HOA Admin rejects a pending member
 - **THEN** the member gets no access and is told their request was not approved
+
+#### Scenario: Rejected person asks again
+- **WHEN** someone whose request was rejected signs up again with the same email
+- **THEN** no second account is created, their email must be verified again unless they use Google, and a new pending request appears for the admins
 
 #### Scenario: Lot already has members
 - **WHEN** an HOA Admin opens a request for a lot that already has approved members

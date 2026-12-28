@@ -158,3 +158,25 @@ export class LotInUseError extends AppError {
     super('People belong to this lot, so it cannot be removed.');
   }
 }
+
+/** More than 10 sign-ups an hour from one network address. */
+export class TooManySignUpsError extends AppError {
+  override readonly name = 'TooManySignUpsError';
+  readonly status = 429;
+  readonly code = 'too_many_sign_ups';
+
+  constructor() {
+    super('Too many people signed up from your network. Try again in an hour.');
+  }
+}
+
+/** Another HOA Admin decided first, or the request expired. */
+export class RequestAlreadyHandledError extends AppError {
+  override readonly name = 'RequestAlreadyHandledError';
+  readonly status = 409;
+  readonly code = 'request_already_handled';
+
+  constructor() {
+    super('This request was already handled.');
+  }
+}

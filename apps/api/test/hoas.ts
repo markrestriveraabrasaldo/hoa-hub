@@ -1,4 +1,10 @@
-import { hoas, lots, type MembershipRole, memberships } from '../src/auth/auth.schema.js';
+import {
+  hoas,
+  lots,
+  type MembershipRole,
+  memberships,
+  type Residency,
+} from '../src/auth/auth.schema.js';
 import type { Auth } from '../src/auth/auth.js';
 import { createAccount, signInCookie } from './accounts.js';
 import type { TestDatabase } from './test-database.js';
@@ -51,4 +57,37 @@ export async function signedInAs(
     }),
   );
   return { ...account, cookie: await signInCookie(auth, account.email) };
+}
+
+/** Someone who asked to join an HOA. Their email is verified unless told otherwise. */
+export async function requestedBy(
+  database: TestDatabase,
+  auth: Auth,
+  person: {
+    name: string;
+    hoaId: number;
+    lotId: number | undefined;
+    residency?: Residency;
+    verified?: boolean;
+    requestedAt?: Date;
+  },
+): Promise<{ accountId: number; email: string; requestId: number }> {
+  const account = await createAccount(auth, database.db, person.name, {
+    verified: person.verified ?? true,
+  });
+  const [request] = await database.across((tx) =>
+    tx
+      .insert(memberships)
+      .values({
+        accountId: account.accountId,
+        hoaId: person.hoaId,
+        role: 'hoa_member',
+        status: 'pending',
+        lotId: person.lotId ?? 0,
+        residency: person.residency ?? 'owner',
+        ...(person.requestedAt === undefined ? {} : { createdAt: person.requestedAt }),
+      })
+      .returning({ id: memberships.id }),
+  );
+  return { ...account, requestId: request?.id ?? 0 };
 }

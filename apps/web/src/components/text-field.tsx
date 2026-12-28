@@ -5,9 +5,9 @@ interface TextFieldProps {
   readonly label: string;
   /** The name the backend knows this field by. */
   readonly name: string;
-  readonly type: 'email' | 'password' | 'text' | 'search';
+  readonly type: 'email' | 'password' | 'text' | 'search' | 'tel';
   /** Lets the phone and password managers fill it in. */
-  readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'off';
+  readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'tel' | 'off';
   readonly defaultValue?: string;
   /** Called with the text as it is typed, for a field that acts at once, such as a search. */
   readonly onType?: (text: string) => void;
