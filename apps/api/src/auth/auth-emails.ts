@@ -43,3 +43,22 @@ export function verificationEmail(to: string, appUrl: string, token: string): Em
     ].join('\n'),
   };
 }
+
+/** How long a password reset link works (sign-in spec, "Password reset"). */
+export const RESET_LINK_HOURS = 1;
+
+/** Carries the link that sets a new password. The token sits after the `#`, as above. */
+export function passwordResetEmail(to: string, appUrl: string, token: string): EmailMessage {
+  return {
+    to,
+    subject: 'Reset your HOA Hub password',
+    text: [
+      'Open this link to choose a new password for HOA Hub:',
+      '',
+      `${appUrl}/reset-password#token=${token}`,
+      '',
+      'The link works once and expires in 1 hour.',
+      'If you did not ask for this, you can ignore this email. Your password has not changed.',
+    ].join('\n'),
+  };
+}

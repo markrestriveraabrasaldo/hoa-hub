@@ -7,7 +7,7 @@ import { accounts, linkTokens } from './auth.schema.js';
 import type { Transaction } from './hoa-scope.js';
 
 /** What an emailed link is for. A token made for one purpose never works for another. */
-export type LinkPurpose = 'verify-email';
+export type LinkPurpose = 'verify-email' | 'reset-password';
 
 /** An email of one kind goes to one account at most once in this many seconds (design Decision 8). */
 export const EMAIL_RESEND_WAIT_SECONDS = 60;
@@ -80,22 +80,29 @@ export class LinkTokens {
     token: string,
     work: (tx: Transaction, accountId: number) => Promise<T>,
   ): Promise<T> {
-    return this.db.transaction(async (tx) => {
-      // Deleting is what makes it single-use: of two opens at once, one finds no row.
-      const [used] = await tx
-        .delete(linkTokens)
-        .where(
-          and(
-            eq(linkTokens.identifier, identifierOf(purpose, token)),
-            gt(linkTokens.expiresAt, sql`now()`),
-          ),
-        )
-        .returning({ accountId: linkTokens.value });
-      if (used === undefined) {
-        throw new LinkNotValidError();
-      }
-      return work(tx, Number(used.accountId));
-    });
+    return this.db.transaction(async (tx) => work(tx, await this.redeemIn(tx, purpose, token)));
+  }
+
+  /**
+   * `redeem` inside a transaction the caller already has. Gives the id of the
+   * account the link was sent to. Whatever follows in that transaction stands
+   * or falls together with the token being used up.
+   */
+  async redeemIn(tx: Transaction, purpose: LinkPurpose, token: string): Promise<number> {
+    // Deleting is what makes it single-use: of two opens at once, one finds no row.
+    const [used] = await tx
+      .delete(linkTokens)
+      .where(
+        and(
+          eq(linkTokens.identifier, identifierOf(purpose, token)),
+          gt(linkTokens.expiresAt, sql`now()`),
+        ),
+      )
+      .returning({ accountId: linkTokens.value });
+    if (used === undefined) {
+      throw new LinkNotValidError();
+    }
+    return Number(used.accountId);
   }
 }
 

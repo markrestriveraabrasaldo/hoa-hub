@@ -1,0 +1,42 @@
+import { and, eq, ne } from 'drizzle-orm';
+import { auditEntries, memberships } from './auth.schema.js';
+import type { Transaction } from './hoa-scope.js';
+
+/** The actions add-auth writes to the audit trail. */
+export const AUDIT_ACTIONS = {
+  accountLockedOut: 'account_locked_out',
+  passwordReset: 'password_reset',
+} as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
+
+/**
+ * Records something that happened to an account while nobody was signed in,
+ * such as a lockout, in the audit trail of the HOA the account belongs to
+ * (design Decision 10). An account with no HOA, such as a Product Owner's,
+ * gets an entry that belongs to no HOA.
+ *
+ * `tx` must be a transaction across all HOAs (`HoaScope.runAcrossHoas`): the
+ * account's HOA is what is being looked up.
+ */
+export async function recordAccountEvent(
+  tx: Transaction,
+  event: {
+    readonly action: AuditAction;
+    readonly accountId: number;
+    /** Who did it. Empty when nobody who was signed in caused it. */
+    readonly actorAccountId: number | null;
+  },
+): Promise<void> {
+  const [membership] = await tx
+    .select({ hoaId: memberships.hoaId })
+    .from(memberships)
+    .where(and(eq(memberships.accountId, event.accountId), ne(memberships.status, 'removed')))
+    .limit(1);
+  await tx.insert(auditEntries).values({
+    hoaId: membership?.hoaId ?? null,
+    actorAccountId: event.actorAccountId,
+    action: event.action,
+    targetType: 'account',
+    targetId: event.accountId,
+  });
+}

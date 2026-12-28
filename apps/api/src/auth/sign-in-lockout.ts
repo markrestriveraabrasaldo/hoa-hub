@@ -1,19 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.js';
 import { EmailSender } from '../email/email-sender.js';
 import { AppLogger } from '../logging/app-logger.js';
+import { AUDIT_ACTIONS, recordAccountEvent } from './audit.js';
 import { lockoutAlertEmail } from './auth-emails.js';
-import { accounts, auditEntries, memberships } from './auth.schema.js';
+import { accounts } from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 
 /** Wrong passwords in a row that lock password sign-in (sign-in spec, "Lockout"). */
 export const WRONG_PASSWORDS_BEFORE_LOCKOUT = 5;
 /** How long password sign-in stays blocked. */
 export const LOCKOUT_MINUTES = 15;
-
-/** The action name of a lockout in the audit trail. */
-export const ACCOUNT_LOCKED_OUT = 'account_locked_out';
 
 /** One password try on an account that exists and is not locked out. */
 export interface PasswordTry {
@@ -100,23 +98,14 @@ export class SignInLockout {
     const { accountId } = passwordTry;
 
     // Not about one HOA: nobody is signed in, and the account's HOA is what is being looked up.
-    await this.scope.runAcrossHoas(async (tx) => {
-      const [membership] = await tx
-        .select({ hoaId: memberships.hoaId })
-        .from(memberships)
-        .where(and(eq(memberships.accountId, accountId), ne(memberships.status, 'removed')))
-        .limit(1);
-      await tx.insert(auditEntries).values({
-        // Empty for an account with no HOA, such as a Product Owner's.
-        hoaId: membership?.hoaId ?? null,
-        // Nobody signed in caused it.
+    await this.scope.runAcrossHoas((tx) =>
+      recordAccountEvent(tx, {
+        action: AUDIT_ACTIONS.accountLockedOut,
+        accountId,
         actorAccountId: null,
-        action: ACCOUNT_LOCKED_OUT,
-        targetType: 'account',
-        targetId: accountId,
-      });
-    });
-    this.logger.warn(ACCOUNT_LOCKED_OUT, { accountId });
+      }),
+    );
+    this.logger.warn('account_locked_out', { accountId });
 
     // Not waited for. The answer to a wrong password must take the same time
     // whether or not an email goes out, or the wait would give the account away.
