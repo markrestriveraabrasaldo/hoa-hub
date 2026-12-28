@@ -201,6 +201,20 @@ describe('payments', () => {
     );
   });
 
+  it('refuses a moved payment with another number than the one it replaces', async () => {
+    const replacesPaymentId = await idOfNew(approved({ referenceNumber: 'GC-1111' }));
+    await addPayment(approved({ referenceNumber: 'GC-2222' }));
+    const moved = { lotId: greenfield.lotIds[1] ?? 0, replacesPaymentId };
+
+    for (const referenceNumber of ['GC-2222', 'GC-3333', 'CASH']) {
+      expect(await addPayment(approved({ ...moved, referenceNumber }))).toBe(
+        'payments_replaces_payment_with_same_reference',
+      );
+    }
+    // The same number, typed in another way.
+    expect(await addPayment(approved({ ...moved, referenceNumber: 'gc 1111' }))).toBeUndefined();
+  });
+
   it('is never half reviewed', async () => {
     const complete = 'payments_approved_is_complete';
     expect(await addPayment(approved({ amountReceived: null }))).toBe(complete);

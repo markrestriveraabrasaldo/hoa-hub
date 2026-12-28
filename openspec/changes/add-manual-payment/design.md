@@ -75,7 +75,7 @@ Photos on rejected or cancelled payments are deleted the same way 30 days later.
 
 ### 8. Duplicate detection
 
-Reference numbers are normalised (trimmed, upper-cased, spaces and dashes removed) and unique per HOA among non-cancelled, non-rejected payments, enforced by a database constraint. Two kinds of row are left out of the constraint: `CASH`, which many payments share, and a payment moved to the right lot, whose number is still held by the reversed payment it replaces.
+Reference numbers are normalised (trimmed, upper-cased, spaces and dashes removed) and unique per HOA among non-cancelled, non-rejected payments, enforced by a database constraint. Two kinds of row are left out of the constraint: `CASH`, which many payments share, and a payment moved to the right lot, whose number is still held by the reversed payment it replaces. The database refuses a moved payment with any other number.
 
 Each uploaded receipt gets two fingerprints, both short codes computed from the file and kept after the file is deleted:
 

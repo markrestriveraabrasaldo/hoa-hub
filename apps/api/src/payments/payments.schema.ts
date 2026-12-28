@@ -238,7 +238,15 @@ export const payments = pgTable(
       columns: [table.replacesPaymentId, table.hoaId],
       foreignColumns: [table.id, table.hoaId],
     }),
+    // The replacement carries the number of the payment it replaces and no
+    // other, because the index on reference numbers below leaves it out.
+    foreignKey({
+      name: 'payments_replaces_payment_with_same_reference',
+      columns: [table.replacesPaymentId, table.referenceKey],
+      foreignColumns: [table.id, table.referenceKey],
+    }),
     unique('payments_id_hoa_id_unique').on(table.id, table.hoaId),
+    unique('payments_id_reference_key_unique').on(table.id, table.referenceKey),
     unique('payments_replaces_payment_id_unique').on(table.replacesPaymentId),
     unique('payments_hoa_id_submission_key_unique').on(table.hoaId, table.submissionKey),
     // A reference number is used once in an HOA. `CASH` is not a number. A
