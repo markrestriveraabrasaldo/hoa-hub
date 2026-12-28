@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { TEST_PASSWORD } from '../../test/accounts.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
@@ -9,6 +10,7 @@ import { passes, visits } from './gate-pass.schema.js';
 
 interface Person {
   readonly accountId: number;
+  readonly email: string;
   readonly cookie: string;
 }
 
@@ -125,6 +127,18 @@ describe('the passes of someone who is removed', () => {
 
     expect((await remove(rosa)).status).toBe(204);
     expect(await statusesOf(rosa)).toEqual(['cancelled']);
+  });
+
+  it('leaves the passes of a member who is locked out after wrong passwords', async () => {
+    await newPass(juan);
+    const signInWith = (password: string) =>
+      testApp.send('POST', 'auth/sign-in', { body: { email: juan.email, password } });
+    for (let tries = 0; tries < 5; tries += 1) {
+      await signInWith('not-the-password');
+    }
+
+    expect((await signInWith(TEST_PASSWORD)).status).toBeGreaterThanOrEqual(400);
+    expect(await statusesOf(juan)).toEqual(['active']);
   });
 
   it('keeps no pass that was made at the moment of the removal', async () => {

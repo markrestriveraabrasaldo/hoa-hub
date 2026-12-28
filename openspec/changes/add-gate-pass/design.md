@@ -59,7 +59,7 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 - **Active limit:** counted per lot creator as passes in `waiting_approval` or `active` with `ends_at` in the future. `LotPassLimit` lets an admin raise it for one lot.
 - **Changed times:** an approved pass whose times a member changes goes back to `waiting_approval` (Mark, December 29, 2026). The approval was for the times it had. An admin's change keeps it approved, and so does another number of people or note.
 - **Approval settings:** `HoaPassSettings` lists types that need approval; Construction is always included.
-- **Removed members:** `add-auth`'s removal step cancels that member's passes with no check-in, in the same transaction.
+- **Removed members:** `add-auth`'s removal step cancels that member's passes with no check-in, in the same transaction. A sign-in lockout does not (Mark, December 29, 2026): it lasts 15 minutes and a stranger can cause it, so it would let anyone cancel a resident's passes.
 
 ### 5. Visits, gate events and ID checks
 
