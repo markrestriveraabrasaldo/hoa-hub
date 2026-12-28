@@ -280,7 +280,8 @@ describe('an estate, its admins, gates and guards', () => {
         await send('GET', 'members', nilo),
       ];
 
-      expect(answers.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+      // The last two are for an Estate Admin, so they exist, but not for a guard.
+      expect(answers.map(({ status }) => status)).toEqual([404, 404, 403, 403]);
     });
   });
 
@@ -366,7 +367,7 @@ describe('an estate, its admins, gates and guards', () => {
         body: { fields: [{ field: 'role' }] },
       });
       expect((await asked(liza, 'estate_admin')).status).toBe(400);
-      expect((await asked(nilo, 'security')).status).toBe(404);
+      expect((await asked(nilo, 'security')).status).toBe(403);
       expect((await asked(rosa, 'estate_admin')).status).toBe(204);
       // One open invite per email: the same again within a minute is refused.
       expect((await asked(rosa, 'estate_admin')).status).toBe(429);
@@ -384,6 +385,46 @@ describe('an estate, its admins, gates and guards', () => {
       await send('POST', 'invites', rosa, { email, role: 'security' });
       await accept(email, 'Nilo Garcia', 'Greenwoods Estate', 'security');
       await expect(guardId('Nilo Garcia')).resolves.not.toBe(niloId);
+    });
+
+    it('erases the details of a guard once they are removed, and leaves the history', async () => {
+      const niloId = await guardId('Nilo Garcia');
+      const erase = () => send('POST', `members/${String(niloId)}/erase`, rosa);
+      expect(await erase()).toMatchObject({ status: 409, body: { code: 'not_removed' } });
+      await send('POST', `members/${String(niloId)}/remove`, rosa);
+
+      expect((await erase()).status).toBe(204);
+      expect((await erase()).status).toBe(204);
+
+      expect((await send('GET', 'members?group=removed', rosa)).body).toMatchObject({
+        total: 1,
+        items: [{ name: 'Former guard', email: null, phone: null, erased: true }],
+      });
+      const { body } = await send('GET', 'audit-trail', rosa);
+      expect(body).toMatchObject({
+        total: 2,
+        items: [
+          { action: 'details_erased', actorName: 'Rosa Garcia', personName: 'Former guard' },
+          { action: 'member_removed', personName: 'Former guard' },
+        ],
+      });
+      expect(JSON.stringify(body)).not.toContain('Nilo');
+    });
+
+    it('cannot erase someone an HOA or another estate removed', async () => {
+      const luis = await inEstate('Luis Cruz', 'estate_admin', otherEstate);
+      await inEstate('Carlo Diaz', 'security', otherEstate);
+      const benId = await guardId('Ben Aquino', liza);
+      const carloId = await guardId('Carlo Diaz', luis);
+      await send('POST', `members/${String(benId)}/remove`, liza);
+      await send('POST', `members/${String(carloId)}/remove`, luis);
+
+      for (const id of [benId, carloId]) {
+        expect((await send('POST', `members/${String(id)}/erase`, rosa)).status).toBe(404);
+      }
+      expect((await send('GET', 'members?group=removed', liza)).body).toMatchObject({
+        items: [{ name: 'Ben Aquino', erased: false }],
+      });
     });
 
     it('cannot be removed while they are the only one', async () => {

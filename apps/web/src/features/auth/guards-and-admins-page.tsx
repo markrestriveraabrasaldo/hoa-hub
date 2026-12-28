@@ -52,6 +52,14 @@ export function GuardsAndAdminsPage({ gates, isEstate }: GuardsAndAdminsPageProp
           empty="No guards or admins yet."
           actions={actions}
         />
+        {isEstate ? (
+          <PeopleSheet
+            title="Removed"
+            group="removed"
+            empty="Nobody has been removed."
+            actions={actions}
+          />
+        ) : null}
         <InviteSomeone adminRole={isEstate ? 'estate_admin' : 'hoa_admin'} />
         <Sheet title="Waiting for an answer">
           <Loaded query={invites}>

@@ -78,7 +78,7 @@ export class MembersController {
     await this.leaving.remove(caller, id);
   }
 
-  @Allow('hoa_admin')
+  @Allow('hoa_admin', 'estate_admin')
   @Post(':id/erase')
   @HttpCode(204)
   async erase(

@@ -48,6 +48,8 @@ The visitor link and the guard's map route pick the starting gate the same way: 
 
 `add-auth`'s accounts belong to exactly one HOA. Estate Admins belong to one estate instead, through an `EstateMembership` with the same invite, removal, lockout and session rules as HOA Admins (12-hour idle sign-out). The HOA-scoped data layer gains an estate scope that can only read estate-owned gates, their guard assignments, and visits with a gate event at those gates. Guards hired by the estate are Security accounts attached to the estate the same way.
 
+An Estate Admin can also erase the details of someone the estate removed, with `add-auth`'s erasure (Mark, December 29, 2026). A former guard can ask for this, and nobody else sees the estate's people.
+
 ### 4. Passes
 
 `Pass`: `hoa_id`, `lot_id`, `created_by`, visitor name, type, note, people count, plate number, `starts_at`, `ends_at`, `multi_day` flag, status (`waiting_approval`, `active`, `rejected`, `not_approved`, `cancelled`, `ended`), approval fields, and a `code_hash`.

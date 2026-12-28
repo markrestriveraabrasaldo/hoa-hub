@@ -187,7 +187,10 @@ export function sentenceFor(entry: AuditEntry): string {
   if (isAboutPayments(entry)) {
     return paymentSentence(who, entry);
   }
-  const former = lotName === null ? 'a former resident' : `a former resident of ${lotName}`;
+  const former =
+    lotName === null
+      ? `a ${(personName ?? 'former resident').toLowerCase()}`
+      : `a former resident of ${lotName}`;
   const person = personErased ? former : (personName ?? 'someone');
   const sentence = isAboutGates(entry)
     ? gateSentence(who, person, entry)

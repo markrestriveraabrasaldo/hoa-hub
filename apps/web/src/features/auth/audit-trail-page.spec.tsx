@@ -45,6 +45,11 @@ describe('the audit trail page', () => {
       'Members · ',
     ],
     [
+      { action: 'details_erased', personName: 'Former guard', personErased: true, lotName: null },
+      'Maria Lim erased the name, email and phone of a former guard',
+      'Members · ',
+    ],
+    [
       {
         ...NOBODY,
         action: 'invite_sent',
