@@ -1,0 +1,133 @@
+import { accountCredentials, accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import { hashPassword } from '../auth/password-hashing.js';
+import type { Database } from '../database/database.js';
+import {
+  SEED_HOAS,
+  SEED_PASSWORD,
+  SEED_PRODUCT_OWNERS,
+  type SeedHoa,
+  type SeedPerson,
+} from './seed-data.js';
+
+/** The seed was asked to run somewhere it must not. The message says why. */
+export class SeedNotAllowedError extends Error {
+  override readonly name = 'SeedNotAllowedError';
+}
+
+export interface SeedSummary {
+  readonly hoas: number;
+  readonly lots: number;
+  readonly accounts: number;
+}
+
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Stops the seed unless the database is on this computer. The seeded accounts
+ * share a public password, so they must never reach a database that other
+ * people can sign in to.
+ */
+export function assertLocalDatabase(databaseUrl: string): void {
+  const host = new URL(databaseUrl).hostname;
+  if (!LOCAL_HOSTS.has(host)) {
+    throw new SeedNotAllowedError(
+      'The seed only runs against a database on this computer (localhost). ' +
+        'Its accounts share a public password.',
+    );
+  }
+}
+
+/**
+ * Fills an empty database with the made-up HOAs, lots and accounts in
+ * `seed-data.ts`. It adds everything or nothing, and it refuses a database
+ * that already has an HOA or an account.
+ */
+export async function seedDatabase(db: Database): Promise<SeedSummary> {
+  const passwordHash = await hashPassword(SEED_PASSWORD);
+
+  return db.transaction(async (tx) => {
+    const [existingAccount] = await tx.select({ id: accounts.id }).from(accounts).limit(1);
+    const [existingHoa] = await tx.select({ id: hoas.id }).from(hoas).limit(1);
+    if (existingAccount !== undefined || existingHoa !== undefined) {
+      throw new SeedNotAllowedError(
+        'This database already has data. The seed only fills an empty database.',
+      );
+    }
+
+    const addAccount = async (who: SeedPerson, isProductOwner = false): Promise<number> => {
+      const [account] = await tx
+        .insert(accounts)
+        .values({ name: who.name, email: who.email, emailVerified: true, isProductOwner })
+        .returning({ id: accounts.id });
+      if (account === undefined) {
+        throw new Error('The database did not return the new account.');
+      }
+      await tx.insert(accountCredentials).values({
+        accountId: account.id,
+        providerId: 'credential',
+        providerAccountId: String(account.id),
+        passwordHash,
+      });
+      return account.id;
+    };
+
+    const addHoa = async (hoa: SeedHoa): Promise<{ lots: number; accounts: number }> => {
+      const [created] = await tx.insert(hoas).values({ name: hoa.name }).returning({ id: hoas.id });
+      if (created === undefined) {
+        throw new Error('The database did not return the new HOA.');
+      }
+      const hoaId = created.id;
+      const createdLots = await tx
+        .insert(lots)
+        .values(hoa.lots.map((name) => ({ hoaId, name })))
+        .returning({ id: lots.id, name: lots.name });
+      const lotIdByName = new Map(createdLots.map((lot) => [lot.name, lot.id]));
+
+      for (const admin of hoa.admins) {
+        const accountId = await addAccount(admin);
+        await tx
+          .insert(memberships)
+          .values({ accountId, hoaId, role: 'hoa_admin', status: 'active' });
+      }
+      for (const guard of hoa.security) {
+        const accountId = await addAccount(guard);
+        await tx
+          .insert(memberships)
+          .values({ accountId, hoaId, role: 'security', status: 'active' });
+      }
+      for (const member of hoa.members) {
+        const lotId = lotIdByName.get(member.lot);
+        if (lotId === undefined) {
+          throw new Error(`Seed data names a lot that ${hoa.name} does not have: ${member.lot}`);
+        }
+        const accountId = await addAccount(member);
+        await tx.insert(memberships).values({
+          accountId,
+          hoaId,
+          role: 'hoa_member',
+          status: member.status,
+          lotId,
+          residency: member.residency,
+        });
+      }
+
+      return {
+        lots: createdLots.length,
+        accounts: hoa.admins.length + hoa.security.length + hoa.members.length,
+      };
+    };
+
+    const summary = { hoas: 0, lots: 0, accounts: 0 };
+    for (const owner of SEED_PRODUCT_OWNERS) {
+      await addAccount(owner, true);
+      summary.accounts += 1;
+    }
+    for (const hoa of SEED_HOAS) {
+      const added = await addHoa(hoa);
+      summary.hoas += 1;
+      summary.lots += added.lots;
+      summary.accounts += added.accounts;
+    }
+    return summary;
+  });
+}

@@ -1,0 +1,81 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { openTestDatabase } from '../../test/test-database.js';
+import { ConfigModule } from '../config/config.module.js';
+import { LoggingModule } from '../logging/logging.module.js';
+import { DatabaseModule } from '../database/database.module.js';
+import { AuthModule } from './auth.module.js';
+import { accountCredentials, accounts, sessions } from './auth.schema.js';
+import { AUTH, type Auth } from './auth.js';
+
+const PASSWORD = 'made-up-test-password';
+
+describe('the auth library on our tables', () => {
+  const testDatabase = openTestDatabase();
+  const { db } = testDatabase;
+  let moduleRef: TestingModule;
+  let auth: Auth;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule, LoggingModule, DatabaseModule, AuthModule],
+    }).compile();
+    auth = moduleRef.get<Auth>(AUTH);
+  });
+
+  beforeEach(async () => {
+    await testDatabase.reset();
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+    await testDatabase.close();
+  });
+
+  it('stores an account with an Argon2id hash and no readable password', async () => {
+    await auth.api.signUpEmail({
+      body: { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test', password: PASSWORD },
+    });
+
+    const [account] = await db.select().from(accounts);
+    const [credential] = await db
+      .select()
+      .from(accountCredentials)
+      .where(eq(accountCredentials.accountId, account?.id ?? 0));
+    expect(account).toMatchObject({
+      name: 'Ana Reyes',
+      email: 'ana.reyes@hoa-hub.test',
+      emailVerified: false,
+      isProductOwner: false,
+    });
+    expect(credential?.providerId).toBe('credential');
+    expect(credential?.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(JSON.stringify([account, credential])).not.toContain(PASSWORD);
+  });
+
+  it('ignores a Product Owner flag sent with a sign-up', async () => {
+    const body = { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test', password: PASSWORD };
+
+    await auth.api.signUpEmail({ body: { ...body, isProductOwner: true } as typeof body });
+
+    const rows = await db.select().from(accounts);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.isProductOwner).toBe(false);
+  });
+
+  it('stores a session without a network address or a browser name', async () => {
+    await auth.api.signUpEmail({
+      body: { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test', password: PASSWORD },
+      headers: new Headers({
+        'user-agent': 'Made-up Browser 1.0',
+        'x-forwarded-for': '203.0.113.9',
+      }),
+    });
+
+    const [session] = await db.select().from(sessions);
+    expect(session).toBeDefined();
+    expect(session?.ipAddress).toBeNull();
+    expect(session?.userAgent).toBeNull();
+  });
+});

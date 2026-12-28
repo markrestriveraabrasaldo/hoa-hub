@@ -1,27 +1,53 @@
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65_535;
 const POSTGRES_PROTOCOLS = ['postgres:', 'postgresql:'];
+const SMTP_PROTOCOLS = ['smtp:', 'smtps:'];
+const WEB_PROTOCOLS = ['http:', 'https:'];
+const MIN_AUTH_SECRET_LENGTH = 32;
 
 /** Every setting the backend takes from the environment. Inject this class to read one. */
 export class AppConfig {
   readonly port: number;
   readonly databaseUrl: string;
+  /** Where email is handed over, such as `smtp://localhost:1025`. May hold a password. */
+  readonly smtpUrl: string;
+  /** The sender shown on every email, such as `HOA Hub <no-reply@example.test>`. */
+  readonly mailFrom: string;
+  /** The address people open the app at, such as `http://localhost:5173`. Links in emails start with it. */
+  readonly appUrl: string;
+  /** Signs session cookies and link tokens. Long, random, and different in every environment. */
+  readonly authSecret: string;
 
-  constructor(values: { port: number; databaseUrl: string }) {
+  constructor(values: {
+    port: number;
+    databaseUrl: string;
+    smtpUrl: string;
+    mailFrom: string;
+    appUrl: string;
+    authSecret: string;
+  }) {
     this.port = values.port;
     this.databaseUrl = values.databaseUrl;
+    this.smtpUrl = values.smtpUrl;
+    this.mailFrom = values.mailFrom;
+    this.appUrl = values.appUrl;
+    this.authSecret = values.authSecret;
   }
 }
 
 /**
  * Reads the settings once, at startup. No other file reads `process.env`
  * (API-11). A missing or malformed value stops the app, and the message never
- * repeats the value, because a database address holds a password.
+ * repeats the value, because several of them are secrets.
  */
 export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return new AppConfig({
     port: readPort(env['PORT']),
     databaseUrl: readDatabaseUrl(env['DATABASE_URL']),
+    smtpUrl: readSmtpUrl(env['SMTP_URL']),
+    mailFrom: readMailFrom(env['MAIL_FROM']),
+    appUrl: readAppUrl(env['APP_URL']),
+    authSecret: readAuthSecret(env['AUTH_SECRET']),
   });
 }
 
@@ -42,6 +68,43 @@ function readDatabaseUrl(raw: string | undefined): string {
   }
   if (!URL.canParse(raw) || !POSTGRES_PROTOCOLS.includes(new URL(raw).protocol)) {
     throw new Error('DATABASE_URL must be a PostgreSQL address that starts with postgres://.');
+  }
+  return raw;
+}
+
+function readSmtpUrl(raw: string | undefined): string {
+  if (raw === undefined || raw === '') {
+    throw new Error('SMTP_URL is not set. Copy apps/api/.env.example to apps/api/.env.');
+  }
+  if (!URL.canParse(raw) || !SMTP_PROTOCOLS.includes(new URL(raw).protocol)) {
+    throw new Error(
+      'SMTP_URL must be an email server address that starts with smtp:// or smtps://.',
+    );
+  }
+  return raw;
+}
+
+function readMailFrom(raw: string | undefined): string {
+  if (raw === undefined || !raw.includes('@')) {
+    throw new Error('MAIL_FROM must be set to the address emails are sent from.');
+  }
+  return raw;
+}
+
+function readAppUrl(raw: string | undefined): string {
+  if (raw === undefined || !URL.canParse(raw) || !WEB_PROTOCOLS.includes(new URL(raw).protocol)) {
+    throw new Error(
+      'APP_URL must be the address people open the app at, such as https://example.com.',
+    );
+  }
+  return new URL(raw).origin;
+}
+
+function readAuthSecret(raw: string | undefined): string {
+  if (raw === undefined || raw.length < MIN_AUTH_SECRET_LENGTH) {
+    throw new Error(
+      `AUTH_SECRET must be set to at least ${MIN_AUTH_SECRET_LENGTH} random characters.`,
+    );
   }
   return raw;
 }

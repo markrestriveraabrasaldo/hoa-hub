@@ -2,6 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConfigModule } from '../config/config.module.js';
+import { LoggingModule } from '../logging/logging.module.js';
 import { DatabaseModule } from './database.module.js';
 import { DATABASE, type Database } from './database.js';
 
@@ -11,7 +12,7 @@ describe('DatabaseModule', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, DatabaseModule],
+      imports: [ConfigModule, LoggingModule, DatabaseModule],
     }).compile();
     db = moduleRef.get<Database>(DATABASE);
   });

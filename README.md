@@ -56,9 +56,10 @@ You need Node.js 22.12 or newer and Docker. pnpm comes through Corepack, which s
 ```sh
 corepack enable                              # once per machine: uses the pnpm version pinned in package.json
 pnpm install
-docker compose up -d                         # the local database: PostgreSQL with PostGIS
+docker compose up -d                         # the local database (PostgreSQL with PostGIS) and a test inbox for email
 cp apps/api/.env.example apps/api/.env       # once: local settings, never committed
 pnpm db:migrate                              # bring the database up to date
+pnpm db:seed                                 # optional, once: made-up HOAs, lots and accounts to try the app with
 pnpm dev                                     # backend on http://localhost:3000, PWA on http://localhost:5173
 ```
 
@@ -70,7 +71,9 @@ Open http://localhost:5173. The PWA sends `/api` to the backend, so the browser 
 - `pnpm build` builds both apps, and `pnpm typecheck` type checks them.
 - `pnpm db:generate` writes a migration file from the table definitions in `apps/api/src/**/*.schema.ts`. Read the SQL, then commit it with the code (DB-1).
 - To try the installable version, run `pnpm build`, then `pnpm --filter @hoa-hub/api start` and `pnpm --filter @hoa-hub/web preview` in two terminals, and open http://localhost:4173.
-- `docker compose down` stops the database. Add `-v` to delete its data too.
+- `pnpm db:seed` fills an empty local database with two made-up HOAs, Greenfield Village and WC Village 3, and an account for each role. Every account's password is `hoa-hub-local-only`. Sign in as `sam.navarro@hoa-hub.test` (Product Owner), `maria.lim@hoa-hub.test` (HOA Admin), `rico.santos@hoa-hub.test` (Security), `juan.cruz@hoa-hub.test` (HOA Member) or `ben.santos@hoa-hub.test` (waiting for approval). The full list is in `apps/api/src/seed/seed-data.ts`. None of it is real. Because the password is public, the seed refuses any database that is not on your computer, and any database that already has data.
+- Emails the app sends locally go to a test inbox, never to a real person. Read them at http://localhost:8025.
+- `docker compose down` stops the database and the test inbox. Add `-v` to delete the data too.
 
 The backend is in [apps/api](apps/api) and the PWA is in [apps/web](apps/web).
 
@@ -93,6 +96,6 @@ The backend is in [apps/api](apps/api) and the PWA is in [apps/web](apps/web).
 
 ## Still to decide
 
-- Hosting, email service and file storage provider (the rest of the stack is in [AGENTS.md](AGENTS.md))
+- Hosting, email provider and file storage provider (the rest of the stack is in [AGENTS.md](AGENTS.md))
 - The PWA data fetching library and styling method (the other tools are confirmed, see [docs/standards/](docs/standards/README.md))
 - CI checks and the pull request reviewer (added when the project is set up)

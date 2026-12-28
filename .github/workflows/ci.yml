@@ -58,4 +58,6 @@ jobs:
       - run: docker compose up -d --wait
       - run: cp apps/api/.env.example apps/api/.env
       - run: pnpm db:migrate
+      # Made-up HOAs and accounts. Running it here also proves the seed script still works.
+      - run: pnpm db:seed
       - run: pnpm test:e2e

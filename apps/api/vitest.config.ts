@@ -10,7 +10,15 @@ export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts'],
     globalSetup: ['./test/global-setup.ts'],
-    env: { DATABASE_URL: TEST_DATABASE_URL },
+    env: {
+      DATABASE_URL: TEST_DATABASE_URL,
+      // The test inbox from compose.yaml. Tests that only need to see what was
+      // sent use the fake sender instead.
+      SMTP_URL: process.env['TEST_SMTP_URL'] ?? 'smtp://localhost:1025',
+      MAIL_FROM: 'HOA Hub <no-reply@hoa-hub.test>',
+      APP_URL: 'http://localhost:5173',
+      AUTH_SECRET: 'test-only-not-a-real-secret-000000000000',
+    },
     // Tests share one real database (TEST-6), so files run one after another.
     fileParallelism: false,
   },
