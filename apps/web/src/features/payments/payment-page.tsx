@@ -11,7 +11,7 @@ import { Note, Warning } from '../../components/slip.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { generalError } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
-import { methodName, STATUS } from './payment-words.ts';
+import { methodName, stampOf } from './payment-words.ts';
 import styles from './payments.module.css';
 import { cancelPayment, fetchPayment, type Payment } from './payments-api.ts';
 
@@ -30,10 +30,7 @@ export function PaymentPage() {
     queryFn: ({ signal }) => fetchPayment(id, signal),
   });
   return (
-    <Screen
-      title={payment.data === undefined ? 'Payment' : TITLES[payment.data.status]}
-      backTo="/bills/payments"
-    >
+    <Screen title={titleOf(payment.data)} backTo="/bills/payments">
       <Loaded query={payment}>
         {(loaded) => (
           <>
@@ -57,9 +54,17 @@ export function PaymentPage() {
   );
 }
 
+function titleOf(payment: Payment | undefined): string {
+  if (payment === undefined) {
+    return 'Payment';
+  }
+  return payment.reversalReason === null ? TITLES[payment.status] : 'Payment reversed';
+}
+
 function Details({ payment }: { readonly payment: Payment }) {
-  const { amountClaimed, amountReceived, currency, status } = payment;
-  const { kind, word } = STATUS[status];
+  const { amountClaimed, amountReceived, currency } = payment;
+  const reason = payment.reversalReason ?? payment.rejectionReason;
+  const { kind, word } = stampOf(payment);
   return (
     <Sheet title="Payment">
       <Leaders
@@ -79,9 +84,7 @@ function Details({ payment }: { readonly payment: Payment }) {
           { label: 'Status', value: <Stamp kind={kind}>{word}</Stamp> },
         ]}
       />
-      {payment.rejectionReason === null ? null : (
-        <Warning>{`Your HOA Admin said: ${payment.rejectionReason}`}</Warning>
-      )}
+      {reason === null ? null : <Warning>{`Your HOA Admin said: ${reason}`}</Warning>}
     </Sheet>
   );
 }

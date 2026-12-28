@@ -325,6 +325,7 @@ describe('HoaScope', () => {
       { name: 'memberships', enabled: true, forced: true },
       { name: 'payments', enabled: true, forced: true },
       { name: 'receipts', enabled: true, forced: true },
+      { name: 'refund_requests', enabled: true, forced: true },
       { name: 'refunds', enabled: true, forced: true },
       { name: 'reversals', enabled: true, forced: true },
     ]);

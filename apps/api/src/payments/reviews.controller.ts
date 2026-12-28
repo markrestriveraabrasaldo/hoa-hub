@@ -18,25 +18,28 @@ import {
   type WaitingPayment,
 } from './reviews.service.js';
 
+/** A note, or nothing when it is left empty. */
+export const noteSchema = z
+  .string()
+  .trim()
+  .max(500, 'Use at most 500 characters.')
+  .default('')
+  .transform((typed) => (typed === '' ? null : typed));
+export const reasonSchema = z
+  .string('Say why, so the lot’s members understand.')
+  .trim()
+  .min(1, 'Say why, so the lot’s members understand.')
+  .max(500, 'Use at most 500 characters.');
 const versionSchema = z.number().int().positive();
 const approvalSchema = z.strictObject({
   version: versionSchema,
   amountReceived: amountSchema,
   referenceNumber: referenceSchema,
-  note: z
-    .string()
-    .trim()
-    .max(500, 'Use at most 500 characters.')
-    .default('')
-    .transform((typed) => (typed === '' ? null : typed)),
+  note: noteSchema,
 });
 const rejectionSchema = z.strictObject({
   version: versionSchema,
-  reason: z
-    .string('Say why, so the member knows what to do.')
-    .trim()
-    .min(1, 'Say why, so the member knows what to do.')
-    .max(500, 'Use at most 500 characters.'),
+  reason: reasonSchema,
 });
 
 /** Admins check what members sent in. Nobody else has a route here. */

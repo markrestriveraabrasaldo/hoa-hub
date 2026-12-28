@@ -88,7 +88,7 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
   );
 });
 
-test('an HOA Admin approves what a member paid, and the lot owes less', async ({
+test('an HOA Admin approves what a member paid, and reverses it when the money comes back', async ({
   page,
   browser,
 }, testInfo) => {
@@ -123,8 +123,17 @@ test('an HOA Admin approves what a member paid, and the lot owes less', async ({
   await admin.getByRole('button', { name: 'Approve' }).click();
   await expect(admin.getByText('Approved', { exact: true })).toBeVisible();
   await expect(receipt).toBeHidden();
-  await adminContext.close();
 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Payment approved' })).toBeVisible();
+
+  // It turns out the money was returned.
+  await admin.getByRole('button', { name: 'Reverse' }).click();
+  await admin.getByLabel('Reason').fill('Bank transfer was returned');
+  await admin.getByRole('button', { name: 'Reverse payment' }).click();
+  await expect(admin.getByText('Reversed', { exact: true })).toBeVisible();
+  await adminContext.close();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Payment reversed' })).toBeVisible();
+  await expect(page.getByText('Bank transfer was returned')).toBeVisible();
 });

@@ -14,7 +14,13 @@ import { applyCredit, type LotMoney, lockLots, moneyOf } from './ledger.js';
 import type { Centavos } from './money.js';
 import { PAYMENT_AUDIT_ACTIONS, recordPaymentEvents } from './payment-audit.js';
 import { AlreadyReviewedError, PaymentChangedError } from './payment-errors.js';
-import { duesSettings, payments, type PaymentStatus, receipts } from './payments.schema.js';
+import {
+  duesSettings,
+  payments,
+  type PaymentStatus,
+  receipts,
+  reversals,
+} from './payments.schema.js';
 import {
   fieldProblem,
   orReferenceUsed,
@@ -24,6 +30,7 @@ import {
   referenceUsed,
 } from './payments.service.js';
 import { deleteLater, deleteNow } from './receipts.service.js';
+import { askForCredit } from './refunds.service.js';
 
 /** What an admin types for a payment that has no reference number, together with a note. */
 const NO_REFERENCE = 'CASH';
@@ -121,6 +128,7 @@ export class ReviewsService {
         .innerJoin(lots, eq(lots.id, payments.lotId))
         .innerJoin(accounts, eq(accounts.id, payments.submittedByAccountId))
         .leftJoin(duesSettings, eq(duesSettings.hoaId, payments.hoaId))
+        .leftJoin(reversals, eq(reversals.paymentId, payments.id))
         .where(data.owns(payments, eq(payments.id, paymentId)));
       if (payment === undefined) {
         throw new NotFoundError();
@@ -175,6 +183,9 @@ export class ReviewsService {
           })
           .where(data.owns(payments, eq(payments.id, paymentId)));
         await applyCredit(data, [payment.lotId]);
+        if (payment.extraMoney === 'refund') {
+          await askForCredit(data, payment.lotId, payment.submittedByAccountId);
+        }
         await deleteNow(data, paymentId, now);
         await recordPaymentEvents(data, caller, [
           {
@@ -250,6 +261,8 @@ async function lockWaiting(data: HoaData, paymentId: number, version: number) {
       version: payments.version,
       amountClaimed: payments.amountClaimed,
       referenceNumber: payments.referenceNumber,
+      extraMoney: payments.extraMoney,
+      submittedByAccountId: payments.submittedByAccountId,
     })
     .from(payments)
     .where(thisOne)
@@ -264,9 +277,9 @@ async function lockWaiting(data: HoaData, paymentId: number, version: number) {
 }
 
 /** A reference number that the admin typed, because the member gave none. */
-async function checkTyped(
+export async function checkTyped(
   data: HoaData,
-  paymentId: number,
+  paymentId: number | undefined,
   reference: string,
   note: string | null,
 ): Promise<void> {

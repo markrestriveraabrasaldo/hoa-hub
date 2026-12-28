@@ -37,7 +37,7 @@ interface BillListProps {
 export function BillList({ bills, page, onPage }: BillListProps) {
   const { items, total, currency } = bills;
   return (
-    <Sheet title="Latest first">
+    <Sheet title="Bills, latest first">
       {total === 0 ? <p className={styles.intro}>No bills yet.</p> : null}
       <Rows label="Bills">
         {items.map((bill) => (

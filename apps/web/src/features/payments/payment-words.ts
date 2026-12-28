@@ -11,10 +11,15 @@ export function methodName(method: Payment['method']): string {
   return METHODS.find(({ value }) => value === method)?.label ?? '';
 }
 
-/** How each status is stamped, in the words of a member. */
-export const STATUS = {
+const STATUS = {
   pending: { kind: 'waiting', word: 'Waiting for review' },
   approved: { kind: 'good', word: 'Approved' },
   rejected: { kind: 'problem', word: 'Rejected' },
   cancelled: { kind: 'closed', word: 'Cancelled' },
 } as const;
+const REVERSED = { kind: 'problem', word: 'Reversed' } as const;
+
+/** How a payment is stamped. A reversed one stays approved, but its money no longer counts. */
+export function stampOf({ status, reversalReason }: Pick<Payment, 'status' | 'reversalReason'>) {
+  return reversalReason === null ? STATUS[status] : REVERSED;
+}

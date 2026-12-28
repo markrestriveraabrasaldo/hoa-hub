@@ -10,6 +10,7 @@ import { billingBasics } from './dues-settings.service.js';
 import { type Day, dayIn } from './hoa-calendar.js';
 import { type LotMoney, moneyByLot, moneyOf, paidByCharge } from './ledger.js';
 import type { Centavos } from './money.js';
+import { isRefundRequested } from './refunds.service.js';
 import { type ChargeKind, charges } from './payments.schema.js';
 
 export interface BillView {
@@ -28,6 +29,8 @@ export interface BillView {
 
 /** A lot's statement: what it owes, its credit, and one page of its bills, latest due date first. */
 export interface LotBills extends LotMoney, Page<BillView> {
+  /** A member asked for the credit back, and no refund is recorded yet. */
+  readonly refundRequested: boolean;
   readonly lot: LotView;
   readonly currency: string;
 }
@@ -86,6 +89,7 @@ export class BillsService {
         lot: { id, name },
         currency,
         ...(await moneyOf(data, lotId)),
+        refundRequested: await isRefundRequested(data, lotId),
         items: rows.map((row) => ({
           ...row,
           overdue: row.paid < row.amount && row.dueOn < today,

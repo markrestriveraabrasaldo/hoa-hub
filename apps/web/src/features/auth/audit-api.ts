@@ -62,6 +62,14 @@ const paymentEntry = z.discriminatedUnion('action', [
     }),
   }),
   common.extend({
+    action: z.enum(['payment_recorded', 'refund_recorded']),
+    details: z.object({ amount: z.number(), currency: z.string() }),
+  }),
+  common.extend({
+    action: z.enum(['payment_reversed', 'refund_reversed']),
+    details: z.object({ amount: z.number(), currency: z.string(), reason: z.string() }),
+  }),
+  common.extend({
     action: z.literal('payment_approved'),
     details: z.object({ claimed: z.number(), received: z.number(), currency: z.string() }),
   }),

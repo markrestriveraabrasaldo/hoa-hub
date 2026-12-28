@@ -67,3 +67,47 @@ export class AlreadyReviewedError extends AppError {
     super('This payment was already handled. Nothing was changed.');
   }
 }
+
+/** Only money that was approved can be reversed. */
+export class PaymentNotApprovedError extends AppError {
+  override readonly name = 'PaymentNotApprovedError';
+  readonly status = 409;
+  readonly code = 'payment_not_approved';
+
+  constructor() {
+    super('Only an approved payment can be reversed.');
+  }
+}
+
+/** A payment or a refund is reversed once. */
+export class AlreadyReversedError extends AppError {
+  override readonly name = 'AlreadyReversedError';
+  readonly status = 409;
+  readonly code = 'already_reversed';
+
+  constructor() {
+    super('This was already reversed. Nothing was changed.');
+  }
+}
+
+/** A payment can stand in for another one only when that one is reversed, and only once. */
+export class CannotReplaceError extends AppError {
+  override readonly name = 'CannotReplaceError';
+  readonly status = 409;
+  readonly code = 'cannot_replace';
+
+  constructor() {
+    super('Reverse the payment first. A reversed payment can be recorded again once.');
+  }
+}
+
+/** There is no credit to ask back. */
+export class NoCreditError extends AppError {
+  override readonly name = 'NoCreditError';
+  readonly status = 409;
+  readonly code = 'no_credit';
+
+  constructor() {
+    super('Your lot has no credit to send back.');
+  }
+}
