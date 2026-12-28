@@ -22,6 +22,8 @@ export interface SessionView {
   readonly draft: Draft;
   readonly state: SaveState;
   readonly canUndo: boolean;
+  /** The last save the backend has. */
+  readonly revision: string;
 }
 
 /**
@@ -59,6 +61,7 @@ export class DraftSession {
       draft: applyChanges(draft, kept),
       state: { kind: kept.length === 0 ? 'saved' : 'saving' },
       canUndo: false,
+      revision,
     };
   }
 
@@ -127,10 +130,18 @@ export class DraftSession {
       draft: applyChanges(this.view.draft, changes),
       state: state.kind === 'not_saved' ? state : { kind: 'saving' },
       canUndo: this.steps.length > 0,
+      revision: this.revision,
     });
     if (this.timer === undefined && this.running === undefined) {
       this.saveIn(SAVE_AFTER_MS);
     }
+  }
+
+  /** Saves what is left. Gives back the revision that has all of it, or nothing when that did not work. */
+  async finishSaving(): Promise<string | undefined> {
+    await this.save();
+    const { state, revision } = this.view;
+    return state.kind === 'saved' ? revision : undefined;
   }
 
   private readonly leave = (): void => {
@@ -237,7 +248,11 @@ export class DraftSession {
       this.lastContact = Date.now();
       this.retryAfter = FIRST_RETRY_MS;
       this.keep();
-      this.show({ ...this.view, state: { kind: this.waiting.size === 0 ? 'saved' : 'saving' } });
+      this.show({
+        ...this.view,
+        state: { kind: this.waiting.size === 0 ? 'saved' : 'saving' },
+        revision: saveId,
+      });
     }
   }
 

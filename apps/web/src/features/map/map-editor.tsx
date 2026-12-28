@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/button.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
@@ -18,12 +18,20 @@ import { DraftSession, type SaveState } from './draft-session.ts';
 import type { PlanView, Tool } from './editor-canvas.ts';
 import { EditorMap } from './editor-map.tsx';
 import { keepChanges, keptChanges } from './kept-changes.ts';
-import { type OpenedEditor, openEditor, type StoredPicture } from './map-editor-api.ts';
+import {
+  checkDraft,
+  type MapProblem,
+  type OpenedEditor,
+  openEditor,
+  type StoredPicture,
+} from './map-editor-api.ts';
 import styles from './map-editor.module.css';
+import { markedKeys, sentenceOf, stillThere } from './map-problems.ts';
 import { NotOnMap } from './not-on-map.tsx';
 import type { HoaShapes, Shape } from './map-style.ts';
 import { PlanForm } from './plan-form.tsx';
 import { type Area, placeInView } from './plan-placement.ts';
+import { PublishButton, type Published, Versions } from './publishing.tsx';
 import { ShapeForm } from './shape-form.tsx';
 import { type Block, splitBlock, toOutline, toPreview } from './split-block.ts';
 import { usePictureLink } from './use-picture-link.ts';
@@ -62,6 +70,8 @@ const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly hi
   },
 ];
 
+const NONE_MARKED: ReadonlySet<string> = new Set();
+
 /** How a block is split until the admin says otherwise. */
 const NEW_BLOCK = { rows: '2', lotsInRow: '10', isTurned: false, goesAround: false };
 
@@ -84,17 +94,23 @@ export function MapEditor({ hoaId, asSupport, exit }: MapEditorProps) {
     gcTime: 0,
   });
   const { data } = opened;
-  const published =
-    data === undefined
+  const [published, setPublished] = useState<Published>();
+  const summary =
+    data === undefined || published !== undefined
       ? ''
       : data.publishedAt === null
         ? 'Draft · nothing is published yet'
         : `Draft · members still see the version published ${DATE.format(data.publishedAt)}`;
 
+  const editAgain = async () => {
+    await opened.refetch();
+    setPublished(undefined);
+  };
+
   return (
     <DeskPage
       title={asSupport && data !== undefined ? `${data.hoaName} · Edit map` : 'Edit map'}
-      summary={published}
+      summary={summary}
       action={exit}
     >
       {asSupport && data !== undefined ? (
@@ -104,16 +120,41 @@ export function MapEditor({ hoaId, asSupport, exit }: MapEditorProps) {
         </Note>
       ) : null}
       <Loaded query={opened}>
-        {(loaded) => (
-          <Opened
-            // A fresh load starts over.
-            key={opened.dataUpdatedAt}
-            hoaId={hoaId}
-            opened={loaded}
-            isLoading={opened.isFetching}
-            onReload={() => void opened.refetch()}
-          />
-        )}
+        {(loaded) =>
+          published === undefined ? (
+            <Opened
+              // A fresh load starts over.
+              key={opened.dataUpdatedAt}
+              hoaId={hoaId}
+              opened={loaded}
+              isLoading={opened.isFetching}
+              asSupport={asSupport}
+              onReload={() => void opened.refetch()}
+              onPublished={setPublished}
+            />
+          ) : (
+            <Sheet title="Published">
+              <output className={styles.text}>
+                Members now see version {published.number}
+                {published.from === undefined
+                  ? null
+                  : `, which is version ${String(published.from)} again`}
+                . Others can edit the map now.
+              </output>
+              <div className={styles.part}>
+                <Button
+                  kind="secondary"
+                  busy={opened.isFetching}
+                  onPress={() => {
+                    void editAgain();
+                  }}
+                >
+                  Edit the map again
+                </Button>
+              </div>
+            </Sheet>
+          )
+        }
       </Loaded>
     </DeskPage>
   );
@@ -122,11 +163,13 @@ export function MapEditor({ hoaId, asSupport, exit }: MapEditorProps) {
 interface OpenedProps {
   readonly hoaId: number;
   readonly opened: OpenedEditor;
+  readonly asSupport: boolean;
   readonly isLoading: boolean;
   readonly onReload: () => void;
+  readonly onPublished: (published: Published) => void;
 }
 
-function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
+function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: OpenedProps) {
   const { editor, shapes, lots, revision } = opened;
   const whose = { hoaId, accountId: opened.yourAccountId };
   const [kept] = useState(() => (editor.isYou ? fitChanges(keptChanges(whose), shapes, lots) : []));
@@ -180,8 +223,10 @@ function Opened({ hoaId, opened, isLoading, onReload }: OpenedProps) {
       hoaId={hoaId}
       session={session}
       lots={lots}
+      asSupport={asSupport}
       isLoading={isLoading}
       onReload={onReload}
+      onPublished={onPublished}
     />
   );
 }
@@ -232,16 +277,23 @@ function Workspace({
   hoaId,
   session,
   lots,
+  asSupport,
   isLoading,
   onReload,
+  onPublished,
 }: {
   readonly hoaId: number;
   readonly session: DraftSession;
   readonly lots: readonly Lot[];
+  readonly asSupport: boolean;
   readonly isLoading: boolean;
   readonly onReload: () => void;
+  readonly onPublished: (published: Published) => void;
 }) {
-  const { draft, state, canUndo } = useSyncExternalStore(session.subscribe, session.getView);
+  const { draft, state, canUndo, revision } = useSyncExternalStore(
+    session.subscribe,
+    session.getView,
+  );
   const [tool, setTool] = useState<Tool>('select');
   const [selected, setSelected] = useState<string | null>(null);
   /** The pin that gets the next traced shape. */
@@ -261,7 +313,9 @@ function Workspace({
     () => (block === null ? null : splitBlock(block, notOnMap)),
     [block, notOnMap],
   );
-  const drawn = useMapShapes(draft, selected);
+  const problems = useProblems(hoaId, draft, state.kind === 'saved' ? revision : null);
+  const marked = useMemo(() => markedKeys(problems), [problems]);
+  const drawn = useMapShapes(draft, selected, marked);
   const shapes = useMemo(
     () =>
       block === null || split === null || isStopped
@@ -372,6 +426,17 @@ function Workspace({
   return (
     <>
       <SaveNote state={state} isLoading={isLoading} onReload={onReload} />
+      {isStopped ? null : (
+        <div className={styles.publish}>
+          <PublishButton
+            hoaId={hoaId}
+            session={session}
+            draft={draft}
+            asSupport={asSupport}
+            onPublished={onPublished}
+          />
+        </div>
+      )}
       {warning}
       <div className={styles.workspace}>
         <fieldset className={styles.tools}>
@@ -474,6 +539,14 @@ function Workspace({
               }}
             />
           )}
+          <ToFix
+            problems={problems}
+            draft={draft}
+            onOpen={(key) => {
+              pickTool('select');
+              setSelected(key);
+            }}
+          />
           <WithoutLot
             lots={draft.lots}
             onOpen={(key) => {
@@ -492,6 +565,9 @@ function Workspace({
                 setPicked(lotId);
               }}
             />
+          )}
+          {isStopped ? null : (
+            <Versions hoaId={hoaId} session={session} onPublished={onPublished} />
           )}
         </div>
       </div>
@@ -544,6 +620,59 @@ function SaveNote({
     default:
       return <p className={styles.saved}>All changes are saved.</p>;
   }
+}
+
+/** What the backend found on the draft as it was last saved. Asked again after each save. */
+function useProblems(
+  hoaId: number,
+  draft: Draft,
+  /** Nothing while there are changes that are not saved. */
+  revision: string | null,
+): readonly MapProblem[] {
+  const { data } = useQuery({
+    queryKey: ['map', 'problems', hoaId, revision],
+    queryFn: ({ signal }) => checkDraft(hoaId, signal),
+    enabled: revision !== null,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  return useMemo(() => stillThere(data?.problems ?? [], draft), [data, draft]);
+}
+
+/** What has to be fixed before publishing. Shapes without a lot have their own list. */
+function ToFix({
+  problems,
+  draft,
+  onOpen,
+}: {
+  readonly problems: readonly MapProblem[];
+  readonly draft: Draft;
+  readonly onOpen: (key: string) => void;
+}) {
+  const listed = problems.filter(({ kind }) => kind !== 'lot_not_linked');
+  if (listed.length === 0) {
+    return null;
+  }
+  return (
+    <Sheet title={`Fix before publishing (${String(listed.length)})`}>
+      <ul className={styles.list}>
+        {listed.map((problem) => (
+          <li key={JSON.stringify(problem)}>
+            <button
+              type="button"
+              className={styles.open}
+              onClick={() => {
+                onOpen(problem.key);
+              }}
+            >
+              {sentenceOf(problem, draft)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
 }
 
 /** Shapes to look at before publishing, because they belong to no lot. */
@@ -621,14 +750,23 @@ function usePlan(
 }
 
 /** The draft as the map draws it. The same object until something on it changes. */
-function useMapShapes({ lots, places, roads }: Draft, selected: string | null): HoaShapes {
+function useMapShapes(
+  { lots, places, roads }: Draft,
+  selected: string | null,
+  marked: ReadonlySet<string> = NONE_MARKED,
+): HoaShapes {
   return useMemo(
     () => ({
-      lots: toMapLots(lots, selected),
-      places: places.map(({ key, name, shape }) => ({ id: key, name, shape })),
+      lots: toMapLots(lots, selected, marked),
+      places: places.map(({ key, name, shape }) => ({
+        id: key,
+        name,
+        shape,
+        mark: marked.has(key) ? 'problem' : undefined,
+      })),
       roads: roads.map(({ key, shape }) => ({ id: key, shape })),
     }),
-    [lots, places, roads, selected],
+    [lots, places, roads, selected, marked],
   );
 }
 

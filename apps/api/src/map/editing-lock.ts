@@ -48,7 +48,9 @@ export async function takeLock(data: HoaData, caller: Caller): Promise<Editor> {
     .set({ ...mine, hasEdits: held.hasEdits && !isIdle })
     .where(data.owns(mapEditLocks));
   if (!isYou) {
-    await recordMapEvent(data, caller, MAP_AUDIT_ACTIONS.editingTakenOver, held.accountId);
+    await recordMapEvent(data, caller, MAP_AUDIT_ACTIONS.editingTakenOver, {
+      aboutAccountId: held.accountId,
+    });
   }
   return { name: await nameOf(data, caller.accountId), isYou: true };
 }

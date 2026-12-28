@@ -93,6 +93,43 @@ const PLAN: DraftPlan = {
 };
 const file = (name: string, type: string) => new File(['a picture'], name, { type });
 
+const PROBLEMS = `GET ${EDITOR}/problems`;
+const PUBLISH = `POST ${EDITOR}/publish`;
+const VERSIONS = `GET ${EDITOR}/versions?page=1&pageSize=50`;
+const NO_PROBLEMS = { problems: [], farAway: [] };
+const V5 = {
+  number: 5,
+  publishedAt: '2026-12-09T08:00:00.000Z',
+  publishedBy: 'Ana Cruz',
+  editedBySupport: false,
+  isCurrent: true,
+};
+const V4 = {
+  number: 4,
+  publishedAt: '2026-12-02T08:00:00.000Z',
+  publishedBy: null,
+  editedBySupport: true,
+  isCurrent: false,
+};
+const NEXT_LOT: DraftLot = {
+  ...PINNED,
+  key: 'b3bb7e41-7c5f-4d4c-9a36-3f0b0e8f1a05',
+  lotId: 2,
+  lotName: 'Lot 2',
+};
+const NAMELESS = {
+  key: 'b3bb7e41-7c5f-4d4c-9a36-3f0b0e8f1a06',
+  type: 'pool',
+  name: '',
+  openingHours: null,
+  note: null,
+  isMainGate: false,
+  photoKey: null,
+  shape: PIN,
+};
+const drawnWith = (shapes: object) =>
+  opened({ shapes: { lots: [PINNED], places: [], roads: [], plan: null, ...shapes } });
+
 const opened = (more: object = {}) =>
   answer({
     hoaName: 'Greenfield Village',
@@ -116,6 +153,8 @@ function backend(more: Parameters<typeof stubBackend>[0] = {}) {
     [`PUT ${EDITOR}`]: answer({ editor: { name: 'Ana Cruz', isYou: true }, revision: 'first' }),
     [`PATCH ${EDITOR}`]: answer({ revision: 'ignored' }),
     [`DELETE ${EDITOR}`]: done,
+    [PROBLEMS]: answer(NO_PROBLEMS),
+    [VERSIONS]: answer({ items: [V5, V4], page: 1, pageSize: 50, total: 2 }),
     ...more,
   });
 }
@@ -737,6 +776,141 @@ it('leaves the draft as it was when a split is cancelled or the block is not usa
   expect(screen.getByRole('button', undo)).toBeDisabled();
   await wait(2100);
   expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
+});
+
+it('publishes what is on the screen, saved first, and can go on editing', async () => {
+  const { sent } = backend({ [PUBLISH]: answer({ published: 6 }) });
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('region', { name: 'Map draft' });
+  select(PINNED.key);
+  await user.click(screen.getByRole('button', { name: 'Trace its shape' }));
+  draw(SQUARE);
+
+  // Not waiting for the change to save itself.
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+
+  expect(await screen.findByText(/Members now see version 6/)).toBeVisible();
+  const [save] = sent[`PATCH ${EDITOR}`] ?? [];
+  expect(save).toMatchObject({ lots: [{ shape: SQUARE }] });
+  // The draft as of that save.
+  const [published] = sent[PUBLISH] ?? [];
+  expect(published).toMatchObject({ isFarConfirmed: false });
+  expect(save).toHaveProperty('saveId', Object(published).basedOn);
+  expect(screen.queryByRole('region', { name: 'Map draft' })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Edit the map again' }));
+  expect(await screen.findByRole('region', { name: 'Map draft' })).toBeVisible();
+  expect(sent[`POST ${EDITOR}`]).toHaveLength(2);
+});
+
+it('publishes nothing while the last changes cannot be saved', async () => {
+  const { sent } = backend({
+    [`PATCH ${EDITOR}`]: refused(503, 'unexpected', 'Try again later.'),
+  });
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('region', { name: 'Map draft' });
+  draw(SQUARE);
+
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+
+  expect(await screen.findByText(/nothing was published/)).toBeVisible();
+  expect(sent[PUBLISH]).toBeUndefined();
+});
+
+it('marks what has to be fixed on the map, in words, and opens it when tapped', async () => {
+  const problems = [
+    { kind: 'lots_overlap', key: PINNED.key, otherKey: NEXT_LOT.key },
+    { kind: 'lot_crosses_itself', key: NEXT_LOT.key },
+    { kind: 'place_name', key: NAMELESS.key },
+  ];
+  backend({
+    [`POST ${EDITOR}`]: drawnWith({ lots: [PINNED, NEXT_LOT], places: [NAMELESS] }),
+    [PROBLEMS]: answer({ problems, farAway: [] }),
+    [PUBLISH]: answer({ published: null, problems, farAway: [] }),
+  });
+  const { user } = openApp('/map/edit');
+
+  expect(await screen.findByRole('heading', { name: 'Fix before publishing (3)' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Lot 1 overlaps Lot 2' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'The outline of Lot 2 crosses itself' })).toBeVisible();
+  expect(drawnOn().shapes.lots.map(({ mark }) => mark)).toEqual(['problem', 'problem']);
+  expect(drawnOn().shapes.places.map(({ mark }) => mark)).toEqual(['problem']);
+
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  expect(await screen.findByText(/3 things have to be fixed first/)).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: /^A place without a name/ }));
+  expect(drawnOn().selected).toBe(NAMELESS.key);
+
+  // What was taken off is no problem any more, also before that is saved.
+  await user.click(screen.getByRole('button', { name: 'Take off the map' }));
+  await user.click(screen.getByRole('button', { name: 'Take it off' }));
+  expect(screen.getByRole('heading', { name: 'Fix before publishing (2)' })).toBeVisible();
+  expect(screen.queryByText(/Nothing was published/)).toBeNull();
+});
+
+it('checks again after each save', async () => {
+  let isFixed = false;
+  backend({
+    [PROBLEMS]: () =>
+      answer({
+        problems: isFixed ? [] : [{ kind: 'lot_crosses_itself', key: PINNED.key }],
+        farAway: [],
+      })(),
+  });
+  openApp('/map/edit');
+  await screen.findByRole('heading', { name: 'Fix before publishing (1)' });
+
+  isFixed = true;
+  act(() => {
+    drawnOn().onReshape(PINNED.key, SQUARE);
+  });
+  await wait(2100);
+
+  await waitFor(() => {
+    expect(screen.queryByRole('heading', { name: /Fix before publishing/ })).toBeNull();
+  });
+});
+
+it('asks before publishing something far from the rest', async () => {
+  const { sent } = backend({
+    [PUBLISH]: answer({ published: null, problems: [], farAway: [PINNED.key] }),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Publish' }));
+
+  expect(
+    await screen.findByRole('group', { name: /More than 2 km from the rest of the map: Lot 1/ }),
+  ).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Look at the map again' }));
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  await user.click(await screen.findByRole('button', { name: 'Publish anyway' }));
+
+  await waitFor(() => {
+    expect(sent[PUBLISH]).toMatchObject([
+      { isFarConfirmed: false },
+      { isFarConfirmed: false },
+      { isFarConfirmed: true },
+    ]);
+  });
+});
+
+it('lists the versions, and publishes an earlier one again after asking', async () => {
+  const { sent } = backend({ [`POST ${EDITOR}/versions/4/restore`]: answer({ published: 6 }) });
+  const { user } = openApp('/map/edit');
+  const versions = within(await screen.findByRole('list', { name: 'Versions' }));
+  expect(versions.getByText('Dec 9, 2026 by Ana Cruz · Members see this one')).toBeVisible();
+  expect(versions.getByText('Dec 2, 2026 · Edited by hoa-hub support')).toBeVisible();
+  expect(versions.queryByRole('button', { name: 'Restore version 5' })).toBeNull();
+
+  await user.click(versions.getByRole('button', { name: 'Restore version 4' }));
+  expect(sent[`POST ${EDITOR}/versions/4/restore`]).toBeUndefined();
+  await user.click(versions.getByRole('button', { name: 'Publish it again' }));
+
+  expect(
+    await screen.findByText(/Members now see version 6, which is version 4 again/),
+  ).toBeVisible();
+  expect(sent[`POST ${EDITOR}/versions/4/restore`]).toEqual([{ basedOn: 'first' }]);
 });
 
 it('says the editor is at work only when it is used, and lets go when it is left', async () => {

@@ -170,11 +170,16 @@ export function lotsNotOnMap(draft: Draft, lotList: readonly Lot[]): readonly Lo
 }
 
 /** The draft as the map draws it. */
-export function toMapLots(lots: readonly DraftLot[], selected: string | null): MapLot[] {
+export function toMapLots(
+  lots: readonly DraftLot[],
+  selected: string | null,
+  /** The shapes that have to be fixed before publishing. */
+  marked: ReadonlySet<string> = new Set(),
+): MapLot[] {
   return lots.map(({ key, lotId, lotName, shape }) => ({
     id: key,
     name: lotName ?? '',
     shape,
-    mark: key === selected ? 'selected' : lotId === null ? 'problem' : undefined,
+    mark: key === selected ? 'selected' : lotId === null || marked.has(key) ? 'problem' : undefined,
   }));
 }

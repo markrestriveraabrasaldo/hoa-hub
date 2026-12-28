@@ -1,6 +1,6 @@
 import { formatDay, formatMonth } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
-import type { AuditEntry, PaymentEntry, PersonEntry } from './audit-api.ts';
+import type { AuditEntry, MapEntry, PaymentEntry, PersonEntry } from './audit-api.ts';
 import { ROLE_NAMES } from './invite-rows.tsx';
 
 const WHEN = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
@@ -103,14 +103,28 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
   }
 }
 
+function mapSentence(who: string, { action, details }: MapEntry): string {
+  const version = String(details.version);
+  return action === 'map_published'
+    ? `${who} published version ${version} of the map`
+    : `${who} restored version ${String(details.from)} of the map as version ${version}`;
+}
+
+function isAboutMap(entry: AuditEntry): entry is MapEntry {
+  return entry.action === 'map_published' || entry.action === 'map_restored';
+}
+
 function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
-  return !(entry.action in WORDING);
+  return !(entry.action in WORDING) && !isAboutMap(entry);
 }
 
 /** `Maria Lim approved Ben Santos`. Someone whose details are erased is `a former resident of Lot 12`. */
 export function sentenceFor(entry: AuditEntry): string {
   const { actorName, actorIsSupport, personName, personErased, lotName } = entry;
   const who = `${actorName ?? 'Someone'}${actorIsSupport ? ' (HOA Hub support)' : ''}`;
+  if (isAboutMap(entry)) {
+    return mapSentence(who, entry);
+  }
   if (isAboutPayments(entry)) {
     return paymentSentence(who, entry);
   }
@@ -123,12 +137,22 @@ export function sentenceFor(entry: AuditEntry): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
+/** The part of the app an entry is about. */
+function areaOf(entry: AuditEntry): string {
+  if (entry.action.startsWith('support_')) {
+    return 'Support view';
+  }
+  if (isAboutMap(entry)) {
+    return 'Map';
+  }
+  return isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area;
+}
+
 /** `Join request · Lot 12 · Dec 28, 2026, 4:32 PM`. */
 export function lineFor(entry: AuditEntry): string {
   const { role, lotName, personErased, at } = entry;
-  const isSupport = entry.action.startsWith('support_');
   return [
-    isSupport ? 'Support view' : isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area,
+    areaOf(entry),
     role === null || role === 'hoa_member' ? null : ROLE_NAMES[role],
     // For an erased person and for dues the sentence already says the lot.
     personErased || isAboutPayments(entry) ? null : lotName,

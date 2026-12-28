@@ -84,7 +84,20 @@ const paymentEntry = z.discriminatedUnion('action', [
 /** Something about dues and payments. */
 export type PaymentEntry = z.infer<typeof paymentEntry>;
 
-const auditEntry = z.discriminatedUnion('action', [personEntry, paymentEntry]);
+const mapEntry = z.discriminatedUnion('action', [
+  common.extend({
+    action: z.literal('map_published'),
+    details: z.object({ version: z.number() }),
+  }),
+  common.extend({
+    action: z.literal('map_restored'),
+    details: z.object({ version: z.number(), from: z.number() }),
+  }),
+]);
+/** A new version of the map. */
+export type MapEntry = z.infer<typeof mapEntry>;
+
+const auditEntry = z.discriminatedUnion('action', [personEntry, paymentEntry, mapEntry]);
 export type AuditEntry = z.infer<typeof auditEntry>;
 
 export function fetchAuditTrail(page: number, signal: AbortSignal) {

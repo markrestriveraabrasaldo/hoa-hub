@@ -157,6 +157,16 @@ describe('the audit trail page', () => {
       `Maria Lim charged all lots ${ROAD_REPAIR_TEXT}`,
       'Dues · ',
     ],
+    [
+      { action: 'map_published', personName: null, lotName: null, details: { version: 5 } },
+      'Maria Lim published version 5 of the map',
+      'Map · ',
+    ],
+    [
+      { action: 'map_restored', personName: null, lotName: null, details: { version: 6, from: 4 } },
+      'Maria Lim restored version 4 of the map as version 6',
+      'Map · ',
+    ],
   ])('says what happened: %o', async (changes, sentence, line) => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,

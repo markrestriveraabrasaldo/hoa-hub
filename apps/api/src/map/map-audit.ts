@@ -8,6 +8,10 @@ export const MAP_AUDIT_ACTIONS = {
   editingTakenOver: 'map_editing_taken_over',
   /** A Product Owner changed the draft. Written once each time they edit, not for every save. */
   editedBySupport: 'map_edited_by_support',
+  /** The draft became the map members see. `details` has its version number. */
+  published: 'map_published',
+  /** An earlier version was published again. `details` has the new number, and which one it came `from`. */
+  restored: 'map_restored',
 } as const;
 export type MapAuditAction = (typeof MAP_AUDIT_ACTIONS)[keyof typeof MAP_AUDIT_ACTIONS];
 
@@ -16,13 +20,20 @@ export async function recordMapEvent(
   { tx, hoaId }: HoaData,
   caller: Caller,
   action: MapAuditAction,
-  /** The person it was about. Left out, it was about the HOA's map. */
-  aboutAccountId?: number,
+  {
+    aboutAccountId,
+    details = {},
+  }: {
+    /** The person it was about. Left out, it was about the HOA's map. */
+    readonly aboutAccountId?: number;
+    readonly details?: Readonly<Record<string, number>>;
+  } = {},
 ): Promise<void> {
   await tx.insert(auditEntries).values({
     hoaId,
     actorAccountId: caller.accountId,
     action,
+    details,
     ...(aboutAccountId === undefined
       ? { targetType: 'hoa', targetId: hoaId }
       : { targetType: 'account', targetId: aboutAccountId }),

@@ -121,3 +121,22 @@ export type SaveInput = z.infer<typeof saveSchema>;
 
 export const fileParamSchema = z.object({ id: idParamSchema.shape.id, key: z.uuid() });
 export type FileParam = z.infer<typeof fileParamSchema>;
+
+const basedOn = z.uuid();
+
+export const publishSchema = z.strictObject({
+  /** The revision of the draft that is on the screen. */
+  basedOn,
+  /** The editor was warned about shapes that are far from the rest, and wants them there. */
+  isFarConfirmed: z.boolean(),
+});
+export type PublishInput = z.infer<typeof publishSchema>;
+
+export const restoreSchema = z.strictObject({ basedOn });
+export type RestoreInput = z.infer<typeof restoreSchema>;
+
+export const versionParamSchema = z.object({
+  id: idParamSchema.shape.id,
+  number: z.coerce.number().int().positive().max(2_147_483_647),
+});
+export type VersionParam = z.infer<typeof versionParamSchema>;

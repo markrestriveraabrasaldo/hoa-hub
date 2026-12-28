@@ -8,16 +8,40 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { Allow, CurrentCaller } from '../auth/access.js';
-import { type IdParam, idParamSchema } from '../auth/auth-input.js';
+import {
+  type IdParam,
+  idParamSchema,
+  type Page,
+  type PageInput,
+  pageSchema,
+} from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { type UploadedContent, uploadOf } from '../files/file-upload.js';
 import { type EditingView, MapEditorService, type MapEditorView } from './map-editor.service.js';
-import { type FileParam, fileParamSchema, type SaveInput, saveSchema } from './map-input.js';
+import type { MapCheck } from './map-checks.js';
+import {
+  type FileParam,
+  fileParamSchema,
+  type PublishInput,
+  publishSchema,
+  type RestoreInput,
+  restoreSchema,
+  type SaveInput,
+  saveSchema,
+  type VersionParam,
+  versionParamSchema,
+} from './map-input.js';
 import { MapPicturesService, type StoredPicture } from './map-pictures.service.js';
+import {
+  MapVersionsService,
+  type MapVersionView,
+  type PublishResult,
+} from './map-versions.service.js';
 
 const MAX_PLAN_MEGABYTES = 20;
 const MAX_PHOTO_MEGABYTES = 5;
@@ -33,6 +57,7 @@ export class MapEditorController {
   constructor(
     private readonly editor: MapEditorService,
     private readonly pictures: MapPicturesService,
+    private readonly versions: MapVersionsService,
   ) {}
 
   // A POST, because opening the editor locks the draft for others.
@@ -69,6 +94,43 @@ export class MapEditorController {
     @Body({ schema: saveSchema }) body: SaveInput,
   ): Promise<{ revision: string }> {
     return this.editor.save(caller, id, body);
+  }
+
+  @Get('problems')
+  check(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<MapCheck> {
+    return this.versions.check(caller, id);
+  }
+
+  @Post('publish')
+  @HttpCode(200)
+  publish(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+    @Body({ schema: publishSchema }) body: PublishInput,
+  ): Promise<PublishResult> {
+    return this.versions.publish(caller, id, body);
+  }
+
+  @Get('versions')
+  listVersions(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+    @Query({ schema: pageSchema }) query: PageInput,
+  ): Promise<Page<MapVersionView>> {
+    return this.versions.list(caller, id, query);
+  }
+
+  @Post('versions/:number/restore')
+  @HttpCode(200)
+  restore(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: versionParamSchema }) { id, number }: VersionParam,
+    @Body({ schema: restoreSchema }) { basedOn }: RestoreInput,
+  ): Promise<{ published: number }> {
+    return this.versions.restore(caller, id, { number, basedOn });
   }
 
   @Post('plans')
