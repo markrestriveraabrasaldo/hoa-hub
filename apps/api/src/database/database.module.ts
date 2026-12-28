@@ -33,14 +33,29 @@ import { DATABASE, type Database } from './database.js';
 export class DatabaseModule implements OnModuleInit, OnApplicationShutdown {
   constructor(private readonly pool: Pool) {}
 
-  /** Stops the app at startup when the database cannot be reached (API-11). */
+  /**
+   * Stops the app at startup when the database cannot be reached (API-11), or
+   * when the database user is one that row security does not apply to. Such a
+   * user would see every HOA's rows, with nothing to show that the second
+   * layer of HOA isolation was off (add-auth, design Decision 2).
+   */
   async onModuleInit(): Promise<void> {
+    let skipsRowSecurity: boolean;
     try {
-      await this.pool.query('SELECT 1');
+      const result = await this.pool.query<{ skips: boolean }>(
+        'SELECT rolsuper OR rolbypassrls AS skips FROM pg_roles WHERE rolname = current_user',
+      );
+      skipsRowSecurity = result.rows[0]?.skips ?? true;
     } catch (error) {
       throw new Error('Cannot reach the database. Is it running, and is DATABASE_URL right?', {
         cause: error,
       });
+    }
+    if (skipsRowSecurity) {
+      throw new Error(
+        'The database user in DATABASE_URL is a superuser or can bypass row security. ' +
+          'Connect as an ordinary user that owns the tables.',
+      );
     }
   }
 

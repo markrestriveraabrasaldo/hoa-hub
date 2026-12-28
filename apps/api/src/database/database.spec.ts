@@ -1,6 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppConfig, loadAppConfig } from '../config/app-config.js';
 import { ConfigModule } from '../config/config.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { DatabaseModule } from './database.module.js';
@@ -41,5 +42,37 @@ describe('DatabaseModule', () => {
     );
 
     expect(Number(result.rows[0]?.count)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('starts with the ordinary database user that the app is meant to use', async () => {
+    await expect(moduleRef.init()).resolves.toBeDefined();
+  });
+});
+
+describe('DatabaseModule with a database user that skips row security', () => {
+  it('refuses to start', async () => {
+    const ordinary = loadAppConfig();
+    // The local database's all-powerful user, from compose.yaml.
+    const superuserUrl = new URL(ordinary.databaseUrl);
+    superuserUrl.username = 'postgres';
+    superuserUrl.password = 'postgres_local';
+    const moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule, LoggingModule, DatabaseModule],
+    })
+      .overrideProvider(AppConfig)
+      .useValue(
+        new AppConfig({
+          port: ordinary.port,
+          databaseUrl: superuserUrl.toString(),
+          smtpUrl: ordinary.smtpUrl,
+          mailFrom: ordinary.mailFrom,
+          appUrl: ordinary.appUrl,
+          authSecret: ordinary.authSecret,
+        }),
+      )
+      .compile();
+
+    await expect(moduleRef.init()).rejects.toThrow('can bypass row security');
+    await moduleRef.close();
   });
 });

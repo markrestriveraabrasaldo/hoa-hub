@@ -74,6 +74,7 @@ Open http://localhost:5173. The PWA sends `/api` to the backend, so the browser 
 - `pnpm db:seed` fills an empty local database with two made-up HOAs, Greenfield Village and WC Village 3, and an account for each role. Every account's password is `hoa-hub-local-only`. Sign in as `sam.navarro@hoa-hub.test` (Product Owner), `maria.lim@hoa-hub.test` (HOA Admin), `rico.santos@hoa-hub.test` (Security), `juan.cruz@hoa-hub.test` (HOA Member) or `ben.santos@hoa-hub.test` (waiting for approval). The full list is in `apps/api/src/seed/seed-data.ts`. None of it is real. Because the password is public, the seed refuses any database that is not on your computer, and any database that already has data.
 - Emails the app sends locally go to a test inbox, never to a real person. Read them at http://localhost:8025.
 - `docker compose down` stops the database and the test inbox. Add `-v` to delete the data too.
+- If your local database was created before row security was added, recreate it once: `docker compose down -v`, `docker compose up -d`, then `pnpm db:migrate`. The app now connects as an ordinary database user, which an older local database does not have.
 
 The backend is in [apps/api](apps/api) and the PWA is in [apps/web](apps/web).
 

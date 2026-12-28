@@ -14,9 +14,13 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/config/`: `AppConfig`, the only place that reads the environment (API-11). Add a setting there, to `.env.example`, and to the tests beside it.
 - `src/email/`: `EmailSender`. Inject it to send an email. Tests that only need to see what was sent use the fake sender.
 - `src/auth/`: the add-auth module.
+- `src/auth/hoa-scope.ts`: `HoaScope`, the only way to reach a table that belongs to an HOA (DB-7). `scope.run(hoaId, (data) => ...)` is one transaction in which only that HOA's rows exist. Use `data.get(table, id)` to load a row by id, and `data.owns(table)` in every hand-written `where`. `runAcrossHoas` is only for work that is not about one HOA, and never for a request from an admin, a member or a guard.
+- **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.
+- `src/auth/access.ts`: who may call a route. Every route needs `@Allow('hoa_admin', ...)` or `@Public()`. A route with neither is refused for everyone (API-8). Take the caller with `@CurrentCaller() caller: Caller`, and open their HOA with `scope.runFor(caller, (data) => ...)`. The caller comes from the session and the database, never from the request (API-9).
+- `src/errors/`: the errors a service throws on purpose, and the one filter that turns them into responses (API-10). A row of another HOA is `NotFoundError`, never "forbidden". A response is a status and `{ "message": "..." }`.
 - `src/seed/`: made-up HOAs, lots and accounts for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. It only runs against a local, empty database.
 - `src/logging/`: `AppLogger`, the only way to write a log line. It hides passwords, tokens and email addresses. Log ids, not people (API-12).
-- `src/database/`: the connection pool and the Drizzle database. Inject it with `@Inject(DATABASE) private readonly db: Database`.
+- `src/database/`: the connection pool and the Drizzle database. Inject it with `@Inject(DATABASE) private readonly db: Database`. Outside `HoaScope`, a query on an HOA-owned table sees no rows. The app refuses to start as a database superuser, because row security does not apply to one.
 - `src/<feature>/`: one folder per change (API-1), holding its module, controllers, services, `<feature>.schema.ts` tables and `*.spec.ts` tests.
 - `drizzle/`: generated migrations. Never edit one that has been applied anywhere (DB-1).
 - `test/global-setup.ts`: migrates the test database before the tests run.

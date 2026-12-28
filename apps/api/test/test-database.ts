@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { loadAppConfig } from '../src/config/app-config.js';
+import { runAcrossHoas, type Transaction } from '../src/auth/hoa-scope.js';
 import type { Database } from '../src/database/database.js';
 
 /** A connection to the test database for one test file. Call `close` in `afterAll`. */
@@ -10,6 +11,11 @@ export interface TestDatabase {
   readonly pool: Pool;
   /** Empties every table, so each test starts from nothing (TEST-9). */
   reset(): Promise<void>;
+  /**
+   * Runs test setup or a check in one transaction that can see every HOA.
+   * Without it, row security hides HOA-owned rows and refuses writes to them.
+   */
+  across<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -32,6 +38,9 @@ export function openTestDatabase(): TestDatabase {
           account_credentials, accounts
         RESTART IDENTITY CASCADE
       `);
+    },
+    across(work) {
+      return runAcrossHoas(db, work);
     },
     async close() {
       await pool.end();

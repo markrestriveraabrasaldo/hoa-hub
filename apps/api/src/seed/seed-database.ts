@@ -1,4 +1,5 @@
 import { accountCredentials, accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import { runAcrossHoas } from '../auth/hoa-scope.js';
 import { hashPassword } from '../auth/password-hashing.js';
 import type { Database } from '../database/database.js';
 import {
@@ -45,7 +46,7 @@ export function assertLocalDatabase(databaseUrl: string): void {
 export async function seedDatabase(db: Database): Promise<SeedSummary> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
-  return db.transaction(async (tx) => {
+  return runAcrossHoas(db, async (tx) => {
     const [existingAccount] = await tx.select({ id: accounts.id }).from(accounts).limit(1);
     const [existingHoa] = await tx.select({ id: hoas.id }).from(hoas).limit(1);
     if (existingAccount !== undefined || existingHoa !== undefined) {

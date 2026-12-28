@@ -1,0 +1,48 @@
+import type { IncomingMessage } from 'node:http';
+import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
+import { UnauthenticatedError } from '../errors/app-errors.js';
+import type { MembershipRole } from './auth.schema.js';
+import type { Caller } from './caller.js';
+
+/**
+ * Who a route is for. The three HOA roles need an active membership with
+ * that role. `product_owner` needs the Product Owner flag. `signed_in` is
+ * anyone with a session, including someone still waiting for approval.
+ */
+export type Access = MembershipRole | 'product_owner' | 'signed_in';
+
+/** What the guard reads from a route: `'public'`, or the list of who may call it. */
+export type AccessRule = 'public' | readonly Access[];
+
+export const ACCESS_RULE = 'hoa-hub:access-rule';
+
+/**
+ * Says who may call a route. Every route needs this or `@Public()`: a route
+ * with neither is refused for everyone (API-8).
+ *
+ *     @Allow('hoa_admin')
+ *     @Get('members')
+ */
+export const Allow = (first: Access, ...others: Access[]): MethodDecorator & ClassDecorator =>
+  SetMetadata<string, AccessRule>(ACCESS_RULE, [first, ...others]);
+
+/** Marks a route that needs no sign-in, such as the sign-in page's own calls. */
+export const Public = (): MethodDecorator & ClassDecorator =>
+  SetMetadata<string, AccessRule>(ACCESS_RULE, 'public');
+
+/** A request after the guard has worked out who is calling. */
+export type RequestWithCaller = IncomingMessage & { caller?: Caller };
+
+/**
+ * The signed-in caller, for a controller method:
+ * `list(@CurrentCaller() caller: Caller)`. Not available on a public route.
+ */
+export const CurrentCaller = createParamDecorator(
+  (_: unknown, context: ExecutionContext): Caller => {
+    const { caller } = context.switchToHttp().getRequest<RequestWithCaller>();
+    if (caller === undefined) {
+      throw new UnauthenticatedError();
+    }
+    return caller;
+  },
+);
