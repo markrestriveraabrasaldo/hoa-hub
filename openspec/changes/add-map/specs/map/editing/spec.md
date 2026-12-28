@@ -102,11 +102,15 @@ The system SHALL let an editor outline a block with four corners and split it in
 - **THEN** the draft is unchanged
 
 #### Scenario: Unusable block
-- **WHEN** the outline crosses itself, doesn't have four corners, or would make more than 200 lots
+- **WHEN** the outline crosses itself, doesn't have four corners, has 0 or more than 10 rows, or would make more than 200 lots
 - **THEN** the split is refused with a clear message and the draft is unchanged
 
 ### Requirement: Numbering the lots of a block
 The system SHALL link the lots of a split block in the order of the lot list, starting from a lot the editor picks and skipping lots already on the map. The editor SHALL be able to turn the numbering around, or let it go around the block.
+
+#### Scenario: Numbering turned around
+- **WHEN** the admin turns the numbering around
+- **THEN** the preview shows the first lot at the other end of the first row, with the rest counting back from there
 
 #### Scenario: Numbering goes around the block
 - **WHEN** the admin chooses to number around the block
@@ -122,7 +126,7 @@ The system SHALL link the lots of a split block in the order of the lot list, st
 - **THEN** "Block 5, Lot 3" is skipped and is not drawn twice
 
 ### Requirement: Undo in the editor
-The system SHALL let an editor undo their changes to the draft one step at a time, up to 50 steps, back to when they opened the editor. A split block SHALL be one step. Undo SHALL NOT change the published map or anyone else's changes.
+The system SHALL let an editor undo their changes to the draft one step at a time, the newest first, up to 50 steps, back to when they opened the editor. A split block SHALL be one step. Undo SHALL NOT change the published map or anyone else's changes.
 
 #### Scenario: Wrong drag
 - **WHEN** an HOA Admin drags a corner of Lot 4 by mistake and presses Undo
@@ -131,6 +135,11 @@ The system SHALL let an editor undo their changes to the draft one step at a tim
 #### Scenario: Undo taking a lot off
 - **WHEN** an HOA Admin takes Lot 4 off the map and presses Undo
 - **THEN** Lot 4 is back with its shape, link and street name
+
+#### Scenario: Lot drawn again after it was taken off
+- **WHEN** an HOA Admin takes Lot 4 off the map, draws it again, and presses Undo twice
+- **THEN** the first Undo removes the new shape and the second brings the old one back
+- **AND** Lot 4 is never on the draft twice
 
 #### Scenario: Undo a split block
 - **WHEN** an HOA Admin adds a block of 24 lots and presses Undo once
