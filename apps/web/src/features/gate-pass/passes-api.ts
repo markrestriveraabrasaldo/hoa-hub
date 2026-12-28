@@ -1,21 +1,28 @@
 import { z } from 'zod';
-import { apiGet, apiPost, readJson } from '../../lib/api-client.ts';
+import { apiGet, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
+
+const passType = z.enum(['guest', 'delivery', 'service', 'construction']);
+export type PassType = z.infer<typeof passType>;
 
 /** What a member's form needs: the lot it is for, and the time zone of its times. */
 const passForm = z.object({
   lot: z.object({ id: z.number(), name: z.string() }),
   timeZone: z.string(),
+  /** The types that wait for an admin. */
+  needsApproval: z.array(passType),
 });
 export type PassForm = z.infer<typeof passForm>;
 
 const pass = z.object({
   id: z.number(),
   visitorName: z.string(),
-  type: z.enum(['guest', 'delivery', 'service', 'construction']),
+  type: passType,
   note: z.string().nullable(),
   people: z.number(),
   plateNumber: z.string().nullable(),
+  /** One entry a day, instead of one entry. */
+  multiDay: z.boolean(),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
   status: z.enum(['waiting_approval', 'active', 'rejected', 'not_approved', 'cancelled', 'ended']),
@@ -27,6 +34,8 @@ const passDetails = pass.extend({
   lotName: z.string(),
   timeZone: z.string(),
   createdAt: z.iso.datetime(),
+  /** Why an admin said no. */
+  rejectionReason: z.string().nullable(),
   /** Only for the person who made the pass, while it can still be used. */
   backupCode: z.string().nullable(),
 });
@@ -64,4 +73,35 @@ export function fetchPass(id: string, signal: AbortSignal) {
 
 export async function createPass(lotId: number, input: NewPass) {
   return newPass.parse(await readJson(await apiPost(`lots/${String(lotId)}/passes`, input)));
+}
+
+const waitingPass = pass.extend({
+  lot: z.object({ id: z.number(), name: z.string() }),
+  /** Empty when the person's details were erased. */
+  createdBy: z.string().nullable(),
+});
+export type WaitingPass = z.infer<typeof waitingPass>;
+
+const waitingPasses = pageOf(waitingPass).extend({ timeZone: z.string() });
+const passSettings = z.object({ needsApproval: z.array(passType) });
+export type PassSettings = z.infer<typeof passSettings>;
+
+export function fetchWaitingPasses(page: number, signal: AbortSignal) {
+  return apiGet(listPath('pass-approvals', page), waitingPasses, signal);
+}
+
+export async function approvePass(id: number): Promise<void> {
+  await apiPost(`passes/${String(id)}/approve`);
+}
+
+export async function rejectPass({ id, reason }: { id: number; reason: string }): Promise<void> {
+  await apiPost(`passes/${String(id)}/reject`, { reason });
+}
+
+export function fetchPassSettings(signal: AbortSignal) {
+  return apiGet('pass-settings', passSettings, signal);
+}
+
+export async function changePassSettings(needsApproval: readonly string[]): Promise<void> {
+  await apiPut('pass-settings', { needsApproval });
 }

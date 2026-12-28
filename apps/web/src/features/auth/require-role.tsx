@@ -22,6 +22,7 @@ const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/requests', label: 'Join requests' },
   { to: '/payments', label: 'Payments' },
+  { to: '/gate-passes', label: 'Gate passes' },
   { to: '/map', label: 'Map' },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },

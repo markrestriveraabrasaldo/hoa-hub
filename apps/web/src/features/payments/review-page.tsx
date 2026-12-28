@@ -12,7 +12,7 @@ import { formatDay } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { ReceiptButton } from './receipt-button.tsx';
-import { ReasonForm } from './reason-form.tsx';
+import { ReasonForm } from '../../components/reason-form.tsx';
 import { MoveSheet, ReverseSheet } from './reverse-sheet.tsx';
 import { useMoneyRefresh } from './use-money-refresh.ts';
 import { methodName, stampOf } from './payment-words.ts';

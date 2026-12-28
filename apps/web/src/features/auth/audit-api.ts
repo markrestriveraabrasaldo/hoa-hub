@@ -129,12 +129,26 @@ const gateEntry = z.discriminatedUnion('action', [
 /** A change to the gates of the HOA or the estate, or to who works at them. */
 export type GateEntry = z.infer<typeof gateEntry>;
 
+const passEntry = z.discriminatedUnion('action', [
+  common.extend({
+    action: z.enum(['pass_approved', 'pass_rejected']),
+    details: z.object({ type: z.string() }),
+  }),
+  common.extend({
+    action: z.literal('pass_approval_changed'),
+    details: z.object({ added: z.array(z.string()), removed: z.array(z.string()) }),
+  }),
+]);
+/** What an admin decided about a gate pass, or about which ones need approval. */
+export type PassEntry = z.infer<typeof passEntry>;
+
 const auditEntry = z.discriminatedUnion('action', [
   personEntry,
   paymentEntry,
   mapEntry,
   areaEntry,
   gateEntry,
+  passEntry,
 ]);
 export type AuditEntry = z.infer<typeof auditEntry>;
 

@@ -9,7 +9,7 @@ import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { methodName } from './payment-words.ts';
 import { fetchRefunds, type Refund, reverseRefund } from './payments-api.ts';
-import { ReasonForm } from './reason-form.tsx';
+import { ReasonForm } from '../../components/reason-form.tsx';
 import { useMoneyRefresh } from './use-money-refresh.ts';
 
 interface RefundListProps {

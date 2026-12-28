@@ -1,8 +1,8 @@
-import { Button } from '../../components/button.tsx';
-import { Warning } from '../../components/slip.tsx';
-import { TextArea } from '../../components/text-area.tsx';
-import { fieldError, generalError, textOf } from '../../lib/form.ts';
-import styles from './payments.module.css';
+import { Button } from './button.tsx';
+import { Warning } from './slip.tsx';
+import { TextArea } from './text-area.tsx';
+import { fieldError, generalError, textOf } from '../lib/form.ts';
+import styles from './reason-form.module.css';
 
 interface ReasonFormProps {
   readonly sendWord: string;
@@ -13,7 +13,7 @@ interface ReasonFormProps {
   readonly onBack: () => void;
 }
 
-/** Asks why, before something that the members of a lot will want explained. */
+/** Asks why, before something that a member will want explained. */
 export function ReasonForm({ sendWord, hint, busy, error, onSend, onBack }: ReasonFormProps) {
   const warning = generalError(error, ['reason']);
   return (

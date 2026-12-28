@@ -16,7 +16,7 @@ import {
   recordPayment,
   reversePayment,
 } from './payments-api.ts';
-import { ReasonForm } from './reason-form.tsx';
+import { ReasonForm } from '../../components/reason-form.tsx';
 import { useMoneyRefresh } from './use-money-refresh.ts';
 
 /** Undoes an approved payment, with a reason. Both stay in the history. */

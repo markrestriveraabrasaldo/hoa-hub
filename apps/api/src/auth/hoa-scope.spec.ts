@@ -335,6 +335,7 @@ describe('HoaScope', () => {
       { name: 'map_roads', enabled: true, forced: true },
       { name: 'map_versions', enabled: true, forced: true },
       { name: 'memberships', enabled: true, forced: true },
+      { name: 'pass_settings', enabled: true, forced: true },
       { name: 'passes', enabled: true, forced: true },
       { name: 'payment_emails', enabled: true, forced: true },
       { name: 'payments', enabled: true, forced: true },

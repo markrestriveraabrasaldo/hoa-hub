@@ -427,6 +427,7 @@ describe('visitor passes', () => {
       expect((await get('pass-form', juan)).body).toEqual({
         lot: { id: lot14, name: 'Lot 14' },
         timeZone: 'Asia/Manila',
+        needsApproval: ['construction'],
       });
     });
   });

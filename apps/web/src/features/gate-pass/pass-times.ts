@@ -85,6 +85,14 @@ export function ticketTimes(
       ];
 }
 
+/** `Dec 11, 2–8 PM`, or `Dec 12, 8 AM to Dec 16, 5 PM`. */
+export function timesText(times: PassTimes): string {
+  const [first, second] = ticketTimes(times);
+  return first?.label === 'Date'
+    ? `${first.value}, ${second?.value ?? ''}`
+    : `${first?.value ?? ''} to ${second?.value ?? ''}`;
+}
+
 /** The next quarter of an hour that is at least a few minutes ahead, on a clock where the HOA is. Where most visits start. */
 export function nextQuarter(now: Date, timeZone: string): string {
   const next = Math.ceil((now.getTime() + FORM_MS) / QUARTER_MS) * QUARTER_MS;

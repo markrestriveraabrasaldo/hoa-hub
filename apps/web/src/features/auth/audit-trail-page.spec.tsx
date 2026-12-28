@@ -184,6 +184,27 @@ describe('the audit trail page', () => {
     [
       {
         ...NOBODY,
+        action: 'pass_approved',
+        details: { passId: 7, type: 'construction' },
+        actorName: 'Maria Lim',
+        lotName: 'Lot 14',
+      },
+      'Maria Lim approved a construction pass',
+      'Gate passes · Lot 14 · ',
+    ],
+    [
+      {
+        ...NOBODY,
+        action: 'pass_approval_changed',
+        details: { added: ['guest', 'service'], removed: ['delivery'] },
+        actorName: 'Maria Lim',
+      },
+      'Maria Lim turned approval on for guest and service and off for delivery passes',
+      'Gate passes · ',
+    ],
+    [
+      {
+        ...NOBODY,
         action: 'gate_created',
         details: { gate: 'North Gate' },
         actorName: 'Maria Lim',

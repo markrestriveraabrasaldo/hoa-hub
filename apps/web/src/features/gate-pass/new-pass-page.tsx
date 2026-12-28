@@ -10,7 +10,7 @@ import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { nextQuarter, otherTimeZone } from './pass-times.ts';
-import { TYPES } from './pass-words.ts';
+import { approvalText, TYPES } from './pass-words.ts';
 import { createPass, fetchPassForm, type PassForm } from './passes-api.ts';
 import styles from './passes.module.css';
 
@@ -38,7 +38,7 @@ export function NewPassPage() {
   );
 }
 
-function Form({ about: { lot, timeZone } }: { readonly about: PassForm }) {
+function Form({ about: { lot, timeZone, needsApproval } }: { readonly about: PassForm }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [openedAt] = useState(() => new Date());
@@ -89,7 +89,7 @@ function Form({ about: { lot, timeZone } }: { readonly about: PassForm }) {
           initial="guest"
           error={fieldError(error, 'type')}
         />
-        <p className={styles.helper}>Construction passes wait for admin approval.</p>
+        <p className={styles.helper}>{approvalText(needsApproval)}</p>
       </div>
       <TextField
         label="Note (optional)"

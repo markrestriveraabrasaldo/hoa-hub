@@ -12,7 +12,11 @@ import {
 const ACTIVE = 'GET passes?page=1&pageSize=50&group=active';
 const HISTORY = 'GET passes?page=1&pageSize=50&group=history';
 const CREATE = 'POST lots/14/passes';
-const ABOUT = { lot: { id: 14, name: 'Phase 2, Lot 14' }, timeZone: 'Asia/Manila' };
+const ABOUT = {
+  lot: { id: 14, name: 'Phase 2, Lot 14' },
+  timeZone: 'Asia/Manila',
+  needsApproval: ['construction'],
+};
 const ANA = {
   id: 7,
   visitorName: 'Ana Cruz',
@@ -20,6 +24,7 @@ const ANA = {
   note: 'Birthday visit',
   people: 3,
   plateNumber: 'ABC1234',
+  multiDay: false,
   startsAt: '2026-12-11T06:00:00.000Z',
   endsAt: '2026-12-11T12:00:00.000Z',
   status: 'active',
@@ -40,6 +45,7 @@ const DETAILS = {
   lotName: 'Phase 2, Lot 14',
   timeZone: 'Asia/Manila',
   createdAt: '2026-12-11T05:40:00.000Z',
+  rejectionReason: null,
   backupCode: 'K7Q2M9XD',
 };
 
@@ -110,6 +116,17 @@ describe('the passes of a lot', () => {
     open('/passes', { [ACTIVE]: answer({ ...ABOUT, total: 0, items: [] }) });
 
     expect(await screen.findByText(/^No active passes/)).toBeVisible();
+  });
+
+  it('says which types wait for an admin in this HOA', async () => {
+    const about = { ...ABOUT, needsApproval: ['service', 'construction'] };
+    open('/passes', { [ACTIVE]: answer({ ...about, total: 0, items: [] }) });
+
+    expect(
+      await screen.findByText(
+        'Service and construction passes wait for your admin’s approval. Guest and delivery passes work right away.',
+      ),
+    ).toBeVisible();
   });
 
   it('is not for a guard', async () => {
@@ -214,6 +231,14 @@ describe('one pass', () => {
 
     expect(await heading('Waiting for approval')).toBeVisible();
     expect(screen.getByText(/has to approve this pass before it starts/)).toBeVisible();
+  });
+
+  it('says why an admin rejected it', async () => {
+    const rejected = { status: 'rejected', rejectionReason: 'No permit yet', backupCode: null };
+    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, ...rejected }) });
+
+    expect(await heading('Pass rejected')).toBeVisible();
+    expect(screen.getByText(/Your HOA Admin said: No permit yet/)).toBeVisible();
   });
 
   it.each([
