@@ -2,7 +2,7 @@
 
 This folder holds the app flow, the wireframes and three visual design directions for hoa-hub. It is written so a developer or an AI agent can rebuild any screen without the original design canvas.
 
-**Status: direction chosen, nothing implemented yet.** On Dec 28, 2026 **Paper pass** was chosen as the direction to build. Use [paper-pass.md](paper-pass.md) and [tokens/paper-pass.css](tokens/paper-pass.css). Site plan and Plain talk stay here as a record of what was compared. Everything is plain HTML and CSS values, not components for the stack in [AGENTS.md](../../AGENTS.md).
+**Status: direction chosen, nothing implemented yet.** On Dec 28, 2026 **Paper pass** in **Pine** `#173B2D` was chosen as the direction and brand color to build. Use [paper-pass.md](paper-pass.md) and [tokens/paper-pass.css](tokens/paper-pass.css). Site plan and Plain talk stay here as a record of what was compared. Everything is plain HTML and CSS values, not components for the stack in [AGENTS.md](../../AGENTS.md).
 
 ## The three directions
 
@@ -59,7 +59,7 @@ The data on the screens is made up (Greenfield Village, Ana Reyes, Lot 14). Keep
 These are not settled, and the spec should not be read as if they were.
 
 1. ~~Which direction to build.~~ Decided: Paper pass.
-2. Brand color. The directions use Pine. [color-themes.md](color-themes.md) lists the other five and five questions that came out of the comparison.
+2. ~~Brand color.~~ Decided: Pine `#173B2D`, as drawn. [color-themes.md](color-themes.md) keeps the other five as a record of what was compared.
 3. Whether guard screens keep the brand color or go near-black for sunlight. The directions use an ink top bar for guards.
 4. Whether hoa-hub has one brand for every HOA. The PRDs do not mention per-HOA colors, so there is none here.
 

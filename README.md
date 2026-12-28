@@ -62,10 +62,9 @@ Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
 - [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md): the full step-by-step walkthrough, with commands
 - [AGENTS.md](AGENTS.md): the rules our agents follow
 - [openspec/config.yaml](openspec/config.yaml): the rules OpenSpec applies to every proposal and spec
-- [docs/design/](docs/design/README.md): app flow, wireframes and three visual design directions, with fonts, colors and component specs (Paper pass is the direction to build)
+- [docs/design/](docs/design/README.md): app flow, wireframes and three visual design directions, with fonts, colors and component specs (Paper pass in Pine green is the direction to build)
 
 ## Still to decide
 
 - Hosting, email service, file storage provider, database library and package manager (the rest of the stack is in [AGENTS.md](AGENTS.md))
-- Brand color: the Paper pass direction is chosen and is drawn in Pine, but the color itself is not confirmed (see [docs/design/](docs/design/README.md))
 - Linters, tests and CI checks (added once the stack is chosen)
