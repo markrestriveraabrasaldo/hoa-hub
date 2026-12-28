@@ -64,6 +64,27 @@
   color: var(--color-on-brand);
 }
 
+/* The map draws a dot there itself. The button stays over it. */
+.far .pin {
+  width: 18px;
+  height: 18px;
+  border-color: transparent;
+  border-radius: 50%;
+  background: none;
+}
+
+.far .pin[aria-pressed='true'] {
+  background: var(--color-brand);
+}
+
+.far .pin svg {
+  display: none;
+}
+
+.far .pin::after {
+  inset: -13px;
+}
+
 .pin svg {
   width: 20px;
   height: 20px;

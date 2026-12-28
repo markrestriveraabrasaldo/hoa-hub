@@ -17,6 +17,10 @@ const NEAR = 7;
 const LOT_LAYERS = ['lot-pins', 'lot-shapes'];
 /** How close the map comes to a lot that was picked from the list. */
 const CLOSE_UP = { padding: 80, maxZoom: 18 };
+/** How close the map opens on one's home. A narrow lot has room for its number from about here. */
+const HOME_ZOOM = 18.5;
+/** From here out, places are dots. Their icons would lie over each other and over the lots. */
+const ICONS_FROM_ZOOM = 16;
 
 interface HoaMapProps {
   /** What the map shows, for screen readers. */
@@ -30,7 +34,8 @@ interface HoaMapProps {
 }
 
 /**
- * An HOA's map. It draws what the HOA drew right away, and the street map
+ * An HOA's map. It opens on the home of the person who looks, close enough to
+ * read the numbers around it, or on the whole map for someone without one. It draws what the HOA drew right away, and the street map
  * under it once that is there. When the street map cannot be loaded, the rest
  * stays, with a note.
  */
@@ -55,12 +60,14 @@ export function HoaMap({ label, shapes, selected = null, onSelect }: HoaMapProps
         return;
       }
       const colors = readMapColors(element);
+      const home = shapes.lots.filter(({ mark }) => mark === 'home');
       const map = openMap(
         element,
         label,
-        boundsOf(shapes),
+        boundsOf(home.length === 0 ? shapes : { lots: home, places: [], roads: [] }),
         hoaMapStyle(colors, shapes),
         setStreetsMissing,
+        home.length === 0 ? undefined : HOME_ZOOM,
       );
       closing.signal.addEventListener('abort', () => {
         map.remove();
@@ -135,6 +142,8 @@ class OpenedMap {
       addHomePin(map, [bounds.getCenter().lng, bounds.getNorth()]);
     }
     map.on('click', this.pick);
+    map.on('zoom', this.sizePins);
+    this.sizePins();
   }
 
   /** Marks this lot or place, and moves the map to it when it is out of sight. */
@@ -156,6 +165,12 @@ class OpenedMap {
       this.map.fitBounds(bounds, CLOSE_UP);
     }
   }
+
+  private readonly sizePins = (): void => {
+    this.map
+      .getContainer()
+      .classList.toggle(styles['far'] ?? 'far', this.map.getZoom() < ICONS_FROM_ZOOM);
+  };
 
   private readonly pick = ({ point }: MapMouseEvent): void => {
     const layers = LOT_LAYERS.filter((layer) => this.map.getLayer(layer) !== undefined);
