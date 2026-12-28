@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiGet } from '../../lib/api-client.ts';
+import { DUES_STATUSES } from './dues.ts';
 import { lineShape, lotShape, PLACE_TYPES, pointShape } from './shapes.ts';
 
 const publishedLot = z.object({
@@ -41,6 +42,35 @@ export function fetchMap(hoaId: number, signal: AbortSignal): Promise<PublishedM
 }
 
 const link = z.object({ url: z.string() });
+
+const duesView = z.object({
+  lots: z.array(z.object({ key: z.string(), lotId: z.number(), status: z.enum(DUES_STATUSES) })),
+});
+export type DuesView = z.infer<typeof duesView>;
+
+/** How each lot on the map is doing with its bills. For the HOA's admins only. */
+export function fetchDuesView(hoaId: number, signal: AbortSignal): Promise<DuesView> {
+  return apiGet(`${path(hoaId)}/dues`, duesView, signal);
+}
+
+const lotPanel = z.object({
+  /** In whole centavos. */
+  balance: z.number(),
+  currency: z.string(),
+  members: z.array(
+    z.object({ name: z.string(), residency: z.enum(['owner', 'tenant']).nullable() }),
+  ),
+});
+export type LotPanel = z.infer<typeof lotPanel>;
+
+/** Who lives in a lot and what it owes. For the HOA's admins only. */
+export function fetchLotPanel(
+  hoaId: number,
+  lotId: number,
+  signal: AbortSignal,
+): Promise<LotPanel> {
+  return apiGet(`${path(hoaId)}/dues/lots/${String(lotId)}`, lotPanel, signal);
+}
 
 /** An address that shows the photo of a place, for a minute. */
 export async function placePhotoLink(

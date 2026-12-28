@@ -79,6 +79,7 @@ Headlines use weight 800 with tight letter spacing. Labels use weight 800 with w
 | `--color-warn` | `#FBE3DA` | Warning slip. |
 | `--color-gold` | `#E3BE62` | Small labels on Pine and on ink only. Never on white or manila. |
 | `--color-tint` | `#E2E8DC` | Clubhouse and other places on the map. |
+| `--color-map-none` | `#D2CAB3` | Dues map: lot has no bills. |
 | `--color-on-brand` | `#FFFFFF` | Text on Pine, on ink and on status fills. |
 
 Status colors are in [foundations.md](foundations.md#status-colors).

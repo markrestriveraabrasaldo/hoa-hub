@@ -17,6 +17,7 @@
   --color-warn: #FBE3DA; /* Warning slip. */
   --color-gold: #E3BE62; /* Small labels on Pine and on ink only. Never on white or manila. */
   --color-tint: #E2E8DC; /* Clubhouse and other places on the map. */
+  --color-map-none: #D2CAB3; /* Dues map: lot has no bills. */
   --color-on-brand: #FFFFFF; /* Text on Pine, on ink and on status fills. */
   /* status colors: the same in every direction and every color theme */
   --color-status-paid: #1F6B3A; /* Paid, Valid, Approved, Active. Text, tag outline and result banner fill. */
@@ -28,7 +29,9 @@
   --color-map-paid: #CFE8D6; /* Dues map: lot is paid. */
   --color-map-due: #F6E7B8; /* Dues map: lot has a bill due. */
   --color-map-partial: #F2B98F; /* Dues map: partly paid. Always with the dot pattern, dots #9A4F1F. */
+  --color-map-partial-dots: #9A4F1F; /* Dots over partly paid, on the dues map. */
   --color-map-overdue: #D9704F; /* Dues map: overdue. Always with the stripe pattern, stripes #8E3A1F. */
+  --color-map-overdue-stripes: #8E3A1F; /* Stripes over overdue, on the dues map. */
   /* fonts */
   --font-sans: 'Archivo', system-ui, sans-serif;
   --font-mono: 'DM Mono', ui-monospace, monospace;

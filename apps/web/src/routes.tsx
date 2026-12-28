@@ -63,7 +63,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireHoa />,
         children: [
-          { path: '/map', lazy: async () => ({ Component: (await loadMapPage()).MapPage }) },
+          // One page for both, so that the map stays where it is between the two.
+          { path: '/map/dues?', lazy: async () => ({ Component: (await loadMapPage()).MapPage }) },
         ],
       },
       {

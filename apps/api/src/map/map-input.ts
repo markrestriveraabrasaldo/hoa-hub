@@ -126,6 +126,10 @@ export type FileParam = z.infer<typeof fileParamSchema>;
 export const placeParamSchema = fileParamSchema;
 export type PlaceParam = z.infer<typeof placeParamSchema>;
 
+/** A lot, where the HOA is in the address too. */
+export const lotOfHoaParamSchema = idParamSchema.extend({ lotId: idParamSchema.shape.id });
+export type LotOfHoaParam = z.infer<typeof lotOfHoaParamSchema>;
+
 const basedOn = z.uuid();
 
 export const publishSchema = z.strictObject({

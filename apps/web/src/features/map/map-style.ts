@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { StreetTiles } from './base-map.ts';
+import { DUES_WORDS, type DuesOfLots } from './dues.ts';
 import { labelLots } from './lot-labels.ts';
 import type { PlaceType } from './shapes.ts';
 
@@ -73,6 +74,13 @@ const TOKENS = {
   street: '--color-bg',
   building: '--color-tab-idle',
   problem: '--color-status-overdue',
+  paidUp: '--color-map-paid',
+  due: '--color-map-due',
+  partlyPaid: '--color-map-partial',
+  overdue: '--color-map-overdue',
+  noBills: '--color-map-none',
+  dots: '--color-map-partial-dots',
+  stripes: '--color-map-overdue-stripes',
 } as const;
 
 export type MapColors = Readonly<Record<keyof typeof TOKENS, string>>;
@@ -91,11 +99,27 @@ export function readMapColors(element: Element): MapColors {
     street: read(TOKENS.street),
     building: read(TOKENS.building),
     problem: read(TOKENS.problem),
+    paidUp: read(TOKENS.paidUp),
+    due: read(TOKENS.due),
+    partlyPaid: read(TOKENS.partlyPaid),
+    overdue: read(TOKENS.overdue),
+    noBills: read(TOKENS.noBills),
+    dots: read(TOKENS.dots),
+    stripes: read(TOKENS.stripes),
   };
 }
 
 const BOLD = ['Archivo ExtraBold', 'Archivo'];
 const REGULAR = ['Archivo SemiBold', 'Archivo'];
+
+/** What is on the map besides the HOA's own shapes. */
+interface AlsoShown {
+  readonly streets?: StreetTiles | undefined;
+  /** The lot that is open beside the map. */
+  readonly chosen?: ShapeId | null;
+  /** Colors each lot by its dues. A lot without one keeps the plain color. */
+  readonly dues?: DuesOfLots | undefined;
+}
 
 /**
  * The hoa-hub map style (design Decision 2). Quiet streets under the HOA's own
@@ -108,10 +132,9 @@ const REGULAR = ['Archivo SemiBold', 'Archivo'];
 export function hoaMapStyle(
   colors: MapColors,
   shapes: HoaShapes,
-  streets?: StreetTiles,
-  chosen: ShapeId | null = null,
+  { streets, chosen = null, dues }: AlsoShown = {},
 ): StyleSpecification {
-  const data = shapeData(shapes);
+  const data = shapeData(shapes, dues);
   return {
     version: 8,
     sources: {
@@ -134,14 +157,19 @@ export function hoaMapStyle(
 }
 
 /** What the HOA drew, as the data of the style's own sources. */
-export function shapeData({ lots, places, roads }: HoaShapes) {
+export function shapeData({ lots, places, roads }: HoaShapes, dues?: DuesOfLots) {
   const { lotLabels, blockLabels } = labelLots(lots);
   return {
     roads: collection(roads, () => ({})),
-    lots: collection(lots, ({ id, name, mark = '' }) => ({
-      label: lotLabels.get(id) ?? name,
-      mark,
-    })),
+    lots: collection(lots, ({ id, name, mark = '' }) => {
+      const status = dues?.get(id);
+      return {
+        label: lotLabels.get(id) ?? name,
+        mark,
+        dues: status ?? '',
+        duesWord: status === undefined ? '' : DUES_WORDS[status],
+      };
+    }),
     blocks: collection(blockLabels, ({ name }) => ({ name })),
     places: collection(places, ({ name, mark = '', type = '' }) => ({ name, mark, type })),
   };
@@ -263,8 +291,37 @@ export function onlyChosen(id: ShapeId | null): ExpressionSpecification {
 
 const IS_HOME: ExpressionSpecification = ['==', ['get', 'mark'], 'home'];
 
+const IS_OVERDUE: ExpressionSpecification = ['==', ['get', 'dues'], 'overdue'];
+
+/** The images that `addDuesPatterns` puts on the map. */
+export const DUES_PATTERNS = { partly_paid: 'dues-dots', overdue: 'dues-stripes' } as const;
+
+/** A lot's color by its dues, or this one outside the dues view. */
+function byDues(
+  colors: MapColors,
+  otherwise: ExpressionSpecification,
+  overdue = colors.overdue,
+): ExpressionSpecification {
+  return [
+    'match',
+    ['get', 'dues'],
+    'paid_up',
+    colors.paidUp,
+    'due',
+    colors.due,
+    'partly_paid',
+    colors.partlyPaid,
+    'overdue',
+    overdue,
+    'no_bills',
+    colors.noBills,
+    otherwise,
+  ];
+}
+
 function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecification[] {
-  const fill: ExpressionSpecification = ['case', IS_HOME, colors.brand, colors.paper];
+  const fill = byDues(colors, ['case', IS_HOME, colors.brand, colors.paper]);
+  const homeShape: ExpressionSpecification = ['all', IS_HOME, IS_SHAPE];
   const outline: ExpressionSpecification = [
     'match',
     ['get', 'mark'],
@@ -282,6 +339,22 @@ function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecificatio
       source: 'lots',
       filter: IS_SHAPE,
       paint: { 'fill-color': fill },
+    },
+    {
+      // Color alone does not tell the lots that are late apart (UI rule 7).
+      id: 'lot-patterns',
+      type: 'fill',
+      source: 'lots',
+      filter: ['all', IS_SHAPE, ['in', ['get', 'dues'], ['literal', Object.keys(DUES_PATTERNS)]]],
+      paint: {
+        'fill-pattern': [
+          'match',
+          ['get', 'dues'],
+          'overdue',
+          DUES_PATTERNS.overdue,
+          DUES_PATTERNS.partly_paid,
+        ],
+      },
     },
     {
       id: 'lot-outlines',
@@ -310,6 +383,22 @@ function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecificatio
       paint: { 'line-color': colors.brand, 'line-width': 4 },
     },
     {
+      // A pin has no room for a pattern, so its status is a word over it.
+      id: 'lot-pin-dues',
+      type: 'symbol',
+      source: 'lots',
+      minzoom: LABELS_FROM_ZOOM,
+      filter: IS_PIN,
+      layout: {
+        'text-field': ['get', 'duesWord'],
+        'text-font': BOLD,
+        'text-size': 11,
+        'text-anchor': 'bottom',
+        'text-offset': [0, -1],
+      },
+      paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1 },
+    },
+    {
       id: 'lot-names',
       type: 'symbol',
       source: 'lots',
@@ -328,9 +417,20 @@ function lotLayers(colors: MapColors, chosen: ShapeId | null): LayerSpecificatio
       },
       paint: {
         // The number of a pin is under it, not on it.
-        'text-color': ['case', ['all', IS_HOME, IS_SHAPE], colors.paper, colors.ink],
-        'text-halo-color': ['case', ['all', IS_HOME, IS_SHAPE], colors.brand, colors.paper],
-        'text-halo-width': 1,
+        'text-color': [
+          'case',
+          ['any', homeShape, ['all', IS_OVERDUE, IS_SHAPE]],
+          colors.paper,
+          colors.ink,
+        ],
+        // The number stays readable over a pattern.
+        'text-halo-color': [
+          'case',
+          IS_PIN,
+          colors.paper,
+          byDues(colors, ['case', IS_HOME, colors.brand, colors.paper], colors.stripes),
+        ],
+        'text-halo-width': ['match', ['get', 'dues'], ['partly_paid', 'overdue'], 2, 1],
       },
     },
   ];

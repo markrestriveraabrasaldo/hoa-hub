@@ -1,11 +1,15 @@
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { loadStreetTiles } from './base-map.ts';
+import { loadStreetTiles, type StreetTiles } from './base-map.ts';
+import { addDuesPatterns } from './dues-patterns.ts';
+import type { DuesOfLots } from './dues.ts';
 import styles from './hoa-map.module.css';
 import { addHomePin, addPlacePin, type PlacePin } from './map-pins.ts';
 import {
+  DUES_PATTERNS,
   hoaMapStyle,
   type HoaShapes,
+  type MapColors,
   onlyChosen,
   readMapColors,
   type ShapeId,
@@ -27,6 +31,8 @@ interface HoaMapProps {
   readonly label: string;
   /** Keep the same object between renders. The map is drawn again for a new one. */
   readonly shapes: HoaShapes;
+  /** Given, each lot has the color of its dues. The map stays where it is. */
+  readonly dues?: DuesOfLots | undefined;
   /** The lot or place that is open beside the map. */
   readonly selected?: ShapeId | null;
   /** A lot or a place was tapped, or nothing was. */
@@ -35,21 +41,25 @@ interface HoaMapProps {
 
 /**
  * An HOA's map. It opens on the home of the person who looks, close enough to
- * read the numbers around it, or on the whole map for someone without one. It draws what the HOA drew right away, and the street map
- * under it once that is there. When the street map cannot be loaded, the rest
- * stays, with a note.
+ * read the numbers around it, or on the whole map for someone without one. It
+ * draws what the HOA drew right away, and the street map under it once that is
+ * there. When the street map cannot be loaded, the rest stays, with a note.
  */
-export function HoaMap({ label, shapes, selected = null, onSelect }: HoaMapProps) {
+export function HoaMap({ label, shapes, dues, selected = null, onSelect }: HoaMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [streetsMissing, setStreetsMissing] = useState(false);
   const [failure, setFailure] = useState<Error>();
   const opened = useRef<OpenedMap>(undefined);
-  const latest = useRef({ selected, onSelect });
+  const latest = useRef({ selected, onSelect, dues });
 
   useEffect(() => {
-    latest.current = { selected, onSelect };
+    latest.current = { selected, onSelect, dues };
     opened.current?.choose(selected);
-  }, [selected, onSelect]);
+  }, [selected, onSelect, dues]);
+
+  useEffect(() => {
+    opened.current?.showDues(dues);
+  }, [dues]);
 
   useEffect(() => {
     const closing = new AbortController();
@@ -72,16 +82,17 @@ export function HoaMap({ label, shapes, selected = null, onSelect }: HoaMapProps
       closing.signal.addEventListener('abort', () => {
         map.remove();
       });
-      const now = new OpenedMap(map, shapes, (id) => latest.current.onSelect?.(id));
+      const now = new OpenedMap(map, shapes, colors, (id) => latest.current.onSelect?.(id));
       opened.current = now;
       await map.once('style.load');
       if (closing.signal.aborted) {
         return;
       }
+      addDuesPatterns(map, colors);
+      now.showDues(latest.current.dues);
       now.choose(latest.current.selected);
       try {
-        const streets = await loadStreetTiles(closing.signal);
-        map.setStyle(hoaMapStyle(colors, shapes, streets, latest.current.selected));
+        now.showStreets(await loadStreetTiles(closing.signal));
       } catch {
         if (!closing.signal.aborted) {
           setStreetsMissing(true);
@@ -120,12 +131,22 @@ export function HoaMap({ label, shapes, selected = null, onSelect }: HoaMapProps
 class OpenedMap {
   private readonly map: MapLibreMap;
   private readonly shapes: HoaShapes;
+  private readonly colors: MapColors;
   private readonly pins: readonly PlacePin[];
   private readonly onTap: (id: ShapeId | null) => void;
+  private streets: StreetTiles | undefined;
+  private dues: DuesOfLots | undefined;
+  private chosen: ShapeId | null = null;
 
-  constructor(map: MapLibreMap, shapes: HoaShapes, onTap: (id: ShapeId | null) => void) {
+  constructor(
+    map: MapLibreMap,
+    shapes: HoaShapes,
+    colors: MapColors,
+    onTap: (id: ShapeId | null) => void,
+  ) {
     this.map = map;
     this.shapes = shapes;
+    this.colors = colors;
     this.onTap = onTap;
     this.pins = shapes.places.flatMap((place) =>
       place.type === undefined
@@ -146,8 +167,21 @@ class OpenedMap {
     this.sizePins();
   }
 
+  showStreets(streets: StreetTiles): void {
+    this.streets = streets;
+    this.restyle();
+  }
+
+  showDues(dues: DuesOfLots | undefined): void {
+    if (dues !== this.dues) {
+      this.dues = dues;
+      this.restyle();
+    }
+  }
+
   /** Marks this lot or place, and moves the map to it when it is out of sight. */
   choose(id: ShapeId | null): void {
+    this.chosen = id;
     for (const { key, element } of this.pins) {
       element.setAttribute('aria-pressed', String(key === id));
     }
@@ -163,6 +197,15 @@ class OpenedMap {
     });
     if (!bounds.isEmpty() && !this.map.getBounds().contains(bounds.getCenter())) {
       this.map.fitBounds(bounds, CLOSE_UP);
+    }
+  }
+
+  /** The map library changes only what is different, so the map does not blink or move. */
+  private restyle(): void {
+    // Before the patterns are there, the style is still loading. This is called again after it.
+    if (this.map.hasImage(DUES_PATTERNS.overdue)) {
+      const { streets, chosen, dues } = this;
+      this.map.setStyle(hoaMapStyle(this.colors, this.shapes, { streets, chosen, dues }));
     }
   }
 

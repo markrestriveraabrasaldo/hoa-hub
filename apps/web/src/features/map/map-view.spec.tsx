@@ -152,6 +152,125 @@ describe('the map of a member', () => {
   });
 });
 
+const DUES = 'GET hoas/1/map/dues';
+const PANEL = 'GET hoas/1/map/dues/lots/14';
+const dues = answer({
+  lots: [
+    { key: LOT.key, lotId: 14, status: 'overdue' },
+    { key: NEIGHBOUR.key, lotId: 15, status: 'paid_up' },
+  ],
+});
+const lotPanel = answer({
+  balance: 300_000,
+  currency: 'PHP',
+  members: [
+    { name: 'Leo Lim', residency: 'tenant' },
+    { name: 'Maria Lim', residency: 'owner' },
+  ],
+});
+const asAdmin = { 'GET auth/me': signedInAsAdmin, [MAP]: published({ homeKey: null }) };
+
+describe('the dues view of an admin', () => {
+  it('colors each lot, with a legend, and leaves the plain map as it was', async () => {
+    const { sent } = stubBackend({ ...asAdmin, [DUES]: dues });
+    const { user, address } = openApp('/map');
+    await opened();
+    expect(drawn().dues).toBeUndefined();
+    expect(sent[DUES]).toBeUndefined();
+    const { shapes } = drawn();
+
+    await user.click(screen.getByRole('link', { name: 'Dues view' }));
+
+    const legend = await screen.findByRole('list', { name: 'What the colors mean' });
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Paid up', 'Due', 'Partly paid', 'Overdue', 'No bills']);
+    expect(drawn().dues).toEqual(
+      new Map([
+        [LOT.key, 'overdue'],
+        [NEIGHBOUR.key, 'paid_up'],
+      ]),
+    );
+    // The same shapes, so the map does not open again and stays where it is.
+    expect(drawn().shapes).toBe(shapes);
+
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Map' }));
+    expect(address()).toBe('/map');
+    expect(drawn().dues).toBeUndefined();
+    expect(screen.queryByRole('list', { name: 'What the colors mean' })).toBeNull();
+  });
+
+  it('shows the members, the balance and the bills of a tapped lot', async () => {
+    stubBackend({ ...asAdmin, [DUES]: dues, [PANEL]: lotPanel });
+    openApp('/map/dues');
+    await screen.findByRole('list', { name: 'What the colors mean' });
+
+    tap(LOT.key);
+
+    expect(panel().getByRole('heading', { name: 'Phase 1, Lot 4' })).toBeVisible();
+    expect(panel().getByText('Overdue')).toBeVisible();
+    expect(await panel().findByText('₱3,000.00')).toBeVisible();
+    const members = within(panel().getByRole('list', { name: 'Members of Phase 1, Lot 4' }));
+    expect(members.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Leo LimTenant',
+      'Maria LimOwner',
+    ]);
+    expect(panel().getByRole('link', { name: 'Open this lot’s bills' })).toHaveAttribute(
+      'href',
+      '/dues/lots/14',
+    );
+  });
+
+  it('says when nobody has joined for a lot', async () => {
+    stubBackend({
+      ...asAdmin,
+      [DUES]: dues,
+      [PANEL]: answer({ balance: 0, currency: 'PHP', members: [] }),
+    });
+    openApp('/map/dues');
+    await screen.findByRole('list', { name: 'What the colors mean' });
+
+    tap(LOT.key);
+
+    expect(await panel().findByText('Nobody has joined for this lot yet.')).toBeVisible();
+  });
+
+  it('still shows the map when the dues cannot be loaded, and can try again', async () => {
+    const { replies } = stubBackend({
+      ...asAdmin,
+      [DUES]: refused(500, 'server_error', 'Something went wrong.'),
+    });
+    const { user } = openApp('/map/dues');
+    await opened();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dues status unavailable');
+    expect(drawn().dues).toBeUndefined();
+    tap(LOT.key);
+    expect(panel().getByRole('heading', { name: 'Phase 1, Lot 4' })).toBeVisible();
+
+    replies[DUES] = dues;
+    replies[PANEL] = lotPanel;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await panel().findByText('₱3,000.00')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['a member', signedIn],
+    ['a guard', signedInAsGuard],
+  ])('is the plain map for %s, who asks for no dues', async (_, me) => {
+    const { sent } = stubBackend({ 'GET auth/me': me, [MAP]: published() });
+    openApp('/map/dues');
+    await opened();
+
+    expect(sent[DUES]).toBeUndefined();
+    expect(drawn().dues).toBeUndefined();
+    expect(screen.queryByRole('link', { name: 'Dues view' })).toBeNull();
+  });
+});
+
 describe('the map of someone without a lot', () => {
   it.each([
     ['a guard', signedInAsGuard],
@@ -165,6 +284,16 @@ describe('the map of someone without a lot', () => {
     expect(drawn().shapes.lots.every(({ mark }) => mark === undefined)).toBe(true);
     tap(LOT.key);
     expect(panel().getByRole('heading', { name: 'Phase 1, Lot 4' })).toBeVisible();
+    expect(panel().queryByRole('link')).toBeNull();
+  });
+
+  it('has no link to bills for an admin whose own lot is on the map', async () => {
+    stubBackend({ 'GET auth/me': signedInAsAdmin, [MAP]: published() });
+    openApp('/map');
+    await opened();
+
+    expect(panel().getByText('Your home')).toBeVisible();
+    // The page with one's own bills is for members.
     expect(panel().queryByRole('link')).toBeNull();
   });
 

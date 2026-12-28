@@ -52,3 +52,33 @@ test('a member sees their home, and what they tap', async ({ page, hasTouch }) =
   await panel.getByRole('link', { name: 'View my bills' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bills' })).toBeVisible();
 });
+
+test('an admin sees the dues of each lot, and who lives in one', async ({ page }) => {
+  await openMap(page, 'nora.diaz@hoa-hub.test');
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const gate = page.getByRole('button', { name: 'Main Gate' });
+  // The map is still once the gate stays in one place.
+  let before = await gate.boundingBox();
+  await expect(async () => {
+    const now = await gate.boundingBox();
+    const last = before;
+    before = now;
+    expect(now).toEqual(last);
+  }).toPass();
+
+  await page.getByRole('link', { name: 'Dues view' }).click();
+  await expect(page.getByRole('list', { name: 'What the colors mean' })).toContainText('Overdue');
+  // The legend moves the map down the page. In the map, nothing moved.
+  expect((await gate.boundingBox())?.x).toBe(before?.x);
+
+  await page.getByRole('combobox', { name: 'Go to a lot' }).selectOption('Block 1, Lot 1');
+  const panel = page.getByRole('region', { name: 'On the map' });
+  await expect(panel.getByText('Paid up')).toBeVisible();
+  await expect(panel.getByText('Paolo Reyes')).toBeVisible();
+  await expect(panel.getByText('₱0.00')).toBeVisible();
+
+  await panel.getByRole('link', { name: 'Open this lot’s bills' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Block 1, Lot 1' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('list', { name: 'What the colors mean' })).toBeVisible();
+});

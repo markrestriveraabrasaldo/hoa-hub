@@ -101,6 +101,10 @@ A separate admin-only request returns one status per lot, computed from `add-man
 - **Overdue**: at least one overdue charge with nothing allocated.
 - **No bills**: the lot has no charges yet.
 
+A lot that has both a partly paid overdue charge and one with nothing allocated is **partly paid**. Money goes to the oldest charge first, so a lot that pays bit by bit would otherwise turn "overdue" as soon as its next bill is late too. A lot that paid ahead and has no charges yet is paid up.
+
+Partly paid lots also have dots and overdue lots have stripes, and a legend gives every color its word. A lot that is still a pin has no room for a pattern, so its word is beside it. A tapped lot keeps its color and gets a thick outline. Switching between the map and the dues view leaves the map where it is.
+
 Tapping a lot in the dues view opens the lot panel: active members (name, owner or tenant), the balance, and a link to the lot's bills. If the payment data can't be loaded, the map shows with neutral colors and a "dues status unavailable" note.
 
 ### 8. Routes from the gate

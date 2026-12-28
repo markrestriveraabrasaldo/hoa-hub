@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { StreetTiles } from './base-map.ts';
+import type { DuesStatus } from './dues.ts';
 import {
   type HoaShapes,
   hoaMapStyle,
   LABELS_FROM_ZOOM,
   type MapColors,
+  type Position,
+  shapeData,
+  type ShapeId,
   STREETS,
 } from './map-style.ts';
 
@@ -19,6 +23,13 @@ const COLORS: MapColors = {
   street: 'beige',
   building: 'silver',
   problem: 'red',
+  paidUp: 'mint',
+  due: 'yellow',
+  partlyPaid: 'orange',
+  overdue: 'crimson',
+  noBills: 'darkgray',
+  dots: 'sienna',
+  stripes: 'maroon',
 };
 const SHAPES: HoaShapes = {
   lots: [{ id: 5, name: 'Lot 5', shape: { type: 'Point', coordinates: [120.735, 15.205] } }],
@@ -38,7 +49,7 @@ describe('hoaMapStyle', () => {
   });
 
   it('puts the street map under what the HOA drew, with street names over its roads and lots', () => {
-    const { layers, sources } = hoaMapStyle(COLORS, SHAPES, TILES);
+    const { layers, sources } = hoaMapStyle(COLORS, SHAPES, { streets: TILES });
     const ids = layers.map((layer) => layer.id);
 
     expect(sources[STREETS]).toEqual(TILES);
@@ -52,6 +63,31 @@ describe('hoaMapStyle', () => {
       'place-pins',
     ];
     expect(ids.filter((id) => order.includes(id))).toEqual(order);
+  });
+
+  it('gives each lot its dues, and the word that a pin shows, because it has no room for a pattern', () => {
+    const [x, y] = [120.735, 15.205];
+    const traced = {
+      id: 'traced',
+      name: 'Lot 7',
+      shape: {
+        type: 'Polygon' as const,
+        coordinates: [[[x, y] as Position, [x + 1, y] as Position, [x, y + 1] as Position]],
+      },
+    };
+    const { lots } = shapeData(
+      { ...SHAPES, lots: [...SHAPES.lots, traced, { ...traced, id: 'unknown' }] },
+      new Map<ShapeId, DuesStatus>([
+        [5, 'overdue'],
+        ['traced', 'partly_paid'],
+      ]),
+    );
+
+    expect(lots.features).toMatchObject([
+      { properties: { label: 'Lot 5', dues: 'overdue', duesWord: 'Overdue' } },
+      { properties: { label: 'Lot 7', dues: 'partly_paid' } },
+      { properties: { label: 'Lot 7', dues: '', duesWord: '' } },
+    ]);
   });
 
   it('shows lot numbers and block names from street level only', () => {
