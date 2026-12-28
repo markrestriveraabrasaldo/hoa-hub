@@ -1,13 +1,8 @@
-import {
-  Global,
-  Logger,
-  Module,
-  type OnApplicationShutdown,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Global, Module, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { AppConfig } from '../config/app-config.js';
+import { AppLogger } from '../logging/app-logger.js';
 import { DATABASE, type Database } from './database.js';
 
 /** One connection pool and one Drizzle database for the whole backend. */
@@ -16,13 +11,12 @@ import { DATABASE, type Database } from './database.js';
   providers: [
     {
       provide: Pool,
-      inject: [AppConfig],
-      useFactory: (config: AppConfig): Pool => {
+      inject: [AppConfig, AppLogger],
+      useFactory: (config: AppConfig, logger: AppLogger): Pool => {
         const pool = new Pool({ connectionString: config.databaseUrl });
-        const logger = new Logger('Database');
         // Without a listener, a dropped idle connection would stop the app.
         pool.on('error', (error) => {
-          logger.error(`An idle database connection failed: ${error.message}`);
+          logger.error('database_idle_connection_failed', error);
         });
         return pool;
       },

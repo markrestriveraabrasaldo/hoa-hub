@@ -4,9 +4,10 @@ import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { HealthModule } from './health/health.module.js';
+import { LoggingModule } from './logging/logging.module.js';
 
 /** The root module. Each change in `openspec/changes/` adds one module here (API-1). */
 @Module({
-  imports: [ConfigModule, DatabaseModule, EmailModule, HealthModule, AuthModule],
+  imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, HealthModule, AuthModule],
 })
 export class AppModule {}

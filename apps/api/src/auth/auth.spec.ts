@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
+import { LoggingModule } from '../logging/logging.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { AuthModule } from './auth.module.js';
 import { accountCredentials, accounts, sessions } from './auth.schema.js';
@@ -18,7 +19,7 @@ describe('the auth library on our tables', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, DatabaseModule, AuthModule],
+      imports: [ConfigModule, LoggingModule, DatabaseModule, AuthModule],
     }).compile();
     auth = moduleRef.get<Auth>(AUTH);
   });
