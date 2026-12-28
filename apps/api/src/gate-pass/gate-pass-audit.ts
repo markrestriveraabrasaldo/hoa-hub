@@ -1,6 +1,6 @@
 import { auditEntries } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
-import type { OwnerData } from '../auth/hoa-scope.js';
+import type { HoaData, OwnerData } from '../auth/hoa-scope.js';
 
 /** The actions add-gate-pass writes to the audit trail (design Decision 13). `details` has the `gate` by name. */
 export const GATE_AUDIT_ACTIONS = {
@@ -34,5 +34,33 @@ export async function recordGateEvent(
     ...('gateId' in target
       ? { targetType: 'gate', targetId: target.gateId }
       : { targetType: 'account', targetId: target.accountId }),
+  });
+}
+
+/** What admins do about passes. No entry has a visitor in it: those details are erased later, and the trail is not. */
+export const PASS_AUDIT_ACTIONS = {
+  /** About the lot. `details` has the `type` of the pass. */
+  approved: 'pass_approved',
+  rejected: 'pass_rejected',
+  /** About the HOA. `details` has the types that now need approval, as `added`, and those that no longer do, as `removed`. */
+  approvalChanged: 'pass_approval_changed',
+} as const;
+export type PassAuditAction = (typeof PASS_AUDIT_ACTIONS)[keyof typeof PASS_AUDIT_ACTIONS];
+
+/** Records what the caller decided about a pass, or about all of them, in the transaction that does it. */
+export async function recordPassEvent(
+  { tx, hoaId }: HoaData,
+  caller: Caller,
+  action: PassAuditAction,
+  details: Readonly<Record<string, string | number | readonly string[]>>,
+  lotId?: number,
+): Promise<void> {
+  await tx.insert(auditEntries).values({
+    hoaId,
+    actorAccountId: caller.accountId,
+    action,
+    targetType: lotId === undefined ? 'hoa' : 'lot',
+    targetId: lotId ?? hoaId,
+    details,
   });
 }

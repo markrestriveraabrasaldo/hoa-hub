@@ -11,6 +11,7 @@ import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
 import { type PassStatus, type PassType, passes } from './gate-pass.schema.js';
 import { PassCodes } from './pass-codes.js';
+import { typesToApprove } from './pass-settings.service.js';
 
 export interface PassInput {
   readonly visitorName: string;
@@ -29,6 +30,8 @@ export interface PassForm {
   readonly lot: Named;
   /** Times are given and shown in the time zone of the HOA. */
   readonly timeZone: string;
+  /** The types that wait for an admin. */
+  readonly needsApproval: readonly PassType[];
 }
 
 export interface PassView {
@@ -49,6 +52,8 @@ export interface PassDetails extends PassView {
   readonly lotName: string;
   readonly timeZone: string;
   readonly createdAt: Date;
+  /** Why an admin said no. */
+  readonly rejectionReason: string | null;
   /** Only for the person who made the pass, and only while it can still be used. */
   readonly backupCode: string | null;
 }
@@ -62,10 +67,7 @@ const LONGEST = { oneVisit: 24 * HOUR, multiDay: 7 * 24 * HOUR };
 /** Times are picked to the minute, so the minute that runs now has not passed yet. */
 const MINUTE = 60 * 1000;
 
-/** The types an HOA Admin has to approve. */
-const NEEDS_APPROVAL: readonly PassType[] = ['construction'];
-
-const columns = {
+export const passColumns = {
   id: passes.id,
   visitorName: passes.visitorName,
   type: passes.type,
@@ -104,7 +106,7 @@ export class PassesService {
         throw new NotFoundError();
       }
       await data.get(lots, lotId);
-      const waits = NEEDS_APPROVAL.includes(input.type);
+      const waits = (await typesToApprove(data)).includes(input.type);
       const times = checkedTimes(await instantsOf(data, input), input.multiDay, waits, now);
       const seed = this.codes.newSeed();
       const { linkToken, backupCode } = this.codes.codesFor(seed);
@@ -152,7 +154,7 @@ export class PassesService {
       const usable = isUsable(now);
       const shown = ofOwnLot(data, caller, group === 'active' ? usable : not(usable));
       const found = await data.tx
-        .select(columns)
+        .select(passColumns)
         .from(passes)
         .where(shown)
         .orderBy(
@@ -174,7 +176,8 @@ export class PassesService {
     return this.scope.runFor(caller, async (data) => {
       const [found] = await data.tx
         .select({
-          ...columns,
+          ...passColumns,
+          rejectionReason: passes.rejectionReason,
           createdAt: passes.createdAt,
           createdBy: passes.createdByAccountId,
           codeSeed: passes.codeSeed,
@@ -236,7 +239,11 @@ function ofOwnLot(data: HoaData, caller: Caller, only: SQL): SQL {
 
 async function formOf(data: HoaData, { membership }: Caller): Promise<PassForm> {
   const { id, name } = await data.get(lots, membership?.lotId ?? 0);
-  return { lot: { id, name }, timeZone: (await billingBasics(data)).timeZone };
+  return {
+    lot: { id, name },
+    timeZone: (await billingBasics(data)).timeZone,
+    needsApproval: await typesToApprove(data),
+  };
 }
 
 interface Times {

@@ -8,7 +8,7 @@ import { Screen } from '../../components/screen.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { type PassTimes, stubTimes } from './pass-times.ts';
-import { peopleText, statusOf, typeName } from './pass-words.ts';
+import { approvalText, peopleText, statusOf, typeName } from './pass-words.ts';
 import { fetchPasses, type Pass, type PassGroup } from './passes-api.ts';
 import styles from './passes.module.css';
 
@@ -44,7 +44,7 @@ function Passes({ group }: { readonly group: PassGroup }) {
     >
       <IndexTabs label="Active passes and history" tabs={TABS} />
       <Loaded query={passes}>
-        {({ items, total, timeZone }) => (
+        {({ items, total, timeZone, needsApproval }) => (
           <>
             {total === 0 ? (
               <p className={styles.intro}>{EMPTY[group]}</p>
@@ -56,15 +56,12 @@ function Passes({ group }: { readonly group: PassGroup }) {
               </ul>
             )}
             <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+            {group === 'active' ? (
+              <p className={styles.helper}>{approvalText(needsApproval)}</p>
+            ) : null}
           </>
         )}
       </Loaded>
-      {group === 'active' ? (
-        <p className={styles.helper}>
-          Construction passes wait for your admin’s approval. Guest, delivery and service passes
-          work right away.
-        </p>
-      ) : null}
     </Screen>
   );
 }

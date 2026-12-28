@@ -4,7 +4,7 @@ import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders } from '../../components/rows.tsx';
 import { Screen } from '../../components/screen.tsx';
-import { Note } from '../../components/slip.tsx';
+import { Note, Warning } from '../../components/slip.tsx';
 import { dayAndTime } from './pass-times.ts';
 import { statusOf, typeName } from './pass-words.ts';
 import { fetchPass, type PassDetails } from './passes-api.ts';
@@ -29,6 +29,9 @@ export function PassPage() {
             {loaded.status === 'waiting_approval' ? (
               <Note>Your HOA Admin has to approve this pass before it starts.</Note>
             ) : null}
+            {loaded.rejectionReason === null ? null : (
+              <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
+            )}
             <Ticket pass={loaded} />
             <Visit pass={loaded} />
           </>

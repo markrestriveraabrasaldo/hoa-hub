@@ -185,6 +185,10 @@ export const passes = pgTable(
     multiDay: boolean().notNull(),
     // What was decided. `statusAt` in `passes.service.ts` adds what time does to it.
     status: text({ enum: PASS_STATUSES }).notNull(),
+    // The admin who approved or rejected it. Empty for a pass that needed nobody.
+    reviewedByAccountId: bigint({ mode: 'number' }).references(() => accounts.id),
+    reviewedAt: timestamp({ withTimezone: true }),
+    rejectionReason: text(),
     // The codes themselves are nowhere in the database (`pass-codes.ts`).
     codeSeed: text().notNull(),
     linkTokenHash: text().notNull(),
@@ -203,9 +207,14 @@ export const passes = pgTable(
     index('passes_hoa_id_lot_id_ends_at_index').on(table.hoaId, table.lotId, table.endsAt),
     index('passes_lot_id_index').on(table.lotId),
     index('passes_created_by_account_id_index').on(table.createdByAccountId),
+    index('passes_reviewed_by_account_id_index').on(table.reviewedByAccountId),
     check('passes_visitor_name_length', sql`char_length(${table.visitorName}) BETWEEN 1 AND 100`),
     check('passes_note_length', sql`char_length(${table.note}) BETWEEN 1 AND 200`),
     check('passes_plate_number_valid', sql`${table.plateNumber} ~ '^[A-Z0-9]{1,10}$'`),
+    check(
+      'passes_rejection_reason_valid',
+      sql`(${table.status} = 'rejected') = (${table.rejectionReason} IS NOT NULL) AND char_length(${table.rejectionReason}) BETWEEN 1 AND 500`,
+    ),
     check('passes_people_valid', sql`${table.people} BETWEEN 1 AND ${sql.raw(String(MAX_PEOPLE))}`),
     check(
       'passes_type_valid',
@@ -220,5 +229,31 @@ export const passes = pgTable(
       sql`${table.endsAt} > ${table.startsAt} AND ${table.endsAt} <= ${table.startsAt} + CASE WHEN ${table.multiDay} THEN interval '168 hours' ELSE interval '24 hours' END`,
     ),
     hoaRowSecurity('passes_hoa_scope', table.hoaId),
+  ],
+);
+
+/** Which passes an HOA's admins approve first (add-gate-pass, Decision 4). An HOA without a row has the defaults. */
+export const passSettings = pgTable(
+  'pass_settings',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    // Besides Construction, which always needs approval and so is not stored.
+    needsApproval: text({ enum: PASS_TYPES })
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('pass_settings_hoa_id_unique').on(table.hoaId),
+    check(
+      'pass_settings_needs_approval_valid',
+      sql`${table.needsApproval} <@ ARRAY['guest', 'delivery', 'service']`,
+    ),
+    hoaRowSecurity('pass_settings_hoa_scope', table.hoaId),
   ],
 );

@@ -1,4 +1,4 @@
-import type { Pass } from './passes-api.ts';
+import type { Pass, PassType } from './passes-api.ts';
 
 export const TYPES = [
   { value: 'guest', label: 'Guest' },
@@ -35,4 +35,19 @@ export function typeName({ type }: Pick<Pass, 'type'>): string {
 
 export function peopleText({ people }: Pick<Pass, 'people'>): string {
   return people === 1 ? '1 person' : `${String(people)} people`;
+}
+
+const LIST = new Intl.ListFormat('en');
+
+/** `Service and construction passes`. */
+function passesOf(types: readonly PassType[]): string {
+  const names = LIST.format(types);
+  return `${names.charAt(0).toUpperCase()}${names.slice(1)} passes`;
+}
+
+/** Which passes wait for an admin, and which do not. */
+export function approvalText(needsApproval: readonly PassType[]): string {
+  const others = TYPES.map(({ value }) => value).filter((type) => !needsApproval.includes(type));
+  const waiting = `${passesOf(needsApproval)} wait for your admin’s approval.`;
+  return others.length === 0 ? waiting : `${waiting} ${passesOf(others)} work right away.`;
 }

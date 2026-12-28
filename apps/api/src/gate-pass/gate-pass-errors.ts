@@ -10,3 +10,14 @@ export class NotAssignedToGateError extends AppError {
     super('You are not assigned to this gate. Ask your admin.');
   }
 }
+
+/** Another admin decided first, or the pass started before anyone did. */
+export class PassNotWaitingError extends AppError {
+  override readonly name = 'PassNotWaitingError';
+  readonly status = 409;
+  readonly code = 'pass_not_waiting';
+
+  constructor() {
+    super('This pass no longer waits for approval. Nothing was changed.');
+  }
+}

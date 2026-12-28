@@ -5,6 +5,7 @@ import type {
   AuditEntry,
   GateEntry,
   MapEntry,
+  PassEntry,
   PaymentEntry,
   PersonEntry,
 } from './audit-api.ts';
@@ -156,6 +157,23 @@ function gateSentence(who: string, person: string, entry: GateEntry): string {
   }
 }
 
+function passSentence(who: string, entry: PassEntry): string {
+  if (entry.action === 'pass_approval_changed') {
+    const { added, removed } = entry.details;
+    const changes = [
+      ...(added.length === 0 ? [] : [`on for ${LIST.format(added)}`]),
+      ...(removed.length === 0 ? [] : [`off for ${LIST.format(removed)}`]),
+    ];
+    return `${who} turned approval ${changes.join(' and ')} passes`;
+  }
+  const did = entry.action === 'pass_approved' ? 'approved' : 'rejected';
+  return `${who} ${did} a ${entry.details.type} pass`;
+}
+
+function isAboutPasses(entry: AuditEntry): entry is PassEntry {
+  return entry.action.startsWith('pass_');
+}
+
 function isAboutGates(entry: AuditEntry): entry is GateEntry {
   return entry.action.startsWith('gate_') || entry.action.startsWith('guard_');
 }
@@ -170,7 +188,11 @@ function isAboutMap(entry: AuditEntry): entry is MapEntry {
 
 function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
   return (
-    !(entry.action in WORDING) && !isAboutMap(entry) && !isAboutAreas(entry) && !isAboutGates(entry)
+    !(entry.action in WORDING) &&
+    !isAboutMap(entry) &&
+    !isAboutAreas(entry) &&
+    !isAboutGates(entry) &&
+    !isAboutPasses(entry)
   );
 }
 
@@ -183,6 +205,9 @@ export function sentenceFor(entry: AuditEntry): string {
   }
   if (isAboutAreas(entry)) {
     return areaSentence(who, entry);
+  }
+  if (isAboutPasses(entry)) {
+    return passSentence(who, entry);
   }
   if (isAboutPayments(entry)) {
     return paymentSentence(who, entry);
@@ -211,6 +236,9 @@ function areaOf(entry: AuditEntry): string {
   }
   if (isAboutGates(entry)) {
     return 'Gates';
+  }
+  if (isAboutPasses(entry)) {
+    return 'Gate passes';
   }
   return isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area;
 }

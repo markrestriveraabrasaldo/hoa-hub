@@ -23,6 +23,7 @@ import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
 import { GatePage } from './features/gate-pass/gate-page.tsx';
+import { GatePassesPage } from './features/gate-pass/gate-passes-page.tsx';
 import { NewPassPage } from './features/gate-pass/new-pass-page.tsx';
 import { PassPage } from './features/gate-pass/pass-page.tsx';
 import { PassesPage } from './features/gate-pass/passes-page.tsx';
@@ -121,6 +122,7 @@ export const routes: RouteObject[] = [
           { path: '/requests', element: <RequestsPage /> },
           { path: '/payments', element: <PaymentsToReviewPage /> },
           { path: '/payments/:id', element: <ReviewPage /> },
+          { path: '/gate-passes', element: <GatePassesPage /> },
           { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
           {

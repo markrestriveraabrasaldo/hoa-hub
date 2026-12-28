@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextQuarter, otherTimeZone, stubTimes, ticketTimes } from './pass-times.ts';
+import { nextQuarter, otherTimeZone, stubTimes, ticketTimes, timesText } from './pass-times.ts';
 
 const timeZone = 'Asia/Manila';
 const NOW = new Date('2026-12-11T03:00:00Z');
@@ -28,6 +28,13 @@ describe('the times of a pass', () => {
       { label: 'Starts', value: 'Dec 11, 10 PM' },
       { label: 'Ends', value: 'Dec 12, 2 AM' },
     ]);
+  });
+
+  it('fit in one line for an admin', () => {
+    expect(timesText(pass('2026-12-11T14:00', '2026-12-11T20:00'))).toBe('Dec 11, 2–8 PM');
+    expect(timesText(pass('2026-12-12T08:00', '2026-12-16T17:00'))).toBe(
+      'Dec 12, 8 AM to Dec 16, 5 PM',
+    );
   });
 
   it('start at a quarter of an hour where the HOA is, with time left for the form', () => {
