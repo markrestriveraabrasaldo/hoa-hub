@@ -12,6 +12,8 @@ import { ConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { EmailSender } from '../email/email-sender.js';
 import { EmailModule } from '../email/email.module.js';
+import { gatesForLot } from '../gate-pass/gate-coverage.js';
+import type { GateKind } from '../gate-pass/gate-pass.schema.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { asGeoJson } from '../map/geometry.js';
 import { mapLots, mapPlaces, mapRoads, mapVersions, planImages } from '../map/map.schema.js';
@@ -53,20 +55,22 @@ describe('seedDatabase', () => {
     await testDatabase.close();
   });
 
-  it('fills an empty database with three HOAs, their lots and an account for every role', async () => {
+  it('fills an empty database with an estate, five HOAs, their lots and an account for every role', async () => {
     const summary = await seedDatabase(db, files);
 
     expect(summary).toEqual({
-      hoas: 3,
-      lots: 2007,
-      accounts: 15,
-      charges: 2018,
+      estates: 1,
+      hoas: 5,
+      lots: 2011,
+      accounts: 22,
+      gates: 6,
+      charges: 2022,
       payments: 7,
-      maps: 3,
+      maps: 5,
     });
-    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(3);
-    expect(await testDatabase.across((tx) => tx.$count(lots))).toBe(2007);
-    expect(await db.$count(accounts)).toBe(15);
+    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(5);
+    expect(await testDatabase.across((tx) => tx.$count(lots))).toBe(2011);
+    expect(await db.$count(accounts)).toBe(22);
     expect(await db.$count(accounts, eq(accounts.isProductOwner, true))).toBe(1);
 
     const rows = await testDatabase.across((tx) =>
@@ -77,7 +81,7 @@ describe('seedDatabase', () => {
     );
     const count = (hoa: string, role: string, status: string): number =>
       rows.filter((row) => row.hoa === hoa && row.role === role && row.status === status).length;
-    for (const hoa of ['Greenfield Village', 'WC Village 3']) {
+    for (const hoa of ['Greenfield Village', 'WC-3A']) {
       expect(count(hoa, 'hoa_admin', 'active')).toBe(1);
       expect(count(hoa, 'security', 'active')).toBe(1);
       expect(count(hoa, 'hoa_member', 'active')).toBe(2);
@@ -95,10 +99,44 @@ describe('seedDatabase', () => {
         .innerJoin(lots, eq(lots.id, memberships.lotId)),
     );
 
-    expect(members).toHaveLength(8);
+    expect(members).toHaveLength(10);
     for (const member of members) {
       expect(member.lotHoa).toBe(member.memberHoa);
     }
+  });
+
+  it.each([
+    [
+      'Greenfield Village',
+      'Phase 2, Lot 14',
+      ['North Gate'],
+      ['East Outer Gate', 'West Outer Gate'],
+    ],
+    [
+      'Greenfield Village',
+      'Phase 3, Lot 22',
+      ['South Gate'],
+      ['East Outer Gate', 'West Outer Gate'],
+    ],
+    ['WC-3A', 'Lot 9', ['WC Shared Gate'], ['East Outer Gate', 'West Outer Gate']],
+    ['WC-3B', 'Lot 1', ['WC Shared Gate'], ['East Outer Gate', 'West Outer Gate']],
+    ['WC-3C', 'Lot 1', ['WC Shared Gate'], ['East Outer Gate', 'West Outer Gate']],
+    ['Two Thousand Lots Estate', 'Block 1, Lot 1', ['Main Gate'], []],
+  ])('lets visitors of %s, %s in at its own gates', async (hoa, lot, village, outer) => {
+    await seedDatabase(db, files);
+
+    const found = await testDatabase.across(async (tx) => {
+      const [row] = await tx
+        .select({ id: lots.id })
+        .from(lots)
+        .innerJoin(hoas, eq(hoas.id, lots.hoaId))
+        .where(and(eq(hoas.name, hoa), eq(lots.name, lot)));
+      const names = async (kind: GateKind) =>
+        (await gatesForLot(tx, row?.id ?? 0, kind)).map(({ name }) => name);
+      return { village: await names('village'), outer: await names('outer') };
+    });
+
+    expect(found).toEqual({ village, outer });
   });
 
   it('stores no phone number and only test-domain email addresses', async () => {
@@ -176,7 +214,7 @@ describe('seedDatabase', () => {
     for (const { reference } of rows) {
       expect(reference).toMatch(/^(?:SAMPLE-\d{4}|CASH)$/);
     }
-    expect(settings).toHaveLength(3);
+    expect(settings).toHaveLength(5);
     for (const { details } of settings) {
       expect(details).toMatch(/^Made-up details/);
       expect(details).not.toMatch(/\d{4}/);
@@ -200,6 +238,8 @@ describe('seedDatabase', () => {
       { hoaId: 1, status: 'published', number: 1 },
       { hoaId: 2, status: 'published', number: 1 },
       { hoaId: 3, status: 'published', number: 1 },
+      { hoaId: 4, status: 'published', number: 1 },
+      { hoaId: 5, status: 'published', number: 1 },
     ]);
     const greenfield = await testDatabase.across((tx) =>
       tx
@@ -214,7 +254,7 @@ describe('seedDatabase', () => {
       ['Phase 3, Lot 22', 'Narra Street', 'Polygon'],
       ['Phase 3, Lot 31', 'Narra Street', 'Point'],
     ]);
-    for (const hoaId of [1, 2, 3]) {
+    for (const hoaId of [1, 2, 3, 4, 5]) {
       const counts = await testDatabase.across(async (tx) => ({
         places: await tx.$count(mapPlaces, eq(mapPlaces.hoaId, hoaId)),
         mainGates: await tx.$count(
@@ -274,8 +314,8 @@ describe('seedDatabase', () => {
     await seedDatabase(db, files);
 
     await expect(seedDatabase(db, files)).rejects.toBeInstanceOf(SeedNotAllowedError);
-    expect(await db.$count(accounts)).toBe(15);
-    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(3);
+    expect(await db.$count(accounts)).toBe(22);
+    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(5);
   });
 });
 

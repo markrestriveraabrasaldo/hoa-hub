@@ -14,8 +14,8 @@ try {
   const db: Database = drizzle({ client: pool, casing: 'snake_case' });
   const added = await seedDatabase(db, new S3FileStorage(config));
   process.stdout.write(
-    `Seeded ${added.hoas} HOAs, ${added.lots} lots, ${added.accounts} accounts, ` +
-      `${added.charges} bills, ${added.payments} payments and ${added.maps} maps. ` +
+    `Seeded ${added.estates} estate, ${added.hoas} HOAs, ${added.lots} lots, ` +
+      `${added.accounts} accounts, ${added.gates} gates, ${added.charges} bills, ${added.payments} payments and ${added.maps} maps. ` +
       'The README lists the sign-in details.\n',
   );
 } catch (error) {
