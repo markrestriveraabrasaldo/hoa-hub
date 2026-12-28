@@ -30,9 +30,10 @@ describe('the times of a pass', () => {
     ]);
   });
 
-  it('start at the next quarter of an hour where the HOA is', () => {
+  it('start at a quarter of an hour where the HOA is, with time left for the form', () => {
     expect(nextQuarter(new Date('2026-12-11T15:46:00Z'), timeZone)).toBe('2026-12-12T00:00');
-    expect(nextQuarter(new Date('2026-12-11T15:45:00Z'), timeZone)).toBe('2026-12-11T23:45');
+    expect(nextQuarter(new Date('2026-12-11T15:40:00Z'), timeZone)).toBe('2026-12-11T23:45');
+    expect(nextQuarter(new Date('2026-12-11T15:41:00Z'), timeZone)).toBe('2026-12-12T00:00');
   });
 
   it('name the time zone only when the phone is on other time', () => {

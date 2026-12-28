@@ -63,7 +63,7 @@ function open(address: string, replies: Parameters<typeof stubBackend>[0] = {}) 
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: new Date('2026-12-11T05:40:00Z'), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: new Date('2026-12-11T05:35:00Z'), shouldAdvanceTime: true });
 });
 
 afterEach(() => {
@@ -132,7 +132,7 @@ describe('a new pass', () => {
     await user.click(screen.getByRole('button', { name: 'One more' }));
     await user.click(screen.getByRole('button', { name: 'One more' }));
     await user.type(screen.getByLabelText('Plate number (optional)'), 'ABC 1234');
-    // 1:40 PM where the HOA is, so a quarter to 2.
+    // 1:35 PM where the HOA is, so a quarter to 2.
     expect(screen.getByLabelText('Starts')).toHaveValue('2026-12-11T13:45');
     await user.type(screen.getByLabelText('Ends'), '2026-12-11T20:00');
     await user.click(screen.getByRole('button', { name: 'Create pass' }));

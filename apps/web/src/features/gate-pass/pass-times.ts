@@ -7,7 +7,10 @@ export interface PassTimes {
   readonly timeZone: string;
 }
 
-const QUARTER_MS = 15 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const QUARTER_MS = 15 * MINUTE_MS;
+/** Long enough to fill in the form before the start has passed. */
+const FORM_MS = 5 * MINUTE_MS;
 
 function dayOf(moment: Date, timeZone: string): string {
   return wallClock(moment, timeZone).slice(0, 10);
@@ -82,9 +85,9 @@ export function ticketTimes(
       ];
 }
 
-/** The next quarter of an hour, on a clock where the HOA is. Where most visits start. */
+/** The next quarter of an hour that is at least a few minutes ahead, on a clock where the HOA is. Where most visits start. */
 export function nextQuarter(now: Date, timeZone: string): string {
-  const next = Math.ceil(now.getTime() / QUARTER_MS) * QUARTER_MS;
+  const next = Math.ceil((now.getTime() + FORM_MS) / QUARTER_MS) * QUARTER_MS;
   return wallClock(new Date(next), timeZone);
 }
 

@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createHoa, requestedBy, signedInAs, type TestHoa } from '../../test/hoas.js';
-import { signInCookie } from '../../test/accounts.js';
+import { signInCookie, TEST_PASSWORD } from '../../test/accounts.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { memberships } from '../auth/auth.schema.js';
@@ -12,6 +12,7 @@ import { statusAt } from './passes.service.js';
 
 interface Person {
   readonly accountId: number;
+  readonly email: string;
   readonly cookie: string;
 }
 
@@ -238,15 +239,19 @@ describe('visitor passes', () => {
       ).toBe(201);
     });
 
-    it('starts now when the start passed while the form was open', async () => {
-      const before = Date.now();
-      expect((await create(guest({ startsAt: inManila(-5 * MINUTE) }))).status).toBe(201);
-
-      const [pass] = await stored();
-      expect(pass?.startsAt.getTime()).toBeGreaterThanOrEqual(before);
-      expect(
-        await create(guest({ type: 'construction', startsAt: inManila(-5 * MINUTE) })),
-      ).toMatchObject(
+    it('takes the minute that runs now as a start, but not the one before', async () => {
+      // Not in the last seconds of a minute, which could end before the request arrives.
+      const left = MINUTE - (Date.now() % MINUTE);
+      if (left < 5000) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, left);
+        });
+      }
+      expect((await create(guest({ startsAt: inManila(0) }))).status).toBe(201);
+      expect(await create(guest({ startsAt: inManila(-MINUTE) }))).toMatchObject(
+        problem('startsAt', 'Pick a start that has not passed yet.'),
+      );
+      expect(await create(guest({ type: 'construction', startsAt: inManila(0) }))).toMatchObject(
         problem('startsAt', 'Pick a later start, so your admin can approve the pass first.'),
       );
     });
@@ -284,6 +289,22 @@ describe('visitor passes', () => {
         body: guest(),
       });
       expect(signedOut.status).toBe(401);
+      expect(await stored()).toEqual([]);
+    });
+
+    it('refuses a locked account, whose correct password opens nothing', async () => {
+      const { email } = juan;
+      for (let tries = 0; tries < 5; tries += 1) {
+        await testApp.send('POST', 'auth/sign-in', {
+          body: { email, password: 'not-the-password' },
+        });
+      }
+      const { status, cookie } = await testApp.send('POST', 'auth/sign-in', {
+        body: { email, password: TEST_PASSWORD },
+      });
+
+      expect(status).toBeGreaterThanOrEqual(400);
+      expect((await create(guest(), { cookie })).status).toBe(401);
       expect(await stored()).toEqual([]);
     });
   });

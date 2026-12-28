@@ -59,8 +59,8 @@ export type PassGroup = 'active' | 'history';
 
 const HOUR = 60 * 60 * 1000;
 const LONGEST = { oneVisit: 24 * HOUR, multiDay: 7 * 24 * HOUR };
-/** A start this short a time ago is "now": filling in the form takes a while. */
-const JUST_NOW = 15 * 60 * 1000;
+/** Times are picked to the minute, so the minute that runs now has not passed yet. */
+const MINUTE = 60 * 1000;
 
 /** The types an HOA Admin has to approve. */
 const NEEDS_APPROVAL: readonly PassType[] = ['construction'];
@@ -260,16 +260,14 @@ async function instantsOf(data: HoaData, { startsAt, endsAt }: PassInput): Promi
   return found;
 }
 
-function checkedTimes(asked: Times, multiDay: boolean, waits: boolean, now: Date): Times {
-  const { endsAt } = asked;
-  const isPast = asked.startsAt <= now;
-  if (isPast && waits) {
-    throw wrong('startsAt', 'Pick a later start, so your admin can approve the pass first.');
-  }
-  if (now.getTime() - asked.startsAt.getTime() > JUST_NOW) {
+function checkedTimes(times: Times, multiDay: boolean, waits: boolean, now: Date): Times {
+  const { startsAt, endsAt } = times;
+  if (now.getTime() - startsAt.getTime() >= MINUTE) {
     throw wrong('startsAt', 'Pick a start that has not passed yet.');
   }
-  const startsAt = isPast ? now : asked.startsAt;
+  if (waits && startsAt <= now) {
+    throw wrong('startsAt', 'Pick a later start, so your admin can approve the pass first.');
+  }
   if (endsAt <= startsAt) {
     throw wrong('endsAt', 'Pick an end after the start.');
   }
@@ -281,7 +279,7 @@ function checkedTimes(asked: Times, multiDay: boolean, waits: boolean, now: Date
         : 'A pass for one visit lasts at most 24 hours. Pick an earlier end, or a multi-day pass.',
     );
   }
-  return { startsAt, endsAt };
+  return times;
 }
 
 function wrong(field: string, message: string): InvalidInputError {
