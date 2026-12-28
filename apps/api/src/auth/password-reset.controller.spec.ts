@@ -271,6 +271,7 @@ describe('resetting a forgotten password', () => {
     it('rejects a verification link used as a reset link', async () => {
       const ben = await createAccount(testApp.auth, db, 'Ben Santos', { verified: false });
       await testApp.send('POST', 'auth/verify-email/resend', { body: { email: ben.email } });
+      await outcomeLogged('verification_email_sent');
       const text = testApp.emails.sentTo(ben.email)[0]?.text ?? '';
       const token = /#token=([\w-]+)/.exec(text)?.[1] ?? '';
       expect(token).not.toBe('');

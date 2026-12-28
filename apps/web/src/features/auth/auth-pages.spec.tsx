@@ -142,7 +142,7 @@ describe('the sign-in page', () => {
   });
 
   it('offers the verification email again when the email is not verified', async () => {
-    const { sent, replies } = stubBackend({
+    const { sent } = stubBackend({
       'POST auth/sign-in': refused(403, 'email_not_verified', 'Verify your email first.'),
       'POST auth/verify-email/resend': done,
     });
@@ -154,16 +154,8 @@ describe('the sign-in page', () => {
     expect(screen.getByText(new RegExp(EMAIL))).toBeVisible();
     await user.click(button('Resend email'));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('a new link is on its way');
+    expect(await screen.findByRole('status')).toHaveTextContent('Wait a minute, then ask again');
     expect(sent['POST auth/verify-email/resend']).toEqual([{ email: EMAIL }]);
-
-    replies['POST auth/verify-email/resend'] = refused(
-      429,
-      'email_sent_recently',
-      'You can ask again in 40 seconds.',
-    );
-    await user.click(button('Resend email'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('in 40 seconds');
   });
 });
 
@@ -321,17 +313,13 @@ describe('the emailed verification link', () => {
     await user.type(screen.getByLabelText('Email'), EMAIL);
     await user.click(button('Send a new link'));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('a new link is on its way');
+    expect(await screen.findByRole('status')).toHaveTextContent('Wait a minute, then ask again');
     expect(sent['POST auth/verify-email/resend']).toEqual([{ email: EMAIL }]);
   });
 
-  it('says so when the email could not be sent', async () => {
+  it('says so when the request for a new link fails', async () => {
     stubBackend({
-      'POST auth/verify-email/resend': refused(
-        503,
-        'email_not_sent',
-        'The email could not be sent. Try again in a few minutes.',
-      ),
+      'POST auth/verify-email/resend': refused(500, 'server_error', 'Try again in a few minutes.'),
     });
     const { user } = openApp('/verify-email');
 

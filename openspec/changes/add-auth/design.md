@@ -60,7 +60,7 @@ Verification, reset and invite links carry a long random token. Only a hash of t
 
 ### 8. Email sending
 
-Emails go through a transactional email service behind a small interface, so the service can be swapped and faked in tests. A send failure is reported to the user and never marks a step as done. Resend is limited to once a minute per account and action.
+Emails go through a transactional email service behind a small interface, so the service can be swapped and faked in tests. A send failure is reported to the user and never marks a step as done. The exceptions are resending the verification email and asking for a password reset: anyone can use these with any address, so they always give the same answer, and a failure is only logged. Resend is limited to once a minute per account and action.
 
 ### 9. Steps are atomic and repeatable
 

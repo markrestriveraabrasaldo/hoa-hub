@@ -1,5 +1,6 @@
+import { EventEmitter, once } from 'node:events';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccount, TEST_PASSWORD, type TestAccount } from '../../test/accounts.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
@@ -53,8 +54,24 @@ describe('verifying an email address', () => {
     await testDatabase.close();
   });
 
-  function resend(email: string): Promise<Answer> {
+  function askAgain(email: string): Promise<Answer> {
     return testApp.send('POST', 'auth/verify-email/resend', { body: { email } });
+  }
+
+  /** The email goes out after the answer, so wait until the log says how it ended. */
+  async function outcomeLogged(event: string, times = 1): Promise<void> {
+    await vi.waitFor(() => {
+      expect(testApp.logged.filter((line) => line.includes(`"${event}"`))).toHaveLength(times);
+    });
+  }
+
+  /** Asks for a link and waits until it is in the inbox. */
+  async function resend(email: string): Promise<void> {
+    const sentBefore = testApp.logged.filter((line) =>
+      line.includes('"verification_email_sent"'),
+    ).length;
+    await askAgain(email);
+    await outcomeLogged('verification_email_sent', sentBefore + 1);
   }
 
   function verify(token: string): Promise<Answer> {
@@ -138,7 +155,7 @@ describe('verifying an email address', () => {
       expect(await verify(expired)).toMatchObject(LINK_NOT_VALID);
       await expect(isVerified(ana.accountId)).resolves.toBe(false);
 
-      expect((await resend(ana.email)).status).toBe(204);
+      await resend(ana.email);
       expect((await verify(tokenSentTo(ana.email))).status).toBe(204);
       await expect(isVerified(ana.accountId)).resolves.toBe(true);
     });
@@ -176,85 +193,97 @@ describe('verifying an email address', () => {
   });
 
   describe('when the email service is down', () => {
-    it('says the email could not be sent, and the account stays unverified', async () => {
+    it('answers as always, and the account stays unverified', async () => {
       testApp.emails.goDown();
 
-      const answer = await resend(ana.email);
+      const answer = await askAgain(ana.email);
+      await outcomeLogged('verification_email_not_sent');
 
-      expect(answer).toMatchObject({
-        status: 503,
-        body: {
-          code: 'email_not_sent',
-          message: 'The email could not be sent. Try again in a few minutes.',
-        },
-      });
+      expect(answer).toEqual(await askAgain('nobody@hoa-hub.test'));
       await expect(isVerified(ana.accountId)).resolves.toBe(false);
       await expect(db.$count(linkTokens)).resolves.toBe(0);
     });
 
     it('lets the person try again as soon as the service is back', async () => {
       testApp.emails.goDown();
-      await resend(ana.email);
+      await askAgain(ana.email);
+      await outcomeLogged('verification_email_not_sent');
       testApp.emails.comeBack();
 
-      expect((await resend(ana.email)).status).toBe(204);
+      await resend(ana.email);
+
       expect((await verify(tokenSentTo(ana.email))).status).toBe(204);
     });
   });
 
   describe('asking for the email again', () => {
-    it('sends nothing within a minute of the last one, and says when to try again', async () => {
+    it('sends nothing within a minute of the last one, and the link already sent still works', async () => {
       await resend(ana.email);
-      const first = tokenSentTo(ana.email);
+      await ageLinks('59 seconds');
 
-      const answer = await resend(ana.email);
+      await askAgain(ana.email);
+      await outcomeLogged('verification_email_skipped');
 
-      expect(answer).toMatchObject({ status: 429, body: { code: 'email_sent_recently' } });
-      expect(answer.body).toMatchObject({
-        message: expect.stringMatching(
-          /^We sent you an email less than a minute ago\. You can ask again in \d+ seconds?\.$/,
-        ) as unknown,
-      });
       expect(testApp.emails.sent).toHaveLength(1);
-      // The link already sent still works.
-      expect((await verify(first)).status).toBe(204);
+      expect((await verify(tokenSentTo(ana.email))).status).toBe(204);
     });
 
     it('sends again once a minute has passed', async () => {
       await resend(ana.email);
-      await ageLinks('59 seconds');
-      expect((await resend(ana.email)).status).toBe(429);
+      await ageLinks('61 seconds');
 
-      await ageLinks('2 seconds');
+      await resend(ana.email);
 
-      expect((await resend(ana.email)).status).toBe(204);
       expect(testApp.emails.sentTo(ana.email)).toHaveLength(2);
     });
 
     it('sends one email when two requests arrive at the same moment', async () => {
-      const answers = await Promise.all([resend(ana.email), resend(ana.email)]);
+      await Promise.all([askAgain(ana.email), askAgain(ana.email)]);
+      await outcomeLogged('verification_email_sent');
+      await outcomeLogged('verification_email_skipped');
 
-      expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([204, 429]);
       expect(testApp.emails.sent).toHaveLength(1);
     });
 
-    it('answers the same, and sends nothing, for an address with no account', async () => {
-      const answer = await resend('nobody@hoa-hub.test');
-
-      expect(answer.status).toBe(204);
-      expect(answer.body).toBeUndefined();
-      expect(testApp.emails.sent).toEqual([]);
-    });
-
-    it('sends nothing to an account that is already verified', async () => {
+    it('answers the same for every address, however often it is asked', async () => {
       const juan = await createAccount(testApp.auth, db, 'Juan Cruz');
 
-      expect((await resend(juan.email)).status).toBe(204);
-      expect(testApp.emails.sent).toEqual([]);
+      const answers = [];
+      for (const email of [ana.email, juan.email, 'nobody@hoa-hub.test']) {
+        answers.push(await askAgain(email), await askAgain(email));
+      }
+      await outcomeLogged('verification_email_sent');
+      await outcomeLogged('verification_email_skipped');
+
+      expect(answers[0]).toMatchObject({ status: 204, body: undefined });
+      for (const answer of answers) {
+        expect(answer).toEqual(answers[0]);
+      }
+      // Only the account that still needs verifying got an email.
+      expect(testApp.emails.sent.map((message) => message.to)).toEqual([ana.email]);
+    });
+
+    it('answers without waiting for the email to go out', async () => {
+      const emailService = new EventEmitter();
+      const send = vi.spyOn(testApp.emails, 'send').mockImplementationOnce(async () => {
+        await once(emailService, 'answers');
+      });
+
+      const answer = await askAgain(ana.email);
+
+      expect(answer.status).toBe(204);
+      expect(testApp.logged.join('\n')).not.toContain('verification_email_sent');
+      await vi.waitFor(() => {
+        expect(send).toHaveBeenCalledOnce();
+      });
+      emailService.emit('answers');
+      await outcomeLogged('verification_email_sent');
     });
 
     it('accepts the address in capitals', async () => {
-      expect((await resend('Ana.Reyes@HOA-Hub.test')).status).toBe(204);
+      await askAgain('Ana.Reyes@HOA-Hub.test');
+      await outcomeLogged('verification_email_sent');
+
       expect(testApp.emails.sentTo(ana.email)).toHaveLength(1);
     });
   });
@@ -313,7 +342,7 @@ describe('verifying an email address', () => {
     });
 
     it('refuses a resend for something that is not an email address', async () => {
-      const answer = await resend('not-an-email');
+      const answer = await askAgain('not-an-email');
 
       expect(answer).toMatchObject({
         status: 400,

@@ -142,9 +142,11 @@ function ResendResult({ error, sent }: { readonly error: Error | null; readonly 
   if (warning !== null) {
     return <Warning>{warning}</Warning>;
   }
+  // The same words for every email, so they do not tell who has an account.
   return sent ? (
     <Confirmation>
-      If this email still needs verifying, a new link is on its way. Older links no longer work.
+      If this email still needs verifying, we sent it a link. Nothing there? Wait a minute, then ask
+      again.
     </Confirmation>
   ) : null;
 }
