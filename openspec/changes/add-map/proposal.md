@@ -21,6 +21,7 @@ This change builds on `add-auth` ([PR 5](https://github.com/markrestriveraabrasa
 - Each HOA gets one map, drawn on a free street map (MapLibre GL JS with OpenFreeMap tiles). No paid map service is needed.
 - HOA Admins can upload their subdivision plan (JPG, PNG or PDF) as a see-through layer and line it up with the street map. The plan image is optional: without one, admins trace on the street map directly.
 - In a simple editor, admins trace each lot as a shape, or drop a pin first and draw the shape later, and link it to a lot from the `add-auth` lot list. They add places (gate, guardhouse, clubhouse, pool, park and others) as pins with a name, icon, photo, opening hours and note, and can draw the subdivision's internal roads.
+- To make a whole subdivision quick to draw, the editor can **split a block into lots** at once, **undo** the last changes, and **draw the lots on the "not on map" list one after another**. A **"my location"** button takes an admin who is at the subdivision straight there.
 - Edits are saved as a **draft**. Members keep seeing the last published map until an admin presses **Publish**. Every published version is kept, and an admin can restore an earlier one.
 - Members see lot numbers and streets only, never who lives where. Their own lot is marked "Your home" with a link to their bills.
 - HOA Admins can switch to a **dues view** that colors each lot as paid up, due, partly paid, overdue or no bills, using `add-manual-payment` balances. Colors refresh when the map is opened or reloaded.
@@ -61,6 +62,7 @@ Each item says how the change handles it, or marks it as an accepted risk. The d
 - **Street map tiles fail to load** (OpenFreeMap down or slow): lot shapes, pins and labels still show on a plain background with a "map details unavailable" note. Nothing else breaks. Handled.
 - **OpenFreeMap shuts down or changes its terms**: the same map files can be self-hosted for the cost of storage, and the provider is one setting. Accepted risk, with a fallback.
 - **Saving a draft fails** (network drops while tracing): the editor keeps unsaved changes on the admin's device and retries, so tracing work isn't lost. Handled.
+- **The device can't tell where it is, or the admin says no to sharing it**: the editor says so in a short note and the map stays where it was. Handled.
 - **Publishing fails halfway**: publishing is all or nothing, so the previous published map stays in place. Handled.
 - **Plan image upload fails**: the draft is unchanged, and the admin can try again. Handled.
 - **Payment data can't be loaded for the dues view**: the map still shows, with lots in a neutral color and a "dues status unavailable" note. Handled.
@@ -72,6 +74,9 @@ Each item says how the change handles it, or marks it as an accepted risk. The d
 - A map lot must link to exactly one lot from the HOA's lot list, and one lot can't be drawn twice. Handled.
 - Place names are required and up to 60 characters, notes up to 300. Place photos follow the plan image rules, up to 5 MB. Handled.
 - Shapes or pins placed absurdly far from the rest of the subdivision trigger a warning before publishing. Handled.
+
+- Splitting a block needs an outline with four corners that doesn't cross itself, and makes at most 200 lots at once. The admin sees the numbered lots before they are added. Handled.
+- When a block makes more lots than are left on the "not on map" list, the extra shapes are added without a lot and highlighted. Handled.
 
 ### Misuse and abuse
 
@@ -96,11 +101,15 @@ Each item says how the change handles it, or marks it as an accepted risk. The d
 - "Your home" is worked out on the member's own request, so other members can't tell which lot belongs to whom.
 - The plan image can show the whole layout and sometimes owner names written on it. It is private to that HOA's signed-in members, and admins are asked to remove names before uploading.
 - Map tiles are loaded from OpenFreeMap, which sees the viewer's IP address and the area being viewed, like any web map. No account, lot or personal data is sent. Accepted.
+- "My location" is asked for only when an editor taps the button. The position stays in the browser and is never sent to hoa-hub or saved. The map then loads tiles for that area, so OpenFreeMap sees it as it sees any area being viewed.
 - Lot IDs, names and tokens never appear in logs. Visitor tokens appear in the link by necessity, are random and expire.
 
 ### Edge cases
 
 - **Lots not traced yet**: listed in the editor as "not on map", and simply not shown to members.
+- **Blocks that aren't a neat grid** (curved streets, bigger corner lots): splitting gives equal lots as a start, and each one can be adjusted or taken off after.
+- **Location on a computer**: it can be off by a few streets or more, so the button only moves the map and never places anything.
+- **Undo after reopening the editor**: undo covers changes since the editor was opened. Earlier published versions are still there to restore.
 - **Two admins editing at once**: the second sees "Ana is editing" and can only view until the first publishes or leaves. A Product Owner editing counts the same way.
 - **A lot removed from the lot list**: its shape is flagged in the editor and hidden from members after the next publish.
 - **Thousands of lots**: the map stays smooth with up to 2,000 lots. Lot numbers appear only once you zoom in far enough to read them.
@@ -148,6 +157,21 @@ The `/grill` session was run with Mark on 2026-12-10.
 - The visitor view is built and tested in this change with a test-only pass, and switched on when Gate Pass ships.
 - Visitor links are limited to 30 requests a minute per link and per IP address.
 - Members see places' opening hours as plain text typed by the admin, not a structured schedule.
+
+**Added on 2026-12-28**
+
+Mark tried the first editor and asked what would make the map easier to use. Decisions:
+
+- Add a "my location" button to the editor, because an HOA with nothing drawn opens on the whole country. A place search was left out: it needs another outside service, and smaller subdivisions may not be in it.
+- Add splitting a block into lots, undo, and drawing the "not on map" lots one after another.
+- Copying a lot and a progress count were left for later.
+
+Assumptions (please check in review):
+
+- A block is split into 1 to 10 rows of equal lots, at most 200 lots at once.
+- Lots are linked in the order of the lot list, from a first lot the admin picks, skipping lots that are on the map already. The admin can turn the numbering around, or let it go around the block, so the second row runs back the other way.
+- Undo goes back up to 50 steps. A split block is one step. There is no redo.
+- "My location" is in the editor only, not on the members' map.
 
 **Open risks**
 

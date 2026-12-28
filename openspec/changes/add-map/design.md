@@ -125,6 +125,17 @@ Publishing, restoring a version, taking over a stale lock, and any Product Owner
 
 The published map is sent as one compact GeoJSON response, cached per HOA and version, and only the small "Your home" or dues data is per user. MapLibre draws lots as one layer, which stays smooth with thousands of shapes. Labels only appear from zoom 17. A test checks a seeded HOA with 2,000 lots loads and pans within budget on a throttled mobile profile.
 
+### 14. Quicker drawing
+
+All of this runs in the editor. What it makes is saved like any other change (Decision 11), so the server needs nothing new.
+
+- **Splitting a block.** The admin outlines the block with four corners, then gives the number of rows, the lots in each row and the first lot. Rows run along the longer side. Each lot's corners are found by dividing the outline's opposite sides evenly, so neighbours share their corners exactly and leave no gap or overlap, also when the block is not a perfect rectangle. The numbered lots show as a preview, and nothing is saved until the admin adds them.
+- **Undo.** For each step the editor remembers how the shapes in it were before. Undoing saves them that way again, as a new change. A step is one shape drawn, moved, edited or taken off, or one block added. The steps are gone when the editor closes or the latest map is loaded, so undo never reverts someone else's work.
+- **Drawing lots in a row.** Picking a lot on the "not on map" list starts tracing, or dropping a pin, for that lot. The new shape is linked to it, and the next lot on the list is ready until the admin stops.
+- **My location.** MapLibre's own control asks the browser once, moves the map there and does not follow the device. It is in the editor only.
+
+- **Alternative considered for the block:** reading lots from the plan image automatically. It would be less work for the admin, but it is unreliable on scans and photos, and a wrong map is worse than a slow one.
+
 ## How each "What can go wrong" item is handled
 
 | Item | How |
@@ -150,6 +161,9 @@ The published map is sent as one compact GeoJSON response, cached per HOA and ve
 | Visitor seeing more | Decision 9: the response only has three items. |
 | Personal data | Decision 6: no names, counts or status outside the admin lot panel. |
 | Tile provider sees IPs | Accepted; no personal data in tile requests. |
+| Location refused or unknown | Decision 14: a note, and the map stays put. |
+| Block outline not usable, or too many lots | Decision 14: refused with a message before anything is added. |
+| More shapes than lots left | Decision 14: extra shapes have no lot, and are flagged like any other. |
 | Untraced lots | Editor lists lots from the lot list with no `MapLot`. |
 | Two editors | Decision 10. |
 | Removed lot | The editor flags `MapLot`s whose lot was removed; the publish response leaves them out. |

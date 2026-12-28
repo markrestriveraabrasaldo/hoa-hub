@@ -89,6 +89,80 @@ The system SHALL let editors trace a lot as a shape or drop a pin for it, link i
 - **WHEN** an editor uploads a place photo over 5 MB or not a JPG or PNG
 - **THEN** the photo is rejected with a clear message
 
+### Requirement: Splitting a block into lots
+The system SHALL let an editor outline a block with four corners and split it into 1 to 10 rows of equal lots, up to 200 lots at once. Before anything is added, the editor SHALL show the lots with their numbers. Neighbouring lots SHALL share their corners, with no gap or overlap. Each lot SHALL be editable on its own afterwards.
+
+#### Scenario: Admin splits a block
+- **WHEN** an HOA Admin outlines a block, chooses 2 rows of 12 lots starting at "Block 5, Lot 1", and adds them
+- **THEN** 24 lots are on the draft, linked to "Block 5, Lot 1" to "Block 5, Lot 24"
+- **AND** each of them can be moved, relinked or taken off by itself
+
+#### Scenario: Admin changes their mind
+- **WHEN** the admin cancels at the preview
+- **THEN** the draft is unchanged
+
+#### Scenario: Unusable block
+- **WHEN** the outline crosses itself, doesn't have four corners, or would make more than 200 lots
+- **THEN** the split is refused with a clear message and the draft is unchanged
+
+### Requirement: Numbering the lots of a block
+The system SHALL link the lots of a split block in the order of the lot list, starting from a lot the editor picks and skipping lots already on the map. The editor SHALL be able to turn the numbering around, or let it go around the block.
+
+#### Scenario: Numbering goes around the block
+- **WHEN** the admin chooses to number around the block
+- **THEN** the preview shows the second row numbered back the other way
+
+#### Scenario: More shapes than lots
+- **WHEN** a block is split into 24 lots and only 20 lots are left to link
+- **THEN** the admin is told before adding them
+- **AND** the last 4 shapes are added without a lot and highlighted
+
+#### Scenario: Lot already on the map
+- **WHEN** "Block 5, Lot 3" is already on the map and a block is split starting at "Block 5, Lot 1"
+- **THEN** "Block 5, Lot 3" is skipped and is not drawn twice
+
+### Requirement: Undo in the editor
+The system SHALL let an editor undo their changes to the draft one step at a time, up to 50 steps, back to when they opened the editor. A split block SHALL be one step. Undo SHALL NOT change the published map or anyone else's changes.
+
+#### Scenario: Wrong drag
+- **WHEN** an HOA Admin drags a corner of Lot 4 by mistake and presses Undo
+- **THEN** Lot 4 has its earlier shape again, and that is saved
+
+#### Scenario: Undo taking a lot off
+- **WHEN** an HOA Admin takes Lot 4 off the map and presses Undo
+- **THEN** Lot 4 is back with its shape, link and street name
+
+#### Scenario: Undo a split block
+- **WHEN** an HOA Admin adds a block of 24 lots and presses Undo once
+- **THEN** all 24 are gone from the draft
+
+#### Scenario: Nothing to undo
+- **WHEN** the editor has just been opened
+- **THEN** Undo is not available
+
+### Requirement: Drawing the lots that are not on the map
+The system SHALL let an editor pick a lot on the "not on map" list and draw it, with its shape linked to that lot. After each one, the next lot on the list SHALL be ready to draw until the editor stops.
+
+#### Scenario: Several lots in a row
+- **WHEN** Lots 30 to 35 are not on the map and an HOA Admin picks Lot 30 and traces it
+- **THEN** the shape is linked to Lot 30
+- **AND** the editor is ready to trace Lot 31
+
+#### Scenario: Admin stops
+- **WHEN** the admin picks the select tool
+- **THEN** no lot is waiting to be drawn
+
+### Requirement: Finding the subdivision
+The editor SHALL have a "my location" button that moves the map to where the device is. The location SHALL be asked for only when the button is used, SHALL NOT be sent to hoa-hub or saved, and SHALL NOT place or change anything on the map.
+
+#### Scenario: New HOA with nothing drawn
+- **WHEN** an HOA Admin at the subdivision opens an empty map, taps "my location" and allows it
+- **THEN** the map moves to the area they are in
+
+#### Scenario: Location refused or unknown
+- **WHEN** the admin does not allow it, or the device can't tell
+- **THEN** a short note says so and the map stays where it was
+
 ### Requirement: Optional plan image
 The system SHALL let editors upload the subdivision plan as a JPG, PNG or PDF of up to 20 MB, and line it up over the street map by dragging, resizing and rotating it, with adjustable see-through. A PDF SHALL use its first page. Plan images SHALL be private to the HOA's signed-in active members and editors, served only through short-lived links, and never shown to visitors. The map SHALL work without a plan image.
 
