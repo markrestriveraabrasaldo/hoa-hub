@@ -1,9 +1,16 @@
-import { and, asc, eq, gt, inArray, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, notExists, type SQL, sql } from 'drizzle-orm';
 import { lots } from '../auth/auth.schema.js';
 import type { HoaData } from '../auth/hoa-scope.js';
 import { planAllocations } from './allocation-plan.js';
 import type { Centavos } from './money.js';
-import { allocations, charges, payments, refunds, reversals } from './payments.schema.js';
+import {
+  allocations,
+  charges,
+  payments,
+  refundRequests,
+  refunds,
+  reversals,
+} from './payments.schema.js';
 
 /**
  * What lots owe, worked out from the ledger rows every time and never stored
@@ -68,16 +75,16 @@ export function moneyByLot(data: HoaData) {
     .groupBy(payments.lotId)
     .as('received');
   const refunded = refundedByLot(data);
+  const unspent = sql`coalesce(${received.received}, 0) - coalesce(${billed.used}, 0) - coalesce(${refunded.refunded}, 0)`;
   return tx
     .select({
       lotId: sql<number>`${lots.id}`.mapWith(Number).as('money_lot_id'),
-      balance: sql`coalesce(${billed.billed}, 0) - coalesce(${billed.used}, 0)`
-        .mapWith(Number)
-        .as('balance'),
-      credit:
-        sql`coalesce(${received.received}, 0) - coalesce(${billed.used}, 0) - coalesce(${refunded.refunded}, 0)`
+      // Credit that was refunded and then turned out never to have been received is owed too.
+      balance:
+        sql`coalesce(${billed.billed}, 0) - coalesce(${billed.used}, 0) + greatest(-(${unspent}), 0)`
           .mapWith(Number)
-          .as('credit'),
+          .as('balance'),
+      credit: sql`greatest(${unspent}, 0)`.mapWith(Number).as('credit'),
     })
     .from(lots)
     .leftJoin(billed, eq(billed.lotId, lots.id))
@@ -134,16 +141,40 @@ export async function lockLots(data: HoaData, only?: readonly number[]): Promise
  * Uses the credit of these lots, or of every lot of the HOA, for their unpaid
  * charges, oldest due date first. Call it in the transaction that adds a
  * charge or approves a payment. The lots stay locked until it ends, so the
- * same money is never used twice.
+ * same money is never used twice. Call it after a reversal too: other money of
+ * the lot may pay what is owed again.
  */
 export async function applyCredit(data: HoaData, only?: readonly number[]): Promise<void> {
-  const { tx, hoaId } = data;
   if (only?.length === 0) {
     return;
   }
   // Locked before the money is counted.
   await lockLots(data, only);
+  await payOldestCharges(data, only);
+  await closeSpentRequests(data, only);
+}
 
+/** Someone asked for credit back that is gone now. New credit later is not what they asked about. */
+async function closeSpentRequests(data: HoaData, only?: readonly number[]): Promise<void> {
+  const money = moneyByLot(data);
+  await data.tx
+    .update(refundRequests)
+    .set({ closedAt: sql`now()` })
+    .where(
+      data.owns(
+        refundRequests,
+        isNull(refundRequests.closedAt),
+        only === undefined ? undefined : inArray(refundRequests.lotId, [...only]),
+        inArray(
+          refundRequests.lotId,
+          data.tx.select({ lotId: money.lotId }).from(money).where(eq(money.credit, 0)),
+        ),
+      ),
+    );
+}
+
+async function payOldestCharges(data: HoaData, only?: readonly number[]): Promise<void> {
+  const { tx, hoaId } = data;
   const money = moneyByLot(data);
   const withCredit = await tx
     .select({ lotId: money.lotId })

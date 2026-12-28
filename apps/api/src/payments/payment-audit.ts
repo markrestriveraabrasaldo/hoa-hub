@@ -13,6 +13,10 @@ export const PAYMENT_AUDIT_ACTIONS = {
   chargeAdded: 'charge_added',
   paymentApproved: 'payment_approved',
   paymentRejected: 'payment_rejected',
+  paymentRecorded: 'payment_recorded',
+  paymentReversed: 'payment_reversed',
+  refundRecorded: 'refund_recorded',
+  refundReversed: 'refund_reversed',
 } as const;
 export type PaymentAuditAction = (typeof PAYMENT_AUDIT_ACTIONS)[keyof typeof PAYMENT_AUDIT_ACTIONS];
 

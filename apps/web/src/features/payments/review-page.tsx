@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Button } from '../../components/button.tsx';
@@ -11,7 +11,10 @@ import { TextField } from '../../components/text-field.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
-import { methodName, STATUS } from './payment-words.ts';
+import { ReasonForm } from './reason-form.tsx';
+import { MoveSheet, ReverseSheet } from './reverse-sheet.tsx';
+import { useMoneyRefresh } from './use-money-refresh.ts';
+import { methodName, stampOf } from './payment-words.ts';
 import styles from './payments.module.css';
 import {
   approvePayment,
@@ -32,7 +35,11 @@ export function ReviewPage() {
   return (
     <DeskPage
       title={review.data === undefined ? 'Payment' : `Payment from ${review.data.lot.name}`}
-      summary="Check it against your own GCash or bank records before you approve."
+      summary={
+        review.data === undefined || review.data.status === 'pending'
+          ? 'Check it against your own GCash or bank records before you approve.'
+          : 'What was recorded. It can’t be edited.'
+      }
       action={
         <Link to="/payments" className={styles.link}>
           All payments to review
@@ -59,6 +66,10 @@ export function ReviewPage() {
               {payment.status === 'pending' ? (
                 <Decide key={`${String(payment.id)}-decide`} payment={payment} />
               ) : null}
+              {payment.status === 'approved' && payment.reversalReason === null ? (
+                <ReverseSheet payment={payment} />
+              ) : null}
+              {payment.reversalReason === null ? null : <MoveSheet payment={payment} />}
             </Sheets>
           </>
         )}
@@ -106,15 +117,15 @@ function Receipt({ id, type }: { readonly id: number; readonly type: 'photo' | '
 }
 
 function Details({ payment }: { readonly payment: PaymentReview }) {
-  const { amountClaimed, amountReceived, balance, currency, status } = payment;
-  const { kind, word } = STATUS[status];
+  const { amountClaimed, amountReceived, balance, currency } = payment;
+  const { kind, word } = stampOf(payment);
   const optional = [
     { label: 'Amount received', value: amountReceived && formatAmount(amountReceived, currency) },
     { label: 'Note', value: payment.note },
-    { label: 'Reason', value: payment.rejectionReason },
+    { label: 'Reason', value: payment.reversalReason ?? payment.rejectionReason },
   ].flatMap(({ label, value }) => (typeof value === 'string' ? [{ label, value }] : []));
   return (
-    <Sheet title="What the member sent">
+    <Sheet title={payment.status === 'pending' ? 'What the member sent' : 'Payment details'}>
       <Leaders
         items={[
           { label: 'Submitted by', value: payment.submittedBy ?? 'Former resident' },
@@ -136,54 +147,29 @@ function Details({ payment }: { readonly payment: PaymentReview }) {
 }
 
 function Decide({ payment }: { readonly payment: PaymentReview }) {
-  const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
   // What the admin is looking at. If a newer one loads, the backend asks them to look again.
   const [version] = useState(payment.version);
-  const refresh = () =>
-    Promise.all(
-      ['payments', 'bills', 'lot-balances', 'audit-trail'].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
-    );
+  const refresh = useMoneyRefresh();
   const approve = useMutation({ mutationFn: approvePayment, onSuccess: refresh });
   const reject = useMutation({ mutationFn: rejectPayment, onSuccess: refresh });
   const needsReference = payment.referenceNumber === null;
 
   if (rejecting) {
-    const warning = generalError(reject.error, ['reason']);
     return (
       <Sheet title="Reject this payment">
-        <form
-          className={styles.form}
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            const reason = textOf(new FormData(event.currentTarget), 'reason');
+        <ReasonForm
+          sendWord="Reject payment"
+          hint="The members of the lot see this. For example: No matching GCash transfer found."
+          busy={reject.isPending}
+          error={reject.error}
+          onSend={(reason) => {
             reject.mutate({ id: payment.id, version, reason });
           }}
-        >
-          <TextArea
-            label="Reason"
-            name="reason"
-            hint="The members of the lot see this. For example: No matching GCash transfer found."
-            error={fieldError(reject.error, 'reason')}
-          />
-          {warning === null ? null : <Warning>{warning}</Warning>}
-          <div className={styles.pair}>
-            <Button kind="destructive" busy={reject.isPending}>
-              Reject payment
-            </Button>
-            <Button
-              kind="secondary"
-              onPress={() => {
-                setRejecting(false);
-              }}
-            >
-              Go back
-            </Button>
-          </div>
-        </form>
+          onBack={() => {
+            setRejecting(false);
+          }}
+        />
       </Sheet>
     );
   }

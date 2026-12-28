@@ -115,6 +115,25 @@ describe('the ledger of a lot', () => {
     });
   });
 
+  it('owes a refund back when the money it came from was never received', async () => {
+    await inHoa(async (data) => {
+      const { tx } = data;
+      await addCharge(tx, lot5, { amount: 150_000, dueOn: '2026-10-15' });
+      const bounced = await addApprovedPayment(tx, lot5, 200_000);
+      await applyCredit(data, [lot5.lotId]);
+      await addRefund(tx, lot5, 50_000);
+
+      // The bill of 1,500.00 is unpaid again, and the 500.00 that was sent back is owed too.
+      await reverse(tx, lot5, { paymentId: bounced });
+      await applyCredit(data, [lot5.lotId]);
+      expect(await moneyOf(data, lot5.lotId)).toEqual({ balance: 200_000, credit: 0 });
+
+      await addApprovedPayment(tx, lot5, 200_000);
+      await applyCredit(data, [lot5.lotId]);
+      expect(await moneyOf(data, lot5.lotId)).toEqual({ balance: 0, credit: 0 });
+    });
+  });
+
   it('keeps lots apart, and applies credit to every lot when none is named', async () => {
     await inHoa(async (data) => {
       for (const lot of [lot5, lot6]) {

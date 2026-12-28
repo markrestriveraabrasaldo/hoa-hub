@@ -61,6 +61,7 @@ export class PaymentsController {
     return this.payments.page(caller);
   }
 
+  @Allow('hoa_admin', 'hoa_member')
   @Get('lots/:id/payments')
   ofLot(
     @CurrentCaller() caller: Caller,

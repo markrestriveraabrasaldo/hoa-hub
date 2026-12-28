@@ -13,12 +13,14 @@ import {
 
 const OWN = 'GET bills/own?page=1&pageSize=50';
 const HISTORY = 'GET lots/14/payments?page=1&pageSize=50';
+const REFUNDS = 'GET lots/14/refunds?page=1&pageSize=50';
 const SUBMIT = 'POST lots/14/payments';
 const BILLS = {
   lot: { id: 14, name: 'Phase 2, Lot 14' },
   currency: 'PHP',
   balance: 150_000,
   credit: 0,
+  refundRequested: false,
   total: 0,
   items: [],
 };
@@ -43,6 +45,7 @@ const WAITING = {
   extraMoney: 'credit',
   hasReceipt: false,
   rejectionReason: null,
+  reversalReason: null,
   version: 3,
 };
 
@@ -60,6 +63,7 @@ function open(address: string, replies: Parameters<typeof stubBackend>[0] = {}) 
     'GET payment-page': answer(ABOUT),
     'GET payments/7': answer(WAITING),
     [HISTORY]: answer({ total: 1, items: [WAITING] }),
+    [REFUNDS]: answer({ total: 0, items: [] }),
     [SUBMIT]: answer({ id: 7 }),
     'PATCH payments/7': done,
     'POST payments/7/cancel': done,
@@ -256,6 +260,17 @@ describe('one payment', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
   });
 
+  it('says why it was reversed', async () => {
+    const reversed = { ...WAITING, status: 'approved', amountReceived: 150_000 };
+    open('/bills/payments/7', {
+      'GET payments/7': answer({ ...reversed, reversalReason: 'Bank transfer was returned' }),
+    });
+
+    expect(await heading('Payment reversed')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Bank transfer was returned');
+    expect(screen.getByText('Reversed')).toBeVisible();
+  });
+
   it('is edited from what it says now', async () => {
     const { user, sent, address } = open('/bills/payments/7');
     await user.click(await screen.findByRole('link', { name: 'Edit' }));
@@ -306,5 +321,46 @@ describe('one payment', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('no longer waiting for review');
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+});
+
+describe('the credit of a lot', () => {
+  it('is asked back with one tap', async () => {
+    const { user, sent, replies } = open('/bills', {
+      [OWN]: answer({ ...BILLS, balance: 0, credit: 50_000 }),
+      'POST lots/14/refund-request': done,
+    });
+    const ask = await screen.findByRole('button', { name: 'Ask for my credit back' });
+    replies[OWN] = answer({ ...BILLS, balance: 0, credit: 50_000, refundRequested: true });
+    await user.click(ask);
+
+    expect(await screen.findByText(/You asked for your credit back/)).toBeVisible();
+    expect(sent['POST lots/14/refund-request']).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Ask for my credit back' })).toBeNull();
+  });
+
+  it('is not offered when there is none', async () => {
+    open('/bills');
+
+    expect(await screen.findByRole('link', { name: 'Submit a payment' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ask for my credit back' })).toBeNull();
+  });
+
+  it('shows what was sent back, without a way to undo it', async () => {
+    const refund = {
+      id: 3,
+      amount: 50_000,
+      currency: 'PHP',
+      method: 'gcash',
+      referenceNumber: 'GC-9',
+      recordedAt: '2026-12-20T03:00:00.000Z',
+      reversalReason: null,
+    };
+    open('/bills/payments', { [REFUNDS]: answer({ total: 1, items: [refund] }) });
+
+    expect(await screen.findByRole('list', { name: 'Refunds' })).toHaveTextContent(
+      'GCash₱500.00sent back Dec 20, 2026 · GC-9',
+    );
+    expect(screen.queryByRole('button', { name: /Reverse/ })).toBeNull();
   });
 });

@@ -17,11 +17,12 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/`: the add-manual-payment module.
 - `src/payments/money.ts`: money is whole centavos (`Centavos`). Read a typed amount with `amountSchema` and show one with `formatAmount`. Never use a decimal number for money.
 - `src/payments/payments.schema.ts`: each lot's ledger. A balance or a credit is always worked out from these rows and never stored. Money of a payment that has a row in `reversals` no longer counts.
-- `src/payments/ledger.ts`: what a lot owes and its credit (`moneyOf`, `moneyByLot`), and `applyCredit`, which uses credit to pay the oldest bills. Call `applyCredit` in the transaction that adds a charge or approves money. It locks the lots, so the same money is never used twice.
+- `src/payments/ledger.ts`: what a lot owes and its credit (`moneyOf`, `moneyByLot`), and `applyCredit`, which uses credit to pay the oldest bills. Call `applyCredit` in the transaction that adds a charge, approves money or reverses something. It locks the lots, so the same money is never used twice.
 - `src/payments/hoa-calendar.ts`: which day and month it is in an HOA's time zone. Never work out a due date from the server's own clock.
 - `src/payments/billing-job.service.ts`: the hourly job that makes the monthly bills on the 1st and sends up to 3 reminders, from 8 AM in the HOA's time zone. It takes the time as an argument. `dues_settings.billed_through` is the last month it finished, so a missed run is caught up.
 - `src/payments/payments.service.ts`: what members send for their lot. The checks run before the receipt is stored and again in the transaction that saves the payment.
 - `src/payments/reviews.service.ts`: an admin's queue and decisions. Lock the lot before the payment, as everything that touches a lot's money does.
+- `src/payments/records.service.ts`, `refunds.service.ts`: payments an admin records, reversals, and credit that goes back. Nothing approved is ever changed. A refund request is open until a refund is recorded or the credit is gone.
 - `src/payments/receipt-file.ts`, `visual-fingerprint.ts`: what a receipt really is, and the two codes that find a reused one. The visual code is compared with `similarity`, and `LOOKS_ALIKE` was tuned with `test/receipts.ts`. PDFs are drawn in a worker thread with a time limit.
 - `src/payments/receipts.service.ts`: stores receipts and deletes them. Set `deleteAfter` to have the hourly job delete a file. Its fingerprints stay.
 - `src/payments/payment-emails.ts`: the wording of every email about bills.

@@ -358,6 +358,35 @@ export const receipts = pgTable(
   ],
 );
 
+/**
+ * A member asked for the credit of their lot back. It is open until a refund
+ * is recorded, or until bills have used the credit.
+ */
+export const refundRequests = pgTable(
+  'refund_requests',
+  {
+    id: id(),
+    hoaId: hoaId(),
+    lotId: rowId().notNull(),
+    requestedByAccountId: accountId().notNull(),
+    createdAt: createdAt(),
+    closedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'refund_requests_lot_in_same_hoa',
+      columns: [table.lotId, table.hoaId],
+      foreignColumns: [lots.id, lots.hoaId],
+    }),
+    uniqueIndex('refund_requests_lot_id_open_unique')
+      .on(table.lotId)
+      .where(sql`${table.closedAt} IS NULL`),
+    index('refund_requests_hoa_id_lot_id_index').on(table.hoaId, table.lotId),
+    index('refund_requests_requested_by_account_id_index').on(table.requestedByAccountId),
+    hoaRowSecurity('refund_requests_hoa_scope', table.hoaId),
+  ],
+);
+
 /** Credit an admin sent back to a lot, outside the app. */
 export const refunds = pgTable(
   'refunds',
@@ -369,6 +398,8 @@ export const refunds = pgTable(
     method: text({ enum: PAYMENT_METHODS }).notNull(),
     referenceNumber: text().notNull(),
     recordedByAccountId: accountId().notNull(),
+    // Made by the form, so a double tap or a retry records one refund.
+    submissionKey: uuid().notNull().defaultRandom(),
     createdAt: createdAt(),
   },
   (table) => [
@@ -386,6 +417,7 @@ export const refunds = pgTable(
       columns: [table.lotId, table.hoaId],
       foreignColumns: [lots.id, lots.hoaId],
     }),
+    unique('refunds_hoa_id_submission_key_unique').on(table.hoaId, table.submissionKey),
     unique('refunds_id_hoa_id_unique').on(table.id, table.hoaId),
     index('refunds_hoa_id_lot_id_index').on(table.hoaId, table.lotId),
     index('refunds_recorded_by_account_id_index').on(table.recordedByAccountId),

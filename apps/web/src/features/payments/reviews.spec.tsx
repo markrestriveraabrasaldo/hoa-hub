@@ -13,6 +13,8 @@ import {
 
 const QUEUE = 'GET payment-reviews?page=1&pageSize=50';
 const REVIEW = 'GET payment-reviews/7';
+const REQUESTS = 'GET refund-requests?page=1&pageSize=50';
+const REVERSE = 'POST payments/7/reverse';
 const APPROVE = 'POST payments/7/approve';
 const REJECT = 'POST payments/7/reject';
 const PAYMENT = {
@@ -28,6 +30,7 @@ const PAYMENT = {
   extraMoney: 'credit',
   hasReceipt: false,
   rejectionReason: null,
+  reversalReason: null,
   version: 3,
   balance: 330_000,
   submittedBy: 'Ana Reyes',
@@ -42,6 +45,7 @@ function open(address: string, replies: Parameters<typeof stubBackend>[0] = {}) 
     'GET auth/me': signedInAsAdmin,
     [QUEUE]: answer({ total: 1, items: [PAYMENT] }),
     [REVIEW]: answer(PAYMENT),
+    [REQUESTS]: answer({ total: 0, items: [] }),
     'GET payment-reviews/7/receipt': answer({ url: 'https://files.hoa-hub.test/made-up' }),
     [APPROVE]: done,
     [REJECT]: done,
@@ -184,4 +188,66 @@ describe('deciding on a payment', () => {
       '/payments/3',
     );
   });
+});
+
+describe('an approved payment', () => {
+  const APPROVED = { ...PAYMENT, status: 'approved', amountReceived: 150_000 };
+  const REVERSED = { ...APPROVED, reversalReason: 'It was for Lot 15' };
+  const LOTS = 'GET lot-balances?page=1&pageSize=50&search=';
+
+  it('is reversed with a reason', async () => {
+    const { user, sent, replies } = open('/payments/7', {
+      [REVIEW]: answer(APPROVED),
+      [REVERSE]: done,
+      [LOTS]: answer({ total: 0, items: [] }),
+    });
+    await press(user, 'Reverse');
+    await user.type(screen.getByLabelText('Reason'), 'It was for Lot 15');
+    replies[REVIEW] = answer(REVERSED);
+    await press(user, 'Reverse payment');
+
+    expect(await screen.findByText('Reversed')).toBeVisible();
+    expect(sent[REVERSE]).toEqual([{ reason: 'It was for Lot 15' }]);
+    expect(screen.queryByRole('button', { name: 'Reverse' })).toBeNull();
+  });
+
+  it('is recorded again for the right lot once it is reversed', async () => {
+    const lot = { currency: 'PHP', balance: 0, credit: 0 };
+    const { user, sent, address } = open('/payments/7', {
+      [REVIEW]: answer(REVERSED),
+      [LOTS]: answer({
+        total: 2,
+        items: [
+          { ...lot, id: 14, name: 'Lot 14' },
+          { ...lot, id: 15, name: 'Lot 15' },
+        ],
+      }),
+      'POST lots/15/recorded-payments': answer({ id: 8 }),
+      'GET payment-reviews/8': answer({ ...APPROVED, id: 8, lot: { id: 15, name: 'Lot 15' } }),
+    });
+    await user.click(await screen.findByRole('radio', { name: 'Lot 15' }));
+    expect(screen.queryByRole('radio', { name: 'Lot 14' })).toBeNull();
+    await press(user, 'Record for this lot');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Payment from Lot 15' }),
+    ).toBeVisible();
+    expect(address()).toBe('/payments/8');
+    expect(sent['POST lots/15/recorded-payments']).toEqual([
+      expect.objectContaining({ amount: '1500.00', paidOn: '2026-12-11', replacesPaymentId: 7 }),
+    ]);
+  });
+});
+
+it('lists the members who want their credit back', async () => {
+  const request = { id: 2, lot: { id: 14, name: 'Lot 14' }, credit: 50_000, currency: 'PHP' };
+  open('/payments', { [REQUESTS]: answer({ total: 1, items: [request] }) });
+
+  expect(await screen.findByRole('list', { name: 'Refund requests' })).toHaveTextContent(
+    'Lot 14₱500.00',
+  );
+  expect(screen.getByRole('link', { name: 'Record a refund for Lot 14' })).toHaveAttribute(
+    'href',
+    '/dues/lots/14',
+  );
 });

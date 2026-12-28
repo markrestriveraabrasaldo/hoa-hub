@@ -9,7 +9,7 @@ import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { methodName } from './payment-words.ts';
 import styles from './payments.module.css';
-import { fetchWaitingPayments } from './payments-api.ts';
+import { fetchRefundRequests, fetchWaitingPayments } from './payments-api.ts';
 
 /** The payments that wait for an HOA Admin, the longest waiting first. */
 export function PaymentsToReviewPage() {
@@ -54,6 +54,48 @@ export function PaymentsToReviewPage() {
           )}
         </Loaded>
       </Sheet>
+      <RefundsToSend />
     </DeskPage>
+  );
+}
+
+/** Members who want their credit back. Nothing is shown when nobody asked. */
+function RefundsToSend() {
+  const [page, setPage] = useState(1);
+  const requests = useQuery({
+    queryKey: ['payments', 'refund-requests', page],
+    queryFn: ({ signal }) => fetchRefundRequests(page, signal),
+    placeholderData: keepPreviousData,
+  });
+
+  return (
+    <Loaded query={requests}>
+      {({ items, total }) =>
+        total === 0 ? null : (
+          <Sheet title="Credit to send back">
+            <Rows label="Refund requests">
+              {items.map(({ id, lot, credit, currency }) => (
+                <Row
+                  key={id}
+                  title={lot.name}
+                  amount={formatAmount(credit, currency)}
+                  line="A member asked for this credit back"
+                  end={
+                    <Link
+                      to={`/dues/lots/${String(lot.id)}`}
+                      aria-label={`Record a refund for ${lot.name}`}
+                      className={styles.link}
+                    >
+                      Record refund
+                    </Link>
+                  }
+                />
+              ))}
+            </Rows>
+            <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+          </Sheet>
+        )
+      }
+    </Loaded>
   );
 }
