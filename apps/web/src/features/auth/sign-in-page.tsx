@@ -5,9 +5,9 @@ import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { signIn, startGoogleSignIn } from './auth-api.ts';
 import styles from './auth.module.css';
-import { fieldError, generalError, textOf } from './form.ts';
 import { googleMessage } from './google-message.ts';
 import { meQuery } from './use-me.ts';
 

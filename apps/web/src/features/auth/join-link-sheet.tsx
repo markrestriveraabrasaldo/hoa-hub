@@ -5,8 +5,8 @@ import { Button } from '../../components/button.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
+import { generalError } from '../../lib/form.ts';
 import styles from './auth.module.css';
-import { generalError } from './form.ts';
 import { fetchJoinLink, replaceJoinLink } from './member-api.ts';
 
 const JOIN_LINK_KEY = ['join-link'];

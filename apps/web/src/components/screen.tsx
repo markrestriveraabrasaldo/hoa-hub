@@ -4,13 +4,15 @@ import styles from './screen.module.css';
 
 interface ScreenProps {
   readonly title: string;
+  /** The line above the title, such as the lot it is about. */
+  readonly kicker?: string | undefined;
   /** Where Back goes. Left out on a screen that is a starting point. */
   readonly backTo?: string;
   readonly children: ReactNode;
 }
 
 /** A phone screen from the design: top bar, then one column. On a wide screen the column is centered. */
-export function Screen({ title, backTo, children }: ScreenProps) {
+export function Screen({ title, kicker, backTo, children }: ScreenProps) {
   return (
     <div className={styles.screen}>
       {/* React puts this in the page's head. */}
@@ -23,7 +25,10 @@ export function Screen({ title, backTo, children }: ScreenProps) {
             </svg>
           </Link>
         )}
-        <h1 className={styles.title}>{title}</h1>
+        <div>
+          {kicker === undefined ? null : <p className={styles.kicker}>{kicker}</p>}
+          <h1 className={styles.title}>{title}</h1>
+        </div>
       </header>
       <main className={styles.main}>{children}</main>
     </div>

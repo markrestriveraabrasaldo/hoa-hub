@@ -4,7 +4,7 @@ import { Button } from '../../components/button.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { ApiError } from '../../lib/api-client.ts';
-import { generalError } from './form.ts';
+import { generalError } from '../../lib/form.ts';
 import { meQuery } from './use-me.ts';
 
 /**

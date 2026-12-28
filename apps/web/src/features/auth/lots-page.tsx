@@ -7,9 +7,10 @@ import { FormRow, Pager, Row, Rows } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { useSettled } from '../../hooks/use-settled.ts';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
+import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
-import { fieldError, generalError, textOf } from './form.ts';
-import { addLot, fetchLots, type Lot, PAGE_SIZE, removeLot, renameLot } from './hoa-api.ts';
+import { addLot, fetchLots, type Lot, removeLot, renameLot } from './hoa-api.ts';
 
 const LOTS_KEY = ['lots'];
 

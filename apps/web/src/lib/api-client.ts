@@ -72,6 +72,10 @@ export function apiPatch(path: string, body: object): Promise<Response> {
   return send('PATCH', path, body);
 }
 
+export function apiPut(path: string, body: object): Promise<Response> {
+  return send('PUT', path, body);
+}
+
 export function apiDelete(path: string): Promise<Response> {
   return send('DELETE', path);
 }

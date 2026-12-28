@@ -27,6 +27,13 @@
   font-size: var(--text-body-size);
 }
 
+.area {
+  height: auto;
+  padding: 8px 2px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
 .input::placeholder {
   color: var(--color-muted);
   opacity: 1;

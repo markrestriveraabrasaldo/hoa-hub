@@ -50,7 +50,7 @@ describe('opening the app', () => {
 
     openApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Bills' })).toBeVisible();
   });
 
   it('says so when the backend fails, and can try again', async () => {
@@ -63,7 +63,7 @@ describe('opening the app', () => {
     replies['GET auth/me'] = signedIn;
     await user.click(button('Try again'));
 
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Bills' })).toBeVisible();
   });
 
   it('shows a page for an address that does not exist', async () => {
@@ -83,7 +83,7 @@ describe('the sign-in page', () => {
     await fillInSignIn(user);
     await user.keyboard('{Enter}');
 
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Bills' })).toBeVisible();
     expect(sent['POST auth/sign-in']).toEqual([{ email: EMAIL, password: PASSWORD }]);
   });
 
@@ -188,7 +188,7 @@ describe('signing in with Google', () => {
     await fillInSignIn(user);
     await user.click(button('Sign in'));
 
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Bills' })).toBeVisible();
   });
 
   it.each([
@@ -344,7 +344,7 @@ describe('the emailed verification link', () => {
 describe('signing out', () => {
   it('ends the session and goes back to the sign-in page', async () => {
     const { sent, replies } = stubBackend({ 'GET auth/me': signedIn, 'POST auth/sign-out': done });
-    const { user, address } = openApp('/');
+    const { user, address } = openApp('/account');
     await screen.findByRole('heading', { name: 'Account' });
 
     replies['GET auth/me'] = notSignedIn;
@@ -357,7 +357,7 @@ describe('signing out', () => {
 
   it('stays on the page and says so when it could not sign out', async () => {
     stubBackend({ 'GET auth/me': signedIn });
-    const { user } = openApp('/');
+    const { user } = openApp('/account');
     await screen.findByRole('heading', { name: 'Account' });
 
     await user.click(button('Sign out'));

@@ -4,8 +4,9 @@ import { Link } from 'react-router';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
+import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
-import { fetchHoas, PAGE_SIZE } from './hoa-api.ts';
+import { fetchHoas } from './hoa-api.ts';
 
 export function HoasPage() {
   const [page, setPage] = useState(1);

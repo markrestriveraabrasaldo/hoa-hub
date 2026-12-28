@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiGet } from '../../lib/api-client.ts';
-import { listPath, pageOf } from './hoa-api.ts';
+import { listPath, pageOf } from '../../lib/paging.ts';
 
 const common = z.object({
   id: z.number(),

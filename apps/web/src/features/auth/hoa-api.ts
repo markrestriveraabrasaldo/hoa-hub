@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { apiDelete, apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
-
-/** How many rows of a list are shown at a time. */
-export const PAGE_SIZE = 50;
+import { listPath, pageOf } from '../../lib/paging.ts';
 
 const inviteRole = z.enum(['hoa_admin', 'security']);
 export type InviteRole = z.infer<typeof inviteRole>;
@@ -27,15 +25,6 @@ const createdHoa = z.object({ id: z.number(), emailSent: z.boolean() });
 export const lot = z.object({ id: z.number(), name: z.string() });
 export type Lot = z.infer<typeof lot>;
 const inviteDetails = z.object({ hoaName: z.string(), role: inviteRole, email: z.string() });
-
-export function pageOf<T extends z.ZodType>(item: T) {
-  return z.object({ items: z.array(item), total: z.number() });
-}
-
-export function listPath(path: string, page: number, more: Record<string, string> = {}): string {
-  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), ...more });
-  return `${path}?${query.toString()}`;
-}
 
 export function fetchHoas(page: number, signal: AbortSignal) {
   return apiGet(listPath('hoas', page), pageOf(hoaSummary), signal);

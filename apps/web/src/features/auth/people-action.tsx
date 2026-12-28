@@ -1,6 +1,6 @@
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
 import { Confirmation, Warning } from '../../components/slip.tsx';
-import { generalError } from './form.ts';
+import { generalError } from '../../lib/form.ts';
 import {
   changeResidency,
   eraseMember,

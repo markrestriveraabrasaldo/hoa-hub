@@ -16,7 +16,7 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 - [x] 2.3 Implement the lot balance and credit calculation from the ledger rows, including applying credit to new charges (Decisions 1 and 3); verify tests for advance credit, balance staying with the lot after members change, and the calculation matching a hand-worked example
 - [x] 2.4 Implement one-off charges for one lot or all lots; verify tests for both, missing or too-long descriptions, invalid amounts and a member refused
 - [x] 2.5 Implement the daily per-HOA job: monthly bills on the 1st, overdue marking, up to 3 reminders (Decision 10); verify tests with a controlled clock for bill creation in the HOA's time zone, running twice, a vacant lot, no amount set, overdue the day after the due date, paid-on-time bills, the reminder limit and email failure
-- [ ] 2.6 Implement the member bills page; verify tests that a member sees only their own lot, a pending member sees nothing, and Security is refused
+- [x] 2.6 Implement the member bills page; verify tests that a member sees only their own lot, a pending member sees nothing, and Security is refused
 
 ## 3. Submitting payments
 
