@@ -208,6 +208,8 @@ class DrawingDesk {
   private readonly draw: TerraDraw;
   private readonly plan: PlanLayer;
   private shown: CanvasView | undefined;
+  /** Not for someone who can only look. */
+  private isEditing = false;
   /** The tool as the finger or the mouse button went down. */
   private pressedWith: Tool | null = null;
   /** The shape the drawing library holds, as it was given or last changed. */
@@ -253,9 +255,12 @@ class DrawingDesk {
     if (before?.tool !== view.tool) {
       this.putDown();
       this.draw.setMode(view.tool === null ? LOOK_ONLY : MODES[view.tool]);
-      // Two quick taps finish a shape. The library allows zooming with them again as soon as it is
-      // done, so the second tap would also move the map.
-      this.map.doubleClickZoom.disable();
+      this.isEditing ||= view.tool !== null;
+      if (this.isEditing) {
+        // Two quick taps finish a shape. The library allows zooming with them again as soon as it
+        // is done, so the second tap would also move the map.
+        this.map.doubleClickZoom.disable();
+      }
     }
     this.plan.show(view.plan, view.tool === 'plan');
     const held = this.inHand?.key;

@@ -241,13 +241,18 @@ The system SHALL save the draft automatically. If a save fails, the editor SHALL
 - **AND** they are saved when the connection returns
 
 ### Requirement: Version history and restore
-The system SHALL keep every published version of an HOA's map. An HOA Admin or Product Owner SHALL be able to restore an earlier version, which publishes it again as a new version and is recorded in the audit trail.
+The system SHALL keep every published version of an HOA's map. An HOA Admin or Product Owner SHALL be able to restore an earlier version, which publishes it again as a new version and is recorded in the audit trail. The system SHALL ask before restoring, because changes to the draft since the last publish are lost, and the next draft SHALL start from the restored version.
 
 #### Scenario: Admin undoes a bad publish
 - **WHEN** an HOA Admin restores version 4 after publishing version 5 by mistake
 - **THEN** members see the map from version 4 as version 6
 - **AND** versions 4 and 5 remain in the history
 - **AND** the restore is recorded in the audit trail
+
+#### Scenario: Restore with unpublished changes
+- **WHEN** an HOA Admin with unpublished changes in the draft presses Restore for version 4
+- **THEN** they are told that those changes will be lost, and nothing happens until they confirm
+- **AND** after they confirm, the draft starts from version 4's map
 
 #### Scenario: Member tries to restore
 - **WHEN** an HOA Member requests to restore a version

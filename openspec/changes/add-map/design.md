@@ -47,7 +47,7 @@ Entities, all carrying `hoa_id`:
 - `PlanImage`: in one version, a file reference and its four corner positions on the map, plus an opacity.
 - `MapEditLock`: the HOA's current editor and when they were last active.
 
-Each HOA has at most one `draft` and at most one `published` version. Publishing copies nothing: the draft becomes `published` and the previous published version becomes `superseded`, in one transaction. A new draft starts as a copy of the published version. Restoring a superseded version copies it into a new published version, so history only grows.
+Each HOA has at most one `draft` and at most one `published` version. Publishing copies nothing: the draft becomes `published` and the previous published version becomes `superseded`, in one transaction. A new draft starts as a copy of the published version. Restoring a superseded version copies it into a new published version, so history only grows. The draft goes with it: what was changed since the last publish is thrown away, after the editor asked, and the next draft starts from the restored version. Otherwise the next publish would bring back the map that the restore was meant to undo.
 
 - **Why:** members must never see a half-traced map, and admins must be able to go back. Whole-version snapshots make both simple and make "what did the map look like on date X" easy to answer.
 - **Alternative considered:** editing live rows with a change log. Smaller, but members would see half-finished edits, and undo would mean replaying the log.
@@ -57,12 +57,14 @@ Each HOA has at most one `draft` and at most one `published` version. Publishing
 The draft can be saved in any state. Publishing runs these checks on the server and refuses with a list of problems if any fail:
 
 - Every lot shape is a valid polygon that doesn't cross itself.
-- No two lot shapes overlap (touching edges are fine; a tiny tolerance absorbs tracing wobble).
+- No two lot shapes overlap (touching edges are fine; up to 1 m² shared is allowed, which absorbs tracing wobble).
 - Each map lot links to a lot in this HOA's lot list, and each lot appears at most once.
 - Every place has a name of 1 to 60 characters, and notes are at most 300.
-- Nothing is more than 2 km from the middle of the HOA's other shapes (a warning the admin must confirm, not a hard block).
+- Nothing is more than 2 km from the middle of the HOA's shapes (a warning the admin must confirm, not a hard block).
 
-The editor runs the same checks as you draw and highlights problems, so the publish check rarely fails.
+The middle is the median of the shapes' middles, so one stray pin does not move it.
+
+The editor asks the server for the same checks when it opens and after each save, highlights the problems on the map and lists them in words, so the publish check rarely fails. The checks are in one place, and what the editor says is what publishing goes by. Publish saves what is waiting first, and names the save it is about, so nothing newer or older than what the admin sees is published.
 
 ### 5. Plan images and place photos
 
@@ -133,6 +135,7 @@ All of this runs in the editor. What it makes is saved like any other change (De
 - **Undo.** For each step the editor remembers how the shapes in it were before. Undoing saves them that way again, as a new change. Steps can only be undone newest first, so the draft goes back to a state it was in before, and a lot can't end up on it twice. A step is one shape drawn, moved, edited or taken off, or one block added. Letters typed in one field in one go are one step. The steps are gone when the editor closes, when the lock is lost or a save is refused, and when the latest map is loaded, so undo never reverts someone else's work. The server also refuses a save from someone who lost the lock or whose draft is out of date.
 - **Drawing lots in a row.** Picking a lot on the "not on map" list starts tracing, or dropping a pin, for that lot. The new shape is linked to it, and the next lot on the list is ready until the admin stops.
 - **My location.** MapLibre's own control asks the browser once, moves the map there and does not follow the device. It is in the editor only.
+- **Zooming with two taps.** Two quick taps finish a shape, so they don't zoom the map for someone who is editing. They still do for someone who can only look.
 
 - **Alternative considered for the block:** reading lots from the plan image automatically. It would be less work for the admin, but it is unreliable on scans and photos, and a wrong map is worse than a slow one.
 

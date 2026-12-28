@@ -230,3 +230,16 @@
     grid-column: 1 / 3;
   }
 }
+
+/* The button, and under it what was in the way. */
+.publish {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.publish > button {
+  width: max-content;
+}

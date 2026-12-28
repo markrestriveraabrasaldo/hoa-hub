@@ -43,6 +43,7 @@ export interface MapPlace {
   readonly id: ShapeId;
   readonly name: string;
   readonly shape: PointShape;
+  readonly mark?: Mark | undefined;
 }
 
 export interface MapRoad {
@@ -138,7 +139,7 @@ export function shapeData({ lots, places, roads }: HoaShapes) {
       mark,
     })),
     blocks: collection(blockLabels, ({ name }) => ({ name })),
-    places: collection(places, ({ name }) => ({ name })),
+    places: collection(places, ({ name, mark = '' }) => ({ name, mark })),
   };
 }
 
@@ -335,8 +336,8 @@ function placeLayers(colors: MapColors): LayerSpecification[] {
       paint: {
         'circle-color': colors.place,
         'circle-radius': 9,
-        'circle-stroke-color': colors.brand,
-        'circle-stroke-width': 2,
+        'circle-stroke-color': ['match', ['get', 'mark'], 'problem', colors.problem, colors.brand],
+        'circle-stroke-width': ['match', ['get', 'mark'], 'problem', 4, 2],
       },
     },
     {

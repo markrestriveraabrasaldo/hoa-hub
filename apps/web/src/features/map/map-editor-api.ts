@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
+import { listPath, pageOf } from '../../lib/paging.ts';
 import { type Change, draftLot, draftPlace, draftPlan, draftRoad } from './draft.ts';
 
 const editing = z.object({
@@ -105,4 +106,61 @@ export async function pictureLink(
   signal: AbortSignal,
 ): Promise<string> {
   return (await apiGet(`${path(hoaId)}/files/${fileKey}`, link, signal)).url;
+}
+
+const mapProblem = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.enum(['lot_crosses_itself', 'lot_not_linked', 'place_name', 'place_note']),
+    key: z.string(),
+  }),
+  z.object({ kind: z.literal('lots_overlap'), key: z.string(), otherKey: z.string() }),
+]);
+export type MapProblem = z.infer<typeof mapProblem>;
+
+const mapCheck = z.object({ problems: z.array(mapProblem), farAway: z.array(z.string()) });
+export type MapCheck = z.infer<typeof mapCheck>;
+
+/** What keeps the saved draft from being published. */
+export function checkDraft(hoaId: number, signal: AbortSignal): Promise<MapCheck> {
+  return apiGet(`${path(hoaId)}/problems`, mapCheck, signal);
+}
+
+const publishResult = z.union([
+  z.object({ published: z.number() }),
+  mapCheck.extend({ published: z.null() }),
+]);
+export type PublishResult = z.infer<typeof publishResult>;
+
+/** Publishes the draft as it was at this revision, unless something on it is in the way. */
+export function publishDraft(
+  hoaId: number,
+  basedOn: string,
+  isFarConfirmed: boolean,
+): Promise<PublishResult> {
+  return inOrder(async () =>
+    publishResult.parse(
+      await readJson(await apiPost(`${path(hoaId)}/publish`, { basedOn, isFarConfirmed })),
+    ),
+  );
+}
+
+const mapVersion = z.object({
+  number: z.number(),
+  publishedAt: z.coerce.date(),
+  publishedBy: z.string().nullable(),
+  editedBySupport: z.boolean(),
+  isCurrent: z.boolean(),
+});
+export type MapVersion = z.infer<typeof mapVersion>;
+
+export function fetchVersions(hoaId: number, page: number, signal: AbortSignal) {
+  return apiGet(listPath(`${path(hoaId)}/versions`, page), pageOf(mapVersion), signal);
+}
+
+/** Publishes an earlier version again. Gives back its new number. */
+export function restoreVersion(hoaId: number, number: number, basedOn: string): Promise<number> {
+  return inOrder(async () => {
+    const answer = await apiPost(`${path(hoaId)}/versions/${String(number)}/restore`, { basedOn });
+    return z.object({ published: z.number() }).parse(await readJson(answer)).published;
+  });
 }

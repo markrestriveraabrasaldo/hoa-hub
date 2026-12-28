@@ -108,6 +108,26 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   await expect(page.getByText('All changes are saved.')).toBeVisible();
 });
 
+test('an admin publishes the map, and brings the version before it back', async ({ page }, {
+  project,
+}) => {
+  await openEditor(page, project.name);
+  const published = page.getByText(/^Members now see version \d+/);
+
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(published).toBeVisible();
+  const number = Number(/\d+/.exec((await published.textContent()) ?? '')?.[0]);
+  await page.getByRole('button', { name: 'Edit the map again' }).click();
+  await expect(page.getByText(/Members see this one/)).toBeVisible();
+
+  const earlier = `Restore version ${String(number - 1)}`;
+  await page.getByRole('button', { name: earlier, exact: true }).click();
+  await page.getByRole('button', { name: 'Publish it again' }).click();
+  await expect(published).toContainText(
+    `Members now see version ${String(number + 1)}, which is version ${String(number - 1)} again`,
+  );
+});
+
 test('an admin lines up a plan image, and it is still there after opening it again', async ({
   page,
 }, { project }) => {

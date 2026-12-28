@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { lots } from '../auth/auth.schema.js';
 import type { HoaData } from '../auth/hoa-scope.js';
 import {
@@ -91,25 +91,45 @@ export async function startDraft(data: HoaData): Promise<Draft> {
     .from(mapVersions)
     .where(data.owns(mapVersions, eq(mapVersions.status, 'published')));
   if (published !== undefined) {
-    // Inside the database, so that thousands of shapes never leave it.
-    await tx.execute(sql`
-      INSERT INTO ${mapLots} (hoa_id, version_id, key, lot_id, lot_name, shape, street)
-      SELECT hoa_id, ${draft.id}, key, lot_id, lot_name, shape, street
-      FROM ${mapLots} WHERE hoa_id = ${hoaId} AND version_id = ${published.id}`);
-    await tx.execute(sql`
-      INSERT INTO ${mapPlaces} (hoa_id, version_id, key, type, name, shape, photo_key, opening_hours, note, is_main_gate)
-      SELECT hoa_id, ${draft.id}, key, type, name, shape, photo_key, opening_hours, note, is_main_gate
-      FROM ${mapPlaces} WHERE hoa_id = ${hoaId} AND version_id = ${published.id}`);
-    await tx.execute(sql`
-      INSERT INTO ${mapRoads} (hoa_id, version_id, key, shape)
-      SELECT hoa_id, ${draft.id}, key, shape
-      FROM ${mapRoads} WHERE hoa_id = ${hoaId} AND version_id = ${published.id}`);
-    await tx.execute(sql`
-      INSERT INTO ${planImages} (hoa_id, version_id, file_key, corners, opacity_percent)
-      SELECT hoa_id, ${draft.id}, file_key, corners, opacity_percent
-      FROM ${planImages} WHERE hoa_id = ${hoaId} AND version_id = ${published.id}`);
+    await copyShapes(data, published.id, draft.id);
   }
   return draft;
+}
+
+/** Copies what is drawn on one version to another. Inside the database, so that thousands of shapes never leave it. */
+export async function copyShapes(
+  { tx, hoaId }: HoaData,
+  fromId: number,
+  toId: number,
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO ${mapLots} (hoa_id, version_id, key, lot_id, lot_name, shape, street)
+    SELECT hoa_id, ${toId}, key, lot_id, lot_name, shape, street
+    FROM ${mapLots} WHERE hoa_id = ${hoaId} AND version_id = ${fromId}`);
+  await tx.execute(sql`
+    INSERT INTO ${mapPlaces} (hoa_id, version_id, key, type, name, shape, photo_key, opening_hours, note, is_main_gate)
+    SELECT hoa_id, ${toId}, key, type, name, shape, photo_key, opening_hours, note, is_main_gate
+    FROM ${mapPlaces} WHERE hoa_id = ${hoaId} AND version_id = ${fromId}`);
+  await tx.execute(sql`
+    INSERT INTO ${mapRoads} (hoa_id, version_id, key, shape)
+    SELECT hoa_id, ${toId}, key, shape
+    FROM ${mapRoads} WHERE hoa_id = ${hoaId} AND version_id = ${fromId}`);
+  await tx.execute(sql`
+    INSERT INTO ${planImages} (hoa_id, version_id, file_key, corners, opacity_percent)
+    SELECT hoa_id, ${toId}, file_key, corners, opacity_percent
+    FROM ${planImages} WHERE hoa_id = ${hoaId} AND version_id = ${fromId}`);
+}
+
+/** Takes the shapes whose lot was removed from the lot list off a version that members will see. */
+export async function dropRemovedLots(data: HoaData, versionId: number): Promise<void> {
+  await data.tx
+    .delete(mapLots)
+    .where(
+      data.owns(
+        mapLots,
+        and(eq(mapLots.versionId, versionId), isNull(mapLots.lotId), isNotNull(mapLots.lotName)),
+      ),
+    );
 }
 
 /** Everything drawn on one version. Not paged: a map is drawn whole. */
