@@ -50,7 +50,7 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 8. Integration check
 
-- [ ] 8.1 Run an end-to-end check across two seeded HOAs: a resident signs up, is approved, signs in, is removed and is signed out, while every attempt from HOA A to reach HOA B fails; verify the full test suite and lint pass and report the real output
+- [x] 8.1 Run an end-to-end check across two seeded HOAs: a resident signs up, is approved, signs in, is removed and is signed out, while every attempt from HOA A to reach HOA B fails; verify the full test suite and lint pass and report the real output
 
 ## Workflow follow-up
 
