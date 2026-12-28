@@ -49,6 +49,7 @@ describe('SmtpEmailSender', () => {
         mailFrom: working.mailFrom,
         appUrl: working.appUrl,
         authSecret: working.authSecret,
+        storage: working.storage,
       }),
     );
 

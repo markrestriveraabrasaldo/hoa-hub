@@ -2,6 +2,7 @@ import { accountCredentials, accounts, hoas, lots, memberships } from '../auth/a
 import { runAcrossHoas } from '../auth/hoa-scope.js';
 import { hashPassword } from '../auth/password-hashing.js';
 import type { Database } from '../database/database.js';
+import { seedBilling } from './seed-billing.js';
 import {
   SEED_HOAS,
   SEED_PASSWORD,
@@ -19,6 +20,8 @@ export interface SeedSummary {
   readonly hoas: number;
   readonly lots: number;
   readonly accounts: number;
+  readonly charges: number;
+  readonly payments: number;
 }
 
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -39,11 +42,12 @@ export function assertLocalDatabase(databaseUrl: string): void {
 }
 
 /**
- * Fills an empty database with the made-up HOAs, lots and accounts in
- * `seed-data.ts`. It adds everything or nothing, and it refuses a database
- * that already has an HOA or an account.
+ * Fills an empty database with the made-up HOAs, lots, accounts, bills and
+ * payments in `seed-data.ts`. Bills are for the months up to `now`. It adds
+ * everything or nothing, and it refuses a database that already has an HOA or
+ * an account.
  */
-export async function seedDatabase(db: Database): Promise<SeedSummary> {
+export async function seedDatabase(db: Database, now = new Date()): Promise<SeedSummary> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
   return runAcrossHoas(db, async (tx) => {
@@ -72,7 +76,7 @@ export async function seedDatabase(db: Database): Promise<SeedSummary> {
       return account.id;
     };
 
-    const addHoa = async (hoa: SeedHoa): Promise<{ lots: number; accounts: number }> => {
+    const addHoa = async (hoa: SeedHoa): Promise<Omit<SeedSummary, 'hoas'>> => {
       const [created] = await tx.insert(hoas).values({ name: hoa.name }).returning({ id: hoas.id });
       if (created === undefined) {
         throw new Error('The database did not return the new HOA.');
@@ -84,8 +88,10 @@ export async function seedDatabase(db: Database): Promise<SeedSummary> {
         .returning({ id: lots.id, name: lots.name });
       const lotIdByName = new Map(createdLots.map((lot) => [lot.name, lot.id]));
 
+      let adminId = 0;
       for (const admin of hoa.admins) {
         const accountId = await addAccount(admin);
+        adminId = accountId;
         await tx
           .insert(memberships)
           .values({ accountId, hoaId, role: 'hoa_admin', status: 'active' });
@@ -96,12 +102,14 @@ export async function seedDatabase(db: Database): Promise<SeedSummary> {
           .insert(memberships)
           .values({ accountId, hoaId, role: 'security', status: 'active' });
       }
+      const memberByName = new Map<string, { accountId: number; lotId: number }>();
       for (const member of hoa.members) {
         const lotId = lotIdByName.get(member.lot);
         if (lotId === undefined) {
           throw new Error(`Seed data names a lot that ${hoa.name} does not have: ${member.lot}`);
         }
         const accountId = await addAccount(member);
+        memberByName.set(member.name, { accountId, lotId });
         await tx.insert(memberships).values({
           accountId,
           hoaId,
@@ -112,13 +120,17 @@ export async function seedDatabase(db: Database): Promise<SeedSummary> {
         });
       }
 
+      const seeded = { hoaId, adminId, lotIdByName, memberByName };
+      const billed = await seedBilling(tx, seeded, hoa.billing, now);
+
       return {
+        ...billed,
         lots: createdLots.length,
         accounts: hoa.admins.length + hoa.security.length + hoa.members.length,
       };
     };
 
-    const summary = { hoas: 0, lots: 0, accounts: 0 };
+    const summary = { hoas: 0, lots: 0, accounts: 0, charges: 0, payments: 0 };
     for (const owner of SEED_PRODUCT_OWNERS) {
       await addAccount(owner, true);
       summary.accounts += 1;
@@ -128,6 +140,8 @@ export async function seedDatabase(db: Database): Promise<SeedSummary> {
       summary.hoas += 1;
       summary.lots += added.lots;
       summary.accounts += added.accounts;
+      summary.charges += added.charges;
+      summary.payments += added.payments;
     }
     return summary;
   });

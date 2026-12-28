@@ -78,6 +78,13 @@
       "when": 1798446868927,
       "tag": "0010_protect_audit_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798447463209,
+      "tag": "0011_add_payment_tables",
+      "breakpoints": true
     }
   ]
 }

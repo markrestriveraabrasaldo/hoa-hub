@@ -68,6 +68,7 @@ describe('DatabaseModule with a database user that skips row security', () => {
           mailFrom: ordinary.mailFrom,
           appUrl: ordinary.appUrl,
           authSecret: ordinary.authSecret,
+          storage: ordinary.storage,
         }),
       )
       .compile();

@@ -1,5 +1,5 @@
-# The database and the test inbox for local work and for tests. Not used when
-# the app is hosted.
+# The database, the test inbox and the file storage for local work and for
+# tests. Not used when the app is hosted.
 #
 #   docker compose up -d      start it
 #   docker compose down       stop it (add -v to also delete the data)
@@ -39,5 +39,26 @@ services:
       - '127.0.0.1:1025:1025'
       - '127.0.0.1:8025:8025'
 
+  storage:
+    # Private file storage that speaks the S3 standard, like the hosted one will
+    # (SeaweedFS). It makes its two buckets when it starts: one for local work
+    # and one for tests.
+    image: chrislusf/seaweedfs:4.59
+    command: mini -dir=/data -bucket=hoa-hub,hoa-hub-test -webdav=false -admin.ui=false
+    environment:
+      AWS_ACCESS_KEY_ID: hoa_hub_local
+      AWS_SECRET_ACCESS_KEY: hoa_hub_local_only
+    ports:
+      - '127.0.0.1:8333:8333'
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      # Ready once the last bucket exists.
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8888/buckets/hoa-hub-test/']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   db-data:
+  storage-data:

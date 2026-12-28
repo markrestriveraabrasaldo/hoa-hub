@@ -155,7 +155,7 @@ export class LotInUseError extends AppError {
   readonly code = 'lot_in_use';
 
   constructor() {
-    super('People belong to this lot, so it cannot be removed.');
+    super('People or bills belong to this lot, so it cannot be removed.');
   }
 }
 

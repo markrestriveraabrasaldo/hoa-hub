@@ -1,4 +1,4 @@
-import { type SQL, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -7,45 +7,19 @@ import {
   index,
   integer,
   jsonb,
-  type PgColumn,
-  pgPolicy,
   pgTable,
   text,
   timestamp,
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { createdAt, hoaRowSecurity, id, updatedAt } from '../database/columns.js';
 
 /**
  * The add-auth tables (design Decision 1). Columns hold only what the
  * proposal lists (DB-14). Later tasks add columns as they need them, each
  * through its own migration.
  */
-
-const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
-const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
-const updatedAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
-
-/**
- * Row security: the database's own copy of the rule that one HOA never sees
- * another (design Decision 2). A transaction sees a row of an HOA-owned table
- * only if it named that HOA (`app.hoa_id`) or said it works across all HOAs
- * (`app.all_hoas`). `HoaScope` in `hoa-scope.ts` is the only code that sets
- * either. With neither set, no row is visible and every write is refused.
- *
- * Every table with an `hoa_id` column needs this policy, and a migration that
- * forces row security on it. A test fails if a table has neither.
- */
-function hoaRowSecurity(name: string, hoaIdColumn: PgColumn) {
-  const inScope: SQL = sql`current_setting('app.all_hoas', true) = 'on' OR ${hoaIdColumn} = NULLIF(current_setting('app.hoa_id', true), '')::bigint`;
-  return pgPolicy(name, {
-    as: 'permissive',
-    for: 'all',
-    to: 'public',
-    using: inScope,
-    withCheck: inScope,
-  });
-}
 
 export const MEMBERSHIP_ROLES = ['hoa_admin', 'hoa_member', 'security'] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];

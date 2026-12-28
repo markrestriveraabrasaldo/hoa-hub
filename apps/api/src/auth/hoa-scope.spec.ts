@@ -314,11 +314,18 @@ describe('HoaScope', () => {
     `);
 
     expect(result.rows).toEqual([
+      { name: 'allocations', enabled: true, forced: true },
       { name: 'audit_entries', enabled: true, forced: true },
+      { name: 'charges', enabled: true, forced: true },
+      { name: 'dues_settings', enabled: true, forced: true },
       { name: 'hoas', enabled: true, forced: true },
       { name: 'invites', enabled: true, forced: true },
+      { name: 'lot_dues_overrides', enabled: true, forced: true },
       { name: 'lots', enabled: true, forced: true },
       { name: 'memberships', enabled: true, forced: true },
+      { name: 'payments', enabled: true, forced: true },
+      { name: 'refunds', enabled: true, forced: true },
+      { name: 'reversals', enabled: true, forced: true },
     ]);
   });
 });
