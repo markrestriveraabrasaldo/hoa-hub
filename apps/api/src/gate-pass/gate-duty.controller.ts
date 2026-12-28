@@ -9,7 +9,7 @@ const dutySchema = z.strictObject({ gateId: idSchema('Pick a gate.') });
 type DutyInput = z.infer<typeof dutySchema>;
 
 /** The gate a guard works at now. */
-@Allow('security')
+@Allow('security', 'estate_security')
 @Controller('gate-duty')
 export class GateDutyController {
   constructor(private readonly duty: GateDutyService) {}

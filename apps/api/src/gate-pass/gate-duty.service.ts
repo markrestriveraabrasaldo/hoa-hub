@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import type { Caller } from '../auth/caller.js';
-import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { type Caller, placeIdOf } from '../auth/caller.js';
+import { HoaScope, type OwnerData } from '../auth/hoa-scope.js';
 import { NotAssignedToGateError } from './gate-pass-errors.js';
 import { gateDuties, gates, guardAssignments } from './gate-pass.schema.js';
 import { type GateView, withAreas } from './gates.service.js';
@@ -19,9 +19,9 @@ export class GateDutyService {
   constructor(private readonly scope: HoaScope) {}
 
   get(caller: Caller, sessionId: number): Promise<DutyView> {
-    return this.scope.runFor(caller, async (data) => {
+    return this.scope.runForOwner(caller, async (data) => {
       const assigned = await data.tx
-        .select({ id: gates.id, name: gates.name, dutyId: gateDuties.id })
+        .select({ id: gates.id, name: gates.name, kind: gates.kind, dutyId: gateDuties.id })
         .from(guardAssignments)
         .innerJoin(gates, eq(gates.id, guardAssignments.gateId))
         .leftJoin(
@@ -37,7 +37,7 @@ export class GateDutyService {
         gateId: assigned.find(({ dutyId }) => dutyId !== null)?.id ?? null,
         gates: await withAreas(
           data,
-          assigned.map(({ id, name }) => ({ id, name })),
+          assigned.map(({ id, name, kind }) => ({ id, name, kind })),
         ),
       };
     });
@@ -45,7 +45,7 @@ export class GateDutyService {
 
   /** Goes on duty at a gate, and so off duty at the one before. */
   async start(caller: Caller, sessionId: number, gateId: number): Promise<void> {
-    await this.scope.runFor(caller, async (data) => {
+    await this.scope.runForOwner(caller, async (data) => {
       await data.get(gates, gateId);
       const [assignment] = await data.tx
         .select({ id: guardAssignments.id })
@@ -58,7 +58,7 @@ export class GateDutyService {
       }
       await data.tx
         .insert(gateDuties)
-        .values({ hoaId: data.hoaId, sessionId, assignmentId: assignment.id })
+        .values({ ...data.owner, sessionId, assignmentId: assignment.id })
         .onConflictDoUpdate({
           target: gateDuties.sessionId,
           set: { assignmentId: assignment.id, createdAt: sql`now()` },
@@ -67,6 +67,6 @@ export class GateDutyService {
   }
 }
 
-function ownAssignments(data: HoaData, { membership }: Caller) {
-  return data.owns(guardAssignments, eq(guardAssignments.membershipId, membership?.id ?? 0));
+function ownAssignments(data: OwnerData, caller: Caller) {
+  return data.owns(guardAssignments, eq(guardAssignments.membershipId, placeIdOf(caller) ?? 0));
 }

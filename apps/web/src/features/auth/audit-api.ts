@@ -11,7 +11,7 @@ const common = z.object({
   personErased: z.boolean(),
   lotName: z.string().nullable(),
   invitedEmail: z.string().nullable(),
-  role: z.enum(['hoa_admin', 'hoa_member', 'security']).nullable(),
+  role: z.enum(['hoa_admin', 'hoa_member', 'estate_admin', 'security']).nullable(),
   residency: z.enum(['owner', 'tenant']).nullable(),
 });
 
@@ -114,6 +114,10 @@ const gateEntry = z.discriminatedUnion('action', [
     details: z.object({ gate: z.string(), from: z.string() }),
   }),
   common.extend({
+    action: z.literal('gate_kind_changed'),
+    details: z.object({ gate: z.string(), kind: z.enum(['outer', 'village']) }),
+  }),
+  common.extend({
     action: z.literal('gate_coverage_changed'),
     details: z.object({
       gate: z.string(),
@@ -122,7 +126,7 @@ const gateEntry = z.discriminatedUnion('action', [
     }),
   }),
 ]);
-/** A change to the HOA's gates, or to who works at them. */
+/** A change to the gates of the HOA or the estate, or to who works at them. */
 export type GateEntry = z.infer<typeof gateEntry>;
 
 const auditEntry = z.discriminatedUnion('action', [

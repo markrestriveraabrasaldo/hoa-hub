@@ -18,7 +18,28 @@ export const updatedAt = () => timestamp({ withTimezone: true }).notNull().defau
  * forces row security on it. A test fails if a table has neither.
  */
 export function hoaRowSecurity(name: string, hoaIdColumn: PgColumn) {
-  const inScope: SQL = sql`current_setting('app.all_hoas', true) = 'on' OR ${hoaIdColumn} = NULLIF(current_setting('app.hoa_id', true), '')::bigint`;
+  return rowSecurity(name, sql`${ACROSS_ALL} OR ${isNamed(hoaIdColumn, 'app.hoa_id')}`);
+}
+
+/**
+ * The same, for a table whose rows each belong to an HOA or to an estate
+ * (add-gate-pass, Decision 3). Work for an estate names it in `app.estate_id`,
+ * and then sees no HOA's rows, in this table or any other.
+ */
+export function ownerRowSecurity(name: string, hoaIdColumn: PgColumn, estateIdColumn: PgColumn) {
+  return rowSecurity(
+    name,
+    sql`${ACROSS_ALL} OR ${isNamed(hoaIdColumn, 'app.hoa_id')} OR ${isNamed(estateIdColumn, 'app.estate_id')}`,
+  );
+}
+
+const ACROSS_ALL = sql.raw(`current_setting('app.all_hoas', true) = 'on'`);
+
+function isNamed(column: PgColumn, setting: 'app.hoa_id' | 'app.estate_id'): SQL {
+  return sql`${column} = NULLIF(current_setting(${sql.raw(`'${setting}'`)}, true), '')::bigint`;
+}
+
+function rowSecurity(name: string, inScope: SQL) {
   return pgPolicy(name, {
     as: 'permissive',
     for: 'all',

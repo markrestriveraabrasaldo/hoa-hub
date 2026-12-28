@@ -30,9 +30,9 @@ export type AreaAuditAction = (typeof AREA_AUDIT_ACTIONS)[keyof typeof AREA_AUDI
 
 /**
  * Records something that happened to an account while nobody was signed in,
- * such as a lockout, in the audit trail of the HOA the account belongs to
- * (design Decision 10). An account with no HOA, such as a Product Owner's,
- * gets an entry that belongs to no HOA.
+ * such as a lockout, in the audit trail of the HOA or estate the account belongs
+ * to (design Decision 10). An account with neither, such as a Product Owner's,
+ * gets an entry that belongs to nobody.
  *
  * `tx` must be a transaction across all HOAs (`HoaScope.runAcrossHoas`): the
  * account's HOA is what is being looked up.
@@ -47,7 +47,7 @@ export async function recordAccountEvent(
   },
 ): Promise<void> {
   const [membership] = await tx
-    .select({ hoaId: memberships.hoaId })
+    .select({ hoaId: memberships.hoaId, estateId: memberships.estateId })
     .from(memberships)
     .where(and(eq(memberships.accountId, event.accountId), ne(memberships.status, 'removed')))
     // Someone whose request was rejected or expired may have signed up again. The newest one counts.
@@ -55,6 +55,7 @@ export async function recordAccountEvent(
     .limit(1);
   await tx.insert(auditEntries).values({
     hoaId: membership?.hoaId ?? null,
+    estateId: membership?.estateId ?? null,
     actorAccountId: event.actorAccountId,
     action: event.action,
     targetType: 'account',

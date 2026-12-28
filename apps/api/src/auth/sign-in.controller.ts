@@ -3,7 +3,7 @@ import { Body, Controller, Get, Headers, HttpCode, Post, Res } from '@nestjs/com
 import { z } from 'zod';
 import { Allow, CurrentCaller, Public } from './access.js';
 import { emailSchema } from './auth-input.js';
-import type { MembershipRole } from './auth.schema.js';
+import type { EstateRole, HoaRole } from './auth.schema.js';
 import type { Caller } from './caller.js';
 import { MAX_PASSWORD_LENGTH } from './password-rules.js';
 import { SignInService } from './sign-in.service.js';
@@ -18,12 +18,14 @@ type SignInInput = z.infer<typeof signInSchema>;
 /** What the PWA needs to pick the first page: who the caller is to this app, and no more. */
 export interface MeResponse {
   readonly isProductOwner: boolean;
-  /** Empty for a Product Owner, and until an HOA Admin approves the person. */
+  /** Empty for a Product Owner, an estate's admins and guards, and until an HOA Admin approves the person. */
   readonly membership: {
     readonly hoaId: number;
     readonly hoaName: string;
-    readonly role: MembershipRole;
+    readonly role: HoaRole;
   } | null;
+  /** Only for the admins and guards of an estate. */
+  readonly estate: { readonly estateName: string; readonly role: EstateRole } | null;
 }
 
 @Controller('auth')
@@ -59,13 +61,17 @@ export class SignInController {
   @Allow('signed_in')
   @Get('me')
   me(@CurrentCaller() caller: Caller): MeResponse {
-    const { membership } = caller;
+    const { membership, estateMembership } = caller;
     return {
       isProductOwner: caller.isProductOwner,
       membership:
         membership === undefined
           ? null
           : { hoaId: membership.hoaId, hoaName: membership.hoaName, role: membership.role },
+      estate:
+        estateMembership === undefined
+          ? null
+          : { estateName: estateMembership.estateName, role: estateMembership.role },
     };
   }
 }

@@ -138,6 +138,8 @@ function gateSentence(who: string, person: string, entry: GateEntry): string {
       return `${who} added the gate ${gate}`;
     case 'gate_renamed':
       return `${who} renamed the gate ${entry.details.from} to ${gate}`;
+    case 'gate_kind_changed':
+      return `${who} made ${gate} ${entry.details.kind === 'outer' ? 'an outer gate' : 'a shared gate'}`;
     case 'guard_assigned':
       return `${who} put ${person} at ${gate}`;
     case 'guard_unassigned':

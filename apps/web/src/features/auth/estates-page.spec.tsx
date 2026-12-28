@@ -20,8 +20,8 @@ const TREE = {
   'GET auth/me': signedInAsProductOwner,
   [ESTATES]: answer({
     items: [
-      { ...GREENWOODS, villageCount: 1 },
-      { id: 2, name: 'Pinewoods Estate', villageCount: 0 },
+      { ...GREENWOODS, villageCount: 1, adminCount: 1, adminInvites: [] },
+      { id: 2, name: 'Pinewoods Estate', villageCount: 0, adminCount: 0, adminInvites: [] },
     ],
     total: 2,
   }),
@@ -166,5 +166,47 @@ describe('the estates and areas page', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Unlink' })).not.toBeInTheDocument();
     });
+  });
+
+  it('invites the first Estate Admin, and then shows the invite', async () => {
+    const { sent, replies } = stubBackend({
+      ...TREE,
+      'POST estates/2/admin-invites': refused(
+        503,
+        'email_not_sent',
+        'The email could not be sent.',
+      ),
+    });
+    const { user } = openApp('/estates');
+    expect(await screen.findByText('1 Estate Admin')).toBeVisible();
+    expect(screen.getByText('No Estate Admin yet')).toBeVisible();
+
+    await user.click(button('Invite an Estate Admin to Pinewoods Estate'));
+    await user.type(screen.getByLabelText('Email'), 'rosa.garcia@hoa-hub.test');
+    await user.click(button('Send invite'));
+    expect(await screen.findByText('The email could not be sent.')).toBeVisible();
+
+    replies['POST estates/2/admin-invites'] = done;
+    const invite = {
+      id: 9,
+      email: 'rosa.garcia@hoa-hub.test',
+      role: 'estate_admin',
+      expiresAt: '2027-01-04T00:00:00.000Z',
+      expired: false,
+      emailSent: true,
+    };
+    replies[ESTATES] = answer({
+      items: [
+        { id: 2, name: 'Pinewoods Estate', villageCount: 0, adminCount: 0, adminInvites: [invite] },
+      ],
+      total: 1,
+    });
+    await user.click(button('Send invite'));
+
+    expect(await screen.findByRole('list', { name: 'Open invites' })).toHaveTextContent(
+      'rosa.garcia@hoa-hub.test',
+    );
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(sent['POST estates/2/admin-invites']).toHaveLength(2);
   });
 });

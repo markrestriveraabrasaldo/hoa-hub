@@ -6,7 +6,6 @@ import {
   hoas,
   linkTokens,
   memberships,
-  type MembershipStatus,
   sessions,
   signUpAttempts,
 } from './auth.schema.js';
@@ -84,7 +83,7 @@ export async function requestToJoin(
 
   let accountId = created?.id;
   if (accountId === undefined) {
-    const existing = await findExisting(tx, applicant.email, hoa.id);
+    const existing = await findExisting(tx, applicant.email, { hoaId: hoa.id, estateId: null });
     if (existing.state === 'taken') {
       return {
         outcome: 'has_account',
@@ -162,7 +161,7 @@ type ExistingAccount =
   | { readonly state: 'taken'; readonly accountId: number; readonly hoaId: number | undefined }
   /** Signed up less than a minute ago and has not opened the link yet. */
   | { readonly state: 'just_asked'; readonly accountId: number; readonly wasRemoved: boolean }
-  /** Its request was rejected or expired, this HOA removed the person, or nobody ever proved the email is theirs. */
+  /** Its request was rejected or expired, this HOA or estate removed the person, or nobody ever proved the email is theirs. */
   | {
       readonly state: 'can_start_over';
       readonly accountId: number;
@@ -170,16 +169,16 @@ type ExistingAccount =
     };
 
 /**
- * The account that has this email, as someone who wants to join this HOA
- * finds it. Locks it until the transaction ends.
+ * The account that has this email, as someone who wants to join this HOA or
+ * estate finds it. Locks it until the transaction ends.
  *
- * Only the HOA that removed a person can take them back. Another HOA would
+ * Only the one that removed a person can take them back. Another HOA would
  * share one account with it, and so the person's details (design Decision 9a).
  */
 export async function findExisting(
   tx: Transaction,
   email: string,
-  hoaId: number,
+  owner: { readonly hoaId: number | null; readonly estateId: number | null },
 ): Promise<ExistingAccount> {
   const [account] = await tx
     .select({
@@ -195,22 +194,28 @@ export async function findExisting(
   }
   const accountId = account.id;
   const places = await tx
-    .select({ hoaId: memberships.hoaId, status: memberships.status })
+    .select({
+      hoaId: memberships.hoaId,
+      estateId: memberships.estateId,
+      status: memberships.status,
+    })
     .from(memberships)
     .where(eq(memberships.accountId, accountId))
     .orderBy(desc(memberships.id));
 
-  const isOver = (place: { hoaId: number; status: MembershipStatus }): boolean =>
+  const isOver = (place: (typeof places)[number]): boolean =>
     place.status === 'rejected' ||
     place.status === 'expired' ||
-    (place.status === 'removed' && place.hoaId === hoaId);
+    (place.status === 'removed' &&
+      place.hoaId === owner.hoaId &&
+      place.estateId === owner.estateId);
   const maySignUpAgain = places.length > 0 && places.every(isOver);
   // Without this, anyone could keep a resident out by signing up with their
   // address first, or wait inside the account until the resident verifies it.
   const unproven =
     !account.emailVerified && places.every((place) => isOver(place) || place.status === 'pending');
   if (account.isProductOwner || !(maySignUpAgain || unproven)) {
-    return { state: 'taken', accountId, hoaId: places[0]?.hoaId };
+    return { state: 'taken', accountId, hoaId: places[0]?.hoaId ?? undefined };
   }
   const recentLinks = await tx.$count(
     linkTokens,

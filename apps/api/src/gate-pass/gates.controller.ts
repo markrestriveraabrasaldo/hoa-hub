@@ -12,9 +12,11 @@ import {
   pageSchema,
 } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
+import { GATE_KINDS } from './gate-pass.schema.js';
 import { type AdminGateView, GatesService } from './gates.service.js';
 
 const gateSchema = z.strictObject({
+  kind: z.enum(GATE_KINDS, 'Pick what kind of gate this is.').optional(),
   name: nameSchema('Enter the name of the gate.'),
   areaIds: z
     .array(idSchema('Pick what the gate covers.'))
@@ -24,8 +26,8 @@ const gateSchema = z.strictObject({
 });
 type GateBody = z.infer<typeof gateSchema>;
 
-/** An HOA Admin manages the gates of their own HOA. */
-@Allow('hoa_admin')
+/** An HOA Admin manages the gates of their own HOA, and an Estate Admin those of their estate. */
+@Allow('hoa_admin', 'estate_admin')
 @Controller('gates')
 export class GatesController {
   constructor(private readonly gates: GatesService) {}

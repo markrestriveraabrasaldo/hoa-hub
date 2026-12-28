@@ -67,6 +67,7 @@ function memberOf(hoa: SeededHoa): Caller {
       role: 'hoa_member',
       lotId: hoa.lotId,
     },
+    estateMembership: undefined,
   };
 }
 

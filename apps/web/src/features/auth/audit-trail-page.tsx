@@ -17,7 +17,7 @@ export function AuditTrailPage() {
   });
 
   return (
-    <DeskPage title="Audit trail" summary="Who did what in your HOA, and when">
+    <DeskPage title="Audit trail" summary="Who did what, and when">
       <Sheet title="Newest first">
         <Loaded query={trail}>
           {({ items, total }) => (

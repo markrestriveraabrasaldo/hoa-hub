@@ -7,6 +7,7 @@ import {
   refused,
   signedInAsAdmin,
   signedInAsGuard,
+  signedInToEstate,
   stubBackend,
 } from '../../test/open-app.tsx';
 
@@ -21,8 +22,8 @@ const PHASE_4 = phase(4);
 const PHASE_5 = phase(5);
 const PHASE_6 = phase(6, 'Aspen');
 const RICO = { id: 21, name: 'Rico Santos' };
-const NORTH = { id: 1, name: 'North Gate', areas: [PHASE_4, PHASE_5] };
-const SOUTH = { id: 2, name: 'South Gate', areas: [PHASE_6] };
+const NORTH = { id: 1, name: 'North Gate', kind: 'village', areas: [PHASE_4, PHASE_5] };
+const SOUTH = { id: 2, name: 'South Gate', kind: 'village', areas: [PHASE_6] };
 
 const button = (name: string) => screen.getByRole('button', { name });
 
@@ -110,6 +111,77 @@ describe('the gates of an HOA', () => {
   });
 });
 
+describe('the gates of an estate', () => {
+  const GATES = 'GET gates?page=1&pageSize=50';
+  const EAST = { id: 5, name: 'East Gate', kind: 'outer', areas: [PHASE_4], guards: [] };
+  const asEstateAdmin = {
+    'GET auth/me': signedInToEstate('estate_admin'),
+    'GET members?page=1&pageSize=50&group=guards_and_admins': NONE,
+    'GET invites?page=1&pageSize=50': NONE,
+    'GET gates/areas?pageSize=100': answer({ items: [PHASE_4], total: 1 }),
+    'GET gates/guards?pageSize=100': NONE,
+    [GATES]: answer({ items: [EAST], total: 1 }),
+  };
+
+  it('are the first page of an Estate Admin, whose menu has nothing of an HOA', async () => {
+    stubBackend(asEstateAdmin);
+
+    openApp('/');
+
+    expect(await screen.findByText('Outer gate · Covers Phase 4 · no guards yet')).toBeVisible();
+    expect(screen.getByText('Greenwoods Estate')).toBeVisible();
+    const menu = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Gates and guards',
+      'Audit trail',
+    ]);
+  });
+
+  it('are an outer gate, or one that several HOAs share', async () => {
+    const { sent } = stubBackend({ ...asEstateAdmin, 'POST gates': answer({ id: 6 }) });
+    const { user } = openApp('/guards-and-admins');
+
+    await user.click(await screen.findByRole('button', { name: 'Add gate' }));
+    expect(await screen.findByRole('radio', { name: /Outer gate/ })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Shared gate/ }));
+    await user.type(screen.getByLabelText('Gate name'), 'WC Shared Gate');
+    await user.click(screen.getByLabelText('Maple Grove, Phase 4'));
+    await user.click(button('Save gate'));
+
+    expect(await screen.findByRole('button', { name: 'Add gate' })).toBeVisible();
+    expect(sent['POST gates']).toEqual([
+      { name: 'WC Shared Gate', kind: 'village', areaIds: [4], guardIds: [] },
+    ]);
+  });
+
+  it('come with an invite for a guard or an Estate Admin, never an HOA Admin', async () => {
+    const { sent } = stubBackend({ ...asEstateAdmin, 'POST invites': done });
+    const { user } = openApp('/guards-and-admins');
+
+    await user.type(await screen.findByLabelText('Email'), 'nilo.garcia@hoa-hub.test');
+    expect(within(screen.getByLabelText('Role')).getAllByRole('option')).toHaveLength(2);
+    await user.selectOptions(screen.getByLabelText('Role'), 'Estate Admin');
+    await user.click(button('Send invite'));
+
+    expect(await screen.findByText(/We sent an invite to nilo.garcia/)).toBeVisible();
+    expect(sent['POST invites']).toEqual([
+      { email: 'nilo.garcia@hoa-hub.test', role: 'estate_admin' },
+    ]);
+  });
+
+  it.each(['/members', '/lots', '/dues', '/map', '/hoas', '/gate'])(
+    'are all an Estate Admin sees: %s leads back to them',
+    async (address) => {
+      stubBackend(asEstateAdmin);
+
+      const app = openApp(address);
+
+      expect(await screen.findByRole('heading', { name: 'Gates and guards' })).toBeVisible();
+      expect(app.address()).toBe('/guards-and-admins');
+    },
+  );
+});
+
 describe("a guard's gate", () => {
   const DUTY = 'GET gate-duty';
   const asGuard = {
@@ -143,7 +215,7 @@ describe("a guard's gate", () => {
       'PUT gate-duty': refused(
         403,
         'not_assigned_to_gate',
-        'You are not assigned to this gate. Ask your HOA Admin.',
+        'You are not assigned to this gate. Ask your admin.',
       ),
     });
     const { user } = openApp('/gate');
@@ -165,5 +237,31 @@ describe("a guard's gate", () => {
 
     expect(await screen.findByText(/has not put you at a gate yet/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Go on duty' })).not.toBeInTheDocument();
+  });
+
+  it('is all there is for a guard of an estate, with no map', async () => {
+    stubBackend({
+      'GET auth/me': signedInToEstate('security'),
+      [DUTY]: answer({ gateId: 1, gates: [NORTH] }),
+      'GET members/own': answer({
+        id: 1,
+        name: 'Nilo Garcia',
+        email: 'nilo.garcia@hoa-hub.test',
+        phone: null,
+        role: 'security',
+        lotName: null,
+        residency: null,
+        removedAt: null,
+        erased: false,
+        isBack: false,
+      }),
+    });
+    const { user } = openApp('/');
+
+    expect(await screen.findByText('On duty')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Map' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Account' }));
+    expect(await screen.findByText('Nilo Garcia')).toBeVisible();
+    expect(screen.getByText('Greenwoods Estate')).toBeVisible();
   });
 });

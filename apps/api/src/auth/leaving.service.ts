@@ -13,7 +13,7 @@ import {
   memberships,
   sessions,
 } from './auth.schema.js';
-import type { Caller } from './caller.js';
+import { type Caller, placeIdOf } from './caller.js';
 import { type HoaData, HoaScope } from './hoa-scope.js';
 import { peopleOf } from './people.js';
 
@@ -31,27 +31,24 @@ export class LeavingService {
   ) {}
 
   /**
-   * Removes a member, a guard or an admin from the caller's HOA. In one
+   * Removes a member, a guard or an admin from the caller's HOA or estate. In one
    * transaction their membership ends and every device they use is signed out.
    * The account and its history stay. Removing someone twice changes nothing.
    */
   async remove(caller: Caller, memberId: number): Promise<void> {
-    const removed = await this.scope.runFor(caller, async (data) => {
+    const removed = await this.scope.runForOwner(caller, async (data) => {
+      const adminRole = data.owner.hoaId === null ? 'estate_admin' : 'hoa_admin';
       // Two admins who remove each other at the same moment queue here, so
       // the second one sees what the first did.
       const admins = await data.tx
         .select({ id: memberships.id })
         .from(memberships)
         .where(
-          data.owns(
-            memberships,
-            eq(memberships.role, 'hoa_admin'),
-            eq(memberships.status, 'active'),
-          ),
+          data.owns(memberships, eq(memberships.role, adminRole), eq(memberships.status, 'active')),
         )
         .orderBy(asc(memberships.id))
         .for('update');
-      if (!admins.some(({ id }) => id === caller.membership?.id)) {
+      if (!admins.some(({ id }) => id === placeIdOf(caller))) {
         // The caller was removed while this request was on its way.
         throw new UnauthenticatedError();
       }
@@ -71,7 +68,7 @@ export class LeavingService {
       if (person.status === 'removed') {
         return undefined;
       }
-      if (person.role === 'hoa_admin' && admins.length === 1) {
+      if (person.role === adminRole && admins.length === 1) {
         throw new LastAdminError();
       }
 
@@ -81,14 +78,14 @@ export class LeavingService {
         .where(data.owns(memberships, eq(memberships.id, memberId)));
       await data.tx.delete(sessions).where(eq(sessions.accountId, person.accountId));
       await data.tx.insert(auditEntries).values({
-        hoaId: data.hoaId,
+        ...data.owner,
         actorAccountId: caller.accountId,
         action: AUDIT_ACTIONS.memberRemoved,
         targetType: 'account',
         targetId: person.accountId,
         details: { role: person.role },
       });
-      return { accountId: person.accountId, hoaId: data.hoaId };
+      return { accountId: person.accountId, ...data.owner };
     });
     if (removed !== undefined) {
       this.logger.event('member_removed', { ...removed, actorAccountId: caller.accountId });

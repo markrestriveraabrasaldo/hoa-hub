@@ -1,7 +1,7 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AppConfig } from '../config/app-config.js';
-import { ForbiddenError, UnauthenticatedError } from '../errors/app-errors.js';
+import { ForbiddenError, NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { type Access, ACCESS_RULE, type AccessRule, type RequestWithCaller } from './access.js';
 import { AUTH, type Auth } from './auth.js';
@@ -64,8 +64,10 @@ export class AccessGuard implements CanActivate {
         route,
         accountId: caller.accountId,
         hoaId: caller.membership?.hoaId,
+        estateId: caller.estateMembership?.estateId,
       });
-      throw new ForbiddenError();
+      // To an estate, nothing of an HOA exists (estates spec, "Estate Admin tries to see an HOA's members").
+      throw caller.estateMembership === undefined ? new ForbiddenError() : new NotFoundError();
     }
 
     request.caller = caller;
@@ -100,6 +102,12 @@ function has(caller: Caller, access: Access): boolean {
   }
   if (access === 'product_owner') {
     return caller.isProductOwner;
+  }
+  if (access === 'estate_admin') {
+    return caller.estateMembership?.role === 'estate_admin';
+  }
+  if (access === 'estate_security') {
+    return caller.estateMembership?.role === 'security';
   }
   // What is left is an HOA role, which only an active membership gives.
   return caller.membership?.role === access;

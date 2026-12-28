@@ -51,13 +51,27 @@ function signedInWithRole(role: string): Reply {
   return answer({
     isProductOwner: false,
     membership: { hoaId: 1, hoaName: 'Greenfield Village', role },
+    estate: null,
   });
 }
 
 export const signedIn = signedInWithRole('hoa_member');
 export const signedInAsGuard = signedInWithRole('security');
 export const signedInAsAdmin = signedInWithRole('hoa_admin');
-export const signedInAsProductOwner = answer({ isProductOwner: true, membership: null });
+/** The admin or a guard of an estate, who is in no HOA. */
+export function signedInToEstate(role: 'estate_admin' | 'security'): Reply {
+  return answer({
+    isProductOwner: false,
+    membership: null,
+    estate: { estateName: 'Greenwoods Estate', role },
+  });
+}
+
+export const signedInAsProductOwner = answer({
+  isProductOwner: true,
+  membership: null,
+  estate: null,
+});
 
 /** A form is given back as an object with its fields. */
 function bodyOf(body: BodyInit | null | undefined): unknown {

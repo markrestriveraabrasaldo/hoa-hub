@@ -122,6 +122,7 @@ describe('invitations', () => {
         expect(me.body).toEqual({
           isProductOwner: false,
           membership: { hoaId: greenfield.hoaId, hoaName: 'Greenfield Village', role },
+          estate: null,
         });
       },
     );
@@ -247,7 +248,7 @@ describe('invitations', () => {
 
       expect(await testApp.send('POST', 'invites/look-up', { body })).toMatchObject({
         status: 200,
-        body: { hoaName: 'Greenfield Village', role: 'security', email: GUARD },
+        body: { organisation: 'Greenfield Village', role: 'security', email: GUARD },
       });
 
       await accept(body.token);

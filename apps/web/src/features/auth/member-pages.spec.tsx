@@ -32,7 +32,7 @@ const lots = answer({
   ],
   total: 2,
 });
-const noMembership = answer({ isProductOwner: false, membership: null });
+const noMembership = answer({ isProductOwner: false, membership: null, estate: null });
 const REQUEST = {
   id: 5,
   name: 'Pedro Cruz',
@@ -447,7 +447,7 @@ describe('a removed person who is back', () => {
 
 describe('the people on the guards and admins page', () => {
   it('says why the only admin cannot be removed', async () => {
-    const message = 'This is the only HOA Admin. A Product Owner must appoint another admin first.';
+    const message = 'This is the only admin. A Product Owner must appoint another admin first.';
     stubBackend({
       'GET auth/me': signedInAsAdmin,
       'GET invites?page=1&pageSize=50': NONE,

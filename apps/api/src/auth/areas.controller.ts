@@ -10,6 +10,7 @@ import {
   type VillageView,
 } from './areas.service.js';
 import {
+  emailSchema,
   type IdParam,
   idParamSchema,
   idSchema,
@@ -23,6 +24,9 @@ import type { Caller } from './caller.js';
 
 const estateSchema = z.strictObject({ name: nameSchema('Enter the name of the estate.') });
 type EstateInput = z.infer<typeof estateSchema>;
+
+const inviteAdminSchema = z.strictObject({ email: emailSchema });
+type InviteAdminInput = z.infer<typeof inviteAdminSchema>;
 
 const villageSchema = z.strictObject({
   name: nameSchema('Enter the name of the village.'),
@@ -53,6 +57,16 @@ export class AreasController {
   @Get('estates')
   listEstates(@Query({ schema: pageSchema }) page: PageInput): Promise<Page<EstateView>> {
     return this.areas.listEstates(page);
+  }
+
+  @Post('estates/:id/admin-invites')
+  @HttpCode(204)
+  async inviteEstateAdmin(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+    @Body({ schema: inviteAdminSchema }) { email }: InviteAdminInput,
+  ): Promise<void> {
+    await this.areas.inviteEstateAdmin(caller, id, email);
   }
 
   @Post('villages')

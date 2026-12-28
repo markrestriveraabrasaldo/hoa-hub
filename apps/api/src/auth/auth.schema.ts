@@ -14,7 +14,7 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { createdAt, hoaRowSecurity, id, updatedAt } from '../database/columns.js';
+import { createdAt, hoaRowSecurity, id, ownerRowSecurity, updatedAt } from '../database/columns.js';
 
 /**
  * The add-auth tables (design Decision 1). Columns hold only what the
@@ -22,8 +22,14 @@ import { createdAt, hoaRowSecurity, id, updatedAt } from '../database/columns.js
  * through its own migration.
  */
 
-export const MEMBERSHIP_ROLES = ['hoa_admin', 'hoa_member', 'security'] as const;
-export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
+export const HOA_ROLES = ['hoa_admin', 'hoa_member', 'security'] as const;
+export type HoaRole = (typeof HOA_ROLES)[number];
+
+/** An estate has admins and guards, and no residents (add-gate-pass, Decision 3). */
+export const ESTATE_ROLES = ['estate_admin', 'security'] as const;
+export type EstateRole = (typeof ESTATE_ROLES)[number];
+
+export type MembershipRole = HoaRole | EstateRole;
 
 export const MEMBERSHIP_STATUSES = ['pending', 'active', 'rejected', 'removed', 'expired'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
@@ -250,7 +256,7 @@ export const linkTokens = pgTable(
   ],
 );
 
-/** Links an account to one HOA with a role, and for residents a lot. */
+/** Links an account to one HOA or one estate with a role, and for residents a lot. */
 export const memberships = pgTable(
   'memberships',
   {
@@ -258,10 +264,9 @@ export const memberships = pgTable(
     accountId: bigint({ mode: 'number' })
       .notNull()
       .references(() => accounts.id),
-    hoaId: bigint({ mode: 'number' })
-      .notNull()
-      .references(() => hoas.id),
-    role: text({ enum: MEMBERSHIP_ROLES }).notNull(),
+    hoaId: bigint({ mode: 'number' }).references(() => hoas.id),
+    estateId: bigint({ mode: 'number' }).references(() => estates.id),
+    role: text({ enum: [...HOA_ROLES, 'estate_admin'] }).notNull(),
     status: text({ enum: MEMBERSHIP_STATUSES }).notNull(),
     lotId: bigint({ mode: 'number' }),
     residency: text({ enum: RESIDENCIES }),
@@ -274,7 +279,12 @@ export const memberships = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    check('memberships_role_valid', sql`${table.role} IN ('hoa_admin', 'hoa_member', 'security')`),
+    // Exactly one owner, with a role that owner has. Nobody lives in an estate itself.
+    check(
+      'memberships_role_valid',
+      sql`(${table.hoaId} IS NOT NULL AND ${table.estateId} IS NULL AND ${table.role} IN ('hoa_admin', 'hoa_member', 'security'))
+        OR (${table.hoaId} IS NULL AND ${table.estateId} IS NOT NULL AND ${table.role} IN ('estate_admin', 'security') AND ${table.lotId} IS NULL)`,
+    ),
     check(
       'memberships_status_valid',
       sql`${table.status} IN ('pending', 'active', 'rejected', 'removed', 'expired')`,
@@ -298,8 +308,9 @@ export const memberships = pgTable(
       .on(table.accountId)
       .where(sql`${table.status} NOT IN ('removed', 'rejected', 'expired')`),
     index('memberships_hoa_id_status_index').on(table.hoaId, table.status),
+    index('memberships_estate_id_status_index').on(table.estateId, table.status),
     index('memberships_lot_id_index').on(table.lotId),
-    hoaRowSecurity('memberships_hoa_scope', table.hoaId),
+    ownerRowSecurity('memberships_hoa_scope', table.hoaId, table.estateId),
   ],
 );
 
@@ -322,20 +333,19 @@ export const signUpAttempts = pgTable(
 );
 
 /** The roles an invite can give. Residents come through the join link instead. */
-export const INVITE_ROLES = ['hoa_admin', 'security'] as const;
+export const INVITE_ROLES = ['hoa_admin', 'estate_admin', 'security'] as const;
 export type InviteRole = (typeof INVITE_ROLES)[number];
 
 /**
- * An invitation by email to become an HOA Admin or a guard of one HOA. The
+ * An invitation by email to become an admin or a guard of one HOA or one estate. The
  * role is fixed here, never taken from the person who accepts (Decision 3).
  */
 export const invites = pgTable(
   'invites',
   {
     id: id(),
-    hoaId: bigint({ mode: 'number' })
-      .notNull()
-      .references(() => hoas.id),
+    hoaId: bigint({ mode: 'number' }).references(() => hoas.id),
+    estateId: bigint({ mode: 'number' }).references(() => estates.id),
     email: text().notNull(),
     role: text({ enum: INVITE_ROLES }).notNull(),
     // Only a hash of the link's token is stored (Decision 7).
@@ -351,16 +361,23 @@ export const invites = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
-    check('invites_role_valid', sql`${table.role} IN ('hoa_admin', 'security')`),
+    check(
+      'invites_role_valid',
+      sql`(${table.hoaId} IS NOT NULL AND ${table.estateId} IS NULL AND ${table.role} IN ('hoa_admin', 'security'))
+        OR (${table.hoaId} IS NULL AND ${table.estateId} IS NOT NULL AND ${table.role} IN ('estate_admin', 'security'))`,
+    ),
     check('invites_email_lower_case', sql`${table.email} = lower(${table.email})`),
     unique('invites_token_hash_unique').on(table.tokenHash),
-    // One open invite per email in an HOA. Inviting again replaces its link.
+    // One open invite per email in an HOA or an estate. Inviting again replaces its link.
     uniqueIndex('invites_one_open_per_email')
       .on(table.hoaId, table.email)
       .where(sql`${table.acceptedAt} IS NULL`),
+    uniqueIndex('invites_one_open_per_email_in_estate')
+      .on(table.estateId, table.email)
+      .where(sql`${table.acceptedAt} IS NULL`),
     index('invites_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
     index('invites_invited_by_account_id_index').on(table.invitedByAccountId),
-    hoaRowSecurity('invites_hoa_scope', table.hoaId),
+    ownerRowSecurity('invites_hoa_scope', table.hoaId, table.estateId),
   ],
 );
 
@@ -373,8 +390,9 @@ export const auditEntries = pgTable(
   'audit_entries',
   {
     id: id(),
-    // Empty for events that belong to no HOA, such as a Product Owner's lockout.
+    // Both are empty for events that belong to nobody, such as a Product Owner's lockout.
     hoaId: bigint({ mode: 'number' }).references(() => hoas.id),
+    estateId: bigint({ mode: 'number' }).references(() => estates.id),
     // Empty when nobody signed in caused it, such as a lockout.
     actorAccountId: bigint({ mode: 'number' }).references(() => accounts.id),
     action: text().notNull(),
@@ -385,8 +403,10 @@ export const auditEntries = pgTable(
   },
   (table) => [
     index('audit_entries_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
+    index('audit_entries_estate_id_created_at_index').on(table.estateId, table.createdAt),
+    check('audit_entries_one_owner', sql`num_nonnulls(${table.hoaId}, ${table.estateId}) <= 1`),
     index('audit_entries_actor_account_id_index').on(table.actorAccountId),
-    // An entry that belongs to no HOA is visible only to work across all HOAs.
-    hoaRowSecurity('audit_entries_hoa_scope', table.hoaId),
+    // An entry that belongs to nobody is visible only to work across all HOAs.
+    ownerRowSecurity('audit_entries_hoa_scope', table.hoaId, table.estateId),
   ],
 );

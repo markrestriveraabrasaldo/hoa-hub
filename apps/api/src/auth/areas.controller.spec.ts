@@ -120,7 +120,7 @@ describe('estates and areas', () => {
       });
       expect((await get('estates')).body).toEqual({
         total: 1,
-        items: [{ ...estate, villageCount: 2 }],
+        items: [{ ...estate, villageCount: 2, adminCount: 0, adminInvites: [] }],
       });
     });
 

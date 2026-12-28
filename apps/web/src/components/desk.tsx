@@ -12,6 +12,8 @@ interface DeskProps {
   readonly kicker: string;
   readonly organisation: string;
   readonly menu: readonly MenuItem[];
+  /** What the person can see here, for a role that sees little. */
+  readonly note?: string;
   /** What sits at the end of the menu, such as Sign out. */
   readonly foot: ReactNode;
   readonly children: ReactNode;
@@ -21,7 +23,7 @@ interface DeskProps {
  * The frame for people who work at a desk: a side menu and the page beside
  * it. Under 760px the menu becomes a row above the page.
  */
-export function Desk({ kicker, organisation, menu, foot, children }: DeskProps) {
+export function Desk({ kicker, organisation, menu, note, foot, children }: DeskProps) {
   return (
     <div className={styles.desk}>
       <header className={styles.side}>
@@ -36,7 +38,10 @@ export function Desk({ kicker, organisation, menu, foot, children }: DeskProps) 
             </NavLink>
           ))}
         </nav>
-        <div className={styles.foot}>{foot}</div>
+        <div className={styles.foot}>
+          {note === undefined ? null : <p className={styles.note}>{note}</p>}
+          {foot}
+        </div>
       </header>
       <main className={styles.main}>{children}</main>
     </div>

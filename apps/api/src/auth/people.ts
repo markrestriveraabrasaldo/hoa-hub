@@ -1,9 +1,9 @@
-import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { accounts, lots, type MembershipRole, memberships, type Residency } from './auth.schema.js';
-import type { HoaData } from './hoa-scope.js';
+import type { OwnerData } from './hoa-scope.js';
 
-/** Someone who belongs to an HOA or was removed from it, with their personal details. */
+/** Someone who belongs to an HOA or an estate or was removed from it, with their personal details. */
 export interface PersonView {
   readonly id: number;
   readonly name: string;
@@ -21,7 +21,7 @@ export interface PersonView {
   readonly isBack: boolean;
 }
 
-/** A removed person's newer place in the same HOA. There is one at most. */
+/** A removed person's newer place in the same HOA or estate. There is one at most. */
 const newer = alias(memberships, 'newer');
 
 /** The columns of `PersonView`. Only for the person, their HOA's admins and the audited support view. */
@@ -42,12 +42,12 @@ const personColumns = {
 };
 
 /** Those who belong to this HOA or did. Someone who only asked to join is not one of them. */
-export function peopleOf(data: HoaData, ...also: (SQL | undefined)[]): SQL {
+export function peopleOf(data: OwnerData, ...also: (SQL | undefined)[]): SQL {
   return data.owns(memberships, inArray(memberships.status, ['active', 'removed']), ...also);
 }
 
 /** People of this HOA. Add an order and a limit. */
-export function selectPeople(data: HoaData, ...also: (SQL | undefined)[]) {
+export function selectPeople(data: OwnerData, ...also: (SQL | undefined)[]) {
   return data.tx
     .select(personColumns)
     .from(memberships)
@@ -58,7 +58,7 @@ export function selectPeople(data: HoaData, ...also: (SQL | undefined)[]) {
       and(
         eq(memberships.status, 'removed'),
         eq(newer.accountId, memberships.accountId),
-        eq(newer.hoaId, memberships.hoaId),
+        or(eq(newer.hoaId, memberships.hoaId), eq(newer.estateId, memberships.estateId)),
         inArray(newer.status, ['active', 'pending']),
       ),
     )

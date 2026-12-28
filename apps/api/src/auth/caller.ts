@@ -1,7 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { accessHasEnded } from './access-ended.js';
-import { accounts, hoas, type MembershipRole, memberships } from './auth.schema.js';
+import {
+  accounts,
+  ESTATE_ROLES,
+  type EstateRole,
+  estates,
+  HOA_ROLES,
+  type HoaRole,
+  hoas,
+  memberships,
+} from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 
 /** The caller's place in their HOA. Only an active membership counts. */
@@ -9,9 +18,17 @@ export interface CallerMembership {
   readonly id: number;
   readonly hoaId: number;
   readonly hoaName: string;
-  readonly role: MembershipRole;
+  readonly role: HoaRole;
   /** The resident's lot. Admins and guards have none. */
   readonly lotId: number | null;
+}
+
+/** The caller's place in an estate, for its admins and guards (add-gate-pass, Decision 3). */
+export interface CallerEstateMembership {
+  readonly id: number;
+  readonly estateId: number;
+  readonly estateName: string;
+  readonly role: EstateRole;
 }
 
 /**
@@ -24,6 +41,16 @@ export interface Caller {
   readonly isProductOwner: boolean;
   /** Missing for Product Owners, and while a request to join is pending, rejected or expired. */
   readonly membership: CallerMembership | undefined;
+  /**
+   * Apart from `membership`, so work for an HOA never takes an estate's guard
+   * for one of its own. Nobody has both.
+   */
+  readonly estateMembership: CallerEstateMembership | undefined;
+}
+
+/** The id of the caller's place, in whichever of the two it is. */
+export function placeIdOf({ membership, estateMembership }: Caller): number | undefined {
+  return membership?.id ?? estateMembership?.id;
 }
 
 @Injectable()
@@ -47,6 +74,8 @@ export class CallerService {
           membershipId: memberships.id,
           hoaId: memberships.hoaId,
           hoaName: hoas.name,
+          estateId: memberships.estateId,
+          estateName: estates.name,
           role: memberships.role,
           lotId: memberships.lotId,
         })
@@ -56,30 +85,36 @@ export class CallerService {
           and(eq(memberships.accountId, accounts.id), eq(memberships.status, 'active')),
         )
         .leftJoin(hoas, eq(hoas.id, memberships.hoaId))
+        .leftJoin(estates, eq(estates.id, memberships.estateId))
         .where(eq(accounts.id, accountId))
         .limit(1);
       if (row === undefined) {
         return undefined;
       }
 
+      const { membershipId, hoaId, hoaName, estateId, estateName, lotId } = row;
+      const hoaRole = HOA_ROLES.find((role) => role === row.role);
+      const estateRole = ESTATE_ROLES.find((role) => role === row.role);
       const membership =
-        row.membershipId === null || row.hoaId === null || row.hoaName === null || row.role === null
+        membershipId === null || hoaId === null || hoaName === null || hoaRole === undefined
           ? undefined
-          : {
-              id: row.membershipId,
-              hoaId: row.hoaId,
-              hoaName: row.hoaName,
-              role: row.role,
-              lotId: row.lotId,
-            };
+          : { id: membershipId, hoaId, hoaName, role: hoaRole, lotId };
+      const estateMembership =
+        membershipId === null ||
+        estateId === null ||
+        estateName === null ||
+        estateRole === undefined
+          ? undefined
+          : { id: membershipId, estateId, estateName, role: estateRole };
       if (
         membership === undefined &&
+        estateMembership === undefined &&
         !row.isProductOwner &&
         (await accessHasEnded(tx, accountId))
       ) {
         return undefined;
       }
-      return { accountId, isProductOwner: row.isProductOwner, membership };
+      return { accountId, isProductOwner: row.isProductOwner, membership, estateMembership };
     });
   }
 }

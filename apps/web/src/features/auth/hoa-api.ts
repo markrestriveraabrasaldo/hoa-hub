@@ -2,20 +2,8 @@ import { z } from 'zod';
 import { apiDelete, apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 import { area } from './area-api.ts';
+import { openInvite } from './invite-api.ts';
 import { CHOICES_SHOWN } from './search-picker.tsx';
-
-const inviteRole = z.enum(['hoa_admin', 'security']);
-export type InviteRole = z.infer<typeof inviteRole>;
-
-const openInvite = z.object({
-  id: z.number(),
-  email: z.string(),
-  role: inviteRole,
-  expiresAt: z.coerce.date(),
-  expired: z.boolean(),
-  emailSent: z.boolean(),
-});
-export type OpenInvite = z.infer<typeof openInvite>;
 
 const hoaSummary = z.object({ id: z.number(), name: z.string(), adminCount: z.number() });
 export type HoaChoice = Pick<z.infer<typeof hoaSummary>, 'id' | 'name'>;
@@ -33,7 +21,6 @@ const place = z.object({ id: z.number(), name: z.string() });
 /** A lot as an HOA Admin sees it. `area` is empty while the lot still needs one. */
 const adminLot = lot.extend({ area: place.nullable() });
 export type AdminLot = z.infer<typeof adminLot>;
-const inviteDetails = z.object({ hoaName: z.string(), role: inviteRole, email: z.string() });
 
 export function fetchHoas(page: number, signal: AbortSignal) {
   return apiGet(listPath('hoas', page), pageOf(hoaSummary), signal);
@@ -58,27 +45,6 @@ export async function createHoa(input: {
 
 export async function inviteFirstAdmin(input: { hoaId: string; email: string }): Promise<void> {
   await apiPost(`hoas/${encodeURIComponent(input.hoaId)}/admin-invites`, { email: input.email });
-}
-
-export function fetchInvites(page: number, signal: AbortSignal) {
-  return apiGet(listPath('invites', page), pageOf(openInvite), signal);
-}
-
-export async function sendInvite(input: { email: string; role: string }): Promise<void> {
-  await apiPost('invites', input);
-}
-
-/** Asked with a POST, so the link's secret stays out of the address. */
-export async function lookUpInvite(token: string) {
-  return inviteDetails.parse(await readJson(await apiPost('invites/look-up', { token })));
-}
-
-export async function acceptInvite(input: {
-  token: string;
-  name: string;
-  password: string;
-}): Promise<void> {
-  await apiPost('invites/accept', input);
 }
 
 export function fetchLots(search: string, page: number, signal: AbortSignal) {
