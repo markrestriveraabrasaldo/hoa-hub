@@ -30,6 +30,9 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/receipts.service.ts`: stores receipts and deletes them. Set `deleteAfter` to have the hourly job delete a file. Its fingerprints stay.
 - `src/payments/payment-emails.ts`: the wording of every email about bills.
 - `src/payments/payment-audit.ts`: the audit actions about dues and payments. A new one also needs its wording in the PWA's `audit-api.ts` and `audit-text.ts`.
+- `src/map/`: the add-map module.
+- `src/map/geometry.ts`: `shape<T>()`, the one column type for shapes (DB-13). GeoJSON goes in. Read it back with `asGeoJson(column)`: selecting the column itself throws.
+- `src/map/map.schema.ts`: whole versions of an HOA's map, at most one draft and one published. A draft may be saved in any state, and is checked when it is published. A map lot with a `lot_name` and no `lot_id` is one whose lot was removed from the lot list.
 - `src/auth/`: the add-auth module.
 - `src/auth/hoa-scope.ts`: `HoaScope`, the only way to reach a table that belongs to an HOA (DB-7). `scope.run(hoaId, (data) => ...)` is one transaction in which only that HOA's rows exist. Use `data.get(table, id)` to load a row by id, and `data.owns(table)` in every hand-written `where`. `runAcrossHoas` is only for work that is not about one HOA, and never for a request from an admin, a member or a guard.
 - **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.
@@ -56,7 +59,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/errors/`: the errors a service throws on purpose, the one filter that turns them into responses (API-10), and the pipe that checks input (API-5). A failed request answers with a status and `{ "code": "...", "message": "..." }`. A row of another HOA is `NotFoundError`, never "forbidden". To add an error, extend `AppError` with a status, a code and a plain sentence.
 - **Input.** Give every body, query and path value a Zod schema: `@Body({ schema: signInSchema }) body: SignInInput`. Use `z.strictObject` so unknown fields are refused. The exceptions are accepting an invite and signing up, where the membership spec says extra fields are ignored. Lists take `pageSchema` and answer with `Page<T>`.
 - **Requests that change data** (anything but GET) must carry an `Origin` header equal to `APP_URL`, or the guard refuses them (SEC-6). Browsers send it by themselves. Tests must set it.
-- `src/seed/`: made-up HOAs, lots, accounts, bills and payments for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. It only runs against a local, empty database.
+- `src/seed/`: made-up HOAs, lots, accounts, bills, payments and maps for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. The maps are in a national park, where there are no homes. It only runs against a local, empty database, with the file storage up.
 - `src/logging/`: `AppLogger`, the only way to write a log line. It hides passwords, tokens and email addresses. Log ids, not people (API-12).
 - `src/database/columns.ts`: the columns and the row security policy every module's tables share.
 - `src/database/`: the connection pool and the Drizzle database. Inject it with `@Inject(DATABASE) private readonly db: Database`. Outside `HoaScope`, a query on an HOA-owned table sees no rows. The app refuses to start as a database superuser, because row security does not apply to one.

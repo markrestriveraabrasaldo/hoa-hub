@@ -29,8 +29,8 @@ describe('seed data', () => {
     expect(new Set(emails).size).toBe(emails.length);
   });
 
-  it('has two HOAs, each with lots, an admin, a guard and members on its own lots', () => {
-    expect(SEED_HOAS).toHaveLength(2);
+  it('has two HOAs and a large one, each with lots, an admin, a guard and members on its own lots', () => {
+    expect(SEED_HOAS).toHaveLength(3);
     for (const hoa of SEED_HOAS) {
       expect(hoa.lots.length).toBeGreaterThanOrEqual(3);
       expect(hoa.admins.length).toBeGreaterThanOrEqual(1);
@@ -41,5 +41,23 @@ describe('seed data', () => {
       }
     }
     expect(SEED_PRODUCT_OWNERS.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('puts the maps in a national park with no homes, and only on lots the HOA has', () => {
+    for (const { lots, map } of SEED_HOAS) {
+      const [longitude, latitude] = map.middle;
+      expect(longitude).toBeGreaterThan(120.72);
+      expect(longitude).toBeLessThan(120.76);
+      expect(latitude).toBeGreaterThan(15.17);
+      expect(latitude).toBeLessThan(15.22);
+      const known = new Set(lots);
+      expect(map.lots.filter(({ lot }) => !known.has(lot))).toEqual([]);
+    }
+  });
+
+  it('has an HOA with 2,000 lots, all on its map', () => {
+    const large = SEED_HOAS.find((hoa) => hoa.lots.length === 2000);
+
+    expect(large?.map.lots).toHaveLength(2000);
   });
 });

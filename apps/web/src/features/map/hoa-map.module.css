@@ -1,0 +1,27 @@
+.frame {
+  position: relative;
+  height: 100%;
+  background: var(--color-side);
+}
+
+.map {
+  height: 100%;
+}
+
+/* The map library's own buttons are too small to tap (UI-7). */
+.map :global(.maplibregl-ctrl-group button) {
+  width: 44px;
+  height: 44px;
+}
+
+.missing {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 80px);
+  padding: 10px 14px;
+  background: var(--color-note);
+  box-shadow: var(--shadow-slip);
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+}

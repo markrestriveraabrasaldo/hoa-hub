@@ -1,0 +1,331 @@
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { StreetTiles } from './base-map.ts';
+import { labelLots } from './lot-labels.ts';
+
+/** From here on, lots show their numbers and blocks their names (add-map, viewing). */
+export const LABELS_FROM_ZOOM = 17;
+
+/** The source that draws the streets. An error that names it means the street map is unavailable. */
+export const STREETS = 'streets';
+
+type Position = [longitude: number, latitude: number];
+
+export interface PointShape {
+  type: 'Point';
+  coordinates: Position;
+}
+
+export interface PolygonShape {
+  type: 'Polygon';
+  coordinates: Position[][];
+}
+
+export interface LineShape {
+  type: 'LineString';
+  coordinates: Position[];
+}
+
+export type Shape = PointShape | PolygonShape | LineShape;
+
+export interface MapLot {
+  readonly id: number;
+  readonly name: string;
+  readonly shape: PolygonShape | PointShape;
+}
+
+export interface MapPlace {
+  readonly id: number;
+  readonly name: string;
+  readonly shape: PointShape;
+}
+
+export interface MapRoad {
+  readonly id: number;
+  readonly shape: LineShape;
+}
+
+/** What an HOA has drawn on its map. */
+export interface HoaShapes {
+  readonly lots: readonly MapLot[];
+  readonly places: readonly MapPlace[];
+  readonly roads: readonly MapRoad[];
+}
+
+/** The design tokens the map is drawn with. WebGL cannot read CSS, so they are read for it. */
+const TOKENS = {
+  ground: '--color-side',
+  paper: '--color-surface',
+  ink: '--color-ink',
+  muted: '--color-muted',
+  brand: '--color-brand',
+  outline: '--color-control-border',
+  place: '--color-tint',
+  street: '--color-bg',
+  building: '--color-tab-idle',
+} as const;
+
+export type MapColors = Readonly<Record<keyof typeof TOKENS, string>>;
+
+export function readMapColors(element: Element): MapColors {
+  const computed = getComputedStyle(element);
+  const read = (token: string) => computed.getPropertyValue(token).trim();
+  return {
+    ground: read(TOKENS.ground),
+    paper: read(TOKENS.paper),
+    ink: read(TOKENS.ink),
+    muted: read(TOKENS.muted),
+    brand: read(TOKENS.brand),
+    outline: read(TOKENS.outline),
+    place: read(TOKENS.place),
+    street: read(TOKENS.street),
+    building: read(TOKENS.building),
+  };
+}
+
+const BOLD = ['Archivo ExtraBold', 'Archivo'];
+const REGULAR = ['Archivo SemiBold', 'Archivo'];
+
+/**
+ * The hoa-hub map style (design Decision 2). Quiet streets under the HOA's own
+ * roads, lots and places. Without `streets` it is a plain background, and the
+ * HOA's own layers still draw, because they come from our backend.
+ *
+ * It names no `glyphs`, so text is drawn with the app's own fonts. Labels then
+ * keep working when the street map does not.
+ */
+export function hoaMapStyle(
+  colors: MapColors,
+  { lots, places, roads }: HoaShapes,
+  streets?: StreetTiles,
+): StyleSpecification {
+  const { lotLabels, blockLabels } = labelLots(lots);
+  return {
+    version: 8,
+    sources: {
+      ...(streets === undefined ? {} : { [STREETS]: { ...streets } }),
+      roads: { type: 'geojson', data: collection(roads, () => ({})) },
+      lots: {
+        type: 'geojson',
+        data: collection(lots, ({ id, name }) => ({ label: lotLabels.get(id) ?? name })),
+      },
+      blocks: { type: 'geojson', data: collection(blockLabels, ({ name }) => ({ name })) },
+      places: { type: 'geojson', data: collection(places, ({ name }) => ({ name })) },
+    },
+    layers: [
+      { id: 'ground', type: 'background', paint: { 'background-color': colors.ground } },
+      ...(streets === undefined ? [] : streetLayers(colors)),
+      ...roadLayers(colors),
+      ...lotLayers(colors),
+      ...(streets === undefined ? [] : streetNameLayers(colors)),
+      ...blockLayers(colors),
+      ...placeLayers(colors),
+    ],
+  };
+}
+
+function collection<T extends { readonly id: number; readonly shape: Shape }>(
+  items: readonly T[],
+  properties: (item: T) => Record<string, string>,
+) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: items.map((item) => ({
+      type: 'Feature' as const,
+      id: item.id,
+      geometry: item.shape,
+      properties: properties(item),
+    })),
+  };
+}
+
+/** Grows from one width to the other as the map comes closer. */
+function widthByZoom(
+  from: { readonly zoom: number; readonly width: number },
+  to: { readonly zoom: number; readonly width: number },
+): ExpressionSpecification {
+  return ['interpolate', ['exponential', 2], ['zoom'], from.zoom, from.width, to.zoom, to.width];
+}
+
+/** About as wide as a street really is, once it is close. */
+const STREET_WIDTH = widthByZoom({ zoom: 13, width: 1 }, { zoom: 20, width: 48 });
+
+/** The street map, in the muted colors of the ground, so that the HOA stands out. */
+function streetLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'street-parks',
+      type: 'fill',
+      source: STREETS,
+      'source-layer': 'park',
+      paint: { 'fill-color': colors.place, 'fill-opacity': 0.5 },
+    },
+    {
+      id: 'street-water',
+      type: 'fill',
+      source: STREETS,
+      'source-layer': 'water',
+      paint: { 'fill-color': colors.outline, 'fill-opacity': 0.25 },
+    },
+    {
+      id: 'street-buildings',
+      type: 'fill',
+      source: STREETS,
+      'source-layer': 'building',
+      minzoom: 15,
+      paint: { 'fill-color': colors.building },
+    },
+    {
+      id: 'street-lines',
+      type: 'line',
+      source: STREETS,
+      'source-layer': 'transportation',
+      filter: ['!', ['in', ['get', 'class'], ['literal', ['rail', 'transit', 'ferry']]]],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': colors.street, 'line-width': STREET_WIDTH },
+    },
+  ];
+}
+
+/**
+ * Street names go over the HOA's roads, which often lie on the same streets.
+ * They go over the lots too: where there is no room for both, a name on a
+ * higher layer stays, and a street name helps more than one lot number.
+ */
+function streetNameLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'street-names',
+      type: 'symbol',
+      source: STREETS,
+      'source-layer': 'transportation_name',
+      minzoom: 14,
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name'], ''],
+        'text-font': REGULAR,
+        'text-size': 11,
+      },
+      paint: {
+        'text-color': colors.muted,
+        'text-halo-color': colors.ground,
+        'text-halo-width': 1.5,
+      },
+    },
+  ];
+}
+
+const IS_SHAPE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
+const IS_PIN: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
+
+function roadLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'roads',
+      type: 'line',
+      source: 'roads',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': colors.paper, 'line-width': STREET_WIDTH },
+    },
+  ];
+}
+
+function lotLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'lot-shapes',
+      type: 'fill',
+      source: 'lots',
+      filter: IS_SHAPE,
+      paint: { 'fill-color': colors.paper },
+    },
+    {
+      id: 'lot-outlines',
+      type: 'line',
+      source: 'lots',
+      filter: IS_SHAPE,
+      paint: { 'line-color': colors.outline, 'line-width': 1 },
+    },
+    {
+      id: 'lot-pins',
+      type: 'circle',
+      source: 'lots',
+      filter: IS_PIN,
+      paint: {
+        'circle-color': colors.paper,
+        'circle-radius': widthByZoom({ zoom: 14, width: 3 }, { zoom: 20, width: 16 }),
+        'circle-stroke-color': colors.outline,
+        'circle-stroke-width': 1,
+      },
+    },
+    {
+      id: 'lot-names',
+      type: 'symbol',
+      source: 'lots',
+      minzoom: LABELS_FROM_ZOOM,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': REGULAR,
+        // Small at first, so that the numbers of narrow lots fit.
+        'text-size': ['interpolate', ['linear'], ['zoom'], LABELS_FROM_ZOOM, 9, 20, 14],
+        'text-max-width': 6,
+        // On the lot, or under its pin.
+        'text-anchor': ['case', IS_PIN, 'top', 'center'],
+        'text-offset': ['case', IS_PIN, ['literal', [0, 1]], ['literal', [0, 0]]],
+      },
+      paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1 },
+    },
+  ];
+}
+
+/** Over the lot numbers and street names: where there is no room for both, the block's name stays. */
+function blockLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'block-names',
+      type: 'symbol',
+      source: 'blocks',
+      minzoom: LABELS_FROM_ZOOM,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': BOLD,
+        'text-size': 12,
+        'text-padding': 0,
+      },
+      paint: { 'text-color': colors.brand, 'text-halo-color': colors.paper, 'text-halo-width': 2 },
+    },
+  ];
+}
+
+function placeLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'place-pins',
+      type: 'circle',
+      source: 'places',
+      paint: {
+        'circle-color': colors.place,
+        'circle-radius': 9,
+        'circle-stroke-color': colors.brand,
+        'circle-stroke-width': 2,
+      },
+    },
+    {
+      id: 'place-names',
+      type: 'symbol',
+      source: 'places',
+      minzoom: 15,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': BOLD,
+        'text-size': 12,
+        'text-anchor': 'top',
+        'text-offset': [0, 1],
+      },
+      paint: {
+        'text-color': colors.brand,
+        'text-halo-color': colors.ground,
+        'text-halo-width': 1.5,
+      },
+    },
+  ];
+}

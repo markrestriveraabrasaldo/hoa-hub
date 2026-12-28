@@ -2,7 +2,9 @@ import { accountCredentials, accounts, hoas, lots, memberships } from '../auth/a
 import { runAcrossHoas } from '../auth/hoa-scope.js';
 import { hashPassword } from '../auth/password-hashing.js';
 import type { Database } from '../database/database.js';
+import type { FileStorage } from '../files/file-storage.js';
 import { seedBilling } from './seed-billing.js';
+import { type PlanFile, seedMap } from './seed-map.js';
 import {
   SEED_HOAS,
   SEED_PASSWORD,
@@ -16,12 +18,20 @@ export class SeedNotAllowedError extends Error {
   override readonly name = 'SeedNotAllowedError';
 }
 
+export interface SeedOptions {
+  /** All of them, unless a test needs only some. */
+  readonly hoas?: readonly SeedHoa[];
+  /** Bills are for the months up to this moment. */
+  readonly now?: Date;
+}
+
 export interface SeedSummary {
   readonly hoas: number;
   readonly lots: number;
   readonly accounts: number;
   readonly charges: number;
   readonly payments: number;
+  readonly maps: number;
 }
 
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -42,15 +52,20 @@ export function assertLocalDatabase(databaseUrl: string): void {
 }
 
 /**
- * Fills an empty database with the made-up HOAs, lots, accounts, bills and
- * payments in `seed-data.ts`. Bills are for the months up to `now`. It adds
+ * Fills an empty database with the made-up HOAs, lots, accounts, bills,
+ * payments and maps in `seed-data.ts`. Bills are for the months up to `now`. It adds
  * everything or nothing, and it refuses a database that already has an HOA or
  * an account.
  */
-export async function seedDatabase(db: Database, now = new Date()): Promise<SeedSummary> {
+export async function seedDatabase(
+  db: Database,
+  files: FileStorage,
+  { hoas: toAdd = SEED_HOAS, now = new Date() }: SeedOptions = {},
+): Promise<SeedSummary> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
-  return runAcrossHoas(db, async (tx) => {
+  const plans: PlanFile[] = [];
+  const everythingAdded = await runAcrossHoas(db, async (tx) => {
     const [existingAccount] = await tx.select({ id: accounts.id }).from(accounts).limit(1);
     const [existingHoa] = await tx.select({ id: hoas.id }).from(hoas).limit(1);
     if (existingAccount !== undefined || existingHoa !== undefined) {
@@ -76,7 +91,7 @@ export async function seedDatabase(db: Database, now = new Date()): Promise<Seed
       return account.id;
     };
 
-    const addHoa = async (hoa: SeedHoa): Promise<Omit<SeedSummary, 'hoas'>> => {
+    const addHoa = async (hoa: SeedHoa): Promise<Omit<SeedSummary, 'hoas' | 'maps'>> => {
       const [created] = await tx.insert(hoas).values({ name: hoa.name }).returning({ id: hoas.id });
       if (created === undefined) {
         throw new Error('The database did not return the new HOA.');
@@ -122,6 +137,10 @@ export async function seedDatabase(db: Database, now = new Date()): Promise<Seed
 
       const seeded = { hoaId, adminId, lotIdByName, memberByName };
       const billed = await seedBilling(tx, seeded, hoa.billing, now);
+      const plan = await seedMap(tx, seeded, hoa.map, now);
+      if (plan !== undefined) {
+        plans.push(plan);
+      }
 
       return {
         ...billed,
@@ -130,14 +149,15 @@ export async function seedDatabase(db: Database, now = new Date()): Promise<Seed
       };
     };
 
-    const summary = { hoas: 0, lots: 0, accounts: 0, charges: 0, payments: 0 };
+    const summary = { hoas: 0, lots: 0, accounts: 0, charges: 0, payments: 0, maps: 0 };
     for (const owner of SEED_PRODUCT_OWNERS) {
       await addAccount(owner, true);
       summary.accounts += 1;
     }
-    for (const hoa of SEED_HOAS) {
+    for (const hoa of toAdd) {
       const added = await addHoa(hoa);
       summary.hoas += 1;
+      summary.maps += 1;
       summary.lots += added.lots;
       summary.accounts += added.accounts;
       summary.charges += added.charges;
@@ -145,4 +165,7 @@ export async function seedDatabase(db: Database, now = new Date()): Promise<Seed
     }
     return summary;
   });
+
+  await Promise.all(plans.map(({ key, content }) => files.save(key, content, 'image/png')));
+  return everythingAdded;
 }

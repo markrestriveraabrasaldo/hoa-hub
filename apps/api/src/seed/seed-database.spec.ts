@@ -1,8 +1,9 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../test/test-database.js';
 import { FakeJobsModule } from '../../test/fake-jobs.module.js';
+import { FakeFileStorage } from '../../test/fake-file-storage.js';
 import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { AUTH, type Auth } from '../auth/auth.js';
 import { AuthModule } from '../auth/auth.module.js';
@@ -12,6 +13,8 @@ import { DatabaseModule } from '../database/database.module.js';
 import { EmailSender } from '../email/email-sender.js';
 import { EmailModule } from '../email/email.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
+import { asGeoJson } from '../map/geometry.js';
+import { mapLots, mapPlaces, mapRoads, mapVersions, planImages } from '../map/map.schema.js';
 import { allocations, charges, duesSettings, payments } from '../payments/payments.schema.js';
 import { SEED_PASSWORD } from './seed-data.js';
 import { assertLocalDatabase, seedDatabase, SeedNotAllowedError } from './seed-database.js';
@@ -21,6 +24,7 @@ describe('seedDatabase', () => {
   const { db } = testDatabase;
   let moduleRef: TestingModule;
   let auth: Auth;
+  let files: FakeFileStorage;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -41,6 +45,7 @@ describe('seedDatabase', () => {
 
   beforeEach(async () => {
     await testDatabase.reset();
+    files = new FakeFileStorage();
   });
 
   afterAll(async () => {
@@ -48,13 +53,20 @@ describe('seedDatabase', () => {
     await testDatabase.close();
   });
 
-  it('fills an empty database with two HOAs, their lots and an account for every role', async () => {
-    const summary = await seedDatabase(db);
+  it('fills an empty database with three HOAs, their lots and an account for every role', async () => {
+    const summary = await seedDatabase(db, files);
 
-    expect(summary).toEqual({ hoas: 2, lots: 7, accounts: 11, charges: 18, payments: 6 });
-    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(2);
-    expect(await testDatabase.across((tx) => tx.$count(lots))).toBe(7);
-    expect(await db.$count(accounts)).toBe(11);
+    expect(summary).toEqual({
+      hoas: 3,
+      lots: 2007,
+      accounts: 15,
+      charges: 2018,
+      payments: 7,
+      maps: 3,
+    });
+    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(3);
+    expect(await testDatabase.across((tx) => tx.$count(lots))).toBe(2007);
+    expect(await db.$count(accounts)).toBe(15);
     expect(await db.$count(accounts, eq(accounts.isProductOwner, true))).toBe(1);
 
     const rows = await testDatabase.across((tx) =>
@@ -74,7 +86,7 @@ describe('seedDatabase', () => {
   });
 
   it('puts every member on a lot of their own HOA', async () => {
-    await seedDatabase(db);
+    await seedDatabase(db, files);
 
     const members = await testDatabase.across((tx) =>
       tx
@@ -83,14 +95,14 @@ describe('seedDatabase', () => {
         .innerJoin(lots, eq(lots.id, memberships.lotId)),
     );
 
-    expect(members).toHaveLength(6);
+    expect(members).toHaveLength(8);
     for (const member of members) {
       expect(member.lotHoa).toBe(member.memberHoa);
     }
   });
 
   it('stores no phone number and only test-domain email addresses', async () => {
-    await seedDatabase(db);
+    await seedDatabase(db, files);
 
     const rows = await db.select({ email: accounts.email, phone: accounts.phone }).from(accounts);
 
@@ -100,9 +112,9 @@ describe('seedDatabase', () => {
     }
   });
 
-  it('bills every lot of both HOAs for the last months, and pays some of it', async () => {
+  it('bills every lot for the last months, and pays some of it', async () => {
     // Already January in Manila, still December in UTC.
-    await seedDatabase(db, new Date('2026-12-31T17:00:00Z'));
+    await seedDatabase(db, files, { now: new Date('2026-12-31T17:00:00Z') });
 
     const bills = await testDatabase.across((tx) =>
       tx
@@ -152,7 +164,7 @@ describe('seedDatabase', () => {
   });
 
   it('has only made-up payment references, and nothing that looks like an account number', async () => {
-    await seedDatabase(db);
+    await seedDatabase(db, files);
 
     const rows = await testDatabase.across((tx) =>
       tx.select({ reference: payments.referenceNumber }).from(payments),
@@ -164,15 +176,87 @@ describe('seedDatabase', () => {
     for (const { reference } of rows) {
       expect(reference).toMatch(/^(?:SAMPLE-\d{4}|CASH)$/);
     }
-    expect(settings).toHaveLength(2);
+    expect(settings).toHaveLength(3);
     for (const { details } of settings) {
       expect(details).toMatch(/^Made-up details/);
       expect(details).not.toMatch(/\d{4}/);
     }
   });
 
+  it('publishes a map for each HOA, with traced lots, a pin, places, roads and made-up plans', async () => {
+    await seedDatabase(db, files);
+
+    const versions = await testDatabase.across((tx) =>
+      tx
+        .select({
+          hoaId: mapVersions.hoaId,
+          status: mapVersions.status,
+          number: mapVersions.number,
+        })
+        .from(mapVersions)
+        .orderBy(mapVersions.hoaId),
+    );
+    expect(versions).toEqual([
+      { hoaId: 1, status: 'published', number: 1 },
+      { hoaId: 2, status: 'published', number: 1 },
+      { hoaId: 3, status: 'published', number: 1 },
+    ]);
+    const greenfield = await testDatabase.across((tx) =>
+      tx
+        .select({ lot: mapLots.lotName, street: mapLots.street, shape: asGeoJson(mapLots.shape) })
+        .from(mapLots)
+        .where(eq(mapLots.hoaId, 1))
+        .orderBy(mapLots.id),
+    );
+    expect(greenfield.map(({ lot, street, shape }) => [lot, street, shape.type])).toEqual([
+      ['Phase 1, Lot 4', 'Acacia Street', 'Polygon'],
+      ['Phase 2, Lot 14', 'Acacia Street', 'Polygon'],
+      ['Phase 3, Lot 22', 'Narra Street', 'Polygon'],
+      ['Phase 3, Lot 31', 'Narra Street', 'Point'],
+    ]);
+    for (const hoaId of [1, 2, 3]) {
+      const counts = await testDatabase.across(async (tx) => ({
+        places: await tx.$count(mapPlaces, eq(mapPlaces.hoaId, hoaId)),
+        mainGates: await tx.$count(
+          mapPlaces,
+          and(eq(mapPlaces.hoaId, hoaId), eq(mapPlaces.isMainGate, true)),
+        ),
+        roads: await tx.$count(mapRoads, eq(mapRoads.hoaId, hoaId)),
+      }));
+      expect(counts.places).toBeGreaterThan(0);
+      expect(counts.mainGates).toBe(1);
+      expect(counts.roads).toBeGreaterThan(0);
+    }
+    const plans = await testDatabase.across((tx) =>
+      tx.select({ fileKey: planImages.fileKey }).from(planImages),
+    );
+    expect(plans.map(({ fileKey }) => files.files.get(fileKey)?.type)).toEqual([
+      'image/png',
+      'image/png',
+    ]);
+  });
+
+  it('draws lots that are valid shapes and never overlap', async () => {
+    await seedDatabase(db, files);
+
+    const [found] = await testDatabase.across((tx) =>
+      tx
+        .select({
+          crossing: sql<number>`count(*) FILTER (WHERE NOT ST_IsValid(${mapLots.shape}))::int`,
+          overlapping: sql<number>`(
+            SELECT count(*)::int FROM map_lots one JOIN map_lots other
+            ON one.version_id = other.version_id AND one.id < other.id
+            AND ST_Overlaps(one.shape, other.shape)
+            AND ST_Area(ST_Intersection(one.shape, other.shape)::geography) > 0.1)`,
+        })
+        .from(mapLots),
+    );
+
+    expect(found).toEqual({ crossing: 0, overlapping: 0 });
+  });
+
   it('creates accounts that can sign in with the seed password', async () => {
-    await seedDatabase(db);
+    await seedDatabase(db, files);
 
     const signedIn = await auth.api.signInEmail({
       body: { email: 'juan.cruz@hoa-hub.test', password: SEED_PASSWORD },
@@ -187,11 +271,11 @@ describe('seedDatabase', () => {
   });
 
   it('refuses a database that already has data, and adds nothing', async () => {
-    await seedDatabase(db);
+    await seedDatabase(db, files);
 
-    await expect(seedDatabase(db)).rejects.toBeInstanceOf(SeedNotAllowedError);
-    expect(await db.$count(accounts)).toBe(11);
-    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(2);
+    await expect(seedDatabase(db, files)).rejects.toBeInstanceOf(SeedNotAllowedError);
+    expect(await db.$count(accounts)).toBe(15);
+    expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(3);
   });
 });
 
