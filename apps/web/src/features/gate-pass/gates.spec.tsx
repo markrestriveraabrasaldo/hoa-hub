@@ -117,6 +117,7 @@ describe('the gates of an estate', () => {
   const asEstateAdmin = {
     'GET auth/me': signedInToEstate('estate_admin'),
     'GET members?page=1&pageSize=50&group=guards_and_admins': NONE,
+    'GET members?page=1&pageSize=50&group=removed': NONE,
     'GET invites?page=1&pageSize=50': NONE,
     'GET gates/areas?pageSize=100': answer({ items: [PHASE_4], total: 1 }),
     'GET gates/guards?pageSize=100': NONE,
@@ -167,6 +168,41 @@ describe('the gates of an estate', () => {
     expect(sent['POST invites']).toEqual([
       { email: 'nilo.garcia@hoa-hub.test', role: 'estate_admin' },
     ]);
+  });
+
+  it('come with a list of those removed, whose details can be erased', async () => {
+    const REMOVED = 'GET members?page=1&pageSize=50&group=removed';
+    const nilo = {
+      id: 7,
+      name: 'Nilo Garcia',
+      email: 'nilo.garcia@hoa-hub.test',
+      phone: null,
+      role: 'security',
+      lotName: null,
+      residency: null,
+      removedAt: '2026-12-20T00:00:00.000Z',
+      erased: false,
+      isBack: false,
+      isYou: false,
+    };
+    const { sent, replies } = stubBackend({
+      ...asEstateAdmin,
+      [REMOVED]: answer({ items: [nilo], total: 1 }),
+      'POST members/7/erase': done,
+    });
+    const { user } = openApp('/guards-and-admins');
+
+    await user.click(await screen.findByRole('button', { name: 'Erase details of Nilo Garcia' }));
+    expect(screen.getByText(/This cannot be undone/)).toBeVisible();
+    expect(sent['POST members/7/erase']).toBeUndefined();
+    replies[REMOVED] = answer({
+      items: [{ ...nilo, name: 'Former guard', email: null, erased: true }],
+      total: 1,
+    });
+    await user.click(button('Erase'));
+
+    expect(await screen.findByText('Former guard')).toBeVisible();
+    expect(screen.queryByText(/Nilo/)).not.toBeInTheDocument();
   });
 
   it.each(['/members', '/lots', '/dues', '/map', '/hoas', '/gate'])(

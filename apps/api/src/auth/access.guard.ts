@@ -67,7 +67,10 @@ export class AccessGuard implements CanActivate {
         estateId: caller.estateMembership?.estateId,
       });
       // To an estate, nothing of an HOA exists (estates spec, "Estate Admin tries to see an HOA's members").
-      throw caller.estateMembership === undefined ? new ForbiddenError() : new NotFoundError();
+      const isClosedToEstates = !rule.includes('estate_admin') && !rule.includes('estate_security');
+      throw caller.estateMembership !== undefined && isClosedToEstates
+        ? new NotFoundError()
+        : new ForbiddenError();
     }
 
     request.caller = caller;

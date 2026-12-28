@@ -1,8 +1,11 @@
 .question {
+  /* A fieldset is never narrower than its text unless told, and the end of a row keeps text on one line. */
+  min-width: 0;
   max-width: 360px;
   margin: 0;
   padding: 0;
   border: 0;
+  white-space: normal;
 }
 
 .question legend {

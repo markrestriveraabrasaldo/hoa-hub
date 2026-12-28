@@ -211,7 +211,7 @@ export class NotRemovedError extends AppError {
 
   constructor() {
     super(
-      'This person belongs to the HOA or is asking to join it. Their details can be erased once they are removed, and any new request is rejected.',
+      'This person still belongs here or is asking to join. Their details can be erased once they are removed, and any new request is rejected.',
     );
   }
 }

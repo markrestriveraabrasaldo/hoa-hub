@@ -10,11 +10,12 @@ import {
   auditEntries,
   invites,
   linkTokens,
+  type MembershipRole,
   memberships,
   sessions,
 } from './auth.schema.js';
 import { type Caller, placeIdOf } from './caller.js';
-import { type HoaData, HoaScope } from './hoa-scope.js';
+import { HoaScope, type Owner, type OwnerData } from './hoa-scope.js';
 import { peopleOf } from './people.js';
 
 /** What history shows in place of the name of a person whose details were erased. */
@@ -92,9 +93,9 @@ export class LeavingService {
     }
   }
 
-  /** An HOA Admin erases the details of someone their HOA removed. */
+  /** An admin erases the details of someone their HOA or estate removed. */
   async erase(caller: Caller, memberId: number): Promise<void> {
-    await this.scope.runFor(caller, (data) => this.eraseIn(data, caller, memberId));
+    await this.scope.runForOwner(caller, (data) => this.eraseIn(data, caller, memberId));
   }
 
   /** A Product Owner does the same in any HOA. */
@@ -106,11 +107,12 @@ export class LeavingService {
    * Takes the name, email and phone out of every place that holds them. The
    * rows stay, so history still points at someone. Erasing twice changes nothing.
    */
-  private async eraseIn(data: HoaData, caller: Caller, memberId: number): Promise<void> {
-    const { tx, hoaId } = data;
+  private async eraseIn(data: OwnerData, caller: Caller, memberId: number): Promise<void> {
+    const { tx, owner } = data;
     const [person] = await tx
       .select({
         accountId: memberships.accountId,
+        role: memberships.role,
         status: memberships.status,
         email: accounts.email,
         erasedAt: accounts.erasedAt,
@@ -160,7 +162,7 @@ export class LeavingService {
     await tx
       .update(accounts)
       .set({
-        name: ERASED_NAME,
+        name: erasedNameOf(owner, person.role),
         email: placeholder,
         phone: null,
         erasedAt: sql`now()`,
@@ -179,7 +181,7 @@ export class LeavingService {
     await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
     await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
     await tx.insert(auditEntries).values({
-      hoaId,
+      ...owner,
       actorAccountId: caller.accountId,
       action: AUDIT_ACTIONS.detailsErased,
       targetType: 'account',
@@ -187,8 +189,16 @@ export class LeavingService {
     });
     this.logger.event('member_details_erased', {
       accountId,
-      hoaId,
+      ...owner,
       actorAccountId: caller.accountId,
     });
   }
+}
+
+/** Nobody lives in an estate itself, so its history says what the person did there. */
+function erasedNameOf({ hoaId }: Owner, role: MembershipRole): string {
+  if (hoaId !== null) {
+    return ERASED_NAME;
+  }
+  return role === 'estate_admin' ? 'Former admin' : 'Former guard';
 }

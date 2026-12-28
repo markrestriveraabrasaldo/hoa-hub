@@ -82,6 +82,21 @@ The system SHALL provide an Estate Admin role for an estate association. An Esta
 - **WHEN** an Estate Admin of Greenwoods Estate requests a gate of another estate
 - **THEN** the request is refused as not found
 
+### Requirement: Erasing the details of an estate's former guards and admins
+The system SHALL let an Estate Admin erase the name, email and phone of a guard or an Estate Admin that their estate removed, after asking first. Erasing SHALL NOT be undoable. The records they appear in SHALL stay, shown as "Former guard" or "Former admin". The details of someone who still belongs to the estate SHALL NOT be erased.
+
+#### Scenario: Former guard asks for erasure
+- **WHEN** an Estate Admin erases the details of a guard their estate removed
+- **THEN** the guard's name, email and phone are gone, the estate's audit trail shows "Former guard" in their place, and the erasure itself is recorded
+
+#### Scenario: Guard still works there
+- **WHEN** an Estate Admin tries to erase the details of a guard who was not removed
+- **THEN** it is refused and nothing changes
+
+#### Scenario: Someone of another estate or an HOA
+- **WHEN** an Estate Admin tries to erase the details of someone another estate or an HOA removed
+- **THEN** the request is refused as not found
+
 ### Requirement: Guard assignments
 The system SHALL let HOA Admins assign their Security users to their HOA's gates, and Estate Admins assign guards to the estate's gates. A guard MAY be assigned to several gates. A guard SHALL choose an assigned gate as their on-duty gate before scanning, and SHALL only scan at that gate.
 
