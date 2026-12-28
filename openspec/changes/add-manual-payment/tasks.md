@@ -44,7 +44,7 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 
 ## 6. Integration check
 
-- [ ] 6.1 Run an end-to-end check across two seeded HOAs: bills are created, a member pays by reference and by photo, the admin approves one short and rejects one, credit is refunded, a payment is reversed, and every attempt from HOA A and from another lot to reach the data fails; verify the full test suite and lint pass and report the real output
+- [x] 6.1 Run an end-to-end check across two seeded HOAs: bills are created, a member pays by reference and by photo, the admin approves one short and rejects one, credit is refunded, a payment is reversed, and every attempt from HOA A and from another lot to reach the data fails; verify the full test suite and lint pass and report the real output
 
 ## Workflow follow-up
 
