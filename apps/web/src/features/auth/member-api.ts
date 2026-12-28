@@ -39,13 +39,25 @@ const ownRequest = z.object({
     })
     .nullable(),
 });
-const member = z.object({
+const personInSupportList = z.object({
   id: z.number(),
   name: z.string(),
-  lotName: z.string(),
-  residency,
+  role: z.enum(['hoa_admin', 'hoa_member', 'security']),
+  lotName: z.string().nullable(),
+  residency: residency.nullable(),
+  removedAt: z.coerce.date().nullable(),
+  erased: z.boolean(),
 });
-export type Member = z.infer<typeof member>;
+export type PersonInSupportList = z.infer<typeof personInSupportList>;
+const person = personInSupportList.extend({
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+});
+export type Person = z.infer<typeof person>;
+const memberInList = person.extend({ isYou: z.boolean() });
+export type MemberInList = z.infer<typeof memberInList>;
+/** The lists of people an HOA Admin can open. */
+export type MemberGroup = 'residents' | 'guards_and_admins' | 'removed';
 
 /** Where someone lives. Left empty where they have not chosen yet, and the backend says what is missing. */
 export interface Home {
@@ -107,10 +119,43 @@ export async function replaceJoinLink(): Promise<string> {
   return joinLink.parse(await readJson(await apiPost('join-link/replace'))).joinLink;
 }
 
-export function fetchMembers(page: number, signal: AbortSignal) {
-  return apiGet(listPath('members', page), pageOf(member), signal);
+export function fetchMembers(group: MemberGroup, page: number, signal: AbortSignal) {
+  return apiGet(listPath('members', page, { group }), pageOf(memberInList), signal);
 }
 
-export async function changeResidency(input: { member: Member; residency: Residency }) {
+export function fetchOwnDetails(signal: AbortSignal): Promise<Person> {
+  return apiGet('members/own', person, signal);
+}
+
+export async function removeMember(input: { id: number }): Promise<void> {
+  await apiPost(`members/${String(input.id)}/remove`);
+}
+
+export async function eraseMember(input: { id: number }): Promise<void> {
+  await apiPost(`members/${String(input.id)}/erase`);
+}
+
+function supportPath(hoaId: string, rest = ''): string {
+  return `hoas/${encodeURIComponent(hoaId)}/members${rest}`;
+}
+
+/**
+ * The backend records every call of this and of the next one in the HOA's audit
+ * trail. Neither can be cancelled: a cancelled one is recorded all the same,
+ * and would be asked again.
+ */
+export function fetchSupportList(hoaId: string, page: number) {
+  return apiGet(listPath(supportPath(hoaId), page), pageOf(personInSupportList));
+}
+
+export function fetchForSupport(hoaId: string, id: number): Promise<Person> {
+  return apiGet(supportPath(hoaId, `/${String(id)}`), person);
+}
+
+export async function eraseForSupport(input: { hoaId: string; id: number }): Promise<void> {
+  await apiPost(supportPath(input.hoaId, `/${String(input.id)}/erase`));
+}
+
+export async function changeResidency(input: { member: MemberInList; residency: Residency }) {
   await apiPatch(`members/${String(input.member.id)}`, { residency: input.residency });
 }

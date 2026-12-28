@@ -13,12 +13,15 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/guards-and-admins', label: 'Guards and admins' },
 ];
 
-/** The first page for a person who has one of their own so far. */
+/** The first page of someone's role. There is none for a person no HOA has let in. */
 export function firstPage(me: Me): string | null {
   if (me.isProductOwner) {
     return '/hoas';
   }
-  return me.membership?.role === 'hoa_admin' ? '/requests' : null;
+  if (me.membership === null) {
+    return null;
+  }
+  return me.membership.role === 'hoa_admin' ? '/requests' : '/account';
 }
 
 /**

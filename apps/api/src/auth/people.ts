@@ -1,0 +1,51 @@
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { accounts, lots, type MembershipRole, memberships, type Residency } from './auth.schema.js';
+import type { HoaData } from './hoa-scope.js';
+
+/** Someone who belongs to an HOA or was removed from it, with their personal details. */
+export interface PersonView {
+  readonly id: number;
+  readonly name: string;
+  /** Empty once erased, like the phone. */
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly role: MembershipRole;
+  /** The resident's lot. Admins and guards have none. */
+  readonly lotName: string | null;
+  readonly residency: Residency | null;
+  /** Empty while they still belong to the HOA. */
+  readonly removedAt: Date | null;
+  readonly erased: boolean;
+}
+
+/** The columns of `PersonView`. Only for the person, their HOA's admins and the audited support view. */
+const personColumns = {
+  id: memberships.id,
+  name: accounts.name,
+  email: sql<string | null>`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.email} END`,
+  phone: accounts.phone,
+  role: memberships.role,
+  lotName: lots.name,
+  residency: memberships.residency,
+  removedAt:
+    sql<Date | null>`CASE WHEN ${memberships.status} = 'removed' THEN ${memberships.updatedAt} END`.mapWith(
+      memberships.updatedAt,
+    ),
+  erased: sql<boolean>`${accounts.erasedAt} IS NOT NULL`,
+};
+
+/** Those who belong to this HOA or did. Someone who only asked to join is not one of them. */
+export function peopleOf(data: HoaData, ...also: (SQL | undefined)[]): SQL {
+  return data.owns(memberships, inArray(memberships.status, ['active', 'removed']), ...also);
+}
+
+/** People of this HOA. Add an order and a limit. */
+export function selectPeople(data: HoaData, ...also: (SQL | undefined)[]) {
+  return data.tx
+    .select(personColumns)
+    .from(memberships)
+    .innerJoin(accounts, eq(accounts.id, memberships.accountId))
+    .leftJoin(lots, and(eq(lots.id, memberships.lotId), eq(lots.hoaId, memberships.hoaId)))
+    .where(peopleOf(data, ...also))
+    .$dynamic();
+}

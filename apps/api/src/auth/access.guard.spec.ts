@@ -265,7 +265,7 @@ describe('AccessGuard', () => {
   });
 
   describe('an account whose membership is not active', () => {
-    it.each(['pending', 'rejected', 'removed', 'expired'] as const)(
+    it.each(['pending', 'rejected', 'expired'] as const)(
       'is refused all HOA data while %s, and can still reach its own waiting page',
       async (status) => {
         const { cookie, accountId } = await signUpWithMembership('Ben Santos', 'hoa_admin', status);
@@ -278,6 +278,14 @@ describe('AccessGuard', () => {
         });
       },
     );
+
+    it('counts as signed out once removed, even with a session that is still there', async () => {
+      const { cookie } = await signUpWithMembership('Ben Santos', 'hoa_admin', 'removed');
+
+      for (const path of ['me', 'hoa']) {
+        expect((await call('GET', path, cookie)).status).toBe(401);
+      }
+    });
 
     it('is refused all HOA data with no membership at all', async () => {
       const { cookie } = await signUp('Tess Garcia');

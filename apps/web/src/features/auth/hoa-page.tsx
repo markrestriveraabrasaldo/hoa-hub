@@ -13,7 +13,7 @@ import { InviteRows } from './invite-rows.tsx';
 
 const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 
-/** One HOA, as a Product Owner sees it: how many admins it has, never who lives there. */
+/** One HOA, as a Product Owner sees it: how many admins it has, and who lives there only through the support view. */
 export function HoaPage() {
   const { id = '' } = useParams();
   const listKey = ['hoas', 'details', id];
@@ -43,6 +43,15 @@ export function HoaPage() {
               )}
             </Sheet>
             <InviteAdmin hoaId={id} listKey={listKey} />
+            <Sheet title="Support">
+              <p className={styles.intro}>
+                Read-only access to the people of this HOA. Every look is recorded in its audit
+                trail.
+              </p>
+              <Link to={`/hoas/${id}/support`} className={styles.link}>
+                Open support view
+              </Link>
+            </Sheet>
             <Sheet title="Join link">
               <p className={styles.code}>{joinLink}</p>
               <p className={styles.helper}>Residents use this link to ask to join.</p>

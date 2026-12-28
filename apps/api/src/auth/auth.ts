@@ -1,21 +1,14 @@
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppConfig, GoogleCredentials } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
 import { AppError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
+import { accessHasEnded } from './access-ended.js';
 import { EmailHasAccountError } from './auth-errors.js';
-import {
-  accountCredentials,
-  accounts,
-  linkTokens,
-  memberships,
-  RESIDENCIES,
-  sessions,
-} from './auth.schema.js';
+import { accountCredentials, accounts, linkTokens, RESIDENCIES, sessions } from './auth.schema.js';
 import { runAcrossHoas } from './hoa-scope.js';
 import { requestToJoin } from './join-request.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
@@ -121,7 +114,7 @@ export function createAuth(db: Database, config: AppConfig) {
           before: async (session) => {
             // Checked here, where every way of signing in ends up, so a removed
             // person gets no session by password or by Google.
-            if (await accessHasEnded(db, Number(session.userId))) {
+            if (await runAcrossHoas(db, (tx) => accessHasEnded(tx, Number(session.userId)))) {
               throw new APIError('FORBIDDEN', { code: ACCESS_ENDED });
             }
             // No proposal stores a network address or a browser name.
@@ -260,22 +253,3 @@ const checkNewPassword = createAuthMiddleware((ctx) => {
 
 /** The code on the error a removed person gets when a session would have been created. */
 export const ACCESS_ENDED = 'ACCESS_ENDED';
-
-/**
- * True when an HOA has removed this person and they have not joined again:
- * they have memberships, and every one of them is removed (sign-in spec,
- * "Removed account").
- */
-async function accessHasEnded(db: Database, accountId: number): Promise<boolean> {
-  // Not about one HOA: it is asked before the server knows which HOA applies.
-  const [row] = await runAcrossHoas(db, (tx) =>
-    tx
-      .select({
-        total: sql<number>`count(*)::int`,
-        live: sql<number>`(count(*) FILTER (WHERE ${memberships.status} <> 'removed'))::int`,
-      })
-      .from(memberships)
-      .where(eq(memberships.accountId, accountId)),
-  );
-  return row !== undefined && row.total > 0 && row.live === 0;
-}

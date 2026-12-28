@@ -16,6 +16,7 @@ import { InvitesController } from './invites.controller.js';
 import { InvitesService } from './invites.service.js';
 import { JoinLinksController, OwnJoinLinkController } from './join-links.controller.js';
 import { JoinLinksService } from './join-links.service.js';
+import { LeavingService } from './leaving.service.js';
 import { LinkTokens } from './link-tokens.js';
 import { LotsController } from './lots.controller.js';
 import { LotsService } from './lots.service.js';
@@ -33,6 +34,8 @@ import { SessionLimits } from './session-limits.js';
 import { SignInController } from './sign-in.controller.js';
 import { SignInLockout } from './sign-in-lockout.js';
 import { SignInService } from './sign-in.service.js';
+import { SupportController } from './support.controller.js';
+import { SupportService } from './support.service.js';
 
 /** The add-auth module: accounts, sign-in, memberships and the audit trail. */
 @Module({
@@ -49,6 +52,7 @@ import { SignInService } from './sign-in.service.js';
     OwnJoinLinkController,
     MemberRequestsController,
     MembersController,
+    SupportController,
   ],
   providers: [
     {
@@ -73,6 +77,8 @@ import { SignInService } from './sign-in.service.js';
     MemberSignUpService,
     MemberRequestsService,
     MembersService,
+    LeavingService,
+    SupportService,
     RequestDeadlinesService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },

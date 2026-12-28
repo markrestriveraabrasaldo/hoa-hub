@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router';
 import { ForgotPasswordPage } from './features/auth/forgot-password-page.tsx';
+import { AccountPage } from './features/auth/account-page.tsx';
 import { CreateHoaPage } from './features/auth/create-hoa-page.tsx';
 import { GuardsAndAdminsPage } from './features/auth/guards-and-admins-page.tsx';
 import { HoaPage } from './features/auth/hoa-page.tsx';
@@ -13,6 +14,7 @@ import { RequireRole } from './features/auth/require-role.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
 import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
+import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
@@ -32,12 +34,14 @@ export const routes: RouteObject[] = [
     errorElement: <ProblemPage />,
     children: [
       { path: '/', element: <HomePage />, errorElement: <ProblemPage /> },
+      { path: '/account', element: <AccountPage /> },
       {
         element: <RequireRole only="product_owner" />,
         children: [
           { path: '/hoas', element: <HoasPage /> },
           { path: '/hoas/new', element: <CreateHoaPage /> },
           { path: '/hoas/:id', element: <HoaPage /> },
+          { path: '/hoas/:id/support', element: <SupportPage /> },
         ],
       },
       {

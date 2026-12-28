@@ -180,3 +180,27 @@ export class RequestAlreadyHandledError extends AppError {
     super('This request was already handled.');
   }
 }
+
+/** An HOA always keeps at least one HOA Admin (membership spec, "Removing the last admin"). */
+export class LastAdminError extends AppError {
+  override readonly name = 'LastAdminError';
+  readonly status = 409;
+  readonly code = 'last_admin';
+
+  constructor() {
+    super('This is the only HOA Admin. A Product Owner must appoint another admin first.');
+  }
+}
+
+/** Details can only be erased once the person is removed. */
+export class NotRemovedError extends AppError {
+  override readonly name = 'NotRemovedError';
+  readonly status = 409;
+  readonly code = 'not_removed';
+
+  constructor() {
+    super(
+      'This person still belongs to the HOA. Their details can be erased after an HOA Admin removes them.',
+    );
+  }
+}

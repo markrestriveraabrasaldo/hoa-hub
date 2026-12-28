@@ -1,44 +1,108 @@
 import { Injectable } from '@nestjs/common';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, ne, type SQL, sql } from 'drizzle-orm';
 import { NotFoundError } from '../errors/app-errors.js';
 import { AUDIT_ACTIONS } from './audit.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, lots, memberships, type Residency } from './auth.schema.js';
-import type { Caller } from './caller.js';
-import { type HoaData, HoaScope } from './hoa-scope.js';
+import type { Caller, CallerMembership } from './caller.js';
+import { HoaScope } from './hoa-scope.js';
+import { peopleOf, type PersonView, selectPeople } from './people.js';
 
-/** An approved resident, as an HOA Admin sees them in the list. */
-export interface MemberView {
-  readonly id: number;
+/** The lists an HOA Admin can open. */
+export const MEMBER_GROUPS = ['residents', 'guards_and_admins', 'removed'] as const;
+export type MemberGroup = (typeof MEMBER_GROUPS)[number];
+
+/** All that a guard may know about a resident. */
+export interface NameAndLot {
   readonly name: string;
-  readonly lotName: string;
-  readonly residency: Residency;
+  readonly lotName: string | null;
 }
 
-/** The approved residents of an HOA (membership spec, "Several members per lot"). */
+export interface MemberInList extends PersonView {
+  /** True for the admin who is looking. */
+  readonly isYou: boolean;
+}
+
+const IS_ACTIVE = eq(memberships.status, 'active');
+const IS_RESIDENT = eq(memberships.role, 'hoa_member');
+
+const GROUPS: Readonly<
+  Record<MemberGroup, { readonly where: readonly SQL[]; readonly order: readonly SQL[] }>
+> = {
+  residents: {
+    where: [IS_ACTIVE, IS_RESIDENT],
+    order: [sql`${lots.name} COLLATE natural_order`, asc(accounts.name)],
+  },
+  guards_and_admins: {
+    where: [IS_ACTIVE, ne(memberships.role, 'hoa_member')],
+    order: [asc(memberships.role), asc(accounts.name)],
+  },
+  removed: {
+    where: [eq(memberships.status, 'removed')],
+    order: [desc(memberships.updatedAt)],
+  },
+};
+
+/** The people of an HOA, and who may see what about them (membership spec, "Who can see personal details"). */
 @Injectable()
 export class MembersService {
   constructor(private readonly scope: HoaScope) {}
 
-  /** The caller's HOA's residents, lot by lot. */
-  list(caller: Caller, { page, pageSize }: PageInput): Promise<Page<MemberView>> {
+  /** One group of people in the caller's HOA, for its admins. */
+  list(
+    caller: Caller,
+    group: MemberGroup,
+    { page, pageSize }: PageInput,
+  ): Promise<Page<MemberInList>> {
+    const { where, order } = GROUPS[group];
     return this.scope.runFor(caller, async (data) => {
-      const items = await data.tx
-        .select({
-          id: memberships.id,
-          name: accounts.name,
-          lotName: lots.name,
-          // The database makes sure a member has both a lot and this.
-          residency: sql<Residency>`${memberships.residency}`,
-        })
-        .from(memberships)
-        .innerJoin(accounts, eq(accounts.id, memberships.accountId))
-        .innerJoin(lots, eq(lots.id, memberships.lotId))
-        .where(approvedMembers(data))
-        .orderBy(sql`${lots.name} COLLATE natural_order`, asc(accounts.name), asc(memberships.id))
+      const people = await selectPeople(data, ...where)
+        .orderBy(...order, asc(memberships.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-      return { items, total: await data.tx.$count(memberships, approvedMembers(data)) };
+      return {
+        items: people.map((person) => ({ ...person, isYou: person.id === caller.membership?.id })),
+        total: await data.tx.$count(memberships, peopleOf(data, ...where)),
+      };
+    });
+  }
+
+  /** The caller's own details. */
+  own(caller: Caller): Promise<PersonView> {
+    return this.scope.runFor(caller, async (data) => {
+      const [person] = await selectPeople(data, isCaller(caller));
+      if (person === undefined) {
+        throw new NotFoundError();
+      }
+      return person;
+    });
+  }
+
+  /**
+   * One person, as much of them as the caller's role may see: everything for
+   * an HOA Admin, a resident's name and lot for a guard, and only themselves
+   * for a member. Anyone else does not exist, as far as the answer shows.
+   */
+  find(caller: Caller, memberId: number): Promise<PersonView | NameAndLot> {
+    return this.scope.runFor(caller, async (data) => {
+      const { role } = membershipOf(caller);
+      const isAsked = eq(memberships.id, memberId);
+      if (role === 'security') {
+        const [resident] = await selectPeople(data, isAsked, IS_ACTIVE, IS_RESIDENT);
+        if (resident === undefined) {
+          throw new NotFoundError();
+        }
+        return { name: resident.name, lotName: resident.lotName };
+      }
+      const [person] = await selectPeople(
+        data,
+        isAsked,
+        role === 'hoa_admin' ? undefined : isCaller(caller),
+      );
+      if (person === undefined) {
+        throw new NotFoundError();
+      }
+      return person;
     });
   }
 
@@ -48,7 +112,7 @@ export class MembersService {
       const [member] = await data.tx
         .select({ accountId: memberships.accountId, residency: memberships.residency })
         .from(memberships)
-        .where(approvedMembers(data, memberId))
+        .where(data.owns(memberships, eq(memberships.id, memberId), IS_ACTIVE, IS_RESIDENT))
         .for('update');
       if (member === undefined) {
         throw new NotFoundError();
@@ -72,11 +136,13 @@ export class MembersService {
   }
 }
 
-function approvedMembers(data: HoaData, id?: number) {
-  return data.owns(
-    memberships,
-    eq(memberships.role, 'hoa_member'),
-    eq(memberships.status, 'active'),
-    id === undefined ? undefined : eq(memberships.id, id),
-  );
+function membershipOf(caller: Caller): CallerMembership {
+  if (caller.membership === undefined) {
+    throw new NotFoundError();
+  }
+  return caller.membership;
+}
+
+function isCaller(caller: Caller): SQL {
+  return eq(memberships.id, membershipOf(caller).id);
 }

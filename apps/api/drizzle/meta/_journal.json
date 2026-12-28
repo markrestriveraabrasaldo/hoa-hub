@@ -64,6 +64,13 @@
       "when": 1798444836740,
       "tag": "0008_let_rejected_people_ask_again",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798445293931,
+      "tag": "0009_add_erased_accounts",
+      "breakpoints": true
     }
   ]
 }

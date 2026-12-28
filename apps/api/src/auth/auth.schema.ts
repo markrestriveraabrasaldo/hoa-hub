@@ -115,6 +115,8 @@ export const accounts = pgTable(
     // Wrong passwords in a row, and when a lockout ends (design Decision 4).
     failedSignInCount: integer().notNull().default(0),
     lockedUntil: timestamp({ withTimezone: true }),
+    // When the person's name, email and phone were erased. The row then holds none of them.
+    erasedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -228,6 +230,7 @@ export const memberships = pgTable(
     // When the HOA's admins were reminded that this request is still waiting.
     remindedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
+    // For a removed person this is when they were removed: nothing changes the row after that.
     updatedAt: updatedAt(),
   },
   (table) => [

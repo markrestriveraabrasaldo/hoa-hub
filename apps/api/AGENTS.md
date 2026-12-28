@@ -28,7 +28,10 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/auth/join-request.ts`: `requestToJoin`, the one place that signs a resident up, for a password and for Google. It checks the link, the lot and the limit of 10 an hour, and decides what happens when the email is already known.
 - `src/auth/member-sign-up.service.ts`: the sign-up form. The answer never says that an email has an account: only an email to its owner does (SEC-8).
 - `src/auth/member-requests.service.ts`: who is waiting, and an admin's answer. An admin sees a request once its email is verified.
-- `src/auth/members.service.ts`: the approved residents, and marking one as owner or tenant.
+- `src/auth/people.ts`: the one query that reads someone's name, email and phone, for `members.service.ts` and `support.service.ts`. Do not write another.
+- `src/auth/members.service.ts`: who may see what about a person, by role, and marking a resident as owner or tenant. A guard gets a name and a lot. A member gets only themselves.
+- `src/auth/leaving.service.ts`: removing someone (their sessions go in the same transaction, and the last admin stays) and erasing a removed person's details. A new table or column that holds a name, an email or a phone must be cleared in `eraseIn` too.
+- `src/auth/support.service.ts`: the Product Owner's read-only view of an HOA's people. It writes to the HOA's audit trail in the transaction that reads.
 - `src/auth/request-deadlines.service.ts`: the hourly job that reminds after 3 days and expires after 30. It takes the time as an argument, so tests can set it.
 - `src/jobs/`: `ScheduledJobs`. Inject it and call `everyHour` in `onModuleInit`. It runs on pg-boss, which keeps its own tables in a schema named `pgboss`. Those are not in our migrations.
 - `src/auth/audit.ts`: the audit action names, and `recordAccountEvent` for something that happened to an account. Write the entry in the same transaction as the change it records.

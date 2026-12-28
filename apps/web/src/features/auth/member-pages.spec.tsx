@@ -6,7 +6,9 @@ import {
   notSignedIn,
   openApp,
   refused,
+  signedIn,
   signedInAsAdmin,
+  signedInAsProductOwner,
   stubBackend,
 } from '../../test/open-app.tsx';
 
@@ -16,7 +18,10 @@ const LOTS = 'GET join/abc123/lots?pageSize=6&search=';
 const SIGN_UP = 'POST join/abc123/sign-up';
 const GOOGLE = 'POST join/abc123/google';
 const REQUESTS = 'GET member-requests?page=1&pageSize=50';
-const MEMBERS = 'GET members?page=1&pageSize=50';
+const MEMBERS = 'GET members?page=1&pageSize=50&group=residents';
+const REMOVED = 'GET members?page=1&pageSize=50&group=removed';
+const STAFF = 'GET members?page=1&pageSize=50&group=guards_and_admins';
+const SUPPORT = 'GET hoas/1/members?page=1&pageSize=50';
 const NONE = answer({ items: [], total: 0 });
 
 const hoa = answer({ hoaName: 'Greenfield Village', hasLots: true });
@@ -312,19 +317,33 @@ describe('the join requests page', () => {
   });
 });
 
-describe('the members page', () => {
-  const member = { id: 9, name: 'Pedro Cruz', lotName: 'Lot 14', residency: 'owner' };
+const PEDRO = {
+  id: 9,
+  name: 'Pedro Cruz',
+  email: EMAIL,
+  phone: '09170000000',
+  role: 'hoa_member',
+  lotName: 'Lot 14',
+  residency: 'owner',
+  removedAt: null,
+  erased: false,
+  isYou: false,
+};
+const people = (...items: object[]) => answer({ items, total: items.length });
 
-  it('changes an owner to a tenant', async () => {
+describe('the members page', () => {
+  it('shows how to reach a resident, and changes an owner to a tenant', async () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
-      [MEMBERS]: answer({ items: [member], total: 1 }),
+      [MEMBERS]: people(PEDRO),
+      [REMOVED]: NONE,
       'PATCH members/9': done,
     });
     const { user } = openApp('/members');
     expect(await screen.findByText('Lot 14 · Owner')).toBeVisible();
+    expect(screen.getByText(`${EMAIL} · 09170000000`)).toBeVisible();
 
-    replies[MEMBERS] = answer({ items: [{ ...member, residency: 'tenant' }], total: 1 });
+    replies[MEMBERS] = people({ ...PEDRO, residency: 'tenant' });
     await user.click(button('Change Pedro Cruz to tenant'));
 
     expect(await screen.findByText('Lot 14 · Tenant')).toBeVisible();
@@ -333,10 +352,170 @@ describe('the members page', () => {
   });
 
   it('says so when there is nobody yet', async () => {
-    stubBackend({ 'GET auth/me': signedInAsAdmin, [MEMBERS]: NONE });
+    stubBackend({ 'GET auth/me': signedInAsAdmin, [MEMBERS]: NONE, [REMOVED]: NONE });
 
     openApp('/members');
 
     expect(await screen.findByText('No residents yet.')).toBeVisible();
+    expect(await screen.findByText('Nobody has been removed.')).toBeVisible();
+  });
+
+  it('asks before it removes someone, who then moves to the removed list', async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [MEMBERS]: people(PEDRO),
+      [REMOVED]: NONE,
+      'POST members/9/remove': done,
+    });
+    const { user } = openApp('/members');
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Pedro Cruz' }));
+    expect(sent).not.toHaveProperty(['POST members/9/remove']);
+    replies[MEMBERS] = NONE;
+    replies[REMOVED] = people({ ...PEDRO, removedAt: '2026-12-28T04:00:00.000Z' });
+    await user.click(button('Remove'));
+
+    expect(await screen.findByText(/Pedro Cruz is removed and signed out/)).toBeVisible();
+    expect(await screen.findByText(/Lot 14 · Owner · removed Dec 28/)).toBeVisible();
+    expect(sent['POST members/9/remove']).toHaveLength(1);
+
+    // Erased straight after, the name is nowhere on the page, not even in what it said before.
+    replies['POST members/9/erase'] = done;
+    replies[REMOVED] = people({ ...PEDRO, name: 'Former resident', email: null, erased: true });
+    await user.click(button('Erase details of Pedro Cruz'));
+    await user.click(button('Erase'));
+    expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
+    expect(screen.queryByText(/Pedro Cruz/)).not.toBeInTheDocument();
+  });
+
+  it("asks before it erases a removed person's details", async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [MEMBERS]: NONE,
+      [REMOVED]: people({ ...PEDRO, removedAt: '2026-12-28T04:00:00.000Z' }),
+      'POST members/9/erase': done,
+    });
+    const { user } = openApp('/members');
+
+    await user.click(await screen.findByRole('button', { name: 'Erase details of Pedro Cruz' }));
+    expect(screen.getByRole('group', { name: /cannot be undone/ })).toBeVisible();
+    expect(sent).not.toHaveProperty(['POST members/9/erase']);
+    replies[REMOVED] = people({
+      ...PEDRO,
+      name: 'Former resident',
+      email: null,
+      phone: null,
+      removedAt: '2026-12-28T04:00:00.000Z',
+      erased: true,
+    });
+    await user.click(button('Erase'));
+
+    expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
+    expect(screen.queryByText(/Pedro Cruz/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Erase/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('the people on the guards and admins page', () => {
+  it('says why the only admin cannot be removed', async () => {
+    const message = 'This is the only HOA Admin. A Product Owner must appoint another admin first.';
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET invites?page=1&pageSize=50': NONE,
+      [STAFF]: people({
+        ...PEDRO,
+        name: 'Maria Lim',
+        role: 'hoa_admin',
+        lotName: null,
+        residency: null,
+        isYou: true,
+      }),
+      'POST members/9/remove': refused(409, 'last_admin', message),
+    });
+    const { user } = openApp('/guards-and-admins');
+    expect(await screen.findByText('HOA Admin · you')).toBeVisible();
+
+    await user.click(button('Remove Maria Lim'));
+    await user.click(button('Remove'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByText('Maria Lim')).toBeVisible();
+  });
+});
+
+describe('the account page', () => {
+  it('shows a member their own details', async () => {
+    stubBackend({ 'GET auth/me': signedIn, 'GET members/own': answer(PEDRO) });
+
+    openApp('/account');
+
+    expect(await screen.findByText('Pedro Cruz')).toBeVisible();
+    for (const detail of [EMAIL, '09170000000', 'Greenfield Village', 'Lot 14', 'Owner']) {
+      expect(screen.getByText(detail)).toBeVisible();
+    }
+  });
+
+  it('goes to the sign-in page once the person is removed', async () => {
+    const { replies } = stubBackend({
+      'GET auth/me': signedIn,
+      'GET members/own': answer(PEDRO),
+      'POST auth/sign-out': notSignedIn,
+    });
+    const { user } = openApp('/account');
+    await screen.findByText('Pedro Cruz');
+
+    replies['GET auth/me'] = notSignedIn;
+    await user.click(button('Sign out'));
+
+    expect(await heading('Sign in')).toBeVisible();
+  });
+});
+
+describe('the support view', () => {
+  const { email: _email, phone: _phone, isYou: _isYou, ...listed } = PEDRO;
+  const removed = { ...listed, id: 10, name: 'Leo Lim', removedAt: '2026-12-28T04:00:00.000Z' };
+  const greenfield = answer({
+    id: 1,
+    name: 'Greenfield Village',
+    adminCount: 1,
+    createdAt: '2026-12-01T04:00:00.000Z',
+    joinLink: 'https://hoa-hub.test/join/abc123',
+    adminInvites: [],
+  });
+
+  it('opens a person only when asked, and says that it is recorded', async () => {
+    const { sent } = stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas/1': greenfield,
+      [SUPPORT]: people(listed),
+      'GET hoas/1/members/9': answer(PEDRO),
+    });
+    const { user } = openApp('/hoas/1/support');
+    const open = await screen.findByRole('button', { name: 'Open details of Pedro Cruz' });
+    expect(screen.getByText(/recorded in this HOA’s audit trail/)).toBeVisible();
+    expect(sent).not.toHaveProperty(['GET hoas/1/members/9']);
+    expect(screen.queryByRole('button', { name: /Remove|Erase/ })).not.toBeInTheDocument();
+
+    await user.click(open);
+
+    expect(await screen.findByText(EMAIL)).toBeVisible();
+    expect(sent['GET hoas/1/members/9']).toHaveLength(1);
+  });
+
+  it("can erase a removed person's details", async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas/1': greenfield,
+      [SUPPORT]: people(removed),
+      'POST hoas/1/members/10/erase': done,
+    });
+    const { user } = openApp('/hoas/1/support');
+
+    await user.click(await screen.findByRole('button', { name: 'Erase details of Leo Lim' }));
+    replies[SUPPORT] = people({ ...removed, name: 'Former resident', erased: true });
+    await user.click(button('Erase'));
+
+    expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
+    expect(sent['POST hoas/1/members/10/erase']).toHaveLength(1);
   });
 });
