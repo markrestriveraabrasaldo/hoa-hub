@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHoa, requestedBy, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { auditEntries, memberships } from './auth.schema.js';
+import { accounts, auditEntries, memberships } from './auth.schema.js';
 
 const testDatabase = openTestDatabase();
 
@@ -61,6 +61,11 @@ describe('the members of an HOA', () => {
   ): Promise<Answer> {
     const { id } = await membershipOf(person);
     return testApp.send('PATCH', `members/${String(id)}`, { body: { residency }, cookie });
+  }
+
+  async function look(person: { accountId: number }, cookie: string): Promise<Answer> {
+    const { id } = await membershipOf(person);
+    return testApp.send('GET', `members/${String(id)}`, { cookie });
   }
 
   it("lists only the HOA's own approved residents, lot by lot", async () => {
@@ -128,5 +133,107 @@ describe('the members of an HOA', () => {
       expect((await change(person, 'tenant')).status).toBe(404);
     }
     expect((await membershipOf(ana)).residency).toBe('owner');
+  });
+
+  describe('one person', () => {
+    let guard: { accountId: number; email: string; cookie: string };
+
+    beforeEach(async () => {
+      guard = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Rico Santos',
+        role: 'security',
+        hoaId: greenfield.hoaId,
+      });
+      await testDatabase.db
+        .update(accounts)
+        .set({ phone: '09170000000' })
+        .where(eq(accounts.id, pedro.accountId));
+    });
+
+    const PEDRO = {
+      name: 'Pedro Cruz',
+      email: 'pedro.cruz@hoa-hub.test',
+      phone: '09170000000',
+      lotName: 'Lot 14',
+      residency: 'owner',
+    };
+
+    it('is shown to themselves in full', async () => {
+      expect(await testApp.send('GET', 'members/own', { cookie: pedro.cookie })).toMatchObject({
+        status: 200,
+        body: PEDRO,
+      });
+      expect((await look(pedro, pedro.cookie)).body).toMatchObject(PEDRO);
+      expect(
+        (await testApp.send('GET', 'members/own', { cookie: guard.cookie })).body,
+      ).toMatchObject({ name: 'Rico Santos', email: guard.email, role: 'security', lotName: null });
+    });
+
+    it("is shown in full to their HOA's admins", async () => {
+      expect((await look(pedro, admin.cookie)).body).toMatchObject(PEDRO);
+    });
+
+    it('does not exist for a neighbour, not even on the same lot', async () => {
+      const ana = await member('Ana Reyes', greenfield);
+
+      const answer = await look(pedro, ana.cookie);
+
+      expect(answer.status).toBe(404);
+      expect(answer.body).toEqual(
+        (await testApp.send('GET', 'members/999999', { cookie: ana.cookie })).body,
+      );
+    });
+
+    it('is only a name and a lot to a guard, who can list nobody', async () => {
+      expect((await look(pedro, guard.cookie)).body).toEqual({
+        name: 'Pedro Cruz',
+        lotName: 'Lot 14',
+      });
+      expect((await look(admin, guard.cookie)).status).toBe(404);
+      expect((await testApp.send('GET', 'members', { cookie: guard.cookie })).status).toBe(403);
+    });
+
+    it('does not exist for an admin, a member or a guard of another HOA', async () => {
+      const roles = ['hoa_admin', 'hoa_member', 'security'] as const;
+      for (const [index, role] of roles.entries()) {
+        const outsider = await signedInAs(testDatabase, testApp.auth, {
+          name: `Outsider ${String.fromCodePoint(65 + index)}`,
+          role,
+          hoaId: westwood.hoaId,
+          ...(role === 'hoa_member' ? { lotId: westwood.lotIds[0] ?? 0 } : {}),
+        });
+        expect((await look(pedro, outsider.cookie)).status).toBe(404);
+      }
+    });
+
+    it('does not exist while they are only asking to join', async () => {
+      const tess = await requestedBy(testDatabase, testApp.auth, {
+        name: 'Tess Garcia',
+        hoaId: greenfield.hoaId,
+        lotId: greenfield.lotIds[0],
+      });
+
+      expect((await look(tess, admin.cookie)).status).toBe(404);
+    });
+  });
+
+  it('lists the guards and admins apart, and marks the one who is looking', async () => {
+    await signedInAs(testDatabase, testApp.auth, {
+      name: 'Rico Santos',
+      role: 'security',
+      hoaId: greenfield.hoaId,
+    });
+
+    const { body } = await testApp.send('GET', 'members?group=guards_and_admins', {
+      cookie: admin.cookie,
+    });
+
+    expect(body).toMatchObject({
+      total: 2,
+      items: [
+        { name: 'Maria Lim', role: 'hoa_admin', isYou: true },
+        { name: 'Rico Santos', role: 'security', isYou: false },
+      ],
+    });
   });
 });

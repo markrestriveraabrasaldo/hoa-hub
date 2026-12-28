@@ -11,10 +11,10 @@ test('a member signs in, stays signed in, and signs out', async ({ page }) => {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByText('You are signed in.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByText('You are signed in.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();

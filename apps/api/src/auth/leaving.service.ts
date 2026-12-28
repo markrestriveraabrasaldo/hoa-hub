@@ -1,0 +1,170 @@
+import { Injectable } from '@nestjs/common';
+import { asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
+import { AppLogger } from '../logging/app-logger.js';
+import { AUDIT_ACTIONS } from './audit.js';
+import { LastAdminError, NotRemovedError } from './auth-errors.js';
+import {
+  accountCredentials,
+  accounts,
+  auditEntries,
+  invites,
+  linkTokens,
+  memberships,
+  sessions,
+} from './auth.schema.js';
+import type { Caller } from './caller.js';
+import { type HoaData, HoaScope } from './hoa-scope.js';
+import { peopleOf } from './people.js';
+
+/** What history shows in place of the name of a person whose details were erased. */
+export const ERASED_NAME = 'Former resident';
+
+/** Leaving an HOA (membership spec, "Removing someone from an HOA" and "Erasing personal details on request"). */
+@Injectable()
+export class LeavingService {
+  constructor(
+    private readonly scope: HoaScope,
+    private readonly logger: AppLogger,
+  ) {}
+
+  /**
+   * Removes a member, a guard or an admin from the caller's HOA. In one
+   * transaction their membership ends and every device they use is signed out.
+   * The account and its history stay. Removing someone twice changes nothing.
+   */
+  async remove(caller: Caller, memberId: number): Promise<void> {
+    const removed = await this.scope.runFor(caller, async (data) => {
+      // Two admins who remove each other at the same moment queue here, so
+      // the second one sees what the first did.
+      const admins = await data.tx
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(
+          data.owns(
+            memberships,
+            eq(memberships.role, 'hoa_admin'),
+            eq(memberships.status, 'active'),
+          ),
+        )
+        .orderBy(asc(memberships.id))
+        .for('update');
+      if (!admins.some(({ id }) => id === caller.membership?.id)) {
+        // The caller was removed while this request was on its way.
+        throw new UnauthenticatedError();
+      }
+
+      const [person] = await data.tx
+        .select({
+          accountId: memberships.accountId,
+          role: memberships.role,
+          status: memberships.status,
+        })
+        .from(memberships)
+        .where(peopleOf(data, eq(memberships.id, memberId)))
+        .for('update');
+      if (person === undefined) {
+        throw new NotFoundError();
+      }
+      if (person.status === 'removed') {
+        return undefined;
+      }
+      if (person.role === 'hoa_admin' && admins.length === 1) {
+        throw new LastAdminError();
+      }
+
+      await data.tx
+        .update(memberships)
+        .set({ status: 'removed', updatedAt: sql`now()` })
+        .where(data.owns(memberships, eq(memberships.id, memberId)));
+      await data.tx.delete(sessions).where(eq(sessions.accountId, person.accountId));
+      await data.tx.insert(auditEntries).values({
+        hoaId: data.hoaId,
+        actorAccountId: caller.accountId,
+        action: AUDIT_ACTIONS.memberRemoved,
+        targetType: 'account',
+        targetId: person.accountId,
+        details: { role: person.role },
+      });
+      return { accountId: person.accountId, hoaId: data.hoaId };
+    });
+    if (removed !== undefined) {
+      this.logger.event('member_removed', { ...removed, actorAccountId: caller.accountId });
+    }
+  }
+
+  /** An HOA Admin erases the details of someone their HOA removed. */
+  async erase(caller: Caller, memberId: number): Promise<void> {
+    await this.scope.runFor(caller, (data) => this.eraseIn(data, caller, memberId));
+  }
+
+  /** A Product Owner does the same in any HOA. */
+  async eraseForSupport(caller: Caller, hoaId: number, memberId: number): Promise<void> {
+    await this.scope.run(hoaId, (data) => this.eraseIn(data, caller, memberId));
+  }
+
+  /**
+   * Takes the name, email and phone out of every place that holds them. The
+   * rows stay, so history still points at someone. Erasing twice changes nothing.
+   */
+  private async eraseIn(data: HoaData, caller: Caller, memberId: number): Promise<void> {
+    const { tx, hoaId } = data;
+    const [person] = await tx
+      .select({
+        accountId: memberships.accountId,
+        status: memberships.status,
+        email: accounts.email,
+        erasedAt: accounts.erasedAt,
+      })
+      .from(memberships)
+      .innerJoin(accounts, eq(accounts.id, memberships.accountId))
+      .where(peopleOf(data, eq(memberships.id, memberId)))
+      .for('update');
+    if (person === undefined) {
+      throw new NotFoundError();
+    }
+    const { accountId, email } = person;
+    if (person.status !== 'removed') {
+      throw new NotRemovedError();
+    }
+    if (person.erasedAt !== null) {
+      return;
+    }
+
+    // An account must have an email of its own. `.invalid` can never be a real one.
+    const placeholder = `erased-${String(accountId)}@erased.invalid`;
+    await tx
+      .update(accounts)
+      .set({
+        name: ERASED_NAME,
+        email: placeholder,
+        phone: null,
+        erasedAt: sql`now()`,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(accounts.id, accountId));
+    // A guard or an admin came through an invite, which holds their email too.
+    await tx
+      .update(invites)
+      .set({ email: placeholder })
+      .where(data.owns(invites, eq(invites.email, email), isNotNull(invites.acceptedAt)));
+    await tx
+      .delete(invites)
+      .where(data.owns(invites, eq(invites.email, email), isNull(invites.acceptedAt)));
+    // The ways to sign in go too. A linked Google account names a person.
+    await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
+    await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
+    await tx.insert(auditEntries).values({
+      hoaId,
+      actorAccountId: caller.accountId,
+      action: AUDIT_ACTIONS.detailsErased,
+      targetType: 'account',
+      targetId: accountId,
+    });
+    this.logger.event('member_details_erased', {
+      accountId,
+      hoaId,
+      actorAccountId: caller.accountId,
+    });
+  }
+}

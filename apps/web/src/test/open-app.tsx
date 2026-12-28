@@ -42,8 +42,8 @@ function signedInWithRole(role: string): Reply {
   });
 }
 
-/** A member, whose pages are not built yet. */
 export const signedIn = signedInWithRole('hoa_member');
+export const signedInAsGuard = signedInWithRole('security');
 export const signedInAsAdmin = signedInWithRole('hoa_admin');
 export const signedInAsProductOwner = answer({ isProductOwner: true, membership: null });
 

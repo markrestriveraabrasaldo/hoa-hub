@@ -72,6 +72,16 @@ Emails go through a transactional email service behind a small interface, so the
 
 Sign-up, approval and removal each run in a single database transaction. Approval and rejection use a "only if still pending" condition, so double clicks and two admins at once apply only one decision. Account creation relies on a unique email constraint, so a double submit creates one account.
 
+### 9a. Leaving
+
+Removal sets the membership to removed and deletes the person's sessions in one transaction, after locking the HOA's admin rows, so two admins who remove each other cannot leave the HOA without one. A request on a session that slipped through is refused as signed out.
+
+Erasure keeps the rows and replaces what they hold: the name becomes "Former resident", the email becomes a placeholder on the reserved `.invalid` domain, the phone is emptied, and passwords, Google links and the person's email on invites go too. The real email is then free, so that person can sign up again as someone new.
+
+### 9b. Support view
+
+A Product Owner's list of an HOA's people shows name, role, lot and status. Email and phone take one more step per person. Both are written to the HOA's audit trail in the same transaction that reads them.
+
 ### 10. Audit trail is append-only
 
 Audit entries (HOA, actor, action, target, time) are only ever inserted. There is no edit or delete path in the app. The audit view is HOA-scoped like everything else.

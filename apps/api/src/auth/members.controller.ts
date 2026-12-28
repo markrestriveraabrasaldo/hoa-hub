@@ -1,34 +1,63 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Allow, CurrentCaller } from './access.js';
 import {
   type IdParam,
   idParamSchema,
   type Page,
-  type PageInput,
   pageSchema,
   residencySchema,
 } from './auth-input.js';
 import type { Caller } from './caller.js';
-import { MembersService, type MemberView } from './members.service.js';
+import { LeavingService } from './leaving.service.js';
+import {
+  MEMBER_GROUPS,
+  type MemberInList,
+  MembersService,
+  type NameAndLot,
+} from './members.service.js';
+import type { PersonView } from './people.js';
+
+const listSchema = pageSchema.extend({ group: z.enum(MEMBER_GROUPS).default('residents') });
+type ListInput = z.infer<typeof listSchema>;
 
 const changeSchema = z.strictObject({ residency: residencySchema });
 type ChangeInput = z.infer<typeof changeSchema>;
 
-/** For HOA Admins only. A member can see and change nothing here, not even about themselves. */
-@Allow('hoa_admin')
+/** The people of the caller's own HOA. A member can change nothing here, not even about themselves. */
 @Controller('members')
 export class MembersController {
-  constructor(private readonly members: MembersService) {}
+  constructor(
+    private readonly members: MembersService,
+    private readonly leaving: LeavingService,
+  ) {}
 
+  @Allow('hoa_admin')
   @Get()
   list(
     @CurrentCaller() caller: Caller,
-    @Query({ schema: pageSchema }) page: PageInput,
-  ): Promise<Page<MemberView>> {
-    return this.members.list(caller, page);
+    @Query({ schema: listSchema }) { group, ...page }: ListInput,
+  ): Promise<Page<MemberInList>> {
+    return this.members.list(caller, group, page);
   }
 
+  @Allow('hoa_admin', 'hoa_member', 'security')
+  @Get('own')
+  own(@CurrentCaller() caller: Caller): Promise<PersonView> {
+    return this.members.own(caller);
+  }
+
+  /** How much it answers depends on the caller's role. */
+  @Allow('hoa_admin', 'hoa_member', 'security')
+  @Get(':id')
+  find(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<PersonView | NameAndLot> {
+    return this.members.find(caller, id);
+  }
+
+  @Allow('hoa_admin')
   @Patch(':id')
   @HttpCode(204)
   async change(
@@ -37,5 +66,25 @@ export class MembersController {
     @Body({ schema: changeSchema }) body: ChangeInput,
   ): Promise<void> {
     await this.members.changeResidency(caller, id, body.residency);
+  }
+
+  @Allow('hoa_admin')
+  @Post(':id/remove')
+  @HttpCode(204)
+  async remove(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    await this.leaving.remove(caller, id);
+  }
+
+  @Allow('hoa_admin')
+  @Post(':id/erase')
+  @HttpCode(204)
+  async erase(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    await this.leaving.erase(caller, id);
   }
 }

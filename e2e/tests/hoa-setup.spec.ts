@@ -31,6 +31,7 @@ test('an HOA Admin adds a lot, finds it and removes it', async ({ page }, testIn
   const lot = `Lot ${testInfo.project.name} ${String(Date.now())}`;
   await signIn(page, 'maria.lim@hoa-hub.test');
   await page.getByRole('link', { name: 'Lots' }).click();
+  await expect(page.getByRole('heading', { name: 'Lots', exact: true })).toBeVisible();
   await expect(page.getByText('Phase 2, Lot 14')).toBeVisible();
   // A lot of the other seeded HOA.
   await expect(page.getByText('Lot 9', { exact: true })).toBeHidden();
@@ -47,10 +48,10 @@ test('an HOA Admin adds a lot, finds it and removes it', async ({ page }, testIn
 
 test('a member cannot open the pages of an admin or a Product Owner', async ({ page }) => {
   await signIn(page, 'juan.cruz@hoa-hub.test');
-  await expect(page.getByText('You are signed in.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
 
   for (const address of ['/hoas', '/lots', '/guards-and-admins', '/requests', '/members']) {
     await page.goto(address);
-    await expect(page.getByText('You are signed in.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
   }
 });

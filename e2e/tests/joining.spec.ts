@@ -22,7 +22,7 @@ async function emailedLink(page: Page, email: string): Promise<string> {
   return link ?? '';
 }
 
-test('a resident signs up, waits, and gets in once an admin approves', async ({
+test('a resident signs up, waits, gets in once approved, and is out at once when removed', async ({
   page,
   browser,
 }, testInfo) => {
@@ -57,10 +57,28 @@ test('a resident signs up, waits, and gets in once an admin approves', async ({
   await expect(request).toContainText(/Lot already has \d+ members?/);
   await admin.getByRole('button', { name: `Approve ${name}` }).click();
   await expect(admin.getByText(`${name} is approved`)).toBeVisible();
-  await adminContext.close();
 
   await page.reload();
-  await expect(page.getByText('You are signed in.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+
+  await admin.getByRole('link', { name: 'Members', exact: true }).click();
+  await admin.getByRole('button', { name: `Remove ${name}` }).click();
+  await admin.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(admin.getByText(`${name} is removed and signed out everywhere`)).toBeVisible();
+
+  // The page they still had open leads to the sign-in page, and that is as far as they get.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await signIn(page, email);
+  await expect(page.getByRole('alert')).toContainText('Your access has ended');
+
+  await admin.getByRole('button', { name: `Erase details of ${name}` }).click();
+  await admin.getByRole('button', { name: 'Erase', exact: true }).click();
+  await expect(admin.getByText('The name, email and phone are erased.')).toBeVisible();
+  await expect(admin.getByText('Former resident of Phase 2, Lot 14').first()).toBeVisible();
+  await expect(admin.getByText(name)).toHaveCount(0);
+  await adminContext.close();
 });
 
 test('a join link that does not exist offers no form', async ({ page }) => {

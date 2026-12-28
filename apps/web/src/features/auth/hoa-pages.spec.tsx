@@ -8,6 +8,7 @@ import {
   refused,
   signedIn,
   signedInAsAdmin,
+  signedInAsGuard,
   signedInAsProductOwner,
   stubBackend,
 } from '../../test/open-app.tsx';
@@ -15,6 +16,7 @@ import {
 const EMAIL = 'pedro.cruz@hoa-hub.test';
 const HOAS = 'GET hoas?page=1&pageSize=50';
 const INVITES = 'GET invites?page=1&pageSize=50';
+const STAFF = 'GET members?page=1&pageSize=50&group=guards_and_admins';
 const LOTS = 'GET lots?page=1&pageSize=50&search=';
 const NONE = answer({ items: [], total: 0 });
 
@@ -41,7 +43,8 @@ describe('the first page after signing in', () => {
   it.each([
     ['a Product Owner', signedInAsProductOwner, '/hoas'],
     ['an HOA Admin', signedInAsAdmin, '/requests'],
-    ['a member', signedIn, '/'],
+    ['a member', signedIn, '/account'],
+    ['a guard', signedInAsGuard, '/account'],
   ])('fits %s', async (_, me, first) => {
     stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE });
 
@@ -57,6 +60,7 @@ describe('the first page after signing in', () => {
     '/hoas',
     '/hoas/new',
     '/hoas/1',
+    '/hoas/1/support',
     '/lots',
     '/guards-and-admins',
     '/requests',
@@ -66,9 +70,9 @@ describe('the first page after signing in', () => {
 
     const { address } = openApp(page);
 
-    expect(await screen.findByText(/You are signed in/)).toBeVisible();
-    expect(address()).toBe('/');
-    expect(Object.keys(sent)).toEqual(['GET auth/me']);
+    expect(await heading('Account')).toBeVisible();
+    expect(address()).toBe('/account');
+    expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET members/own']);
   });
 
   it('goes to the sign-in page when the session ends while a page is open', async () => {
@@ -172,6 +176,7 @@ describe('the guards and admins page', () => {
   it('invites a guard and lists the invite', async () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
+      [STAFF]: NONE,
       [INVITES]: NONE,
       'POST invites': done,
     });
@@ -190,6 +195,7 @@ describe('the guards and admins page', () => {
   it('can invite another HOA Admin', async () => {
     const { sent } = stubBackend({
       'GET auth/me': signedInAsAdmin,
+      [STAFF]: NONE,
       [INVITES]: NONE,
       'POST invites': done,
     });
@@ -207,6 +213,7 @@ describe('the guards and admins page', () => {
   it('says so when the email could not be sent, and still lists the invite', async () => {
     const { replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
+      [STAFF]: NONE,
       [INVITES]: NONE,
       'POST invites': refused(
         503,
@@ -227,6 +234,7 @@ describe('the guards and admins page', () => {
   it('marks an expired invite', async () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
+      [STAFF]: NONE,
       [INVITES]: answer({ items: [{ ...OPEN_INVITE, expired: true }], total: 1 }),
     });
 

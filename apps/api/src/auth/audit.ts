@@ -11,6 +11,10 @@ export const AUDIT_ACTIONS = {
   memberApproved: 'member_approved',
   memberRejected: 'member_rejected',
   residencyChanged: 'residency_changed',
+  memberRemoved: 'member_removed',
+  detailsErased: 'details_erased',
+  supportMembersViewed: 'support_members_viewed',
+  supportMemberViewed: 'support_member_viewed',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

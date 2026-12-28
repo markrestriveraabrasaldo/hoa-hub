@@ -40,6 +40,10 @@ export const idParamSchema = z.strictObject({
 });
 export type IdParam = z.infer<typeof idParamSchema>;
 
+/** Someone in an HOA, where the HOA is in the address too: `hoas/:id/members/:memberId`. */
+export const hoaMemberParamSchema = idParamSchema.extend({ memberId: idParamSchema.shape.id });
+export type HoaMemberParam = z.infer<typeof hoaMemberParamSchema>;
+
 /** The token from an emailed link. Only its shape is checked here. */
 export const linkTokenSchema = z.string().min(1, 'The link is not complete.').max(200);
 

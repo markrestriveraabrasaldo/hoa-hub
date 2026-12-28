@@ -11,6 +11,8 @@ import styles from './auth.module.css';
 import { fieldError, generalError, textOf } from './form.ts';
 import { fetchInvites, PAGE_SIZE, sendInvite } from './hoa-api.ts';
 import { InviteRows, ROLE_NAMES } from './invite-rows.tsx';
+import { PeopleActionResult, usePeopleActions } from './people-action.tsx';
+import { PeopleSheet } from './people-sheet.tsx';
 
 const INVITES_KEY = ['invites'];
 const ROLE_CHOICES = [
@@ -20,6 +22,7 @@ const ROLE_CHOICES = [
 
 export function GuardsAndAdminsPage() {
   const [page, setPage] = useState(1);
+  const actions = usePeopleActions();
   const invites = useQuery({
     queryKey: [...INVITES_KEY, page],
     queryFn: ({ signal }) => fetchInvites(page, signal),
@@ -27,8 +30,18 @@ export function GuardsAndAdminsPage() {
   });
 
   return (
-    <DeskPage title="Guards and admins" summary="Invite guards and other admins to your HOA">
+    <DeskPage
+      title="Guards and admins"
+      summary="Invite guards and other admins to your HOA, or remove them"
+    >
+      <PeopleActionResult actions={actions} />
       <Sheets>
+        <PeopleSheet
+          title="Guards and admins"
+          group="guards_and_admins"
+          empty="No guards or admins yet."
+          actions={actions}
+        />
         <InviteSomeone />
         <Sheet title="Waiting for an answer">
           <Loaded query={invites}>

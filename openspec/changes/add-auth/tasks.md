@@ -39,9 +39,9 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 6. Leaving and privacy
 
-- [ ] 6.1 Implement removal with instant sign-out and the last-admin rule; verify tests for removal ending sessions, a removed user's open page being refused, history keeping the name, the last admin being protected and members being refused
-- [ ] 6.2 Implement erasure of a removed person's details; verify tests that history shows "former resident" and that erasing an active account is refused
-- [ ] 6.3 Implement profile views by role: own profile, admin view, Security name-and-lot view, audited Product Owner support view; verify tests that a member viewing a neighbour gets "not found" and that support access is recorded
+- [x] 6.1 Implement removal with instant sign-out and the last-admin rule; verify tests for removal ending sessions, a removed user's open page being refused, history keeping the name, the last admin being protected and members being refused
+- [x] 6.2 Implement erasure of a removed person's details; verify tests that history shows "former resident" and that erasing an active account is refused
+- [x] 6.3 Implement profile views by role: own profile, admin view, Security name-and-lot view, audited Product Owner support view; verify tests that a member viewing a neighbour gets "not found" and that support access is recorded
 
 ## 7. Audit trail
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
+import { accessHasEnded } from './access-ended.js';
 import { accounts, hoas, type MembershipRole, memberships } from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 
@@ -21,7 +22,7 @@ export interface CallerMembership {
 export interface Caller {
   readonly accountId: number;
   readonly isProductOwner: boolean;
-  /** Missing for Product Owners, and while a membership is pending, rejected, removed or expired. */
+  /** Missing for Product Owners, and while a request to join is pending, rejected or expired. */
   readonly membership: CallerMembership | undefined;
 }
 
@@ -33,6 +34,10 @@ export class CallerService {
    * Looks up the account and its active membership, once per request (design
    * Decision 2). This is one of the few lookups that is not about one HOA: it
    * is how the server learns which HOA the caller belongs to.
+   *
+   * Nobody is found for a person whose HOA removed them. Their sessions are
+   * deleted with the removal, and this also refuses one that was being made at
+   * that same moment.
    */
   resolve(accountId: number): Promise<Caller | undefined> {
     return this.scope.runAcrossHoas(async (tx) => {
@@ -67,6 +72,13 @@ export class CallerService {
               role: row.role,
               lotId: row.lotId,
             };
+      if (
+        membership === undefined &&
+        !row.isProductOwner &&
+        (await accessHasEnded(tx, accountId))
+      ) {
+        return undefined;
+      }
       return { accountId, isProductOwner: row.isProductOwner, membership };
     });
   }
