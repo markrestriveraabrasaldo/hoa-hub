@@ -5,7 +5,14 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
 ## Project
 
 - **What it is:** a website for a homeowners association (announcements, dues, documents, requests).
-- **Stack:** _TBD. Fill in framework, language, database, hosting and package manager once chosen._
+- **Stack** (chosen Dec 28, 2026; TypeScript on both sides):
+  - Frontend: React, TypeScript and Vite, built as an installable PWA (`vite-plugin-pwa`). It calls the backend as an API on the same domain.
+  - Backend: NestJS 12 on Node.js, one module per change (auth, payments, map, gate pass).
+  - Database: PostgreSQL with PostGIS.
+  - Auth: Better Auth, with password hashing set to Argon2id. The lockout rule in `add-auth` is not built in and is ours to write.
+  - Scheduled jobs: pg-boss, on the same Postgres.
+  - Set by the proposals, not chosen here: MapLibre GL JS, OpenFreeMap tiles and Terra Draw (`add-map`); a free browser QR scanner and generator (`add-gate-pass`).
+  - _Still to decide: hosting, email service, file storage provider, database library (ORM) and package manager._
 - **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
   - `install`: …
   - `dev`: …

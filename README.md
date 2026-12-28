@@ -2,7 +2,7 @@
 
 Website for our homeowners association: announcements, dues, documents and requests for residents and the HOA board.
 
-> **Status:** setting up. The tech stack isn't chosen yet, so there is no app code. This README describes how the four of us and our AI agents will work together. **Please review it and comment on the PR.**
+> **Status:** setting up. The tech stack is chosen (see [AGENTS.md](AGENTS.md)), but there is no app code yet. This README describes how the four of us and our AI agents will work together. **Please review it and comment on the PR.**
 
 ## How we build with AI agents
 
@@ -66,6 +66,6 @@ Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
 
 ## Still to decide
 
-- Tech stack, hosting and database
+- Hosting, email service, file storage provider, database library and package manager (the rest of the stack is in [AGENTS.md](AGENTS.md))
 - Which visual design direction and brand color to build (see [docs/design/](docs/design/README.md))
 - Linters, tests and CI checks (added once the stack is chosen)
