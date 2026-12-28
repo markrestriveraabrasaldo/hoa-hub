@@ -24,7 +24,7 @@ export async function loadMapFonts(): Promise<void> {
 }
 
 /**
- * Opens a map on this element, zoomed to these bounds. The caller adds
+ * Opens a map on this element, zoomed to these bounds, but no closer than `maxZoom`. The caller adds
  * the street map, and is told when it is missing.
  */
 export function openMap(
@@ -33,14 +33,13 @@ export function openMap(
   bounds: LngLatBounds,
   style: StyleSpecification,
   onStreetsMissing: (missing: boolean) => void,
+  maxZoom = 19,
 ): MapLibreMap {
   const map = new MapLibreMap({
     container,
     style,
     locale: { 'Map.Title': label },
-    ...(bounds.isEmpty()
-      ? NOWHERE_YET
-      : { bounds, fitBoundsOptions: { padding: 40, maxZoom: 19 } }),
+    ...(bounds.isEmpty() ? NOWHERE_YET : { bounds, fitBoundsOptions: { padding: 40, maxZoom } }),
   });
   map.addControl(new NavigationControl({ visualizePitch: false }), 'top-right');
   map.on('error', (event) => {

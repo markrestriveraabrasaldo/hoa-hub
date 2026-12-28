@@ -68,7 +68,7 @@ The editor asks the server for the same checks when it opens and after each save
 
 ### 5. Plan images and place photos
 
-Uploads use the private file storage from `add-manual-payment`: random file names, the real file type checked from the contents (JPG, PNG or PDF for plans; JPG or PNG for place photos), size limits of 20 MB for plans and 5 MB for photos. A PDF plan's first page is turned into an image on the server. Files are served only through short-lived signed links after the HOA and role checks pass. Plan images are shown only in the editor and to signed-in active members; never to visitors.
+Uploads use the private file storage from `add-manual-payment`: random file names, the real file type checked from the contents (JPG, PNG or PDF for plans; JPG or PNG for place photos), size limits of 20 MB for plans and 5 MB for photos. A PDF plan's first page is turned into an image on the server. Files are served only through short-lived signed links after the HOA and role checks pass. Plan images are shown only in the editor.
 
 The admin lines up the plan by dragging, resizing and rotating it over the street map. The four corner positions are saved and MapLibre draws it as an image layer at the chosen opacity.
 
@@ -78,7 +78,7 @@ The server builds the map response for each request from the published version a
 
 | Caller | Gets |
 | --- | --- |
-| Active HOA Member | Lot shapes or pins with lot number and street, places, roads, plan image link, and which lot is theirs (from their own membership). |
+| Active HOA Member | Lot shapes or pins with lot number and street, places with a link to their photo, roads, and which lot is theirs (from their own membership). |
 | Security | Same as a member, without "Your home", plus lot search. |
 | HOA Admin | Same as a member, plus the draft for editing, plus the dues view and lot panel on request. |
 | Product Owner | Any HOA's map and editor, through the audited support access from `add-auth`. |
@@ -86,6 +86,10 @@ The server builds the map response for each request from the published version a
 | Anyone else | "Not found". |
 
 No response to members, Security or visitors includes member names, member counts or payment status. "Your home" is computed per request and never stored on the map.
+
+The plan image is not part of any of these. It is there to trace over, owners' names may be written on it, and the lots that were traced over it are on the map. What is drawn on a published version never changes, so the server keeps it in memory, and reads only the version, the lot names and the caller's own lot for each request.
+
+Members and guards have the map under a tab, and a guard starts there. Admins have it in their menu, with a link to the editor. Places are buttons with the icon of their type. The lots are also in a list that shows when the keyboard reaches it, because a drawn lot can only be tapped.
 
 ### 7. Dues view
 

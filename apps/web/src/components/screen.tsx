@@ -8,13 +8,15 @@ interface ScreenProps {
   readonly kicker?: string | undefined;
   /** Where Back goes. Left out on a screen that is a starting point. */
   readonly backTo?: string;
+  /** What is on it fills the screen to its edges, over the tabs, such as a map. */
+  readonly isFull?: boolean;
   readonly children: ReactNode;
 }
 
 /** A phone screen from the design: top bar, then one column. On a wide screen the column is centered. */
-export function Screen({ title, kicker, backTo, children }: ScreenProps) {
+export function Screen({ title, kicker, backTo, isFull = false, children }: ScreenProps) {
   return (
-    <div className={styles.screen}>
+    <div className={isFull ? `${styles.screen} ${styles.full}` : styles.screen}>
       {/* React puts this in the page's head. */}
       <title>{`${title} · HOA Hub`}</title>
       <header className={styles.topBar}>

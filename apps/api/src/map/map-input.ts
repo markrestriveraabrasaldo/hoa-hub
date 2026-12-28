@@ -122,6 +122,10 @@ export type SaveInput = z.infer<typeof saveSchema>;
 export const fileParamSchema = z.object({ id: idParamSchema.shape.id, key: z.uuid() });
 export type FileParam = z.infer<typeof fileParamSchema>;
 
+/** A place on the published map, by its key. */
+export const placeParamSchema = fileParamSchema;
+export type PlaceParam = z.infer<typeof placeParamSchema>;
+
 const basedOn = z.uuid();
 
 export const publishSchema = z.strictObject({

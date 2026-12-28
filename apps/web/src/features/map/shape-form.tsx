@@ -5,28 +5,16 @@ import { ChoiceField } from '../../components/choice-field.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { TextArea } from '../../components/text-area.tsx';
 import { TextField } from '../../components/text-field.tsx';
-import { type Change, type DraftLot, type DraftPlace, type Lot, PLACE_TYPES } from './draft.ts';
+import { type Change, type DraftLot, type DraftPlace, type Lot } from './draft.ts';
 import styles from './map-editor.module.css';
 import { PictureField } from './plan-form.tsx';
+import { PLACE_NAMES, PLACE_TYPES } from './shapes.ts';
 import { usePictureLink } from './use-picture-link.ts';
 
 const MAX_STREET = 100;
 const MAX_NAME = 60;
 const MAX_HOURS = 200;
 const MAX_NOTE = 300;
-
-const PLACE_NAMES: Readonly<Record<(typeof PLACE_TYPES)[number], string>> = {
-  gate: 'Gate',
-  guardhouse: 'Guardhouse',
-  clubhouse: 'Clubhouse',
-  pool: 'Pool',
-  park: 'Park',
-  court: 'Court',
-  chapel: 'Chapel',
-  playground: 'Playground',
-  parking: 'Parking',
-  other: 'Other',
-};
 
 interface ShapeFormProps {
   readonly hoaId: number;

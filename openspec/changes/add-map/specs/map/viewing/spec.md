@@ -20,11 +20,13 @@ The system SHALL show an HOA's latest published map to that HOA's active members
 
 #### Scenario: Member sees their own home
 - **WHEN** an active member of Lot 12 opens the map
-- **THEN** Lot 12 is highlighted as "Your home" with a link to their bills
+- **THEN** the map opens zoomed in on Lot 12, close enough to read the lot numbers around it
+- **AND** Lot 12 is highlighted as "Your home" with a link to their bills
+- **AND** they can zoom out to the whole subdivision
 
 #### Scenario: Member without a lot
 - **WHEN** an HOA Admin who is not linked to any lot opens the map
-- **THEN** no lot is marked "Your home"
+- **THEN** the map opens on the whole subdivision and no lot is marked "Your home"
 
 #### Scenario: Map of another HOA
 - **WHEN** an active member of HOA A requests HOA B's map
