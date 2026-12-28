@@ -8,6 +8,7 @@ import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 
 /** The root module. Each change in `openspec/changes/` adds one module here (API-1). */
 @Module({
@@ -21,6 +22,7 @@ import { LoggingModule } from './logging/logging.module.js';
     JobsModule,
     HealthModule,
     AuthModule,
+    PaymentsModule,
   ],
 })
 export class AppModule {}

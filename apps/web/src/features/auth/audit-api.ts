@@ -2,9 +2,20 @@ import { z } from 'zod';
 import { apiGet } from '../../lib/api-client.ts';
 import { listPath, pageOf } from './hoa-api.ts';
 
-const auditEntry = z.object({
+const common = z.object({
   id: z.number(),
   at: z.coerce.date(),
+  actorName: z.string().nullable(),
+  actorIsSupport: z.boolean(),
+  personName: z.string().nullable(),
+  personErased: z.boolean(),
+  lotName: z.string().nullable(),
+  invitedEmail: z.string().nullable(),
+  role: z.enum(['hoa_admin', 'hoa_member', 'security']).nullable(),
+  residency: z.enum(['owner', 'tenant']).nullable(),
+});
+
+const personEntry = common.extend({
   action: z.enum([
     'account_locked_out',
     'password_reset',
@@ -18,15 +29,43 @@ const auditEntry = z.object({
     'support_members_viewed',
     'support_member_viewed',
   ]),
-  actorName: z.string().nullable(),
-  actorIsSupport: z.boolean(),
-  personName: z.string().nullable(),
-  personErased: z.boolean(),
-  lotName: z.string().nullable(),
-  invitedEmail: z.string().nullable(),
-  role: z.enum(['hoa_admin', 'hoa_member', 'security']).nullable(),
-  residency: z.enum(['owner', 'tenant']).nullable(),
 });
+/** Something about people and access. */
+export type PersonEntry = z.infer<typeof personEntry>;
+
+// What a payment action changed. Amounts are in centavos.
+const paymentEntry = z.discriminatedUnion('action', [
+  common.extend({
+    action: z.literal('dues_amount_changed'),
+    details: z.object({ from: z.number().nullable(), to: z.number(), currency: z.string() }),
+  }),
+  common.extend({
+    action: z.literal('currency_changed'),
+    details: z.object({ from: z.string(), to: z.string() }),
+  }),
+  common.extend({
+    action: z.literal('partial_payments_changed'),
+    details: z.object({ to: z.boolean() }),
+  }),
+  common.extend({ action: z.literal('payment_details_changed') }),
+  common.extend({
+    action: z.literal('lot_amount_set'),
+    details: z.object({ to: z.number(), currency: z.string(), startsOn: z.string() }),
+  }),
+  common.extend({ action: z.literal('lot_amount_removed') }),
+  common.extend({
+    action: z.literal('charge_added'),
+    details: z.object({
+      amount: z.number(),
+      currency: z.string(),
+      dueOn: z.string(),
+    }),
+  }),
+]);
+/** Something about dues and payments. */
+export type PaymentEntry = z.infer<typeof paymentEntry>;
+
+const auditEntry = z.discriminatedUnion('action', [personEntry, paymentEntry]);
 export type AuditEntry = z.infer<typeof auditEntry>;
 
 export function fetchAuditTrail(page: number, signal: AbortSignal) {

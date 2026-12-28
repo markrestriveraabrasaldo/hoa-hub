@@ -17,6 +17,11 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/`: the add-manual-payment module.
 - `src/payments/money.ts`: money is whole centavos (`Centavos`). Read a typed amount with `amountSchema` and show one with `formatAmount`. Never use a decimal number for money.
 - `src/payments/payments.schema.ts`: each lot's ledger. A balance or a credit is always worked out from these rows and never stored. Money of a payment that has a row in `reversals` no longer counts.
+- `src/payments/ledger.ts`: what a lot owes and its credit (`moneyOf`, `moneyByLot`), and `applyCredit`, which uses credit to pay the oldest bills. Call `applyCredit` in the transaction that adds a charge or approves money. It locks the lots, so the same money is never used twice.
+- `src/payments/hoa-calendar.ts`: which day and month it is in an HOA's time zone. Never work out a due date from the server's own clock.
+- `src/payments/billing-job.service.ts`: the hourly job that makes the monthly bills on the 1st and sends up to 3 reminders, from 8 AM in the HOA's time zone. It takes the time as an argument. `dues_settings.billed_through` is the last month it finished, so a missed run is caught up.
+- `src/payments/payment-emails.ts`: the wording of every email about bills.
+- `src/payments/payment-audit.ts`: the audit actions about dues and payments. A new one also needs its wording in the PWA's `audit-api.ts` and `audit-text.ts`.
 - `src/auth/`: the add-auth module.
 - `src/auth/hoa-scope.ts`: `HoaScope`, the only way to reach a table that belongs to an HOA (DB-7). `scope.run(hoaId, (data) => ...)` is one transaction in which only that HOA's rows exist. Use `data.get(table, id)` to load a row by id, and `data.owns(table)` in every hand-written `where`. `runAcrossHoas` is only for work that is not about one HOA, and never for a request from an admin, a member or a guard.
 - **A new table with an `hoa_id` column** needs three things: the `hoaRowSecurity` policy in its table definition, a hand-written migration line `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and its name in the list in `hoa-scope.spec.ts`. That test fails until all three are there.
@@ -54,6 +59,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `test/test-app.ts`: `startTestApp()` runs the backend over HTTP with the fake email sender and a log you can read. Use it for route tests.
 - `test/hoas.ts`: `createHoa`, `signedInAs` and `requestedBy`, for tests that need an HOA, someone signed in to it, or someone waiting to join.
 - `test/google.ts`: answers in Google's place.
+- `test/payments.ts`: puts charges, approved payments, refunds and reversals in the ledger. `testApp.runBilling(date)` runs the billing job as if it were that moment.
 - `test/fake-jobs.module.ts`: stands in for `JobsModule`. Every test that loads `AuthModule` needs it. `testApp.hourlyJobs` gives a job to run by hand.
 - `test/fake-file-storage.ts`: stands in for the file storage in tests, and can pretend it is down.
 - `test/fake-email-sender.ts`: stands in for the email service in tests, and can pretend it is down.

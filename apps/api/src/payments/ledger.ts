@@ -1,0 +1,212 @@
+import { and, asc, eq, gt, inArray, notExists, type SQL, sql } from 'drizzle-orm';
+import { lots } from '../auth/auth.schema.js';
+import type { HoaData } from '../auth/hoa-scope.js';
+import { planAllocations } from './allocation-plan.js';
+import type { Centavos } from './money.js';
+import { allocations, charges, payments, refunds, reversals } from './payments.schema.js';
+
+/**
+ * What lots owe, worked out from the ledger rows every time and never stored
+ * (design Decision 1). An approved payment or a refund that has a reversal
+ * counts for nothing.
+ */
+
+export interface LotMoney {
+  /** Charges that are not paid yet. */
+  readonly balance: Centavos;
+  /** Money received that no charge has used, minus refunds. */
+  readonly credit: Centavos;
+}
+
+const total = (column: SQL | typeof allocations.amount): SQL<number> =>
+  sql`coalesce(sum(${column}), 0)`.mapWith(Number);
+
+function paymentCounts(
+  data: HoaData,
+  paymentId: typeof payments.id | typeof allocations.paymentId,
+) {
+  return notExists(
+    data.tx
+      .select({ id: reversals.id })
+      .from(reversals)
+      .where(data.owns(reversals, eq(reversals.paymentId, paymentId))),
+  );
+}
+
+/** How much of each charge is paid. A charge with nothing paid has no row. */
+export function paidByCharge(data: HoaData) {
+  return data.tx
+    .select({ chargeId: allocations.chargeId, paid: total(allocations.amount).as('paid') })
+    .from(allocations)
+    .where(data.owns(allocations, paymentCounts(data, allocations.paymentId)))
+    .groupBy(allocations.chargeId)
+    .as('paid_by_charge');
+}
+
+/** Each lot's balance and credit, to join to `lots`. Every lot of the HOA has a row. */
+export function moneyByLot(data: HoaData) {
+  const { tx } = data;
+  const paid = paidByCharge(data);
+  const billed = tx
+    .select({
+      lotId: charges.lotId,
+      billed: total(sql`${charges.amount}`).as('billed'),
+      used: total(sql`${paid.paid}`).as('used'),
+    })
+    .from(charges)
+    .leftJoin(paid, eq(paid.chargeId, charges.id))
+    .where(data.owns(charges))
+    .groupBy(charges.lotId)
+    .as('billed');
+  const received = tx
+    .select({
+      lotId: payments.lotId,
+      received: total(sql`${payments.amountReceived}`).as('received'),
+    })
+    .from(payments)
+    .where(data.owns(payments, eq(payments.status, 'approved'), paymentCounts(data, payments.id)))
+    .groupBy(payments.lotId)
+    .as('received');
+  const refunded = refundedByLot(data);
+  return tx
+    .select({
+      lotId: sql<number>`${lots.id}`.mapWith(Number).as('money_lot_id'),
+      balance: sql`coalesce(${billed.billed}, 0) - coalesce(${billed.used}, 0)`
+        .mapWith(Number)
+        .as('balance'),
+      credit:
+        sql`coalesce(${received.received}, 0) - coalesce(${billed.used}, 0) - coalesce(${refunded.refunded}, 0)`
+          .mapWith(Number)
+          .as('credit'),
+    })
+    .from(lots)
+    .leftJoin(billed, eq(billed.lotId, lots.id))
+    .leftJoin(received, eq(received.lotId, lots.id))
+    .leftJoin(refunded, eq(refunded.lotId, lots.id))
+    .where(data.owns(lots))
+    .as('money_by_lot');
+}
+
+function refundedByLot(data: HoaData) {
+  return data.tx
+    .select({ lotId: refunds.lotId, refunded: total(sql`${refunds.amount}`).as('refunded') })
+    .from(refunds)
+    .where(
+      data.owns(
+        refunds,
+        notExists(
+          data.tx
+            .select({ id: reversals.id })
+            .from(reversals)
+            .where(data.owns(reversals, eq(reversals.refundId, refunds.id))),
+        ),
+      ),
+    )
+    .groupBy(refunds.lotId)
+    .as('refunded');
+}
+
+export async function moneyOf(data: HoaData, lotId: number): Promise<LotMoney> {
+  const money = moneyByLot(data);
+  const [row] = await data.tx
+    .select({ balance: money.balance, credit: money.credit })
+    .from(money)
+    .where(eq(money.lotId, lotId));
+  return row ?? { balance: 0, credit: 0 };
+}
+
+/**
+ * Uses the credit of these lots, or of every lot of the HOA, for their unpaid
+ * charges, oldest due date first. Call it in the transaction that adds a
+ * charge or approves a payment. The lots stay locked until it ends, so the
+ * same money is never used twice.
+ */
+export async function applyCredit(data: HoaData, only?: readonly number[]): Promise<void> {
+  const { tx, hoaId } = data;
+  if (only?.length === 0) {
+    return;
+  }
+  // Locked before the money is counted, and always in the same order. Adding a
+  // charge already holds a light lock on its lot. `no key update` goes together
+  // with that one, where `update` would make two charges wait for each other.
+  await tx
+    .select({ id: lots.id })
+    .from(lots)
+    .where(data.owns(lots, only === undefined ? undefined : inArray(lots.id, [...only])))
+    .orderBy(asc(lots.id))
+    .for('no key update');
+
+  const money = moneyByLot(data);
+  const withCredit = await tx
+    .select({ lotId: money.lotId })
+    .from(money)
+    .where(
+      and(
+        gt(money.credit, 0),
+        gt(money.balance, 0),
+        only === undefined ? undefined : inArray(money.lotId, [...only]),
+      ),
+    );
+  const lotIds = withCredit.map(({ lotId }) => lotId);
+  if (lotIds.length === 0) {
+    return;
+  }
+
+  const paid = paidByCharge(data);
+  const unpaid = sql`${charges.amount} - coalesce(${paid.paid}, 0)`.mapWith(Number);
+  const owed = await tx
+    .select({ id: charges.id, lotId: charges.lotId, unpaid })
+    .from(charges)
+    .leftJoin(paid, eq(paid.chargeId, charges.id))
+    .where(data.owns(charges, inArray(charges.lotId, lotIds), gt(unpaid, 0)))
+    .orderBy(asc(charges.dueOn), asc(charges.id));
+
+  const usedByPayment = tx
+    .select({ paymentId: allocations.paymentId, used: total(allocations.amount).as('used') })
+    .from(allocations)
+    .where(data.owns(allocations))
+    .groupBy(allocations.paymentId)
+    .as('used_by_payment');
+  const unused = sql`${payments.amountReceived} - coalesce(${usedByPayment.used}, 0)`.mapWith(
+    Number,
+  );
+  const received = await tx
+    .select({ id: payments.id, lotId: payments.lotId, unused })
+    .from(payments)
+    .leftJoin(usedByPayment, eq(usedByPayment.paymentId, payments.id))
+    .where(
+      data.owns(
+        payments,
+        eq(payments.status, 'approved'),
+        inArray(payments.lotId, lotIds),
+        paymentCounts(data, payments.id),
+        gt(unused, 0),
+      ),
+    )
+    .orderBy(asc(payments.reviewedAt), asc(payments.id));
+
+  const refunded = refundedByLot(data);
+  const refundRows = await tx.select().from(refunded).where(inArray(refunded.lotId, lotIds));
+  const refundOf = new Map(refundRows.map((row) => [row.lotId, row.refunded]));
+
+  const owedByLot = groupByLot(owed);
+  const receivedByLot = groupByLot(received);
+  const plan = lotIds.flatMap((lotId) =>
+    planAllocations(
+      receivedByLot.get(lotId) ?? [],
+      refundOf.get(lotId) ?? 0,
+      owedByLot.get(lotId) ?? [],
+    ),
+  );
+  if (plan.length > 0) {
+    await tx.insert(allocations).values(plan.map((one) => ({ hoaId, ...one })));
+  }
+}
+
+function groupByLot<T extends { readonly lotId: number }>(rows: readonly T[]): Map<number, T[]> {
+  const byLot = new Map<number, T[]>();
+  for (const row of rows) {
+    byLot.set(row.lotId, [...(byLot.get(row.lotId) ?? []), row]);
+  }
+  return byLot;
+}
