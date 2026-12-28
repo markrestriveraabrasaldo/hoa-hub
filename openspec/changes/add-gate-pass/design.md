@@ -36,7 +36,7 @@ New entities:
 
 ### 2. Gates and coverage
 
-- `Gate`: name, owner (`hoa_id` or `estate_id`, exactly one), `kind` (`outer` or `village`), and an optional link to a `MapPlace` of type gate from `add-map`.
+- `Gate`: name, owner (`hoa_id` or `estate_id`, exactly one) and `kind` (`outer` or `village`). It is linked to the map by name: the `MapPlace` of type gate with the same name, where capitals and spaces don't count. So an estate's gate is found on the map of every HOA it serves, and publishing a new map breaks nothing. A gate that is not on the map, or has another name there, gives no route.
 - `GateCoverage`: gate to area. An HOA-owned gate may only cover areas its HOA owns. An outer gate usually covers whole villages, so new phases are included automatically.
 - `GuardAssignment`: Security user to gate, managed by the gate's owner.
 
@@ -59,7 +59,7 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 - **Active limit:** counted per lot creator as passes in `waiting_approval` or `active` with `ends_at` in the future. `LotPassLimit` lets an admin raise it for one lot.
 - **Changed times:** an approved pass whose times a member changes goes back to `waiting_approval` (Mark, December 29, 2026). The approval was for the times it had. An admin's change keeps it approved, and so does another number of people or note.
 - **Approval settings:** `HoaPassSettings` lists types that need approval; Construction is always included.
-- **Removed members:** `add-auth`'s removal step cancels that member's passes with no check-in, in the same transaction. A sign-in lockout does not (Mark, December 29, 2026): it lasts 15 minutes and a stranger can cause it, so it would let anyone cancel a resident's passes.
+- **Removed members:** `add-auth`'s removal step cancels that member's passes with no check-in, in the same transaction. A sign-in lockout does not (Mark, December 29, 2026): it lasts 15 minutes and a stranger can cause it, so it would let anyone cancel a resident's passes. The audit trail has the removal itself and no entry for each pass, because the removal is the one thing the admin did.
 
 ### 5. Visits, gate events and ID checks
 
@@ -76,7 +76,7 @@ A page in the same web app, made for phones, used by Security after choosing an 
 
 ### 7. The visitor link
 
-The QR URL opens a public page that shows the pass from its token. It implements `add-map`'s `MapVisitorAccess`: a valid token returns `{hoa_id, lot_id, gate_id, expires_at}` with the starting gate from Decision 2 and `expires_at` = the pass end. This change switches the visitor view on. Expired, cancelled or unknown tokens all get the same "this pass has ended" page. The page and the map share `add-map`'s rate limit (30 requests a minute per token and per IP address). QR images are generated in the browser with a free library (for example `qrcode`).
+The QR URL opens a public page that shows the pass from its token. It implements `add-map`'s `MapVisitorAccess`: a valid token returns the HOA, the lot, the names of the gates that cover it (Decision 2) and `expires_at` = the pass end. This change switches the visitor view on. Expired, cancelled or unknown tokens all get the same "this pass has ended" page. The link of a pass that still waits for approval says so, and shows no QR code, backup code or map until an admin approves it. The page and the map share `add-map`'s rate limit (30 requests a minute per token and per IP address). QR images are generated in the browser with the free library `qr` (Mark, December 29, 2026), which also reads them at the gate.
 
 ### 8. Guessing protection
 

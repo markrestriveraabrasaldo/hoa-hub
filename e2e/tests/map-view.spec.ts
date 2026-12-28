@@ -96,36 +96,3 @@ test('a guard finds a lot, and sees the way from the main gate', async ({ page }
   await page.reload();
   await expect(panel.getByText('Route from Main Gate')).toBeVisible();
 });
-
-test('a visitor sees the way to one lot, without signing in', async ({ page }) => {
-  await page.route(STREET_MAP, (route) => route.abort());
-  // Gate passes do not exist yet, so no real link opens this. The answer here is made up.
-  const from = [120.735, 15.205];
-  const to = [120.737, 15.206];
-  await page.route('**/api/visitor-map', (route) =>
-    route.fulfill({
-      json: {
-        map: {
-          gate: { name: 'North Gate', shape: { type: 'Point', coordinates: from } },
-          lot: { name: 'Block 5, Lot 12', shape: { type: 'Point', coordinates: to } },
-          route: {
-            kind: 'along_roads',
-            line: { type: 'LineString', coordinates: [from, [120.737, 15.205], to] },
-          },
-        },
-      },
-    }),
-  );
-  await page.goto('/visit#token=made-up-token');
-
-  await expect(page.getByRole('heading', { name: 'How to get there' })).toBeVisible();
-  await expect(page.getByText('Map details unavailable')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Map of the way' })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'North Gate' })).toBeInViewport();
-});
-
-test('no visitor link works before gate passes exist', async ({ page }) => {
-  await page.goto('/visit#token=made-up-token');
-
-  await expect(page.getByRole('heading', { name: 'This link has expired' })).toBeVisible();
-});

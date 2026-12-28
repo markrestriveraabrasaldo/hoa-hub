@@ -150,7 +150,7 @@ it('nothing done with a map writes a name, an email address or a visitor’s tok
   visitorAccess.passes.set(good, {
     hoaId,
     lotId,
-    gateKey,
+    gateNames: ['North Gate'],
     expiresAt: new Date(Date.now() + 60_000),
   });
   const visit = (token: string) => testApp.send('POST', 'visitor-map', { body: { token } });

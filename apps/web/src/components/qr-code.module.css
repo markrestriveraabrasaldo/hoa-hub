@@ -1,0 +1,9 @@
+/* Not from the theme: scanners need black on white. */
+.code {
+  display: block;
+  flex-shrink: 0;
+  width: 140px;
+  height: 140px;
+  background: #fff;
+  fill: #000;
+}

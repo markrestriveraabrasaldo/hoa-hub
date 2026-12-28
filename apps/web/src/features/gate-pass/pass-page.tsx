@@ -2,11 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { DeskPage } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Screen } from '../../components/screen.tsx';
+import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
+import { visitorLink } from '../../lib/link-token.ts';
 import { statusOf, typeName } from './pass-words.ts';
-import { fetchPass } from './passes-api.ts';
+import { fetchPass, type PassDetails } from './passes-api.ts';
 import styles from './passes.module.css';
+import { ShareLink } from './share-link.tsx';
 import { Ticket } from './ticket.tsx';
 import { VisitSheet } from './visit-sheet.tsx';
 
@@ -15,6 +17,10 @@ function usePass(id: string) {
     queryKey: ['passes', id],
     queryFn: ({ signal }) => fetchPass(id, signal),
   });
+}
+
+function linkOf({ linkToken }: PassDetails): string | null {
+  return linkToken === null ? null : visitorLink(linkToken);
 }
 
 /** One pass of a member's lot, right after it was made and later on. */
@@ -36,8 +42,13 @@ export function PassPage() {
             {loaded.rejectionReason === null ? null : (
               <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
             )}
-            <Ticket pass={loaded} />
+            <Ticket pass={loaded} link={linkOf(loaded)} />
             <VisitSheet pass={loaded} />
+            {loaded.linkToken === null ? null : (
+              <ActionArea>
+                <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
+              </ActionArea>
+            )}
           </>
         )}
       </Loaded>
@@ -73,7 +84,10 @@ export function LotPassPage() {
             {loaded.rejectionReason === null ? null : (
               <Warning>{`An admin said: ${loaded.rejectionReason}`}</Warning>
             )}
-            <Ticket pass={loaded} />
+            <Ticket pass={loaded} link={linkOf(loaded)} />
+            {loaded.linkToken === null ? null : (
+              <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
+            )}
             <VisitSheet pass={loaded} />
           </div>
         )}

@@ -5,15 +5,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Fills what is left of a phone screen. */
 .map {
   position: relative;
-  flex: 1;
-  min-height: 60dvh;
+  height: min(60dvh, 480px);
   border: 1px solid var(--color-line);
 }
 
-/* A share of the space left over is no height the map could take a part of. */
 .fill {
   position: absolute;
   inset: 0;

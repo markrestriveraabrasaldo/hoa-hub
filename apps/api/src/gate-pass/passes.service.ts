@@ -65,8 +65,10 @@ export interface PassDetails extends PassView {
   readonly isApproved: boolean;
   /** What the caller can still change about it. `all` is also cancelling it, and `people` only a higher number. */
   readonly changes: 'all' | 'people' | 'none';
-  /** Only for the person who made the pass, and only while it can still be used. */
+  /** Both only for the person who made the pass, and only while it can still be used. */
   readonly backupCode: string | null;
+  /** What the visitor's link ends in, and so what the QR code holds. */
+  readonly linkToken: string | null;
 }
 
 /** A member's passes. The limit is on those they made themselves, and the list also has those of the others in their lot. */
@@ -240,7 +242,9 @@ export class PassesService {
         isApproved: status === 'active' && reviewedAt !== null,
         createdBy: isAdmin ? { name: creatorName } : null,
         changes: isOpen && (isMine || isAdmin) ? (isIn ? 'people' : 'all') : 'none',
-        backupCode: isOpen && isMine ? this.codes.codesFor(codeSeed).backupCode : null,
+        ...(isOpen && isMine
+          ? this.codes.codesFor(codeSeed)
+          : { backupCode: null, linkToken: null }),
       };
     });
   }

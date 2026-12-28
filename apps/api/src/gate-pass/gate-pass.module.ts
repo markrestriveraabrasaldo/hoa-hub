@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { MapModule } from '../map/map.module.js';
 import { GateDutyController } from './gate-duty.controller.js';
 import { GateDutyService } from './gate-duty.service.js';
 import { LotPassesController } from './lot-passes.controller.js';
@@ -14,16 +15,19 @@ import { PassesService } from './passes.service.js';
 import { RemovedMembersService } from './removed-members.service.js';
 import { GatesController } from './gates.controller.js';
 import { GatesService } from './gates.service.js';
+import { VisitorPassesController } from './visitor-passes.controller.js';
+import { VisitorPassesService } from './visitor-passes.service.js';
 
 /** The add-gate-pass module: gates, guards on duty and visitor passes. */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, MapModule],
   controllers: [
     GatesController,
     GateDutyController,
     PassesController,
     LotPassesController,
     PassApprovalsController,
+    VisitorPassesController,
   ],
   providers: [
     GatesService,
@@ -34,6 +38,7 @@ import { GatesService } from './gates.service.js';
     PassChangesService,
     PassLimitsService,
     RemovedMembersService,
+    VisitorPassesService,
     PassSettingsService,
   ],
 })

@@ -1,13 +1,31 @@
+import { QrCode } from '../../components/qr-code.tsx';
 import { ticketTimes } from './pass-times.ts';
 import { statusOf, typeName } from './pass-words.ts';
-import type { PassDetails } from './passes-api.ts';
+import type { VisitorPass } from './passes-api.ts';
 import styles from './passes.module.css';
 
-/** The pass as a paper ticket: who comes and when, then the code for the gate below the perforation. */
-export function Ticket({ pass }: { readonly pass: PassDetails }) {
+const OVER = 'This pass can’t be used any more.';
+/** Why there are no codes on the ticket. */
+const NO_CODES: Record<VisitorPass['status'], string> = {
+  active: 'Only the person who made this pass can see its codes.',
+  waiting_approval: 'The QR code and the backup code show here once the pass is approved.',
+  rejected: OVER,
+  not_approved: OVER,
+  cancelled: OVER,
+  ended: OVER,
+};
+
+/** The pass as a paper ticket: who comes and when, then the codes for the gate below the perforation. */
+export function Ticket({
+  pass,
+  link,
+}: {
+  readonly pass: Omit<VisitorPass, 'gates'>;
+  /** What the QR code opens. Empty for someone who can't have it. */
+  readonly link: string | null;
+}) {
   const { backupCode, people } = pass;
   const { look, word } = statusOf(pass);
-  const isOpen = pass.status === 'active' || pass.status === 'waiting_approval';
   return (
     <section aria-label="Gate pass" className={styles.ticket}>
       <div className={styles.front}>
@@ -32,19 +50,23 @@ export function Ticket({ pass }: { readonly pass: PassDetails }) {
         </dl>
       </div>
       <div className={styles.back}>
-        {backupCode === null ? (
-          <p className={styles.helper}>
-            {isOpen
-              ? 'Only the person who made this pass can see its code.'
-              : 'This pass can’t be used any more.'}
-          </p>
+        {pass.status !== 'active' || backupCode === null || link === null ? (
+          <>
+            <p className={styles.helper}>{NO_CODES[pass.status]}</p>
+            <span className={`${styles.stamp} ${styles[look]}`}>{word}</span>
+          </>
         ) : (
-          <div>
-            <p className={styles.codeLabel}>Backup code</p>
-            <p className={styles.code}>{`${backupCode.slice(0, 4)} ${backupCode.slice(4)}`}</p>
-          </div>
+          <>
+            <QrCode link={link} label="QR code of this pass" />
+            <div className={styles.beside}>
+              <div>
+                <p className={styles.codeLabel}>Backup code</p>
+                <p className={styles.code}>{`${backupCode.slice(0, 4)} ${backupCode.slice(4)}`}</p>
+              </div>
+              <span className={`${styles.stamp} ${styles[look]}`}>{word}</span>
+            </div>
+          </>
         )}
-        <span className={`${styles.stamp} ${styles[look]}`}>{word}</span>
       </div>
     </section>
   );
