@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -255,5 +256,69 @@ export const passSettings = pgTable(
       sql`${table.needsApproval} <@ ARRAY['guest', 'delivery', 'service']`,
     ),
     hoaRowSecurity('pass_settings_hoa_scope', table.hoaId),
+  ],
+);
+
+/** How many passes a member can have at once that can still be used. */
+export const USUAL_PASS_LIMIT = 20;
+export const MOST_PASS_LIMIT = 500;
+
+/** A lot whose members can have more passes at once, such as for a party. A lot without a row has the usual limit. */
+export const lotPassLimits = pgTable(
+  'lot_pass_limits',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    lotId: bigint({ mode: 'number' }).notNull(),
+    activePasses: integer().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    // A lot can still be removed when all it has is a limit.
+    foreignKey({
+      name: 'lot_pass_limits_lot_id_hoa_id_fk',
+      columns: [table.lotId, table.hoaId],
+      foreignColumns: [lots.id, lots.hoaId],
+    }).onDelete('cascade'),
+    unique('lot_pass_limits_lot_id_unique').on(table.lotId),
+    index('lot_pass_limits_hoa_id_index').on(table.hoaId),
+    check(
+      'lot_pass_limits_active_passes_valid',
+      sql`${table.activePasses} BETWEEN ${sql.raw(String(USUAL_PASS_LIMIT))} AND ${sql.raw(String(MOST_PASS_LIMIT))}`,
+    ),
+    hoaRowSecurity('lot_pass_limits_hoa_scope', table.hoaId),
+  ],
+);
+
+export const VISIT_STATUSES = ['in', 'out', 'closed_no_checkout'] as const;
+
+/**
+ * A visitor who came in on a pass: once, or once a day on a multi-day pass
+ * (add-gate-pass, Decision 5). The gate writes it at check-in.
+ */
+export const visits = pgTable(
+  'visits',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    passId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => passes.id),
+    // On a calendar where the HOA is.
+    day: date().notNull(),
+    status: text({ enum: VISIT_STATUSES }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('visits_pass_id_day_unique').on(table.passId, table.day),
+    index('visits_hoa_id_index').on(table.hoaId),
+    check('visits_status_valid', sql`${table.status} IN ('in', 'out', 'closed_no_checkout')`),
+    hoaRowSecurity('visits_hoa_scope', table.hoaId),
   ],
 );

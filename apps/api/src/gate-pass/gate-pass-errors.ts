@@ -21,3 +21,39 @@ export class PassNotWaitingError extends AppError {
     super('This pass no longer waits for approval. Nothing was changed.');
   }
 }
+
+/** A member has as many passes as they can have at once (passes spec, "Active pass limit"). */
+export class TooManyActivePassesError extends AppError {
+  override readonly name = 'TooManyActivePassesError';
+  readonly status = 409;
+  readonly code = 'too_many_active_passes';
+
+  constructor(active: number) {
+    super(
+      `You have ${String(active)} active passes, the most you can have at once. ` +
+        'Cancel one, wait until one ends, or ask your HOA Admin for a higher limit.',
+    );
+  }
+}
+
+/** It ended, or was cancelled or rejected, maybe a moment ago. */
+export class PassClosedError extends AppError {
+  override readonly name = 'PassClosedError';
+  readonly status = 409;
+  readonly code = 'pass_closed';
+
+  constructor() {
+    super('This pass can’t be used any more, so it can’t be changed.');
+  }
+}
+
+/** After check-in only the number of people can go up (passes spec, "Change or cancel a pass"). */
+export class PassCheckedInError extends AppError {
+  override readonly name = 'PassCheckedInError';
+  readonly status = 409;
+  readonly code = 'pass_checked_in';
+
+  constructor() {
+    super('The visitor has checked in. Now you can only raise the number of people.');
+  }
+}

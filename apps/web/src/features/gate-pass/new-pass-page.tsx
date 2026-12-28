@@ -1,25 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { useQuery } from '@tanstack/react-query';
+import { useParams } from 'react-router';
+import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { PeopleField } from '../../components/people-field.tsx';
-import { RadioField } from '../../components/radio-field.tsx';
-import { ActionArea, Screen } from '../../components/screen.tsx';
-import { Warning } from '../../components/slip.tsx';
-import { TextField } from '../../components/text-field.tsx';
-import { fieldError, generalError, textOf } from '../../lib/form.ts';
-import { nextQuarter, otherTimeZone } from './pass-times.ts';
-import { approvalText, TYPES } from './pass-words.ts';
-import { createPass, fetchPassForm, type PassForm } from './passes-api.ts';
-import styles from './passes.module.css';
-
-const FIELDS = ['visitorName', 'type', 'note', 'people', 'plateNumber', 'startsAt', 'endsAt'];
-const MAX_PEOPLE = 20;
-const VISITS = [
-  { value: 'one', label: 'One visit' },
-  { value: 'multi', label: 'Multi-day (up to 7)' },
-];
+import { Screen } from '../../components/screen.tsx';
+import { NewPassForm } from './new-pass-form.tsx';
+import { fetchLotPassForm, fetchPassForm } from './passes-api.ts';
 
 /** A member's form for a visitor to their own lot. */
 export function NewPassPage() {
@@ -33,110 +18,32 @@ export function NewPassPage() {
       kicker={about.data === undefined ? undefined : `For ${about.data.lot.name}`}
       backTo="/passes"
     >
-      <Loaded query={about}>{(loaded) => <Form about={loaded} />}</Loaded>
+      <Loaded query={about}>
+        {(loaded) => <NewPassForm about={loaded} detailsAt="/passes" />}
+      </Loaded>
     </Screen>
   );
 }
 
-function Form({ about: { lot, timeZone, needsApproval } }: { readonly about: PassForm }) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [openedAt] = useState(() => new Date());
-  const creating = useMutation({
-    mutationFn: async (form: FormData) => {
-      const { id } = await createPass(lot.id, {
-        visitorName: textOf(form, 'visitorName'),
-        type: textOf(form, 'type'),
-        note: textOf(form, 'note'),
-        people: Number(textOf(form, 'people')),
-        plateNumber: textOf(form, 'plateNumber'),
-        multiDay: textOf(form, 'visit') === 'multi',
-        startsAt: textOf(form, 'startsAt'),
-        endsAt: textOf(form, 'endsAt'),
-      });
-      await queryClient.invalidateQueries({ queryKey: ['passes'] });
-      await navigate(`/passes/${String(id)}`, { replace: true });
-    },
+/** An admin's form for a visitor to any lot. */
+export function NewLotPassPage() {
+  const { id = '' } = useParams();
+  const about = useQuery({
+    queryKey: ['pass-form', id],
+    queryFn: ({ signal }) => fetchLotPassForm(id, signal),
   });
-  const { error } = creating;
-  const warning = generalError(error, FIELDS);
-  const zone = otherTimeZone(openedAt, timeZone);
-
   return (
-    <form
-      className={styles.form}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        creating.mutate(new FormData(event.currentTarget));
-      }}
+    <DeskPage
+      title="New gate pass"
+      summary={about.data === undefined ? 'For a visitor' : `For ${about.data.lot.name}`}
     >
-      <TextField
-        label="Visitor’s name"
-        name="visitorName"
-        type="text"
-        autoComplete="off"
-        maxLength={100}
-        placeholder="As it appears on their ID"
-        error={fieldError(error, 'visitorName')}
-      />
-      <div className={styles.type}>
-        <RadioField
-          legend="Type"
-          name="type"
-          look="pills"
-          choices={TYPES}
-          initial="guest"
-          error={fieldError(error, 'type')}
-        />
-        <p className={styles.helper}>{approvalText(needsApproval)}</p>
-      </div>
-      <TextField
-        label="Note (optional)"
-        name="note"
-        type="text"
-        autoComplete="off"
-        maxLength={200}
-        placeholder="e.g. Birthday visit"
-        error={fieldError(error, 'note')}
-      />
-      <PeopleField
-        label="Number of people"
-        name="people"
-        hint="Guards check an ID for each one"
-        initial={1}
-        most={MAX_PEOPLE}
-        error={fieldError(error, 'people')}
-      />
-      <TextField
-        label="Plate number (optional)"
-        name="plateNumber"
-        type="text"
-        autoComplete="off"
-        placeholder="ABC 1234"
-        error={fieldError(error, 'plateNumber')}
-      />
-      <RadioField legend="Visit" name="visit" look="tabs" choices={VISITS} initial="one" />
-      <TextField
-        label="Starts"
-        name="startsAt"
-        type="datetime-local"
-        autoComplete="off"
-        defaultValue={nextQuarter(openedAt, timeZone)}
-        error={fieldError(error, 'startsAt')}
-      />
-      <TextField
-        label="Ends"
-        name="endsAt"
-        type="datetime-local"
-        autoComplete="off"
-        error={fieldError(error, 'endsAt')}
-      />
-      {zone === undefined ? null : <p className={styles.helper}>{`Times are in ${zone}.`}</p>}
-      <ActionArea>
-        {warning === null ? null : <Warning>{warning}</Warning>}
-        <Button busy={creating.isPending}>Create pass</Button>
-      </ActionArea>
-    </form>
+      <Sheets>
+        <Sheet title="Visitor">
+          <Loaded query={about}>
+            {(loaded) => <NewPassForm about={loaded} detailsAt="/gate-passes" />}
+          </Loaded>
+        </Sheet>
+      </Sheets>
+    </DeskPage>
   );
 }

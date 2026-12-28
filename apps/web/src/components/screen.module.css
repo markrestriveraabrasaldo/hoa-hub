@@ -50,6 +50,7 @@
 
 .action {
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .main {

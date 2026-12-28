@@ -57,6 +57,7 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 - **Codes:** each pass gets 128 bits of randomness. The QR encodes a URL with that token; the 8-character backup code is derived from a separate random value using an alphabet without look-alike characters. The codes themselves are never stored: a pass keeps a random seed and keyed hashes, and the server works the codes out from the seed and a secret that is not in the database. So the member can open a pass again and share it, a database leak doesn't expose working codes, and changing the secret ends the codes of open passes. Codes contain no names or lot numbers.
 - **Status changes** are done by a small state machine on the server. A scheduled job ends passes, expires unapproved ones as `not_approved`, and closes forgotten visits.
 - **Active limit:** counted per lot creator as passes in `waiting_approval` or `active` with `ends_at` in the future. `LotPassLimit` lets an admin raise it for one lot.
+- **Changed times:** an approved pass whose times a member changes goes back to `waiting_approval` (Mark, December 29, 2026). The approval was for the times it had. An admin's change keeps it approved, and so does another number of people or note.
 - **Approval settings:** `HoaPassSettings` lists types that need approval; Construction is always included.
 - **Removed members:** `add-auth`'s removal step cancels that member's passes with no check-in, in the same transaction.
 

@@ -1,17 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, not, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, not, type SQL, sql } from 'drizzle-orm';
 import type { Named } from '../auth/areas.service.js';
 import type { Page, PageInput } from '../auth/auth-input.js';
-import { hoas, lots } from '../auth/auth.schema.js';
+import { accounts, hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { sinceTheyJoined } from '../auth/since-joined.js';
-import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
+import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
-import { type PassStatus, type PassType, passes } from './gate-pass.schema.js';
+import { submittedBy } from '../payments/payments.service.js';
+import { type PassStatus, type PassType, passes, visits } from './gate-pass.schema.js';
+import { isUsable, statusAt } from './pass-status.js';
 import { PassCodes } from './pass-codes.js';
+import { activeLimitOf, activePassesOf, keepToLimit } from './pass-limits.service.js';
 import { typesToApprove } from './pass-settings.service.js';
+import { checkedTimes, instantOf } from './pass-times.js';
 
 export interface PassInput {
   readonly visitorName: string;
@@ -48,24 +52,40 @@ export interface PassView {
 }
 
 export interface PassDetails extends PassView {
+  readonly lotId: number;
   readonly hoaName: string;
   readonly lotName: string;
   readonly timeZone: string;
   readonly createdAt: Date;
   /** Why an admin said no. */
   readonly rejectionReason: string | null;
+  /** Who made it, for an admin. Its name is empty when the person's details were erased. */
+  readonly createdBy: { readonly name: string | null } | null;
+  /** An admin approved it for the times it has. Other times need approval again, unless an admin picks them. */
+  readonly isApproved: boolean;
+  /** What the caller can still change about it. `all` is also cancelling it, and `people` only a higher number. */
+  readonly changes: 'all' | 'people' | 'none';
   /** Only for the person who made the pass, and only while it can still be used. */
   readonly backupCode: string | null;
 }
 
-export interface PassList extends Page<PassView>, PassForm {}
+/** A member's passes. The limit is on those they made themselves, and the list also has those of the others in their lot. */
+export interface PassList extends Page<PassView>, PassForm {
+  readonly activeCount: number;
+  readonly activeLimit: number;
+}
+
+export interface LotPass extends PassView {
+  /** Empty when the person's details were erased. */
+  readonly createdBy: string | null;
+}
+
+/** The passes of one lot, for an admin. */
+export interface LotPassList extends Page<LotPass>, PassForm {
+  readonly activeLimit: number;
+}
 
 export type PassGroup = 'active' | 'history';
-
-const HOUR = 60 * 60 * 1000;
-const LONGEST = { oneVisit: 24 * HOUR, multiDay: 7 * 24 * HOUR };
-/** Times are picked to the minute, so the minute that runs now has not passed yet. */
-const MINUTE = 60 * 1000;
 
 export const passColumns = {
   id: passes.id,
@@ -89,8 +109,8 @@ export class PassesService {
     private readonly logger: AppLogger,
   ) {}
 
-  form(caller: Caller): Promise<PassForm> {
-    return this.scope.runFor(caller, (data) => formOf(data, caller));
+  form(caller: Caller, lotId = caller.membership?.lotId ?? 0): Promise<PassForm> {
+    return this.scope.runFor(caller, (data) => formOf(data, lotId));
   }
 
   /** A member makes a pass for their own lot, and an HOA Admin for any lot of their HOA. */
@@ -106,8 +126,18 @@ export class PassesService {
         throw new NotFoundError();
       }
       await data.get(lots, lotId);
+      if (membership.role === 'hoa_member') {
+        await keepToLimit(data, caller, lotId, now);
+      }
       const waits = (await typesToApprove(data)).includes(input.type);
-      const times = checkedTimes(await instantsOf(data, input), input.multiDay, waits, now);
+      const times = checkedTimes(
+        {
+          startsAt: await instantOf(data, input.startsAt),
+          endsAt: await instantOf(data, input.endsAt),
+        },
+        { multiDay: input.multiDay, waits },
+        now,
+      );
       const seed = this.codes.newSeed();
       const { linkToken, backupCode } = this.codes.codesFor(seed);
       const [pass] = await data.tx
@@ -144,32 +174,33 @@ export class PassesService {
   }
 
   /** The passes of the caller's lot: those that can still be used, soonest first, or the rest, latest first. */
-  list(
-    caller: Caller,
-    group: PassGroup,
-    { page, pageSize }: PageInput,
-    now = new Date(),
-  ): Promise<PassList> {
+  list(caller: Caller, group: PassGroup, page: PageInput, now = new Date()): Promise<PassList> {
+    const lotId = caller.membership?.lotId ?? 0;
     return this.scope.runFor(caller, async (data) => {
-      const usable = isUsable(now);
-      const shown = ofOwnLot(data, caller, group === 'active' ? usable : not(usable));
-      const found = await data.tx
-        .select(passColumns)
-        .from(passes)
-        .where(shown)
-        .orderBy(
-          ...(group === 'active'
-            ? [asc(passes.startsAt), asc(passes.id)]
-            : [desc(passes.startsAt), desc(passes.id)]),
-        )
-        .limit(pageSize)
-        .offset((page - 1) * pageSize);
+      const { items, total } = await listed(data, seenBy(data, caller), group, page, now);
       return {
-        ...(await formOf(data, caller)),
-        items: found.map((pass) => ({ ...pass, status: statusAt(pass, now) })),
-        total: await data.tx.$count(passes, shown),
+        ...(await formOf(data, lotId)),
+        items: items.map(({ createdBy: _createdBy, ...pass }) => pass),
+        total,
+        activeCount: await activePassesOf(data, caller, lotId, now),
+        activeLimit: await activeLimitOf(data, lotId),
       };
     });
+  }
+
+  /** The same for any lot of the HOA of an admin. */
+  ofLot(
+    caller: Caller,
+    lotId: number,
+    group: PassGroup,
+    page: PageInput,
+    now = new Date(),
+  ): Promise<LotPassList> {
+    return this.scope.runFor(caller, async (data) => ({
+      ...(await formOf(data, lotId)),
+      ...(await listed(data, data.owns(passes, eq(passes.lotId, lotId)), group, page, now)),
+      activeLimit: await activeLimitOf(data, lotId),
+    }));
   }
 
   one(caller: Caller, passId: number, now = new Date()): Promise<PassDetails> {
@@ -179,7 +210,11 @@ export class PassesService {
           ...passColumns,
           rejectionReason: passes.rejectionReason,
           createdAt: passes.createdAt,
-          createdBy: passes.createdByAccountId,
+          lotId: passes.lotId,
+          reviewedAt: passes.reviewedAt,
+          creatorId: passes.createdByAccountId,
+          creatorName: submittedBy,
+          hasCheckedIn: hasCheckedIn(data),
           codeSeed: passes.codeSeed,
           hoaName: hoas.name,
           lotName: lots.name,
@@ -187,108 +222,86 @@ export class PassesService {
         .from(passes)
         .innerJoin(hoas, eq(hoas.id, passes.hoaId))
         .innerJoin(lots, eq(lots.id, passes.lotId))
-        .where(ofOwnLot(data, caller, eq(passes.id, passId)));
+        .innerJoin(accounts, eq(accounts.id, passes.createdByAccountId))
+        .where(and(seenBy(data, caller), eq(passes.id, passId)));
       if (found === undefined) {
         throw new NotFoundError();
       }
-      const { createdBy, codeSeed, ...pass } = found;
+      const { creatorId, creatorName, codeSeed, reviewedAt, hasCheckedIn: isIn, ...pass } = found;
+      const isAdmin = caller.membership?.role === 'hoa_admin';
+      const isMine = creatorId === caller.accountId;
       const status = statusAt(pass, now);
       const isOpen = status === 'active' || status === 'waiting_approval';
       return {
         ...pass,
         status,
         timeZone: (await billingBasics(data)).timeZone,
-        backupCode:
-          isOpen && createdBy === caller.accountId
-            ? this.codes.codesFor(codeSeed).backupCode
-            : null,
+        isApproved: status === 'active' && reviewedAt !== null,
+        createdBy: isAdmin ? { name: creatorName } : null,
+        changes: isOpen && (isMine || isAdmin) ? (isIn ? 'people' : 'all') : 'none',
+        backupCode: isOpen && isMine ? this.codes.codesFor(codeSeed).backupCode : null,
       };
     });
   }
 }
 
-/** What a pass is at this moment. Its times count at once, whatever is stored. */
-export function statusAt(
-  { status, startsAt, endsAt }: Pick<PassView, 'status' | 'startsAt' | 'endsAt'>,
+/**
+ * The passes the caller may see. An admin sees those of the HOA. A member sees
+ * those for their lot, made since they live there: the visitors of the people
+ * before them are not theirs to see.
+ */
+export function seenBy(data: HoaData, caller: Caller): SQL {
+  return caller.membership?.role === 'hoa_admin'
+    ? data.owns(passes)
+    : data.owns(
+        passes,
+        eq(passes.lotId, caller.membership?.lotId ?? 0),
+        sinceTheyJoined(data, caller, passes.createdAt),
+      );
+}
+
+/** Whether the visitor came in on the pass, at any gate and on any day. */
+export function hasCheckedIn(data: HoaData): SQL<boolean> {
+  return sql<boolean>`${exists(
+    data.tx
+      .select({ id: visits.id })
+      .from(visits)
+      .where(data.owns(visits, eq(visits.passId, passes.id))),
+  )}`;
+}
+
+async function listed(
+  data: HoaData,
+  among: SQL,
+  group: PassGroup,
+  { page, pageSize }: PageInput,
   now: Date,
-): PassStatus {
-  if (status === 'waiting_approval' && startsAt <= now) {
-    return 'not_approved';
-  }
-  return status === 'active' && endsAt <= now ? 'ended' : status;
+): Promise<Page<LotPass>> {
+  const usable = isUsable(now);
+  const shown = and(among, group === 'active' ? usable : not(usable));
+  const found = await data.tx
+    .select({ ...passColumns, createdBy: submittedBy })
+    .from(passes)
+    .innerJoin(accounts, eq(accounts.id, passes.createdByAccountId))
+    .where(shown)
+    .orderBy(
+      ...(group === 'active'
+        ? [asc(passes.startsAt), asc(passes.id)]
+        : [desc(passes.startsAt), desc(passes.id)]),
+    )
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return {
+    items: found.map((pass) => ({ ...pass, status: statusAt(pass, now) })),
+    total: await data.tx.$count(passes, shown),
+  };
 }
 
-/** `statusAt` in a query: passes that are active or still wait for approval. */
-function isUsable(now: Date): SQL {
-  const usable = or(
-    and(eq(passes.status, 'active'), gt(passes.endsAt, now)),
-    and(eq(passes.status, 'waiting_approval'), gt(passes.startsAt, now)),
-  );
-  return usable ?? sql`false`;
-}
-
-/** Passes for the caller's lot, made since they live there. The visitors of the people before them are not theirs to see. */
-function ofOwnLot(data: HoaData, caller: Caller, only: SQL): SQL {
-  return data.owns(
-    passes,
-    eq(passes.lotId, caller.membership?.lotId ?? 0),
-    sinceTheyJoined(data, caller, passes.createdAt),
-    only,
-  );
-}
-
-async function formOf(data: HoaData, { membership }: Caller): Promise<PassForm> {
-  const { id, name } = await data.get(lots, membership?.lotId ?? 0);
+async function formOf(data: HoaData, lotId: number): Promise<PassForm> {
+  const { id, name } = await data.get(lots, lotId);
   return {
     lot: { id, name },
     timeZone: (await billingBasics(data)).timeZone,
     needsApproval: await typesToApprove(data),
   };
-}
-
-interface Times {
-  readonly startsAt: Date;
-  readonly endsAt: Date;
-}
-
-/** The moments that the clock where the HOA is shows these times. */
-async function instantsOf(data: HoaData, { startsAt, endsAt }: PassInput): Promise<Times> {
-  const { timeZone } = await billingBasics(data);
-  const [found] = await data.tx
-    .select({
-      startsAt: sql<Date>`${startsAt}::timestamp AT TIME ZONE ${timeZone}`.mapWith(passes.startsAt),
-      endsAt: sql<Date>`${endsAt}::timestamp AT TIME ZONE ${timeZone}`.mapWith(passes.endsAt),
-    })
-    .from(hoas)
-    .where(eq(hoas.id, data.hoaId));
-  if (found === undefined) {
-    throw new NotFoundError();
-  }
-  return found;
-}
-
-function checkedTimes(times: Times, multiDay: boolean, waits: boolean, now: Date): Times {
-  const { startsAt, endsAt } = times;
-  if (now.getTime() - startsAt.getTime() >= MINUTE) {
-    throw wrong('startsAt', 'Pick a start that has not passed yet.');
-  }
-  if (waits && startsAt <= now) {
-    throw wrong('startsAt', 'Pick a later start, so your admin can approve the pass first.');
-  }
-  if (endsAt <= startsAt) {
-    throw wrong('endsAt', 'Pick an end after the start.');
-  }
-  if (endsAt.getTime() - startsAt.getTime() > (multiDay ? LONGEST.multiDay : LONGEST.oneVisit)) {
-    throw wrong(
-      'endsAt',
-      multiDay
-        ? 'A multi-day pass lasts at most 7 days.'
-        : 'A pass for one visit lasts at most 24 hours. Pick an earlier end, or a multi-day pass.',
-    );
-  }
-  return times;
-}
-
-function wrong(field: string, message: string): InvalidInputError {
-  return new InvalidInputError([{ field, message }]);
 }

@@ -8,7 +8,7 @@ import { openTestDatabase } from '../../test/test-database.js';
 import { memberships } from '../auth/auth.schema.js';
 import { duesSettings } from '../payments/payments.schema.js';
 import { passes } from './gate-pass.schema.js';
-import { statusAt } from './passes.service.js';
+import { statusAt } from './pass-status.js';
 
 interface Person {
   readonly accountId: number;

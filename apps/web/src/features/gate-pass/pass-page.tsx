@@ -1,22 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
-import { Sheet } from '../../components/desk.tsx';
+import { Link, useParams } from 'react-router';
+import { DeskPage } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Leaders } from '../../components/rows.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
-import { dayAndTime } from './pass-times.ts';
 import { statusOf, typeName } from './pass-words.ts';
-import { fetchPass, type PassDetails } from './passes-api.ts';
+import { fetchPass } from './passes-api.ts';
+import styles from './passes.module.css';
 import { Ticket } from './ticket.tsx';
+import { VisitSheet } from './visit-sheet.tsx';
+
+function usePass(id: string) {
+  return useQuery({
+    queryKey: ['passes', id],
+    queryFn: ({ signal }) => fetchPass(id, signal),
+  });
+}
 
 /** One pass of a member's lot, right after it was made and later on. */
 export function PassPage() {
   const { id = '' } = useParams();
-  const pass = useQuery({
-    queryKey: ['passes', id],
-    queryFn: ({ signal }) => fetchPass(id, signal),
-  });
+  const pass = usePass(id);
   return (
     <Screen
       title={pass.data === undefined ? 'Gate pass' : statusOf(pass.data).title}
@@ -33,7 +37,7 @@ export function PassPage() {
               <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
             )}
             <Ticket pass={loaded} />
-            <Visit pass={loaded} />
+            <VisitSheet pass={loaded} />
           </>
         )}
       </Loaded>
@@ -41,18 +45,39 @@ export function PassPage() {
   );
 }
 
-function Visit({ pass }: { readonly pass: PassDetails }) {
+/** One pass for any lot, as an HOA Admin sees it. */
+export function LotPassPage() {
+  const { id = '' } = useParams();
+  const pass = usePass(id);
   return (
-    <Sheet title="Visit">
-      <Leaders
-        items={[
-          { label: 'Created', value: dayAndTime(pass.createdAt, pass.timeZone) },
-          ...(pass.plateNumber === null
-            ? []
-            : [{ label: 'Plate number', value: pass.plateNumber }]),
-          ...(pass.note === null ? [] : [{ label: 'Note', value: pass.note }]),
-        ]}
-      />
-    </Sheet>
+    <DeskPage
+      title={pass.data === undefined ? 'Gate pass' : statusOf(pass.data).title}
+      summary={pass.data === undefined ? '' : `${typeName(pass.data)} · ${pass.data.lotName}`}
+      action={
+        pass.data === undefined ? null : (
+          <Link to={`/gate-passes/lots/${String(pass.data.lotId)}`} className={styles.link}>
+            {`Passes for ${pass.data.lotName}`}
+          </Link>
+        )
+      }
+    >
+      <Loaded query={pass}>
+        {(loaded) => (
+          <div className={styles.column}>
+            {loaded.status === 'waiting_approval' ? (
+              <Note>
+                This pass has to be approved before it starts. It is in the list on{' '}
+                <Link to="/gate-passes">Gate passes</Link>.
+              </Note>
+            ) : null}
+            {loaded.rejectionReason === null ? null : (
+              <Warning>{`An admin said: ${loaded.rejectionReason}`}</Warning>
+            )}
+            <Ticket pass={loaded} />
+            <VisitSheet pass={loaded} />
+          </div>
+        )}
+      </Loaded>
+    </DeskPage>
   );
 }

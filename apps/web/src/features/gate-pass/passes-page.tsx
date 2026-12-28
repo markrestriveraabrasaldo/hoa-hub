@@ -39,7 +39,11 @@ function Passes({ group }: { readonly group: PassGroup }) {
   return (
     <Screen
       title="Gate passes"
-      kicker={passes.data?.lot.name}
+      kicker={
+        passes.data === undefined
+          ? undefined
+          : `${String(passes.data.activeCount)} of ${String(passes.data.activeLimit)} active passes`
+      }
       action={<ButtonLink to="/passes/new">New pass</ButtonLink>}
     >
       <IndexTabs label="Active passes and history" tabs={TABS} />
