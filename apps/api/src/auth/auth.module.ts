@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { AppConfig } from '../config/app-config.js';
 import { DATABASE, type Database } from '../database/database.js';
+import { AccessGuard } from './access.guard.js';
 import { AUTH, createAuth } from './auth.js';
+import { CallerService } from './caller.js';
 import { HoaScope } from './hoa-scope.js';
 
 /** The add-auth module: accounts, sign-in, memberships and the audit trail. */
@@ -13,6 +16,9 @@ import { HoaScope } from './hoa-scope.js';
       useFactory: (db: Database, config: AppConfig) => createAuth(db, config),
     },
     HoaScope,
+    CallerService,
+    // In front of every route in the app, not only this module's (API-8).
+    { provide: APP_GUARD, useClass: AccessGuard },
   ],
   exports: [AUTH, HoaScope],
 })

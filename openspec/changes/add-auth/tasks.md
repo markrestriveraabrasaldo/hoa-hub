@@ -11,8 +11,8 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 2. HOA scoping and roles
 
-- [ ] 2.1 Build the shared HOA-scoped data access layer (Decision 2); verify with tests that records from another HOA come back as "not found"
-- [ ] 2.2 Add server-side role checks for Product Owner, HOA Admin, HOA Member and Security (Decision 3); verify with tests that members and guards are refused admin actions, and pending, removed or locked accounts are refused all HOA data
+- [x] 2.1 Build the shared HOA-scoped data access layer (Decision 2); verify with tests that records from another HOA come back as "not found"
+- [x] 2.2 Add server-side role checks for Product Owner, HOA Admin, HOA Member and Security (Decision 3); verify with tests that members and guards are refused admin actions, and pending, removed or locked accounts are refused all HOA data
 
 ## 3. Sign-in
 

@@ -16,3 +16,21 @@ export class NotFoundError extends AppError {
     super('Not found.');
   }
 }
+
+/** Nobody is signed in, or the session has ended. */
+export class UnauthenticatedError extends AppError {
+  override readonly name = 'UnauthenticatedError';
+
+  constructor() {
+    super('Sign in to continue.');
+  }
+}
+
+/** The caller is signed in, but their role does not allow this action. */
+export class ForbiddenError extends AppError {
+  override readonly name = 'ForbiddenError';
+
+  constructor() {
+    super('You are not allowed to do that.');
+  }
+}

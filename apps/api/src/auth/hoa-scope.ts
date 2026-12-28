@@ -2,7 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { DATABASE, type Database } from '../database/database.js';
-import { NotFoundError } from '../errors/app-errors.js';
+import { ForbiddenError, NotFoundError } from '../errors/app-errors.js';
+import type { Caller } from './caller.js';
 
 /** A database transaction, as Drizzle hands it to `db.transaction`. */
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -66,6 +67,18 @@ export class HoaScope {
   /** One transaction in which only this HOA's rows exist. */
   run<T>(hoaId: number, work: (data: HoaData) => Promise<T>): Promise<T> {
     return runInHoa(this.db, hoaId, work);
+  }
+
+  /**
+   * `run` for the HOA the signed-in caller belongs to, which is how a request
+   * handler opens its scope. Refuses a caller with no active membership, so a
+   * pending, removed or locked account never reaches HOA data.
+   */
+  runFor<T>(caller: Caller, work: (data: HoaData) => Promise<T>): Promise<T> {
+    if (caller.locked || caller.membership === undefined) {
+      return Promise.reject(new ForbiddenError());
+    }
+    return runInHoa(this.db, caller.membership.hoaId, work);
   }
 
   /**

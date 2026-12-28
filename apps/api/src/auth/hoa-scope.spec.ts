@@ -7,10 +7,11 @@ import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
 import type { Database } from '../database/database.js';
 import { DatabaseModule } from '../database/database.module.js';
-import { NotFoundError } from '../errors/app-errors.js';
+import { ForbiddenError, NotFoundError } from '../errors/app-errors.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { AuthModule } from './auth.module.js';
 import { accounts, auditEntries, hoas, lots, memberships } from './auth.schema.js';
+import type { Caller } from './caller.js';
 import { HoaScope, runAcrossHoas, runInHoa } from './hoa-scope.js';
 
 const testDatabase = openTestDatabase();
@@ -48,6 +49,16 @@ function createHoa(name: string, lotName: string, email: string): Promise<Seeded
       .returning({ id: memberships.id });
     return { hoaId, lotId: lot?.id ?? 0, membershipId: membership?.id ?? 0 };
   });
+}
+
+/** The caller the guard would build for the member that `createHoa` adds. */
+function memberOf(hoa: SeededHoa): Caller {
+  return {
+    accountId: 1,
+    isProductOwner: false,
+    locked: false,
+    membership: { id: hoa.membershipId, hoaId: hoa.hoaId, role: 'hoa_member', lotId: hoa.lotId },
+  };
 }
 
 /** What the database said when it refused a statement. */
@@ -226,6 +237,28 @@ describe('HoaScope', () => {
   describe('working across HOAs', () => {
     it('sees every HOA', async () => {
       await expect(scope.runAcrossHoas((tx) => tx.$count(lots))).resolves.toBe(2);
+    });
+  });
+
+  describe('opening the scope for a caller', () => {
+    it('uses the HOA of the caller’s active membership', async () => {
+      const seen = await scope.runFor(memberOf(hoaB), (data) =>
+        data.tx.select({ id: lots.id }).from(lots),
+      );
+
+      expect(seen).toEqual([{ id: hoaB.lotId }]);
+    });
+
+    it('refuses a caller with no active membership, a locked caller and a Product Owner', async () => {
+      const pending: Caller = { ...memberOf(hoaA), membership: undefined };
+      const locked: Caller = { ...memberOf(hoaA), locked: true };
+      const productOwner: Caller = { ...pending, isProductOwner: true };
+
+      for (const caller of [pending, locked, productOwner]) {
+        await expect(
+          scope.runFor(caller, (data) => data.tx.select().from(lots)),
+        ).rejects.toBeInstanceOf(ForbiddenError);
+      }
     });
   });
 
