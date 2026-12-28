@@ -8,6 +8,37 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email('Enter a valid email address.').max(254));
 
+/** A name of a person, an HOA or a lot: something, and at most 100 characters. */
+export function nameSchema(emptyMessage: string) {
+  return z.string().trim().min(1, emptyMessage).max(100, 'Use at most 100 characters.');
+}
+
+const MAX_PAGE_SIZE = 100;
+
+/** Which part of a list to give (API-7). Numbers in an address arrive as text. */
+export const pageSchema = z.strictObject({
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
+});
+export type PageInput = z.infer<typeof pageSchema>;
+
+/** A search in a list of lots. */
+export const lotSearchSchema = pageSchema.extend({
+  search: z.string().trim().max(100).default(''),
+});
+
+/** One page of a list, with how many rows the whole list has. */
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly total: number;
+}
+
+/** A row's id in an address. */
+export const idParamSchema = z.strictObject({
+  id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
+export type IdParam = z.infer<typeof idParamSchema>;
+
 /** The token from an emailed link. Only its shape is checked here. */
 export const linkTokenSchema = z.string().min(1, 'The link is not complete.').max(200);
 

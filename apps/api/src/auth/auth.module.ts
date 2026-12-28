@@ -10,7 +10,15 @@ import { EmailVerificationService } from './email-verification.service.js';
 import { GoogleSignInController } from './google-sign-in.controller.js';
 import { GoogleSignInService } from './google-sign-in.service.js';
 import { HoaScope } from './hoa-scope.js';
+import { HoasController } from './hoas.controller.js';
+import { HoasService } from './hoas.service.js';
+import { InvitesController } from './invites.controller.js';
+import { InvitesService } from './invites.service.js';
+import { JoinLinksController } from './join-links.controller.js';
+import { JoinLinksService } from './join-links.service.js';
 import { LinkTokens } from './link-tokens.js';
+import { LotsController } from './lots.controller.js';
+import { LotsService } from './lots.service.js';
 import { PasswordChangeController } from './password-change.controller.js';
 import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetController } from './password-reset.controller.js';
@@ -28,6 +36,10 @@ import { SignInService } from './sign-in.service.js';
     PasswordResetController,
     PasswordChangeController,
     GoogleSignInController,
+    HoasController,
+    InvitesController,
+    LotsController,
+    JoinLinksController,
   ],
   providers: [
     {
@@ -45,6 +57,10 @@ import { SignInService } from './sign-in.service.js';
     GoogleSignInService,
     SessionLimits,
     SignInService,
+    HoasService,
+    InvitesService,
+    LotsService,
+    JoinLinksService,
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },
   ],

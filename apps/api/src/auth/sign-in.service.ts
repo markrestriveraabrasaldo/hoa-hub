@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { Inject, Injectable } from '@nestjs/common';
 import { isAPIError } from 'better-auth/api';
 import { AppLogger } from '../logging/app-logger.js';
@@ -9,6 +10,13 @@ import {
 import { ACCESS_ENDED, AUTH, type Auth } from './auth.js';
 import { hashPassword } from './password-hashing.js';
 import { SignInLockout } from './sign-in-lockout.js';
+
+/**
+ * A refused sign-in is never answered sooner than this. It is longer than the
+ * work of any of them, so the small extra work for an account that exists,
+ * such as recording a lockout, does not show in the time (SEC-8).
+ */
+const REFUSAL_TAKES_MS = 400;
 
 /** The `Set-Cookie` values to pass on to the browser, unchanged. */
 export type SessionCookies = readonly string[];
@@ -28,12 +36,14 @@ export class SignInService {
    * same way, in the same time.
    */
   async signIn(email: string, password: string): Promise<SessionCookies> {
+    const refusalIsDue = wait(REFUSAL_TAKES_MS);
     const begun = await this.lockout.begin(email);
     if (begun === 'locked_out') {
       // The password is not checked, not even a right one. The same work is
       // done anyway, so the answer takes as long as a wrong password does.
       await hashPassword(password);
       this.logger.warn('sign_in_failed', { reason: 'locked_out' });
+      await refusalIsDue;
       throw new WrongEmailOrPasswordError();
     }
     const passwordTry = begun === 'no_account' ? undefined : begun;
@@ -65,6 +75,7 @@ export class SignInService {
       if (code === ACCESS_ENDED) {
         throw new AccessEndedError();
       }
+      await refusalIsDue;
       throw new WrongEmailOrPasswordError();
     }
 

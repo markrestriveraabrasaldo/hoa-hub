@@ -34,7 +34,7 @@ export function openTestDatabase(): TestDatabase {
     pool,
     async reset() {
       await db.execute(sql`
-        TRUNCATE audit_entries, memberships, lots, hoas, sessions, link_tokens,
+        TRUNCATE audit_entries, invites, memberships, lots, hoas, sessions, link_tokens,
           account_credentials, accounts
         RESTART IDENTITY CASCADE
       `);

@@ -6,6 +6,8 @@ import type { Transaction } from './hoa-scope.js';
 export const AUDIT_ACTIONS = {
   accountLockedOut: 'account_locked_out',
   passwordReset: 'password_reset',
+  inviteSent: 'invite_sent',
+  inviteAccepted: 'invite_accepted',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

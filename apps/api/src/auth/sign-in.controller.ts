@@ -19,7 +19,11 @@ type SignInInput = z.infer<typeof signInSchema>;
 export interface MeResponse {
   readonly isProductOwner: boolean;
   /** Empty for a Product Owner, and until an HOA Admin approves the person. */
-  readonly membership: { readonly hoaId: number; readonly role: MembershipRole } | null;
+  readonly membership: {
+    readonly hoaId: number;
+    readonly hoaName: string;
+    readonly role: MembershipRole;
+  } | null;
 }
 
 @Controller('auth')
@@ -59,7 +63,9 @@ export class SignInController {
     return {
       isProductOwner: caller.isProductOwner,
       membership:
-        membership === undefined ? null : { hoaId: membership.hoaId, role: membership.role },
+        membership === undefined
+          ? null
+          : { hoaId: membership.hoaId, hoaName: membership.hoaName, role: membership.role },
     };
   }
 }

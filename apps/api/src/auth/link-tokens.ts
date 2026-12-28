@@ -14,6 +14,16 @@ export const EMAIL_RESEND_WAIT_SECONDS = 60;
 
 const TOKEN_BYTES = 32;
 
+/** A new secret for an emailed link: long, random, and safe in an address. */
+export function newLinkToken(): string {
+  return randomBytes(TOKEN_BYTES).toString('base64url');
+}
+
+/** What is stored in place of the token (SEC-7). */
+export function hashLinkToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 /**
  * The secret tokens in emailed links (design Decision 7, SEC-7). A token is
  * long and random, works once, and expires. Only its hash is stored, so the
@@ -55,7 +65,7 @@ export class LinkTokens {
       }
 
       await tx.delete(linkTokens).where(sentTo(purpose, accountId));
-      const token = randomBytes(TOKEN_BYTES).toString('base64url');
+      const token = newLinkToken();
       await tx.insert(linkTokens).values({
         identifier: identifierOf(purpose, token),
         value: String(accountId),
@@ -107,7 +117,7 @@ export class LinkTokens {
 }
 
 function identifierOf(purpose: LinkPurpose, token: string): string {
-  return `${purpose}:${createHash('sha256').update(token).digest('hex')}`;
+  return `${purpose}:${hashLinkToken(token)}`;
 }
 
 /** The links of one purpose that were sent to one account. */
