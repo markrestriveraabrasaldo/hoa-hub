@@ -152,3 +152,7 @@ export const versionParamSchema = z.object({
   number: z.coerce.number().int().positive().max(2_147_483_647),
 });
 export type VersionParam = z.infer<typeof versionParamSchema>;
+
+/** Any text goes: whether it is a link that works is for the check to say. */
+export const visitorLinkSchema = z.strictObject({ token: z.string().max(1000) });
+export type VisitorLinkInput = z.infer<typeof visitorLinkSchema>;

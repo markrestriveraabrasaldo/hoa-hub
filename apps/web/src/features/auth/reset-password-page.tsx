@@ -10,7 +10,7 @@ import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { resetPassword } from './auth-api.ts';
 import styles from './auth.module.css';
-import { tokenFromHash } from './link-token.ts';
+import { tokenFromHash } from '../../lib/link-token.ts';
 
 export function ResetPasswordPage() {
   const token = tokenFromHash(useLocation().hash);

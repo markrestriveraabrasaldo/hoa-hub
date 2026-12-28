@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiGet } from '../../lib/api-client.ts';
+import { apiGet, apiPost } from '../../lib/api-client.ts';
 import { DUES_STATUSES } from './dues.ts';
 import { lineShape, lotShape, PLACE_TYPES, pointShape } from './shapes.ts';
 
@@ -98,4 +98,21 @@ export async function placePhotoLink(
   signal: AbortSignal,
 ): Promise<string> {
   return (await apiGet(`${path(hoaId)}/places/${placeKey}/photo`, link, signal)).url;
+}
+
+const visitorMap = z.object({
+  map: z
+    .object({
+      gate: z.object({ name: z.string(), shape: pointShape }).nullable(),
+      lot: z.object({ name: z.string(), shape: lotShape }),
+      route: lotRoute.pick({ kind: true, line: true }),
+    })
+    .nullable(),
+});
+export type VisitorMap = NonNullable<z.infer<typeof visitorMap>['map']>;
+
+/** The gate, the way and the one lot a visitor's link opens. The token is in the body, never in the address. */
+export async function openVisitorMap(token: string): Promise<z.infer<typeof visitorMap>> {
+  const response = await apiPost('visitor-map', { token });
+  return visitorMap.parse(await response.json());
 }

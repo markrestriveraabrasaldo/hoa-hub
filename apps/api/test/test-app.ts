@@ -12,6 +12,7 @@ import { FilesModule } from '../src/files/files.module.js';
 import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
 import { MapPicturesService } from '../src/map/map-pictures.service.js';
+import { MapVisitorAccess } from '../src/map/map-visitor-access.js';
 import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
@@ -96,12 +97,17 @@ export interface TestApp {
 /**
  * Starts the feature modules the way the real app runs it: over HTTP, behind the
  * guard, the input pipe and the error filter. Call `close` in `afterAll`.
+ *
+ * `visitorAccess` stands in for gate passes, which do not exist yet. Left out,
+ * the visitor view is switched off as in the real app.
  */
-export async function startTestApp(): Promise<TestApp> {
+export async function startTestApp({
+  visitorAccess,
+}: { readonly visitorAccess?: MapVisitorAccess } = {}): Promise<TestApp> {
   const emails = new FakeEmailSender();
   const files = new FakeFileStorage();
   const logger = new RecordingLogger();
-  const moduleRef = await Test.createTestingModule({
+  const builder = Test.createTestingModule({
     imports: [
       ConfigModule,
       LoggingModule,
@@ -118,8 +124,11 @@ export async function startTestApp(): Promise<TestApp> {
     .overrideProvider(EmailSender)
     .useValue(emails)
     .overrideProvider(FileStorage)
-    .useValue(files)
-    .compile();
+    .useValue(files);
+  if (visitorAccess !== undefined) {
+    builder.overrideProvider(MapVisitorAccess).useValue(visitorAccess);
+  }
+  const moduleRef = await builder.compile();
   const app: INestApplication = moduleRef.createNestApplication();
   await app.listen(0);
   const baseUrl = await app.getUrl();

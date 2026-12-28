@@ -117,9 +117,9 @@ The view has its own address, `/map?lot=<key>&from=<gate key>`, for Gate Pass to
 
 ### 9. Visitor view: a token interface for Gate Pass
 
-This change defines a small interface: a `MapVisitorAccess` check that takes a token and returns either "invalid" or `{hoa_id, lot_id, gate_id, expires_at}`. Gate Pass will provide the real implementation. This change ships a test-only implementation and keeps the public visitor page switched off until Gate Pass is ready.
+This change defines a small interface: a `MapVisitorAccess` check that takes a token and returns either "invalid" or `{hoa_id, lot_id, gate_id, expires_at}`. `gate_id` is the key of the gate place on the map, which stays the same between versions. Gate Pass will provide the real implementation. This change ships a test-only implementation and keeps the public visitor page switched off until Gate Pass is ready.
 
-The visitor page loads with no sign-in, calls the check, and shows only the published version's gate, route and destination lot on the street map. Expired or invalid tokens get one plain "this link has expired" page with no HOA details. The endpoint is rate-limited to 30 requests a minute per token and per IP address. Tokens are never logged.
+The visitor page loads with no sign-in, calls the check, and shows only the published version's gate, route and destination lot on the street map. Expired or invalid tokens get one plain "this link has expired" page with no HOA details. Until Gate Pass is ready, every token counts as invalid. If the pass's gate is not on the published map, the page shows the lot without a route, and never another gate. The endpoint is rate-limited to 30 requests a minute per token and per IP address. Tokens are never logged: the link holds the token after the `#`, and the page sends it in the request's body. Counting needs only hashes, which are kept for a minute.
 
 ### 10. One editor at a time
 

@@ -299,3 +299,24 @@ export const mapEditLocks = pgTable(
     hoaRowSecurity('map_edit_locks_hoa_scope', table.hoaId),
   ],
 );
+
+/**
+ * One row for each time the visitor view was asked for in the last minute, to
+ * refuse more than 30 for one link or from one network address (Decision 9).
+ * It holds hashes, never the token or the address, and rows older than a
+ * minute are deleted.
+ */
+export const mapVisitorRequests = pgTable(
+  'map_visitor_requests',
+  {
+    id: id(),
+    tokenHash: text().notNull(),
+    networkHash: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('map_visitor_requests_token_hash_index').on(table.tokenHash),
+    index('map_visitor_requests_network_hash_index').on(table.networkHash),
+    index('map_visitor_requests_created_at_index').on(table.createdAt),
+  ],
+);
