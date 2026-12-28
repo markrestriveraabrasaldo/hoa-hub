@@ -67,6 +67,16 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  white-space: nowrap;
+}
+
+.below {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.below:empty {
+  display: none;
 }
 
 .stamp {

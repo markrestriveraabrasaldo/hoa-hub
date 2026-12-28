@@ -318,6 +318,7 @@ describe('HoaScope', () => {
       { name: 'audit_entries', enabled: true, forced: true },
       { name: 'charges', enabled: true, forced: true },
       { name: 'dues_settings', enabled: true, forced: true },
+      { name: 'hoa_areas', enabled: true, forced: true },
       { name: 'hoas', enabled: true, forced: true },
       { name: 'invites', enabled: true, forced: true },
       { name: 'lot_dues_overrides', enabled: true, forced: true },

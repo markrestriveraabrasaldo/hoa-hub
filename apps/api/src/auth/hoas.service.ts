@@ -4,6 +4,7 @@ import { AppConfig } from '../config/app-config.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { EmailCouldNotBeSentError } from './auth-errors.js';
+import { type AreaView, areasOf, linkArea } from './areas.service.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, hoas, invites, memberships } from './auth.schema.js';
 import type { Caller } from './caller.js';
@@ -19,8 +20,14 @@ export interface HoaSummary {
   readonly adminCount: number;
 }
 
+export interface HoaSearch extends PageInput {
+  /** Empty for every HOA. */
+  readonly search: string;
+}
+
 export interface HoaDetails extends HoaSummary {
   readonly joinLink: string;
+  readonly areas: readonly AreaView[];
   /** Open admin invites that a Product Owner sent. The HOA's own invites are not shown. */
   readonly adminInvites: readonly OpenInvite[];
 }
@@ -50,13 +57,17 @@ export class HoasService {
   ) {}
 
   /**
-   * Creates an HOA with its own join link and invites its first admin. When
+   * Creates an HOA with its own join link and its first area, and invites its first admin. When
    * the email fails the HOA still exists, `emailSent` is false, and the
    * invite can be sent again from the HOA's page.
    */
   async create(
     caller: Caller,
-    { name, adminEmail }: { readonly name: string; readonly adminEmail: string },
+    {
+      name,
+      adminEmail,
+      areaId,
+    }: { readonly name: string; readonly adminEmail: string; readonly areaId: number },
   ): Promise<{ id: number; emailSent: boolean }> {
     const { hoaId, invite, emailSent } = await this.scope.runAcrossHoas(async (tx) => {
       // A double click must not make two HOAs. Two requests for the same name
@@ -71,8 +82,10 @@ export class HoasService {
       if (hoa === undefined) {
         throw new Error('The database did not return the new HOA.');
       }
+      const data = new HoaData(tx, hoa.id);
+      await linkArea(data, caller, areaId);
       const prepared = await this.invitesService.prepare(
-        new HoaData(tx, hoa.id),
+        data,
         { email: adminEmail, role: 'hoa_admin' },
         caller.accountId,
       );
@@ -94,23 +107,26 @@ export class HoasService {
     return { id: hoaId, emailSent: true };
   }
 
-  /** Every HOA, by name. */
-  list({ page, pageSize }: PageInput): Promise<Page<HoaSummary>> {
+  /** Every HOA whose name holds the search text, by name. */
+  list({ search, page, pageSize }: HoaSearch): Promise<Page<HoaSummary>> {
     return this.scope.runAcrossHoas(async (tx) => {
+      const matching = sql`position(lower(${search}) in lower(${hoas.name})) > 0`;
       const items = await tx
         .select(summaryColumns)
         .from(hoas)
         .leftJoin(memberships, ACTIVE_ADMIN)
+        .where(matching)
         .groupBy(hoas.id)
         .orderBy(asc(hoas.name), asc(hoas.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-      return { items, total: await tx.$count(hoas) };
+      return { items, total: await tx.$count(hoas, matching) };
     });
   }
 
   get(hoaId: number): Promise<HoaDetails> {
-    return this.scope.run(hoaId, async ({ tx }) => {
+    return this.scope.run(hoaId, async (data) => {
+      const { tx } = data;
       const [hoa] = await tx
         .select({ ...summaryColumns, joinCode: hoas.joinCode })
         .from(hoas)
@@ -135,7 +151,12 @@ export class HoasService {
         .orderBy(desc(invites.createdAt), desc(invites.id))
         .limit(100);
       const { joinCode, ...summary } = hoa;
-      return { ...summary, joinLink: joinLink(this.config.appUrl, joinCode), adminInvites };
+      return {
+        ...summary,
+        joinLink: joinLink(this.config.appUrl, joinCode),
+        areas: await areasOf(data),
+        adminInvites,
+      };
     });
   }
 

@@ -3,9 +3,10 @@ import { createAccount, signInCookie } from '../../test/accounts.js';
 import { createHoa, signedInAs } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { hoas, type MembershipRole } from './auth.schema.js';
+import { areas, hoas, type MembershipRole } from './auth.schema.js';
 
-const NEW_HOA = { name: 'Greenfield Homes', adminEmail: 'ana.reyes@hoa-hub.test' };
+// `beforeEach` makes its village first, so the id is always the first one.
+const NEW_HOA = { name: 'Greenfield Homes', adminEmail: 'ana.reyes@hoa-hub.test', areaId: 1 };
 
 const testDatabase = openTestDatabase();
 const { db } = testDatabase;
@@ -34,6 +35,7 @@ describe('setting up HOAs', () => {
     await testDatabase.reset();
     testApp.emails.sent.length = 0;
     testApp.emails.comeBack();
+    await db.insert(areas).values({ kind: 'village', name: 'Greenfield' });
     const { email } = await createAccount(testApp.auth, db, 'Sam Navarro', { productOwner: true });
     owner = await signInCookie(testApp.auth, email);
   });
@@ -58,6 +60,7 @@ describe('setting up HOAs', () => {
     expect((await details(idIn(answer))).body).toMatchObject({
       name: 'Greenfield Homes',
       adminCount: 0,
+      areas: [{ id: 1, name: 'Greenfield', estateName: null }],
       joinLink: expect.stringMatching(/^http:\/\/localhost:5173\/join\/[0-9a-f]{32}$/) as unknown,
       adminInvites: [{ email: NEW_HOA.adminEmail, role: 'hoa_admin', emailSent: true }],
     });
@@ -100,6 +103,16 @@ describe('setting up HOAs', () => {
     const [first, second] = await Promise.all([create(), create()]);
 
     expect(idIn(first)).toBe(idIn(second));
+    await expect(countHoas()).resolves.toBe(1);
+    expect(testApp.emails.sent).toHaveLength(1);
+  });
+
+  it('makes no HOA for an area that belongs to another one', async () => {
+    await create();
+
+    const second = await create({ ...NEW_HOA, name: 'Second Homes' });
+
+    expect(second).toMatchObject({ status: 409, body: { code: 'area_owned' } });
     await expect(countHoas()).resolves.toBe(1);
     expect(testApp.emails.sent).toHaveLength(1);
   });
@@ -153,6 +166,8 @@ describe('setting up HOAs', () => {
     });
     expect(second.body).toMatchObject({ items: [{ name: 'WC Village 3' }], total: 2 });
     expect(JSON.stringify(all.body)).not.toContain('Liza');
+    const found = await testApp.send('GET', 'hoas?search=green', { cookie: owner });
+    expect(found.body).toMatchObject({ items: [{ name: 'Greenfield Village' }], total: 1 });
   });
 
   it("does not show a Product Owner the invites an HOA's own admin sent", async () => {
@@ -179,10 +194,10 @@ describe('setting up HOAs', () => {
     expect(invited.status).toBe(404);
   });
 
-  it('refuses an empty name, a name over 100 characters and a bad email', async () => {
+  it('refuses an empty name, a name over 100 characters, a bad email and no area', async () => {
     expect(await create({ name: ' ', adminEmail: 'nope' })).toMatchObject({
       status: 400,
-      body: { fields: [{ field: 'name' }, { field: 'adminEmail' }] },
+      body: { fields: [{ field: 'name' }, { field: 'adminEmail' }, { field: 'areaId' }] },
     });
     expect((await create({ ...NEW_HOA, name: 'x'.repeat(101) })).status).toBe(400);
   });

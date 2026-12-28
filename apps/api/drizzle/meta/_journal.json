@@ -162,6 +162,13 @@
       "when": 1798467031372,
       "tag": "0022_add_map_visitor_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798469459108,
+      "tag": "0023_add_estates_and_areas",
+      "breakpoints": true
     }
   ]
 }

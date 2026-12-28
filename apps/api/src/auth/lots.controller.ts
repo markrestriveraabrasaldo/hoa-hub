@@ -4,14 +4,22 @@ import { Allow, CurrentCaller } from './access.js';
 import {
   type IdParam,
   idParamSchema,
-  lotSearchSchema,
+  idSchema,
+  searchSchema,
   nameSchema,
   type Page,
+  type PageInput,
+  pageSchema,
 } from './auth-input.js';
 import type { Caller } from './caller.js';
-import { type LotSearch, LotsService, type LotView } from './lots.service.js';
+import type { Named } from './areas.service.js';
+import { type AdminLotView, type LotSearch, LotsService } from './lots.service.js';
 
-const lotSchema = z.strictObject({ name: nameSchema('Enter the name of the lot.') });
+const lotSchema = z.strictObject({
+  name: nameSchema('Enter the name of the lot.'),
+  /** The village or phase it is in. Can be left out when the HOA has only one. */
+  areaId: idSchema('Pick the village or phase this lot is in.').optional(),
+});
 type LotInput = z.infer<typeof lotSchema>;
 
 /** An HOA Admin keeps their own HOA's list. Residents search it through the join link. */
@@ -23,17 +31,26 @@ export class LotsController {
   @Get()
   search(
     @CurrentCaller() caller: Caller,
-    @Query({ schema: lotSearchSchema }) query: LotSearch,
-  ): Promise<Page<LotView>> {
+    @Query({ schema: searchSchema }) query: LotSearch,
+  ): Promise<Page<AdminLotView>> {
     return this.lots.search(caller, query);
+  }
+
+  /** Where a lot can be, to pick from. */
+  @Get('areas')
+  areas(
+    @CurrentCaller() caller: Caller,
+    @Query({ schema: pageSchema }) page: PageInput,
+  ): Promise<Page<Named>> {
+    return this.lots.areas(caller, page);
   }
 
   @Post()
   add(
     @CurrentCaller() caller: Caller,
     @Body({ schema: lotSchema }) body: LotInput,
-  ): Promise<LotView> {
-    return this.lots.add(caller, body.name);
+  ): Promise<AdminLotView> {
+    return this.lots.add(caller, body);
   }
 
   @Patch(':id')
@@ -43,7 +60,7 @@ export class LotsController {
     @Param({ schema: idParamSchema }) { id }: IdParam,
     @Body({ schema: lotSchema }) body: LotInput,
   ): Promise<void> {
-    await this.lots.rename(caller, id, body.name);
+    await this.lots.change(caller, id, body);
   }
 
   @Delete(':id')

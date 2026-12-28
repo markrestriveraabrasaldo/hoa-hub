@@ -26,9 +26,11 @@ interface RowProps {
   readonly children?: ReactNode;
   /** A stamp or a button, at the end of the row. */
   readonly end?: ReactNode;
+  /** What belongs to the row, across its whole width: a form, or rows inside it. */
+  readonly below?: ReactNode;
 }
 
-export function Row({ title, amount, line, children, end }: RowProps) {
+export function Row({ title, amount, line, children, end, below }: RowProps) {
   return (
     <li className={styles.row}>
       <div className={styles.text}>
@@ -40,6 +42,7 @@ export function Row({ title, amount, line, children, end }: RowProps) {
         {children}
       </div>
       {end === undefined ? null : <div className={styles.end}>{end}</div>}
+      {below === undefined ? null : <div className={styles.below}>{below}</div>}
     </li>
   );
 }

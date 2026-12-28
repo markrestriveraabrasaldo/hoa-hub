@@ -1,0 +1,170 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  answer,
+  done,
+  openApp,
+  refused,
+  signedInAsProductOwner,
+  stubBackend,
+} from '../../test/open-app.tsx';
+
+const ESTATES = 'GET estates?page=1&pageSize=100';
+const VILLAGES = 'GET villages?page=1&pageSize=50';
+const HOAS = 'GET hoas?pageSize=6&search=';
+const NONE = answer({ items: [], total: 0 });
+
+const GREENWOODS = { id: 1, name: 'Greenwoods Estate' };
+const HOA_3A = { id: 3, name: 'WC-3A' };
+const TREE = {
+  'GET auth/me': signedInAsProductOwner,
+  [ESTATES]: answer({
+    items: [
+      { ...GREENWOODS, villageCount: 1 },
+      { id: 2, name: 'Pinewoods Estate', villageCount: 0 },
+    ],
+    total: 2,
+  }),
+  [VILLAGES]: answer({
+    items: [
+      {
+        id: 10,
+        name: 'WC Village 3',
+        estate: GREENWOODS,
+        hoa: null,
+        phases: [
+          { id: 11, name: 'Phase 3A', hoa: HOA_3A },
+          { id: 12, name: 'Phase 3B', hoa: null },
+        ],
+      },
+      {
+        id: 20,
+        name: 'Maple Grove',
+        estate: null,
+        hoa: { id: 4, name: 'Maple HOA' },
+        phases: [{ id: 21, name: 'Phase 1', hoa: null }],
+      },
+    ],
+    total: 2,
+  }),
+};
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('the estates and areas page', () => {
+  it('shows each estate with its villages, their phases and who owns them', async () => {
+    stubBackend(TREE);
+
+    openApp('/estates');
+
+    const wc = within(await screen.findByRole('list', { name: 'Phases of WC Village 3' }));
+    expect(wc.getByText('WC-3A')).toBeVisible();
+    expect(wc.getByText('Not linked')).toBeVisible();
+    expect(screen.getByText('Linked by phase')).toBeVisible();
+    // The HOA of the village owns its phases too, so there is nothing to link in them.
+    const maple = within(screen.getByRole('list', { name: 'Phases of Maple Grove' }));
+    expect(maple.getByText('Maple HOA')).toBeVisible();
+    expect(maple.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No estate' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Pinewoods Estate' })).toBeVisible();
+    expect(screen.getByText('No villages yet.')).toBeVisible();
+  });
+
+  it('creates the first estate', async () => {
+    const { sent, replies } = stubBackend({
+      ...TREE,
+      [ESTATES]: NONE,
+      [VILLAGES]: NONE,
+      'POST estates': done,
+    });
+    const { user } = openApp('/estates');
+    expect(await screen.findByText('There are no estates or villages yet.')).toBeVisible();
+
+    await user.click(button('New estate'));
+    replies[ESTATES] = TREE[ESTATES];
+    await user.type(screen.getByLabelText('Estate name'), 'Pinewoods Estate');
+    await user.click(button('Create estate'));
+
+    expect(await screen.findByRole('heading', { name: 'Pinewoods Estate' })).toBeVisible();
+    expect(screen.queryByLabelText('Estate name')).not.toBeInTheDocument();
+    expect(sent['POST estates']).toEqual([{ name: 'Pinewoods Estate' }]);
+  });
+
+  it('creates villages with and without an estate, and a phase', async () => {
+    const { sent } = stubBackend({
+      ...TREE,
+      'POST villages': done,
+      'POST villages/20/phases': done,
+    });
+    const { user } = openApp('/estates');
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add village to Pinewoods Estate' }),
+    );
+    await user.type(screen.getByLabelText('Village name'), 'Aspen');
+    await user.click(button('Create village'));
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Village name')).not.toBeInTheDocument();
+    });
+    await user.click(button('New village'));
+    await user.selectOptions(screen.getByLabelText('Estate'), 'Greenwoods Estate');
+    await user.selectOptions(screen.getByLabelText('Estate'), 'No estate');
+    await user.type(screen.getByLabelText('Village name'), 'Woodcrest{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Village name')).not.toBeInTheDocument();
+    });
+    await user.click(button('Add phase to Maple Grove'));
+    await user.type(screen.getByLabelText('Phase name'), 'Phase 2{Enter}');
+
+    await waitFor(() => {
+      expect(sent['POST villages/20/phases']).toEqual([{ name: 'Phase 2' }]);
+    });
+    expect(sent['POST villages']).toEqual([
+      { name: 'Aspen', estateId: 2 },
+      { name: 'Woodcrest', estateId: null },
+    ]);
+  });
+
+  it('links an HOA, and says so when the area already belongs to one', async () => {
+    const { sent, replies } = stubBackend({
+      ...TREE,
+      [HOAS]: answer({ items: [{ id: 8, name: 'WC-3B', adminCount: 1 }], total: 1 }),
+      'PUT areas/12/hoa': refused(
+        409,
+        'area_owned',
+        'This area already belongs to an HOA. Unlink it there first.',
+      ),
+    });
+    const { user } = openApp('/estates');
+
+    await user.click(await screen.findByRole('button', { name: 'Link HOA, Phase 3B' }));
+    await user.click(await screen.findByLabelText('WC-3B'));
+    await user.click(button('Link HOA'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already belongs to an HOA');
+
+    replies['PUT areas/12/hoa'] = done;
+    await user.click(button('Link HOA'));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Find the HOA')).not.toBeInTheDocument();
+    });
+    expect(sent['PUT areas/12/hoa']).toEqual([{ hoaId: 8 }, { hoaId: 8 }]);
+  });
+
+  it('asks before it unlinks an HOA', async () => {
+    const { sent } = stubBackend({ ...TREE, 'DELETE areas/11/hoa': done });
+    const { user } = openApp('/estates');
+
+    await user.click(await screen.findByRole('button', { name: 'Unlink HOA, Phase 3A' }));
+    expect(screen.getByRole('group', { name: /Unlink WC-3A from Phase 3A\?/ })).toBeVisible();
+    expect(sent).not.toHaveProperty(['DELETE areas/11/hoa']);
+    await user.click(button('Unlink'));
+
+    await waitFor(() => {
+      expect(sent).toHaveProperty(['DELETE areas/11/hoa']);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Unlink' })).not.toBeInTheDocument();
+    });
+  });
+});

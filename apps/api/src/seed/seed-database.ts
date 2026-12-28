@@ -1,4 +1,12 @@
-import { accountCredentials, accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import {
+  accountCredentials,
+  accounts,
+  areas,
+  hoaAreas,
+  hoas,
+  lots,
+  memberships,
+} from '../auth/auth.schema.js';
 import { runAcrossHoas } from '../auth/hoa-scope.js';
 import { hashPassword } from '../auth/password-hashing.js';
 import type { Database } from '../database/database.js';
@@ -97,9 +105,18 @@ export async function seedDatabase(
         throw new Error('The database did not return the new HOA.');
       }
       const hoaId = created.id;
+      // Each HOA owns one village with its own name.
+      const [village] = await tx
+        .insert(areas)
+        .values({ kind: 'village', name: hoa.name })
+        .returning({ id: areas.id });
+      if (village === undefined) {
+        throw new Error('The database did not return the new village.');
+      }
+      await tx.insert(hoaAreas).values({ hoaId, areaId: village.id });
       const createdLots = await tx
         .insert(lots)
-        .values(hoa.lots.map((name) => ({ hoaId, name })))
+        .values(hoa.lots.map((name) => ({ hoaId, name, areaId: village.id })))
         .returning({ id: lots.id, name: lots.name });
       const lotIdByName = new Map(createdLots.map((lot) => [lot.name, lot.id]));
 

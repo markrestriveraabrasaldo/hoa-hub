@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -50,6 +51,65 @@ export const hoas = pgTable(
   ],
 );
 
+/** A group of villages inside one perimeter, such as `Greenwoods Estate`. A village needs none (add-gate-pass, Decision 1). */
+export const estates = pgTable(
+  'estates',
+  { id: id(), name: text().notNull(), createdAt: createdAt() },
+  (table) => [
+    unique('estates_name_unique').on(table.name),
+    check('estates_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
+  ],
+);
+
+export const AREA_KINDS = ['village', 'phase'] as const;
+export type AreaKind = (typeof AREA_KINDS)[number];
+
+/** A village, or a phase of one. Set up by Product Owners. It says nothing about who lives there. */
+export const areas = pgTable(
+  'areas',
+  {
+    id: id(),
+    kind: text({ enum: AREA_KINDS }).notNull(),
+    name: text().notNull(),
+    // The village of a phase. `areas.service.ts` checks that it is one.
+    parentId: bigint({ mode: 'number' }).references((): AnyPgColumn => areas.id),
+    // Villages only. A phase is in the estate of its village.
+    estateId: bigint({ mode: 'number' }).references(() => estates.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check('areas_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
+    check(
+      'areas_kind_valid',
+      sql`(${table.kind} = 'village' AND ${table.parentId} IS NULL) OR (${table.kind} = 'phase' AND ${table.parentId} IS NOT NULL AND ${table.estateId} IS NULL)`,
+    ),
+    // Both also serve as the index on the foreign key (DB-6). Villages with no
+    // estate may share a name: they can be in different towns.
+    unique('areas_parent_id_name_unique').on(table.parentId, table.name),
+    unique('areas_estate_id_name_unique').on(table.estateId, table.name),
+  ],
+);
+
+/** Which HOA owns which area. Owning a village means owning all its phases. */
+export const hoaAreas = pgTable(
+  'hoa_areas',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    areaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => areas.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique('hoa_areas_area_id_unique').on(table.areaId),
+    index('hoa_areas_hoa_id_index').on(table.hoaId),
+    hoaRowSecurity('hoa_areas_hoa_scope', table.hoaId),
+  ],
+);
+
 /** A lot in an HOA's lot list. Residents pick their lot from this list. */
 export const lots = pgTable(
   'lots',
@@ -59,9 +119,13 @@ export const lots = pgTable(
       .notNull()
       .references(() => hoas.id),
     name: text().notNull(),
+    // The phase it is in, or the village when that has no phases. Empty while the HOA owns no area.
+    areaId: bigint({ mode: 'number' }).references(() => areas.id),
     createdAt: createdAt(),
   },
   (table) => [
+    index('lots_hoa_id_area_id_index').on(table.hoaId, table.areaId),
+    index('lots_area_id_index').on(table.areaId),
     check('lots_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
     // Also serves as the index on hoa_id (DB-6).
     unique('lots_hoa_id_name_unique').on(table.hoaId, table.name),

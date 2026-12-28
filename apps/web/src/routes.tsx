@@ -3,6 +3,7 @@ import { ForgotPasswordPage } from './features/auth/forgot-password-page.tsx';
 import { AccountPage } from './features/auth/account-page.tsx';
 import { AuditTrailPage } from './features/auth/audit-trail-page.tsx';
 import { CreateHoaPage } from './features/auth/create-hoa-page.tsx';
+import { EstatesPage } from './features/auth/estates-page.tsx';
 import { GuardsAndAdminsPage } from './features/auth/guards-and-admins-page.tsx';
 import { HoaPage } from './features/auth/hoa-page.tsx';
 import { HoasPage } from './features/auth/hoas-page.tsx';
@@ -86,6 +87,7 @@ export const routes: RouteObject[] = [
         element: <RequireRole only="product_owner" />,
         children: [
           { path: '/hoas', element: <HoasPage /> },
+          { path: '/estates', element: <EstatesPage /> },
           { path: '/hoas/new', element: <CreateHoaPage /> },
           { path: '/hoas/:id', element: <HoaPage /> },
           { path: '/hoas/:id/support', element: <SupportPage /> },

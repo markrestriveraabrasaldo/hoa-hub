@@ -167,6 +167,15 @@ describe('the audit trail page', () => {
       'Maria Lim restored version 4 of the map as version 6',
       'Map · ',
     ],
+    ...[
+      ['phase_created', 'added Maple Grove, Phase 1'],
+      ['area_linked', 'linked the HOA to Maple Grove, Phase 1'],
+      ['area_unlinked', 'unlinked the HOA from Maple Grove, Phase 1'],
+    ].map(([action, what]): [object, string, string] => [
+      { ...NOBODY, action, details: { area: 'Maple Grove, Phase 1' }, actorName: 'Maria Lim' },
+      `Maria Lim ${what ?? ''}`,
+      'Villages and phases · ',
+    ]),
   ])('says what happened: %o', async (changes, sentence, line) => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,

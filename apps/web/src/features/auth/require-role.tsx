@@ -7,7 +7,10 @@ import { SignOutButton } from './sign-out-button.tsx';
 import { meQuery } from './use-me.ts';
 
 const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/map' } as const;
-const PRODUCT_OWNER_MENU: readonly MenuItem[] = [{ to: '/hoas', label: 'HOAs' }];
+const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
+  { to: '/hoas', label: 'HOAs' },
+  { to: '/estates', label: 'Estates and areas' },
+];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/requests', label: 'Join requests' },
   { to: '/payments', label: 'Payments' },

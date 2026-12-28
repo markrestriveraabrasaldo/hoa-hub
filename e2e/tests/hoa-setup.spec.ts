@@ -10,17 +10,33 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
-test('a Product Owner creates an HOA and invites its first admin', async ({ page }, testInfo) => {
+test('a Product Owner sets up a village, creates its HOA and invites its first admin', async ({
+  page,
+}, testInfo) => {
   // Its own name for every run, because the database is shared.
   const name = `Test HOA ${testInfo.project.name} ${String(Date.now())}`;
   await signIn(page, 'sam.navarro@hoa-hub.test');
 
+  const village = `Village ${testInfo.project.name} ${String(Date.now())}`;
+  await page.getByRole('link', { name: 'Estates and areas' }).click();
+  await page.getByRole('button', { name: 'New village' }).click();
+  await page.getByLabel('Village name').fill(village);
+  await page.getByRole('button', { name: 'Create village' }).click();
+  await page.getByRole('button', { name: `Add phase to ${village}` }).click();
+  await page.getByLabel('Phase name').fill('Phase 1');
+  await page.getByRole('button', { name: 'Create phase' }).click();
+  await expect(page.getByRole('list', { name: `Phases of ${village}` })).toContainText('Phase 1');
+
+  await page.getByRole('link', { name: 'HOAs' }).click();
   await page.getByRole('link', { name: 'Create HOA' }).click();
   await page.getByLabel('HOA name').fill(name);
+  await page.getByLabel('Find a village or phase').fill(village);
+  await page.getByLabel(village, { exact: true }).check();
   await page.getByLabel('Email').fill('new.admin@hoa-hub.test');
   await page.getByRole('button', { name: 'Create HOA and send invite' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Areas it owns' })).toContainText(village);
   await expect(page.getByText(/\/join\/[0-9a-f]{32}$/)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Open invites' })).toContainText(
     'new.admin@hoa-hub.test',
@@ -50,7 +66,14 @@ test('a member cannot open the pages of an admin or a Product Owner', async ({ p
   await signIn(page, 'juan.cruz@hoa-hub.test');
   await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
 
-  for (const address of ['/hoas', '/lots', '/guards-and-admins', '/requests', '/members']) {
+  for (const address of [
+    '/hoas',
+    '/estates',
+    '/lots',
+    '/guards-and-admins',
+    '/requests',
+    '/members',
+  ]) {
     await page.goto(address);
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
   }
