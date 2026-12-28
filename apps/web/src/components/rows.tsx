@@ -20,16 +20,19 @@ export function Rows({
 interface RowProps {
   readonly title: string;
   readonly line?: string;
+  /** More about the row, under the line. */
+  readonly children?: ReactNode;
   /** A stamp or a button, at the end of the row. */
   readonly end?: ReactNode;
 }
 
-export function Row({ title, line, end }: RowProps) {
+export function Row({ title, line, children, end }: RowProps) {
   return (
     <li className={styles.row}>
       <div className={styles.text}>
         <p className={styles.title}>{title}</p>
         {line === undefined ? null : <p className={styles.line}>{line}</p>}
+        {children}
       </div>
       {end === undefined ? null : <div className={styles.end}>{end}</div>}
     </li>
@@ -46,10 +49,28 @@ export function Stamp({
   kind,
   children,
 }: {
-  readonly kind: 'waiting' | 'problem';
+  readonly kind: 'waiting' | 'review' | 'problem';
   readonly children: string;
 }) {
   return <span className={`${styles.stamp} ${styles[kind]}`}>{children}</span>;
+}
+
+/** Labels and values with dots between them, like a receipt. */
+export function Leaders({
+  items,
+}: {
+  readonly items: readonly { readonly label: string; readonly value: ReactNode }[];
+}) {
+  return (
+    <dl className={styles.leaders}>
+      {items.map(({ label, value }) => (
+        <div key={label} className={styles.leader}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 interface PagerProps {

@@ -10,6 +10,8 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule);
 app.setGlobalPrefix('api');
 // Do not tell callers which server software this is.
 app.disable('x-powered-by');
+// Whose word to take for a visitor's network address, which limits sign-ups.
+app.set('trust proxy', app.get(AppConfig).trustedProxies);
 // Lets modules close what they opened, such as database connections, on stop.
 app.enableShutdownHooks();
 

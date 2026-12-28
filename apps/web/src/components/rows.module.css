@@ -64,8 +64,45 @@
   color: var(--color-status-waiting);
 }
 
+.review {
+  color: var(--color-status-review);
+}
+
 .problem {
   color: var(--color-status-overdue);
+}
+
+.leaders {
+  margin: 0;
+}
+
+.leader {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 0;
+}
+
+.leader dt {
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+}
+
+.leader::before {
+  flex: 1;
+  order: 1;
+  min-width: 16px;
+  border-bottom: var(--border-row);
+  content: '';
+}
+
+.leader dd {
+  order: 2;
+  margin: 0;
+  font-size: var(--text-leader-row-size);
+  font-weight: var(--text-leader-row-weight);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .pager {

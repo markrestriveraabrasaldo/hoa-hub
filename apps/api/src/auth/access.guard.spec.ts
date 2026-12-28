@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, signInCookie } from '../../test/accounts.js';
+import { FakeJobsModule } from '../../test/fake-jobs.module.js';
 import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { ConfigModule } from '../config/config.module.js';
@@ -90,7 +91,15 @@ describe('AccessGuard', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, ErrorsModule, AuthModule],
+      imports: [
+        ConfigModule,
+        LoggingModule,
+        DatabaseModule,
+        EmailModule,
+        ErrorsModule,
+        FakeJobsModule,
+        AuthModule,
+      ],
       controllers: [ProbeController],
     })
       .overrideProvider(EmailSender)

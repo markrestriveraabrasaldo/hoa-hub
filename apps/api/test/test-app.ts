@@ -7,8 +7,10 @@ import { DatabaseModule } from '../src/database/database.module.js';
 import { EmailSender } from '../src/email/email-sender.js';
 import { EmailModule } from '../src/email/email.module.js';
 import { ErrorsModule } from '../src/errors/errors.module.js';
+import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
 import { FakeEmailSender } from './fake-email-sender.js';
+import { FakeJobsModule, FakeScheduledJobs } from './fake-jobs.module.js';
 
 /** The PWA's address in tests, from `vitest.config.ts`. */
 export const APP_ORIGIN = 'http://localhost:5173';
@@ -53,6 +55,8 @@ export interface TestApp {
   readonly auth: Auth;
   /** What the app tried to email. Empty it in `beforeEach`. */
   readonly emails: FakeEmailSender;
+  /** The jobs that would run every hour, by name. */
+  readonly hourlyJobs: ReadonlyMap<string, Job>;
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
@@ -72,7 +76,15 @@ export async function startTestApp(): Promise<TestApp> {
   const emails = new FakeEmailSender();
   const logger = new RecordingLogger();
   const moduleRef = await Test.createTestingModule({
-    imports: [ConfigModule, LoggingModule, DatabaseModule, EmailModule, ErrorsModule, AuthModule],
+    imports: [
+      ConfigModule,
+      LoggingModule,
+      DatabaseModule,
+      EmailModule,
+      FakeJobsModule,
+      ErrorsModule,
+      AuthModule,
+    ],
   })
     .overrideProvider(EmailSender)
     .useValue(emails)
@@ -85,6 +97,7 @@ export async function startTestApp(): Promise<TestApp> {
   return {
     auth: moduleRef.get<Auth>(AUTH),
     emails,
+    hourlyJobs: moduleRef.get(FakeScheduledJobs).hourly,
     logged: logger.lines,
     async send(method, path, options = {}) {
       const headers = new Headers();

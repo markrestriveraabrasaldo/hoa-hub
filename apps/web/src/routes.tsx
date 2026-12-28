@@ -5,7 +5,10 @@ import { GuardsAndAdminsPage } from './features/auth/guards-and-admins-page.tsx'
 import { HoaPage } from './features/auth/hoa-page.tsx';
 import { HoasPage } from './features/auth/hoas-page.tsx';
 import { InvitePage } from './features/auth/invite-page.tsx';
+import { JoinPage } from './features/auth/join-page.tsx';
 import { LotsPage } from './features/auth/lots-page.tsx';
+import { MembersPage } from './features/auth/members-page.tsx';
+import { RequestsPage } from './features/auth/requests-page.tsx';
 import { RequireRole } from './features/auth/require-role.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
 import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
@@ -18,10 +21,12 @@ import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage />, errorElement: <ProblemPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage />, errorElement: <ProblemPage /> },
-  // The three addresses below are in emails the backend sends. Do not rename them.
+  // The three addresses below, and `/requests`, are in emails the backend sends. Do not rename them.
   { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <ProblemPage /> },
   { path: '/verify-email', element: <VerifyEmailPage />, errorElement: <ProblemPage /> },
   { path: '/invite', element: <InvitePage />, errorElement: <ProblemPage /> },
+  // On paper and in chats, wherever an HOA hands out its join link. Do not rename it.
+  { path: '/join/:joinCode', element: <JoinPage />, errorElement: <ProblemPage /> },
   {
     element: <RequireSignIn />,
     errorElement: <ProblemPage />,
@@ -38,6 +43,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireRole only="hoa_admin" />,
         children: [
+          { path: '/requests', element: <RequestsPage /> },
+          { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
           { path: '/guards-and-admins', element: <GuardsAndAdminsPage /> },
         ],

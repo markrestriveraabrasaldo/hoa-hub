@@ -4,6 +4,7 @@ const POSTGRES_PROTOCOLS = ['postgres:', 'postgresql:'];
 const SMTP_PROTOCOLS = ['smtp:', 'smtps:'];
 const WEB_PROTOCOLS = ['http:', 'https:'];
 const MIN_AUTH_SECRET_LENGTH = 32;
+const MAX_TRUSTED_PROXIES = 10;
 
 export interface GoogleCredentials {
   readonly clientId: string;
@@ -25,6 +26,14 @@ export class AppConfig {
   /** The app's own credentials at Google. Missing means Google sign-in is not available. */
   readonly google: GoogleCredentials | undefined;
 
+  /**
+   * How many proxies of our own stand in front of the backend. The sign-up
+   * limit counts by the visitor's network address, which it reads from what
+   * the nearest of them says. Too low, and everyone shares one address. Too
+   * high, and a visitor can make one up.
+   */
+  readonly trustedProxies: number;
+
   constructor(values: {
     port: number;
     databaseUrl: string;
@@ -33,6 +42,7 @@ export class AppConfig {
     appUrl: string;
     authSecret: string;
     google?: GoogleCredentials | undefined;
+    trustedProxies?: number;
   }) {
     this.port = values.port;
     this.databaseUrl = values.databaseUrl;
@@ -41,6 +51,7 @@ export class AppConfig {
     this.appUrl = values.appUrl;
     this.authSecret = values.authSecret;
     this.google = values.google;
+    this.trustedProxies = values.trustedProxies ?? 0;
   }
 }
 
@@ -58,6 +69,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appUrl: readAppUrl(env['APP_URL']),
     authSecret: readAuthSecret(env['AUTH_SECRET']),
     google: readGoogle(env['GOOGLE_CLIENT_ID'], env['GOOGLE_CLIENT_SECRET']),
+    trustedProxies: readTrustedProxies(env['TRUSTED_PROXIES']),
   });
 }
 
@@ -117,6 +129,17 @@ function readAuthSecret(raw: string | undefined): string {
     );
   }
   return raw;
+}
+
+function readTrustedProxies(raw: string | undefined): number {
+  if (raw === undefined || raw === '') {
+    return 0;
+  }
+  const count = Number(raw);
+  if (!Number.isInteger(count) || count < 0 || count > MAX_TRUSTED_PROXIES) {
+    throw new Error(`TRUSTED_PROXIES must be a whole number from 0 to ${MAX_TRUSTED_PROXIES}.`);
+  }
+  return count;
 }
 
 /** Google sign-in is optional (add-auth Decision 5), so both values may be left out, but not one. */

@@ -9,6 +9,12 @@ import type { Transaction } from './hoa-scope.js';
 /** What an emailed link is for. A token made for one purpose never works for another. */
 export type LinkPurpose = 'verify-email' | 'reset-password';
 
+/**
+ * An email that is limited to one a minute like the others, although it holds
+ * no secret link. Its token is thrown away.
+ */
+export type NoticePurpose = 'email-has-account';
+
 /** An email of one kind goes to one account at most once in this many seconds (design Decision 8). */
 export const EMAIL_RESEND_WAIT_SECONDS = 60;
 
@@ -41,7 +47,11 @@ export class LinkTokens {
    * the same purpose stop working. Throws `EmailSentRecentlyError` when the
    * last one was made less than a minute ago.
    */
-  issue(purpose: LinkPurpose, accountId: number, validForHours: number): Promise<string> {
+  issue(
+    purpose: LinkPurpose | NoticePurpose,
+    accountId: number,
+    validForHours: number,
+  ): Promise<string> {
     return this.db.transaction(async (tx) => {
       // Two requests at the same moment queue here, so only one gets a link.
       await tx
@@ -76,7 +86,7 @@ export class LinkTokens {
   }
 
   /** Takes back a token whose email could not be sent, so the person can ask again at once. */
-  async withdraw(purpose: LinkPurpose, token: string): Promise<void> {
+  async withdraw(purpose: LinkPurpose | NoticePurpose, token: string): Promise<void> {
     await this.db.delete(linkTokens).where(eq(linkTokens.identifier, identifierOf(purpose, token)));
   }
 
@@ -116,11 +126,11 @@ export class LinkTokens {
   }
 }
 
-function identifierOf(purpose: LinkPurpose, token: string): string {
+function identifierOf(purpose: LinkPurpose | NoticePurpose, token: string): string {
   return `${purpose}:${hashLinkToken(token)}`;
 }
 
 /** The links of one purpose that were sent to one account. */
-function sentTo(purpose: LinkPurpose, accountId: number) {
+function sentTo(purpose: LinkPurpose | NoticePurpose, accountId: number) {
   return and(eq(linkTokens.value, String(accountId)), like(linkTokens.identifier, `${purpose}:%`));
 }

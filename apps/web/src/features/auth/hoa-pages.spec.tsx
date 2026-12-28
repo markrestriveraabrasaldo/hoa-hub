@@ -40,7 +40,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 describe('the first page after signing in', () => {
   it.each([
     ['a Product Owner', signedInAsProductOwner, '/hoas'],
-    ['an HOA Admin', signedInAsAdmin, '/lots'],
+    ['an HOA Admin', signedInAsAdmin, '/requests'],
     ['a member', signedIn, '/'],
   ])('fits %s', async (_, me, first) => {
     stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE });
@@ -53,18 +53,23 @@ describe('the first page after signing in', () => {
     });
   });
 
-  it.each(['/hoas', '/hoas/new', '/hoas/1', '/lots', '/guards-and-admins'])(
-    'sends a member away from %s',
-    async (page) => {
-      const { sent } = stubBackend({ 'GET auth/me': signedIn });
+  it.each([
+    '/hoas',
+    '/hoas/new',
+    '/hoas/1',
+    '/lots',
+    '/guards-and-admins',
+    '/requests',
+    '/members',
+  ])('sends a member away from %s', async (page) => {
+    const { sent } = stubBackend({ 'GET auth/me': signedIn });
 
-      const { address } = openApp(page);
+    const { address } = openApp(page);
 
-      expect(await screen.findByText(/You are signed in/)).toBeVisible();
-      expect(address()).toBe('/');
-      expect(Object.keys(sent)).toEqual(['GET auth/me']);
-    },
-  );
+    expect(await screen.findByText(/You are signed in/)).toBeVisible();
+    expect(address()).toBe('/');
+    expect(Object.keys(sent)).toEqual(['GET auth/me']);
+  });
 
   it('goes to the sign-in page when the session ends while a page is open', async () => {
     const { replies } = stubBackend({ 'GET auth/me': signedInAsAdmin, [LOTS]: TWO_LOTS });

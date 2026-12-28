@@ -54,6 +54,10 @@ body { font-family: 'Archivo', system-ui, sans-serif; font-size: 16px; color: #1
 | `ticket-name` | Archivo | 35px | 800 | 1.05 | -.02em | as written |
 | `page-title` | Archivo | 36px | 800 | 1.05 | -.02em | as written |
 | `count` | Archivo | 42px | 800 | 1 | -.02em | as written |
+| `desk-name` | Archivo | 20px | 800 | 1.2 | 0 | as written |
+| `menu-item` | Archivo | 14.5px | 600 | 1.25 | 0 | as written |
+| `page-title-phone` | Archivo | 22px | 800 | 1.05 | -.02em | as written |
+| `page-summary` | Archivo | 15px | 400 | 1.45 | 0 | as written |
 
 Headlines use weight 800 with tight letter spacing. Labels use weight 800 with wide letter spacing. That contrast between the two is most of the look.
 

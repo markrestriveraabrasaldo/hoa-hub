@@ -7,6 +7,8 @@ import { meQuery } from './use-me.ts';
 
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [{ to: '/hoas', label: 'HOAs' }];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
+  { to: '/requests', label: 'Join requests' },
+  { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/guards-and-admins', label: 'Guards and admins' },
 ];
@@ -16,7 +18,7 @@ export function firstPage(me: Me): string | null {
   if (me.isProductOwner) {
     return '/hoas';
   }
-  return me.membership?.role === 'hoa_admin' ? '/lots' : null;
+  return me.membership?.role === 'hoa_admin' ? '/requests' : null;
 }
 
 /**

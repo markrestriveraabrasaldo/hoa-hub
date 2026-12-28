@@ -18,9 +18,20 @@
   border-radius: 50%;
   outline: 1.5px solid;
   outline-offset: 4px;
-  color: var(--color-brand);
   opacity: 0.9;
   transform: rotate(-8deg);
+}
+
+.done {
+  color: var(--color-brand);
+}
+
+.waiting {
+  color: var(--color-status-waiting);
+}
+
+.refused {
+  color: var(--color-status-overdue);
 }
 
 .stamp svg {

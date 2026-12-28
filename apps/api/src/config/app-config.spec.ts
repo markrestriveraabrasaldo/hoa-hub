@@ -97,4 +97,13 @@ describe('loadAppConfig', () => {
     expect(() => loadAppConfig({ ...VALID, ...id })).toThrow('or neither');
     expect(() => loadAppConfig({ ...VALID, ...secret })).toThrow('or neither');
   });
+
+  it('takes no proxy at its word unless told how many there are', () => {
+    expect(loadAppConfig(VALID).trustedProxies).toBe(0);
+    expect(loadAppConfig({ ...VALID, TRUSTED_PROXIES: '1' }).trustedProxies).toBe(1);
+  });
+
+  it.each(['-1', '1.5', 'true', '11'])('refuses %s as a number of proxies', (value) => {
+    expect(() => loadAppConfig({ ...VALID, TRUSTED_PROXIES: value })).toThrow(/TRUSTED_PROXIES/);
+  });
 });

@@ -12,9 +12,9 @@ React 19 and Vite 8, built as an installable PWA with `vite-plugin-pwa`. Read th
 
 - `src/main.tsx`: starts the app and loads the fonts, `base.css` and the design tokens from `docs/design/tokens/paper-pass.css`. The tokens have one home. Do not copy them.
 - `src/routes.tsx`: every page and its address. A page that needs a session goes under `RequireSignIn`, and a page for one role under `RequireRole`, which also draws the side menu. Add the page to that role's menu in `features/auth/require-role.tsx`.
-- `src/pages/`: pages that belong to no feature. `home-page.tsx` sends each role to its first page, and stands in for the roles that have none yet.
+- `src/pages/`: pages that belong to no feature. `home-page.tsx` sends each role to its first page, shows someone without an HOA how their request is doing, and stands in for the roles that have none yet.
 - `src/lib/`: shared code, including the API client. Components never call `fetch` (WEB-7). A failed request throws `ApiError`, whose message can be shown as it is.
-- `src/hooks/`, `src/components/`: shared hooks and components. `Screen` is a phone page. `DeskPage`, `Sheet` and `Rows` make the pages of an HOA Admin or a Product Owner. `Loaded` shows a query's loading and error states (WEB-8).
+- `src/hooks/`, `src/components/`: shared hooks and components. `Screen` is a phone page. `DeskPage`, `Sheet` and `Rows` make the pages of an HOA Admin or a Product Owner. `AskFirst` asks before something that cannot be undone. `Loaded` shows a query's loading and error states (WEB-8).
 - `src/features/<feature>/`: one folder per change, with its own components, hooks and API calls. A feature never imports from another feature (WEB-6).
 - `src/test/open-app.tsx`: opens the whole app at an address in a test, with `stubBackend` answering for the backend.
 - `vite.config.ts`: the build, the PWA manifest, the service worker and the test setup.
@@ -23,7 +23,7 @@ React 19 and Vite 8, built as an installable PWA with `vite-plugin-pwa`. Read th
 ## Things that are easy to get wrong
 
 - Do not ask the backend for data on a timer. Every request counts as activity and would keep an idle admin signed in (`add-auth`, session limits).
-- `/verify-email`, `/reset-password` and `/invite` are in emails, and `/sign-in?google=` is where the backend sends a failed Google sign-in. Do not rename them.
+- `/verify-email`, `/reset-password`, `/invite` and `/requests` are in emails, HOAs hand out `/join/<code>`, and `/sign-in?google=` and `/join/<code>?google=` are where the backend sends a failed Google sign-in or sign-up. Do not rename them.
 - The app must work on a phone. Build phone first, then the wide layout at 760px (UI-9).
 - The service worker stores the app's own files only, never an API response (WEB-12).
 - In development and preview, `/api` is sent to the backend on port 3000, so the browser sees one address.

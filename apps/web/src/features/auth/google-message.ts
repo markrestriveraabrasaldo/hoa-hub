@@ -17,3 +17,18 @@ const MESSAGES: ReadonlyMap<string, string> = new Map([
 export function googleMessage(outcome: string | null): string | null {
   return outcome === null ? null : (MESSAGES.get(outcome) ?? null);
 }
+
+/** The same for someone signing up, whom the backend sends back to `/join/<code>?google=`. */
+const SIGN_UP_MESSAGES: ReadonlyMap<string, string> = new Map([
+  ['has_account', 'This email already has an account, and an account can belong to one HOA only.'],
+  [
+    'google_email_not_verified',
+    'Google has not verified that email address. Fill in the form instead.',
+  ],
+  ['too_many_sign_ups', 'Too many people signed up from your network. Try again in an hour.'],
+  ['unavailable', 'Google is unavailable right now. Fill in the form instead.'],
+]);
+
+export function googleSignUpMessage(outcome: string | null): string | null {
+  return outcome === null ? null : (SIGN_UP_MESSAGES.get(outcome) ?? null);
+}

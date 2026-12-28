@@ -32,10 +32,10 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 5. Member sign-up and approval
 
-- [ ] 5.1 Implement join links, including regenerating a join link; verify tests for a valid sign-up, invalid details, double submit, an unknown or replaced link, the sign-up rate limit, and the same email joining a second HOA
-- [ ] 5.2 Implement the pending page and admin approve/reject with the lot's member count; verify tests for pending members seeing nothing, approve, reject, two admins at once, members being refused, and an admin of HOA A refused on HOA B's request
-- [ ] 5.3 Implement the 3-day reminder and 30-day expiry for pending requests; verify tests with a controlled clock for both
-- [ ] 5.4 Implement admin changes to owner or tenant status; verify a test that a member cannot change their own status
+- [x] 5.1 Implement join links, including regenerating a join link; verify tests for a valid sign-up, invalid details, double submit, an unknown or replaced link, the sign-up rate limit, and the same email joining a second HOA
+- [x] 5.2 Implement the pending page and admin approve/reject with the lot's member count; verify tests for pending members seeing nothing, approve, reject, two admins at once, members being refused, and an admin of HOA A refused on HOA B's request
+- [x] 5.3 Implement the 3-day reminder and 30-day expiry for pending requests; verify tests with a controlled clock for both
+- [x] 5.4 Implement admin changes to owner or tenant status; verify a test that a member cannot change their own status
 
 ## 6. Leaving and privacy
 
