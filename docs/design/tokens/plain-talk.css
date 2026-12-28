@@ -24,7 +24,9 @@
   --color-map-paid: #CFE8D6; /* Dues map: lot is paid. */
   --color-map-due: #F6E7B8; /* Dues map: lot has a bill due. */
   --color-map-partial: #F2B98F; /* Dues map: partly paid. Always with the dot pattern, dots #9A4F1F. */
+  --color-map-partial-dots: #9A4F1F; /* Dots over partly paid, on the dues map. */
   --color-map-overdue: #D9704F; /* Dues map: overdue. Always with the stripe pattern, stripes #8E3A1F. */
+  --color-map-overdue-stripes: #8E3A1F; /* Stripes over overdue, on the dues map. */
   /* fonts */
   --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-mono: 'Bricolage Grotesque', system-ui, sans-serif;

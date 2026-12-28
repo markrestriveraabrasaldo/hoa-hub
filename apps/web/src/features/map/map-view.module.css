@@ -9,6 +9,11 @@
   min-height: 280px;
 }
 
+/* Over the map and the panel. */
+.over {
+  grid-column: 1 / -1;
+}
+
 /* A share of the space left over is no height the map could take a part of. */
 .fill {
   position: absolute;

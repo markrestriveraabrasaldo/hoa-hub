@@ -85,6 +85,10 @@ The system SHALL let an HOA Admin switch the map to a dues view that colors each
 - **WHEN** Lot 8 has an overdue bill with some money applied to it
 - **THEN** Lot 8 is shown as "partly paid"
 
+#### Scenario: Partly paid lot with another late bill
+- **WHEN** Lot 8 also has a newer overdue bill with nothing paid on it
+- **THEN** Lot 8 is still shown as "partly paid"
+
 #### Scenario: Lot with credit
 - **WHEN** Lot 9 owes nothing and has credit
 - **THEN** Lot 9 is shown as "paid up"

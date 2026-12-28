@@ -140,7 +140,10 @@ export function openEditorCanvas(
     tellView();
     desk.show(view);
     try {
-      addStreets(map, hoaMapStyle(colors, view.shapes, await loadStreetTiles(closing.signal)));
+      addStreets(
+        map,
+        hoaMapStyle(colors, view.shapes, { streets: await loadStreetTiles(closing.signal) }),
+      );
     } catch {
       if (!closing.signal.aborted) {
         events.onStreetsMissing(true);

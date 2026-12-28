@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Loaded } from '../../components/loaded.tsx';
 import { Stamp } from '../../components/rows.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
+import { DuesLegend, LotDuesSheet, useDues } from './dues-view.tsx';
 import { HoaMap } from './hoa-map.tsx';
 import {
   fetchMap,
@@ -19,11 +20,14 @@ import { PLACE_NAMES } from './shapes.ts';
 /** The map an HOA published, with what was tapped under it on a phone and beside it on a wide screen (add-map, viewing). */
 export function MapView({
   hoaId,
-  isFullScreen,
+  role,
+  isDuesView = false,
 }: {
   readonly hoaId: number;
-  /** The map takes the height that is left on a phone. Otherwise the page scrolls past it. */
-  readonly isFullScreen: boolean;
+  /** Who looks. Only a member has bills of their own. */
+  readonly role: 'hoa_admin' | 'hoa_member' | 'security';
+  /** For an admin: colors each lot by its dues, and says who lives there. */
+  readonly isDuesView?: boolean;
 }) {
   const published = useQuery({
     queryKey: ['map', 'published', hoaId],
@@ -37,7 +41,13 @@ export function MapView({
             It shows here once your HOA publishes it.
           </StateMessage>
         ) : (
-          <Published hoaId={hoaId} map={map} homeKey={homeKey} isFullScreen={isFullScreen} />
+          <Published
+            hoaId={hoaId}
+            map={map}
+            homeKey={homeKey}
+            role={role}
+            isDuesView={isDuesView && role === 'hoa_admin'}
+          />
         )
       }
     </Loaded>
@@ -48,12 +58,14 @@ interface PublishedProps {
   readonly hoaId: number;
   readonly map: NonNullable<PublishedMap['map']>;
   readonly homeKey: string | null;
-  readonly isFullScreen: boolean;
+  readonly role: Parameters<typeof MapView>[0]['role'];
+  readonly isDuesView: boolean;
 }
 
-function Published({ hoaId, map, homeKey, isFullScreen }: PublishedProps) {
+function Published({ hoaId, map, homeKey, role, isDuesView }: PublishedProps) {
   const [selected, setSelected] = useState<ShapeId | null>(null);
   const shapes = useMemo(() => toShapes(map, homeKey), [map, homeKey]);
+  const dues = useDues(hoaId, isDuesView);
   const place = map.places.find(({ key }) => key === selected);
   // Nothing tapped yet: what someone looks for first is their own home.
   const lot =
@@ -61,28 +73,57 @@ function Published({ hoaId, map, homeKey, isFullScreen }: PublishedProps) {
       ? (map.lots.find(({ key }) => key === selected) ??
         map.lots.find(({ key }) => key === homeKey))
       : undefined;
+  const lotDues = dues.lots?.find(({ key }) => key === lot?.key);
+  // The map takes the height that is left on a phone. At the desk the page scrolls past it.
+  const isFullScreen = role !== 'hoa_admin';
 
   return (
     <div className={isFullScreen ? `${styles.view} ${styles.full}` : styles.view}>
+      {isDuesView ? (
+        <div className={styles.over}>
+          <DuesLegend query={dues.query} />
+        </div>
+      ) : null}
       <div className={styles.map}>
         <LotList lots={map.lots} selected={selected} onPick={setSelected} />
         <div className={styles.fill}>
-          <HoaMap label="HOA map" shapes={shapes} selected={selected} onSelect={setSelected} />
+          <HoaMap
+            label="HOA map"
+            shapes={shapes}
+            dues={dues.colors}
+            selected={selected}
+            onSelect={setSelected}
+          />
         </div>
       </div>
       <section aria-label="On the map" aria-live="polite" className={styles.panel}>
         {place === undefined ? null : <PlaceSheet key={place.key} hoaId={hoaId} place={place} />}
-        {lot === undefined ? null : <LotSheet lot={lot} isHome={lot.key === homeKey} />}
+        {lot === undefined || lotDues !== undefined ? null : (
+          <LotSheet lot={lot} isHome={lot.key === homeKey} hasBills={role === 'hoa_member'} />
+        )}
+        {lot === undefined || lotDues === undefined ? null : (
+          <LotDuesSheet key={lot.key} hoaId={hoaId} lot={lot} dues={lotDues} />
+        )}
         <p className={styles.hint}>
-          Tap any lot to see its number and street. Tap a place for its photo, hours and note. The
-          map never shows who lives in a lot.
+          {isDuesView
+            ? 'Tap a lot to see its members, its balance and its bills. Only admins see this.'
+            : 'Tap any lot to see its number and street. Tap a place for its photo, hours and note. The map never shows who lives in a lot.'}
         </p>
       </section>
     </div>
   );
 }
 
-function LotSheet({ lot, isHome }: { readonly lot: PublishedLot; readonly isHome: boolean }) {
+function LotSheet({
+  lot,
+  isHome,
+  hasBills,
+}: {
+  readonly lot: PublishedLot;
+  readonly isHome: boolean;
+  /** Whether the person who looks has a page with their own bills. */
+  readonly hasBills: boolean;
+}) {
   return (
     <div className={styles.sheet}>
       <div className={styles.head}>
@@ -90,7 +131,7 @@ function LotSheet({ lot, isHome }: { readonly lot: PublishedLot; readonly isHome
         {isHome ? <Stamp kind="good">Your home</Stamp> : null}
       </div>
       {lot.street === null ? null : <p className={styles.line}>{lot.street}</p>}
-      {isHome ? <Link to="/bills">View my bills</Link> : null}
+      {isHome && hasBills ? <Link to="/bills">View my bills</Link> : null}
     </div>
   );
 }

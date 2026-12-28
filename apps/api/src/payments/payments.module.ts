@@ -9,6 +9,7 @@ import { DuesSettingsController } from './dues-settings.controller.js';
 import { DuesSettingsService } from './dues-settings.service.js';
 import { LotAmountsController } from './lot-amounts.controller.js';
 import { LotAmountsService } from './lot-amounts.service.js';
+import { LotDuesService } from './lot-dues.service.js';
 import { PaymentMailerService } from './payment-mailer.service.js';
 import { PaymentReportController } from './payment-report.controller.js';
 import { PaymentReportService } from './payment-report.service.js';
@@ -40,6 +41,7 @@ import { SupportPaymentsService } from './support-payments.service.js';
   providers: [
     DuesSettingsService,
     LotAmountsService,
+    LotDuesService,
     ChargesService,
     BillsService,
     BillingJobService,
@@ -52,5 +54,6 @@ import { SupportPaymentsService } from './support-payments.service.js';
     PaymentMailerService,
     PaymentReportService,
   ],
+  exports: [LotDuesService],
 })
 export class PaymentsModule {}
