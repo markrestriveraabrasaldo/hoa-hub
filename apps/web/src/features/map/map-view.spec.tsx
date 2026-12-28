@@ -271,6 +271,124 @@ describe('the dues view of an admin', () => {
   });
 });
 
+const ROUTE = 'GET hoas/1/map/lots/lot-2/route';
+const WAY = { type: 'LineString', coordinates: [[120.7, 15.2], PIN.coordinates] };
+const routeOf = (kind: string) =>
+  answer({ gate: { key: 'gate-1', name: 'North Gate' }, kind, line: WAY });
+const asGuard = { 'GET auth/me': signedInAsGuard, [MAP]: published({ homeKey: null }) };
+
+const field = () => screen.getByRole('searchbox', { name: 'Find a lot' });
+
+describe('finding a lot', () => {
+  it.each([
+    ['a guard', signedInAsGuard],
+    ['an admin', signedInAsAdmin],
+  ])('shows %s the lot they searched for, with the way from the gate', async (_, me) => {
+    stubBackend({ ...asGuard, 'GET auth/me': me, [ROUTE]: routeOf('along_roads') });
+    const { user } = openApp('/map');
+    await opened();
+
+    await user.type(field(), '14');
+    expect(screen.getByText('1 lot found.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Phase 2, Lot 14' }));
+
+    expect(panel().getByRole('heading', { name: 'Phase 2, Lot 14' })).toBeVisible();
+    expect(await panel().findByText('Route from')).toHaveTextContent('Route from North Gate');
+    expect(drawn().route).toEqual({ to: 'lot-2', from: 'gate-1', line: WAY, isAlongRoads: true });
+    // The list is gone and the field is ready for the next one.
+    expect(screen.queryByRole('list', { name: 'Lots found' })).toBeNull();
+    expect(field()).toHaveValue('');
+    // Nothing about who lives there or what they owe.
+    expect(panel().queryByText('Balance')).toBeNull();
+    expect(panel().queryByText('Members')).toBeNull();
+
+    // A tap on the map leaves the route.
+    tap(LOT.key);
+    expect(drawn().route).toBeUndefined();
+    expect(panel().getByRole('heading', { name: 'Phase 1, Lot 4' })).toBeVisible();
+  });
+
+  it('takes the first lot with the Enter key, and says when none matches', async () => {
+    stubBackend({ ...asGuard, [ROUTE]: routeOf('along_roads') });
+    const { user } = openApp('/map');
+    await opened();
+
+    await user.type(field(), '99{Enter}');
+    expect(screen.getByText('No lot on the map matches.')).toBeVisible();
+    expect(drawn().selected).toBeNull();
+
+    await user.clear(field());
+    await user.type(field(), 'phase 2{Enter}');
+    expect(drawn().selected).toBe('lot-2');
+  });
+
+  it('shows the way to a lot that was tapped', async () => {
+    stubBackend({ ...asGuard, [ROUTE]: routeOf('along_roads') });
+    const { user } = openApp('/map');
+    await opened();
+
+    tap(NEIGHBOUR.key);
+    await user.click(panel().getByRole('link', { name: 'Show the route' }));
+
+    expect(await panel().findByText('Route from')).toBeVisible();
+  });
+
+  it('starts at the gate in the address', async () => {
+    stubBackend({ ...asGuard, [`${ROUTE}?from=gate-1`]: routeOf('along_roads') });
+    openApp('/map?lot=lot-2&from=gate-1');
+
+    await opened();
+    expect(await panel().findByText('Route from')).toHaveTextContent('Route from North Gate');
+  });
+
+  it('shows the direction when there is no route', async () => {
+    stubBackend({ ...asGuard, [ROUTE]: routeOf('straight') });
+    openApp('/map?lot=lot-2');
+    await opened();
+
+    expect(await panel().findByText(/Route not available/)).toHaveTextContent(
+      'The dashed line shows the direction from North Gate.',
+    );
+    expect(drawn().route).toMatchObject({ line: WAY, isAlongRoads: false });
+  });
+
+  it('says when the map has no gate', async () => {
+    stubBackend({ ...asGuard, [ROUTE]: answer({ gate: null, kind: 'no_gate', line: null }) });
+    openApp('/map?lot=lot-2');
+    await opened();
+
+    expect(await panel().findByText(/no gate on the map/)).toBeVisible();
+    expect(drawn().route).toEqual({ to: 'lot-2', from: null, line: null, isAlongRoads: false });
+  });
+
+  it('keeps the lot in view when the route cannot be loaded', async () => {
+    stubBackend({ ...asGuard, [ROUTE]: refused(500, 'server_error', 'Something went wrong.') });
+    openApp('/map?lot=lot-2');
+    await opened();
+
+    expect(await panel().findByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(panel().getByRole('heading', { name: 'Phase 2, Lot 14' })).toBeVisible();
+  });
+
+  it('says when the lot in the address is not on the map', async () => {
+    stubBackend(asGuard);
+    openApp('/map?lot=someone-elses');
+    await opened();
+
+    expect(panel().getByRole('alert')).toHaveTextContent('That lot is not on the map.');
+  });
+
+  it('is not there for a member', async () => {
+    const { sent } = stubBackend({ 'GET auth/me': signedIn, [MAP]: published() });
+    openApp('/map?lot=lot-2');
+    await opened();
+
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(drawn().route).toBeUndefined();
+    expect(sent[ROUTE]).toBeUndefined();
+  });
+});
+
 describe('the map of someone without a lot', () => {
   it.each([
     ['a guard', signedInAsGuard],
@@ -284,7 +402,7 @@ describe('the map of someone without a lot', () => {
     expect(drawn().shapes.lots.every(({ mark }) => mark === undefined)).toBe(true);
     tap(LOT.key);
     expect(panel().getByRole('heading', { name: 'Phase 1, Lot 4' })).toBeVisible();
-    expect(panel().queryByRole('link')).toBeNull();
+    expect(panel().queryByRole('link', { name: 'View my bills' })).toBeNull();
   });
 
   it('has no link to bills for an admin whose own lot is on the map', async () => {
@@ -294,7 +412,7 @@ describe('the map of someone without a lot', () => {
 
     expect(panel().getByText('Your home')).toBeVisible();
     // The page with one's own bills is for members.
-    expect(panel().queryByRole('link')).toBeNull();
+    expect(panel().queryByRole('link', { name: 'View my bills' })).toBeNull();
   });
 
   it('leads an admin to the editor', async () => {

@@ -66,6 +66,9 @@ const view = (cookie: string, hoa = greenfield) => testApp.send('GET', address(h
 const photo = (cookie: string, placeKey: string, hoa = greenfield) =>
   testApp.send('GET', `${address(hoa)}/places/${placeKey}/photo`, { cookie });
 
+const routeTo = (cookie: string, lotKey: string, from = '', hoa = greenfield) =>
+  testApp.send('GET', `${address(hoa)}/lots/${lotKey}/route${from}`, { cookie });
+
 /** Puts a version of the map in the database: both lots, a pool with a photo, a road and a plan. */
 async function drawVersion(
   hoa: TestHoa,
@@ -254,6 +257,115 @@ describe('the photo of a place', () => {
     expect(await photo(maria.cookie, poolKey)).toMatchObject(NOT_FOUND);
     expect(await photo(maria.cookie, randomUUID())).toMatchObject(NOT_FOUND);
     expect(await photo(rico.cookie, onDraft.poolKey, riverside)).toMatchObject(NOT_FOUND);
+  });
+});
+
+describe('the way to a lot', () => {
+  const NORTH: PointShape = { type: 'Point', coordinates: [120.736, 15.205] };
+  const FAR: PointShape = { type: 'Point', coordinates: [120.7355, 15.21] };
+  let guard: { cookie: string };
+  let lotKey: string;
+  let versionId: number;
+
+  /** Puts gates on the published map. */
+  const addGates = (...gates: { name: string; shape: PointShape; isMainGate?: boolean }[]) =>
+    database.across((tx) =>
+      tx
+        .insert(mapPlaces)
+        .values(
+          gates.map((gate) => ({
+            hoaId: greenfield.hoaId,
+            versionId,
+            type: 'gate' as const,
+            ...gate,
+          })),
+        )
+        .returning({ key: mapPlaces.key }),
+    );
+
+  beforeEach(async () => {
+    ({ versionId } = await drawVersion(greenfield, 'published'));
+    lotKey = (await keyOfLot(greenfield.lotIds[0])) ?? '';
+    guard = await signedInAs(database, testApp.auth, {
+      name: 'Pedro Cruz',
+      role: 'security',
+      hoaId: greenfield.hoaId,
+    });
+  });
+
+  it('goes from the main gate along the roads, for a guard and an admin', async () => {
+    const [, main] = await addGates(
+      { name: 'Back Gate', shape: PIN },
+      { name: 'North Gate', shape: NORTH, isMainGate: true },
+    );
+
+    for (const { cookie } of [guard, ana]) {
+      const { status, body } = await routeTo(cookie, lotKey);
+      expect(status).toBe(200);
+      // No names of residents, and nothing about dues.
+      expect(body).toEqual({
+        gate: { key: main?.key, name: 'North Gate' },
+        kind: 'along_roads',
+        line: { type: 'LineString', coordinates: [NORTH.coordinates, PIN.coordinates] },
+      });
+    }
+  });
+
+  it('starts at the gate that is given', async () => {
+    const [north] = await addGates(
+      { name: 'North Gate', shape: NORTH },
+      { name: 'Main Gate', shape: PIN, isMainGate: true },
+    );
+
+    expect((await routeTo(guard.cookie, lotKey, `?from=${String(north?.key)}`)).body).toMatchObject(
+      { gate: { name: 'North Gate' }, kind: 'along_roads' },
+    );
+  });
+
+  it('starts at the first gate when none is the main one', async () => {
+    await addGates({ name: 'South Gate', shape: NORTH }, { name: 'North Gate', shape: PIN });
+
+    expect((await routeTo(guard.cookie, lotKey)).body).toMatchObject({
+      gate: { name: 'South Gate' },
+    });
+  });
+
+  it('is a straight line when no road leads there', async () => {
+    await addGates({ name: 'Hill Gate', shape: FAR });
+
+    expect((await routeTo(guard.cookie, lotKey)).body).toMatchObject({
+      gate: { name: 'Hill Gate' },
+      kind: 'straight',
+      line: { type: 'LineString', coordinates: [FAR.coordinates, PIN.coordinates] },
+    });
+  });
+
+  it('says so when the map has no gate', async () => {
+    expect((await routeTo(guard.cookie, lotKey)).body).toEqual({
+      gate: null,
+      kind: 'no_gate',
+      line: null,
+    });
+  });
+
+  it('does not exist for a lot or a gate that is not on the HOA’s own map', async () => {
+    await addGates({ name: 'North Gate', shape: NORTH });
+    const { poolKey } = await drawVersion(riverside, 'draft');
+    const theirs = (await keyOfLot(riverside.lotIds[0])) ?? '';
+
+    expect(await routeTo(guard.cookie, theirs)).toMatchObject(NOT_FOUND);
+    expect(await routeTo(guard.cookie, theirs, '', riverside)).toMatchObject(NOT_FOUND);
+    expect(await routeTo(guard.cookie, randomUUID())).toMatchObject(NOT_FOUND);
+    expect(await routeTo(guard.cookie, lotKey, `?from=${randomUUID()}`)).toMatchObject(NOT_FOUND);
+    // A place that is not a gate, and one of another HOA.
+    expect(await routeTo(guard.cookie, lotKey, `?from=${poolKey}`)).toMatchObject(NOT_FOUND);
+  });
+
+  it('is refused to a member', async () => {
+    expect(await routeTo(maria.cookie, lotKey)).toMatchObject({
+      status: 403,
+      body: { code: 'not_allowed' },
+    });
   });
 });
 

@@ -41,6 +41,25 @@ export function fetchMap(hoaId: number, signal: AbortSignal): Promise<PublishedM
   return apiGet(path(hoaId), publishedMap, signal);
 }
 
+const lotRoute = z.object({
+  gate: z.object({ key: z.string(), name: z.string() }).nullable(),
+  /** `straight` when no road leads there. */
+  kind: z.enum(['along_roads', 'straight', 'no_gate']),
+  line: lineShape.nullable(),
+});
+export type LotRoute = z.infer<typeof lotRoute>;
+
+/** The way to a lot from this gate, or from the main gate. For guards and admins only. */
+export function fetchRoute(
+  hoaId: number,
+  lotKey: string,
+  gateKey: string | null,
+  signal: AbortSignal,
+): Promise<LotRoute> {
+  const from = gateKey === null ? '' : `?${new URLSearchParams({ from: gateKey }).toString()}`;
+  return apiGet(`${path(hoaId)}/lots/${encodeURIComponent(lotKey)}/route${from}`, lotRoute, signal);
+}
+
 const link = z.object({ url: z.string() });
 
 const duesView = z.object({

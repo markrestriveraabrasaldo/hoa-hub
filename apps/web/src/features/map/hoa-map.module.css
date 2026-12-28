@@ -59,7 +59,8 @@
   content: '';
 }
 
-.pin[aria-pressed='true'] {
+.pin[aria-pressed='true'],
+.start {
   background: var(--color-brand);
   color: var(--color-on-brand);
 }
@@ -73,7 +74,8 @@
   background: none;
 }
 
-.far .pin[aria-pressed='true'] {
+.far .pin[aria-pressed='true'],
+.far .start {
   background: var(--color-brand);
 }
 

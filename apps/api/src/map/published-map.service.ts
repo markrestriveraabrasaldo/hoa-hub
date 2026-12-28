@@ -6,8 +6,9 @@ import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { FileStorage } from '../files/file-storage.js';
 import { type DraftLot, type DraftRoad, readShapes } from './draft.js';
-import type { PointShape } from './geometry.js';
+import type { LineShape, PointShape } from './geometry.js';
 import { mapPlaces, mapVersions, type PlaceType } from './map.schema.js';
+import { RoadNetwork } from './road-network.js';
 
 /** How many HOAs' maps are kept in memory. The one that was read longest ago goes first. */
 const KEPT_MAPS = 50;
@@ -42,6 +43,15 @@ export interface PublishedMapView {
   readonly homeKey: string | null;
 }
 
+/** The way from a gate to a lot. It says nothing about who lives there. */
+export interface LotRoute {
+  /** Nothing when the map has no gate. */
+  readonly gate: { readonly key: string; readonly name: string } | null;
+  /** `straight` when no road leads there: the line then only shows the direction. */
+  readonly kind: 'along_roads' | 'straight' | 'no_gate';
+  readonly line: LineShape | null;
+}
+
 interface Version {
   readonly id: number;
   readonly number: number | null;
@@ -49,8 +59,18 @@ interface Version {
   readonly revision: string;
 }
 
+interface Gate {
+  readonly key: string;
+  readonly name: string;
+  readonly isMainGate: boolean;
+  readonly shape: PointShape;
+}
+
 interface Drawing {
   readonly revision: string;
+  readonly gates: readonly Gate[];
+  /** Worked out when the first route is asked for. */
+  network?: RoadNetwork;
   readonly lots: readonly DraftLot[];
   readonly places: readonly PublishedPlace[];
   readonly roads: readonly DraftRoad[];
@@ -118,6 +138,31 @@ export class PublishedMapService {
     return { url: await this.files.linkTo(photoKey) };
   }
 
+  /** The way to a lot on the published map, from this gate or else the main one (design Decision 8). */
+  routeTo(caller: Caller, hoaId: number, lotKey: string, gateKey?: string): Promise<LotRoute> {
+    return this.runForOwnPeople(caller, hoaId, async (data) => {
+      const version = await findPublished(data);
+      const drawing = version === undefined ? undefined : await this.drawingOf(data, version);
+      const lot = drawing?.lots.find(({ key }) => key === lotKey);
+      if (drawing === undefined || lot === undefined) {
+        throw new NotFoundError();
+      }
+      const gate = gateOf(drawing.gates, gateKey);
+      if (gate === undefined) {
+        return { gate: null, kind: 'no_gate', line: null };
+      }
+      const network = (drawing.network ??= new RoadNetwork(
+        drawing.roads.map(({ shape }) => shape),
+      ));
+      const route = network.route(gate.shape, lot.shape);
+      return {
+        gate: { key: gate.key, name: gate.name },
+        kind: route === null ? 'straight' : 'along_roads',
+        line: route ?? network.straight(gate.shape, lot.shape),
+      };
+    });
+  }
+
   private runForOwnPeople<T>(
     caller: Caller,
     hoaId: number,
@@ -145,6 +190,18 @@ export class PublishedMapService {
   }
 }
 
+/** The gate that was asked for. Else the main one, or the first when none is marked as main. */
+function gateOf(gates: readonly Gate[], key: string | undefined): Gate | undefined {
+  if (key === undefined) {
+    return gates.find(({ isMainGate }) => isMainGate) ?? gates[0];
+  }
+  const asked = gates.find((gate) => gate.key === key);
+  if (asked === undefined) {
+    throw new NotFoundError();
+  }
+  return asked;
+}
+
 async function findPublished(data: HoaData): Promise<Version | undefined> {
   const [version] = await data.tx
     .select({ id: mapVersions.id, number: mapVersions.number, revision: mapVersions.revision })
@@ -158,6 +215,9 @@ async function readDrawing(data: HoaData, { id, revision }: Version): Promise<Dr
   const { lots: drawnLots, places, roads } = await readShapes(data, id);
   return {
     revision,
+    gates: places
+      .filter(({ type }) => type === 'gate')
+      .map(({ key, name, isMainGate, shape }) => ({ key, name, isMainGate, shape })),
     lots: drawnLots,
     places: places.map(({ key, type, name, openingHours, note, photoKey, shape }) => ({
       key,

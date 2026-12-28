@@ -109,7 +109,9 @@ Tapping a lot in the dues view opens the lot panel: active members (name, owner 
 
 ### 8. Routes from the gate
 
-Admins draw internal roads as lines. On publish, the roads are turned into a simple graph (road ends and crossings become points). The "show this lot" view finds the shortest path from the starting gate to the road point nearest the lot, inside hoa-hub with no outside routing service. The starting gate is the one passed in (Gate Pass will pass the scanning gate) or the main gate. Without roads, or if the roads don't connect, the view shows a straight dashed line with a direction arrow and says "route not available".
+Admins draw internal roads as lines. The roads are turned into a simple graph (road ends, bends and crossings become points) when the first route on a published version is asked for, and it is kept in memory with that version. A road that ends within 5 metres of another one joins it, because few people draw them to the exact point. A gate or a lot that is more than 50 metres from every road is not on a road. The "show this lot" view finds the shortest path from the starting gate to the road point nearest the lot, inside hoa-hub with no outside routing service. The starting gate is the one passed in (Gate Pass will pass the scanning gate) or the main gate. When no gate is marked as main, it is the first one. A map without a gate shows the lot and says that there is no gate to start from. Without roads, or if the roads don't connect, the view shows a straight dashed line with a direction arrow and says "route not available".
+
+The view has its own address, `/map?lot=<key>&from=<gate key>`, for Gate Pass to open. The map shows the whole route, so the guard sees the gate and the lot at once. The search runs in the browser, because the published map already has the number and street of every lot. It shows members nothing they do not have, and they have no search box.
 
 - **Why:** free public routing services don't allow production use and often don't know a subdivision's internal streets. The admin knows them.
 

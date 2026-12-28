@@ -1,14 +1,39 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { DUES_PATTERNS, type MapColors } from './map-style.ts';
+import { DUES_PATTERNS, type MapColors, ROUTE_ARROW } from './map-style.ts';
 
 /** Drawn at twice the size, to be sharp on a phone. */
 const SHARPNESS = 2;
 const DOT = { every: 6, radius: 1.1 };
 /** 45° stripes that are 6 px apart repeat every 8.5 px across. */
 const STRIPE = { every: 8.5, width: 2 };
+/** How large the arrow of a route is. */
+const ARROW = 26;
+
+/** All the images that `hoaMapStyle` names. */
+export function addMapImages(map: MapLibreMap, colors: MapColors): void {
+  addDuesPatterns(map, colors);
+  map.addImage(
+    ROUTE_ARROW,
+    tile(ARROW, (canvas) => {
+      canvas.arc(ARROW / 2, ARROW / 2, ARROW / 2 - 1, 0, 2 * Math.PI);
+      canvas.fillStyle = colors.brand;
+      canvas.fill();
+      canvas.beginPath();
+      canvas.moveTo(ARROW * 0.3, ARROW * 0.5);
+      canvas.lineTo(ARROW * 0.7, ARROW * 0.5);
+      canvas.moveTo(ARROW * 0.52, ARROW * 0.3);
+      canvas.lineTo(ARROW * 0.72, ARROW * 0.5);
+      canvas.lineTo(ARROW * 0.52, ARROW * 0.7);
+      canvas.strokeStyle = colors.paper;
+      canvas.lineWidth = 2.5;
+      canvas.stroke();
+    }),
+    { pixelRatio: SHARPNESS },
+  );
+}
 
 /** The dots and stripes of the dues view, so that the lots that are late do not rest on color alone. */
-export function addDuesPatterns(map: MapLibreMap, { dots, stripes }: MapColors): void {
+function addDuesPatterns(map: MapLibreMap, { dots, stripes }: MapColors): void {
   map.addImage(
     DUES_PATTERNS.partly_paid,
     tile(DOT.every, (canvas) => {
@@ -34,7 +59,7 @@ export function addDuesPatterns(map: MapLibreMap, { dots, stripes }: MapColors):
   );
 }
 
-/** A square that repeats, with nothing behind what is drawn on it. */
+/** A square image, with nothing behind what is drawn on it. */
 function tile(size: number, draw: (canvas: CanvasRenderingContext2D) => void): ImageData {
   const pixels = size * SHARPNESS;
   const canvas = document.createElement('canvas');
@@ -42,7 +67,7 @@ function tile(size: number, draw: (canvas: CanvasRenderingContext2D) => void): I
   canvas.height = pixels;
   const context = canvas.getContext('2d');
   if (context === null) {
-    throw new Error('This browser cannot draw the patterns of the dues view.');
+    throw new Error('This browser cannot draw the images of the map.');
   }
   context.scale(SHARPNESS, SHARPNESS);
   draw(context);

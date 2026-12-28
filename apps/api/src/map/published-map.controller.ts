@@ -1,9 +1,13 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { Allow, CurrentCaller } from '../auth/access.js';
 import { type IdParam, idParamSchema } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
-import { type PlaceParam, placeParamSchema } from './map-input.js';
-import { PublishedMapService, type PublishedMapView } from './published-map.service.js';
+import { type PlaceParam, placeParamSchema, type RouteFrom, routeFromSchema } from './map-input.js';
+import {
+  type LotRoute,
+  PublishedMapService,
+  type PublishedMapView,
+} from './published-map.service.js';
 
 /**
  * The published map of one HOA, for its members, guards and admins. Open to
@@ -29,5 +33,16 @@ export class PublishedMapController {
     @Param({ schema: placeParamSchema }) { id, key }: PlaceParam,
   ): Promise<{ url: string }> {
     return this.published.linkToPhoto(caller, id, key);
+  }
+
+  /** The way to a lot, for guards and admins. */
+  @Allow('security', 'hoa_admin')
+  @Get('lots/:key/route')
+  routeTo(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: placeParamSchema }) { id, key }: PlaceParam,
+    @Query({ schema: routeFromSchema }) { from }: RouteFrom,
+  ): Promise<LotRoute> {
+    return this.published.routeTo(caller, id, key, from);
   }
 }

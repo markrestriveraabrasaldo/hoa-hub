@@ -82,3 +82,17 @@ test('an admin sees the dues of each lot, and who lives in one', async ({ page }
   await page.goBack();
   await expect(page.getByRole('list', { name: 'What the colors mean' })).toBeVisible();
 });
+
+test('a guard finds a lot, and sees the way from the main gate', async ({ page }) => {
+  await openMap(page, 'leo.ramos@hoa-hub.test');
+  await page.getByRole('searchbox', { name: 'Find a lot' }).fill('38 22');
+  await page.getByRole('button', { name: 'Block 38, Lot 22' }).click();
+
+  const panel = page.getByRole('region', { name: 'On the map' });
+  await expect(panel.getByRole('heading', { name: 'Block 38, Lot 22' })).toBeVisible();
+  await expect(panel.getByText('Route from Main Gate')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Main Gate' })).toBeInViewport();
+
+  await page.reload();
+  await expect(panel.getByText('Route from Main Gate')).toBeVisible();
+});
