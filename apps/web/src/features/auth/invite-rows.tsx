@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/button.tsx';
 import { Row, Rows, Stamp } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
-import { generalError } from './form.ts';
+import { generalError } from '../../lib/form.ts';
 import type { InviteRole, OpenInvite } from './hoa-api.ts';
 
 export const ROLE_NAMES: Readonly<Record<InviteRole, string>> = {

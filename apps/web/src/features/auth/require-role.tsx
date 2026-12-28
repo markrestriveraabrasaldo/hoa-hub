@@ -1,17 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet } from 'react-router';
 import { Desk, type MenuItem } from '../../components/desk.tsx';
+import { type Tab, WithTabs } from '../../components/tabs.tsx';
 import type { Me } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
 import { meQuery } from './use-me.ts';
 
+const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/account' } as const;
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [{ to: '/hoas', label: 'HOAs' }];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/requests', label: 'Join requests' },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
+  { to: '/dues', label: 'Dues' },
   { to: '/guards-and-admins', label: 'Guards and admins' },
   { to: '/audit-trail', label: 'Audit trail' },
+];
+const MEMBER_TABS: readonly Tab[] = [
+  { to: '/bills', label: 'Bills', icon: 'bill' },
+  { to: '/account', label: 'Account', icon: 'person' },
 ];
 
 /** The first page of someone's role. There is none for a person no HOA has let in. */
@@ -22,16 +29,20 @@ export function firstPage(me: Me): string | null {
   if (me.membership === null) {
     return null;
   }
-  return me.membership.role === 'hoa_admin' ? '/requests' : '/account';
+  return FIRST_PAGES[me.membership.role];
 }
 
 /**
- * The pages of one role, in their frame. Anyone else is sent to their own
+ * The pages of one role, in their frame. `MemberTabs` draws the frame of a member. Anyone else is sent to their own
  * first page. This only decides what to draw: the backend checks the role
  * again on every request. Sits under `RequireSignIn`, which has loaded who
  * is signed in.
  */
-export function RequireRole({ only }: { readonly only: 'product_owner' | 'hoa_admin' }) {
+export function RequireRole({
+  only,
+}: {
+  readonly only: 'product_owner' | 'hoa_admin' | 'hoa_member';
+}) {
   const { data: me } = useQuery(meQuery);
   if (only === 'product_owner' && me?.isProductOwner === true) {
     return (
@@ -57,5 +68,20 @@ export function RequireRole({ only }: { readonly only: 'product_owner' | 'hoa_ad
       </Desk>
     );
   }
+  if (only === 'hoa_member' && me?.membership?.role === 'hoa_member') {
+    return <Outlet />;
+  }
   return <Navigate to="/" replace />;
+}
+
+/** The bottom tabs of a member, around the pages they lead to. Nobody else gets tabs. */
+export function MemberTabs() {
+  const { data: me } = useQuery(meQuery);
+  return me?.membership?.role === 'hoa_member' ? (
+    <WithTabs tabs={MEMBER_TABS}>
+      <Outlet />
+    </WithTabs>
+  ) : (
+    <Outlet />
+  );
 }

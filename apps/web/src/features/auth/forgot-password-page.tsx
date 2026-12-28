@@ -3,9 +3,9 @@ import { Button } from '../../components/button.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { requestPasswordReset } from './auth-api.ts';
 import styles from './auth.module.css';
-import { fieldError, generalError, textOf } from './form.ts';
 
 export function ForgotPasswordPage() {
   const request = useMutation({ mutationFn: requestPasswordReset });

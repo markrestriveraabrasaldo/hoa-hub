@@ -9,6 +9,8 @@ interface RadioFieldProps {
   readonly look: 'tabs' | 'list';
   /** The one that is picked. Left out, the form keeps track by itself. */
   readonly picked?: string | undefined;
+  /** The one that is picked at first, when the form keeps track. */
+  readonly initial?: string;
   readonly onPick?: (value: string) => void;
   readonly error?: string | undefined;
 }
@@ -20,6 +22,7 @@ export function RadioField({
   choices,
   look,
   picked,
+  initial,
   onPick,
   error,
 }: RadioFieldProps) {
@@ -39,7 +42,7 @@ export function RadioField({
               name={name}
               value={value}
               {...(onPick === undefined
-                ? {}
+                ? { defaultChecked: value === initial }
                 : {
                     checked: value === picked,
                     onChange: () => {

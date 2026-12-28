@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { ApiError } from '../../lib/api-client.ts';
+import { generalError } from '../../lib/form.ts';
 import { signOut } from './auth-api.ts';
-import { generalError } from './form.ts';
 
 export function SignOutButton() {
   const navigate = useNavigate();

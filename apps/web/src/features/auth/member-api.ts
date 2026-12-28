@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
-import { listPath, lot, pageOf } from './hoa-api.ts';
+import { listPath, pageOf } from '../../lib/paging.ts';
+import { lot } from './hoa-api.ts';
 
 /** How many lots the sign-up form offers at a time. Typing narrows them down. */
 export const LOTS_SHOWN = 6;

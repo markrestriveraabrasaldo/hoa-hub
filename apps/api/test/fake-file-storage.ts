@@ -2,7 +2,6 @@ import {
   FILE_LINK_SECONDS,
   FileStorage,
   FileStorageError,
-  newFileKey,
   type StoredFileType,
 } from '../src/files/file-storage.js';
 
@@ -18,11 +17,9 @@ export class FakeFileStorage extends FileStorage {
   readonly files = new Map<string, { readonly content: Uint8Array; readonly type: string }>();
   private down = false;
 
-  override save(content: Uint8Array, type: StoredFileType): Promise<string> {
+  override save(key: string, content: Uint8Array, type: StoredFileType): Promise<void> {
     return this.answer(() => {
-      const key = newFileKey();
       this.files.set(key, { content, type });
-      return key;
     });
   }
 

@@ -43,17 +43,17 @@ describe('the first page after signing in', () => {
   it.each([
     ['a Product Owner', signedInAsProductOwner, '/hoas'],
     ['an HOA Admin', signedInAsAdmin, '/requests'],
-    ['a member', signedIn, '/account'],
+    ['a member', signedIn, '/bills'],
     ['a guard', signedInAsGuard, '/account'],
   ])('fits %s', async (_, me, first) => {
     stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE });
 
     const { address } = openApp('/');
 
-    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeVisible();
     await waitFor(() => {
       expect(address()).toBe(first);
     });
+    expect(await screen.findByRole('heading', { level: 1 })).toBeVisible();
   });
 
   it.each([
@@ -66,16 +66,18 @@ describe('the first page after signing in', () => {
     '/requests',
     '/members',
     '/audit-trail',
+    '/dues',
+    '/dues/lots/1',
   ])('sends a member away from %s', async (page) => {
     const { sent } = stubBackend({ 'GET auth/me': signedIn });
 
     const { address } = openApp(page);
 
-    expect(await heading('Account')).toBeVisible();
-    expect(address()).toBe('/account');
+    expect(await heading('Bills')).toBeVisible();
+    expect(address()).toBe('/bills');
     // The page asks for its data just after it is drawn.
     await waitFor(() => {
-      expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET members/own']);
+      expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET bills/own?page=1&pageSize=50']);
     });
   });
 

@@ -4,8 +4,8 @@ import { Button } from '../../components/button.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './auth.module.css';
-import { fieldError, generalError, textOf } from './form.ts';
 import { createHoa } from './hoa-api.ts';
 
 export function CreateHoaPage() {

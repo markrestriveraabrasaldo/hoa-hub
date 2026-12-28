@@ -116,6 +116,21 @@ export async function moneyOf(data: HoaData, lotId: number): Promise<LotMoney> {
 }
 
 /**
+ * Locks these lots, or every lot of the HOA, until the transaction ends, and
+ * always in the same order. Adding a charge or a payment already holds a light
+ * lock on its lot. `no key update` goes together with that one, where `update`
+ * would make two of them wait for each other.
+ */
+export async function lockLots(data: HoaData, only?: readonly number[]): Promise<void> {
+  await data.tx
+    .select({ id: lots.id })
+    .from(lots)
+    .where(data.owns(lots, only === undefined ? undefined : inArray(lots.id, [...only])))
+    .orderBy(asc(lots.id))
+    .for('no key update');
+}
+
+/**
  * Uses the credit of these lots, or of every lot of the HOA, for their unpaid
  * charges, oldest due date first. Call it in the transaction that adds a
  * charge or approves a payment. The lots stay locked until it ends, so the
@@ -126,15 +141,8 @@ export async function applyCredit(data: HoaData, only?: readonly number[]): Prom
   if (only?.length === 0) {
     return;
   }
-  // Locked before the money is counted, and always in the same order. Adding a
-  // charge already holds a light lock on its lot. `no key update` goes together
-  // with that one, where `update` would make two charges wait for each other.
-  await tx
-    .select({ id: lots.id })
-    .from(lots)
-    .where(data.owns(lots, only === undefined ? undefined : inArray(lots.id, [...only])))
-    .orderBy(asc(lots.id))
-    .for('no key update');
+  // Locked before the money is counted.
+  await lockLots(data, only);
 
   const money = moneyByLot(data);
   const withCredit = await tx

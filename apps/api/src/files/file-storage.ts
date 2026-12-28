@@ -20,8 +20,11 @@ export class FileStorageError extends Error {
  * here checks who is asking: do that before calling `linkTo`.
  */
 export abstract class FileStorage {
-  /** Stores a file under a new random key and gives the key back. Throws `FileStorageError`. */
-  abstract save(content: Uint8Array, type: StoredFileType): Promise<string>;
+  /**
+   * Stores a file under a key from `newFileKey`. Write the key down first, so
+   * a file is never kept that nobody knows about. Throws `FileStorageError`.
+   */
+  abstract save(key: string, content: Uint8Array, type: StoredFileType): Promise<void>;
 
   /**
    * A link that downloads the file, for `FILE_LINK_SECONDS`. Whoever holds it

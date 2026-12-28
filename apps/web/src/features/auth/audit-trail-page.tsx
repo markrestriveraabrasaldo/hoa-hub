@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager, Row, Rows } from '../../components/rows.tsx';
+import { PAGE_SIZE } from '../../lib/paging.ts';
 import { fetchAuditTrail } from './audit-api.ts';
 import { lineFor, sentenceFor } from './audit-text.ts';
 import styles from './auth.module.css';
-import { PAGE_SIZE } from './hoa-api.ts';
 
 export function AuditTrailPage() {
   const [page, setPage] = useState(1);

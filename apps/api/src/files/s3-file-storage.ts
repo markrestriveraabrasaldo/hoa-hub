@@ -11,7 +11,6 @@ import {
   FILE_LINK_SECONDS,
   FileStorage,
   FileStorageError,
-  newFileKey,
   type StoredFileType,
 } from './file-storage.js';
 
@@ -47,14 +46,12 @@ export class S3FileStorage extends FileStorage implements OnApplicationShutdown 
     });
   }
 
-  override async save(content: Uint8Array, type: StoredFileType): Promise<string> {
-    const key = newFileKey();
+  override async save(key: string, content: Uint8Array, type: StoredFileType): Promise<void> {
     await orStorageError(
       this.client.send(
         new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: content, ContentType: type }),
       ),
     );
-    return key;
   }
 
   override linkTo(key: string): Promise<string> {

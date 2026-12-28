@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeFileStorage } from '../../test/fake-file-storage.js';
 import { loadAppConfig } from '../config/app-config.js';
-import { FILE_LINK_SECONDS, FileStorageError } from './file-storage.js';
+import { FILE_LINK_SECONDS, FileStorageError, newFileKey } from './file-storage.js';
 import { S3FileStorage } from './s3-file-storage.js';
 
 const RECEIPT = new TextEncoder().encode('A made-up receipt.');
@@ -19,7 +19,8 @@ describe('S3FileStorage', () => {
   });
 
   it('stores a file, gives it out through a signed link, and deletes it', async () => {
-    const key = await storage.save(RECEIPT, 'image/png');
+    const key = newFileKey();
+    await storage.save(key, RECEIPT, 'image/png');
 
     const link = await storage.linkTo(key);
     const opened = await fetch(link);
@@ -37,8 +38,10 @@ describe('S3FileStorage', () => {
   });
 
   it('opens a file only through a link that is signed, whole and recent', async () => {
-    const key = await storage.save(RECEIPT, 'image/png');
-    const other = await storage.save(RECEIPT, 'image/png');
+    const key = newFileKey();
+    await storage.save(key, RECEIPT, 'image/png');
+    const other = newFileKey();
+    await storage.save(other, RECEIPT, 'image/png');
     const link = await storage.linkTo(key);
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - (FILE_LINK_SECONDS + 30) * 1000 });
     const expired = await storage.linkTo(key);
@@ -59,17 +62,9 @@ describe('S3FileStorage', () => {
     await storage.delete(other);
   });
 
-  it('names files at random', async () => {
-    const [first, second] = [
-      await storage.save(RECEIPT, 'image/png'),
-      await storage.save(RECEIPT, 'image/png'),
-    ];
-
-    expect(first).toMatch(/^[\da-f-]{36}$/);
-    expect(second).not.toBe(first);
-
-    await storage.delete(first);
-    await storage.delete(second);
+  it('names files at random', () => {
+    expect(newFileKey()).toMatch(/^[\da-f-]{36}$/);
+    expect(newFileKey()).not.toBe(newFileKey());
   });
 
   it('says so when the storage cannot be reached or refuses', async () => {
@@ -80,8 +75,12 @@ describe('S3FileStorage', () => {
       loadAppConfig({ ...process.env, STORAGE_ENDPOINT: 'http://localhost:1' }),
     );
 
-    await expect(wrongKey.save(RECEIPT, 'image/png')).rejects.toBeInstanceOf(FileStorageError);
-    await expect(nowhere.save(RECEIPT, 'image/png')).rejects.toBeInstanceOf(FileStorageError);
+    await expect(wrongKey.save(newFileKey(), RECEIPT, 'image/png')).rejects.toBeInstanceOf(
+      FileStorageError,
+    );
+    await expect(nowhere.save(newFileKey(), RECEIPT, 'image/png')).rejects.toBeInstanceOf(
+      FileStorageError,
+    );
     await expect(nowhere.delete('any-key')).rejects.toBeInstanceOf(FileStorageError);
     wrongKey.onApplicationShutdown();
     nowhere.onApplicationShutdown();
@@ -91,7 +90,8 @@ describe('S3FileStorage', () => {
 describe('FakeFileStorage', () => {
   it('stores, links and deletes like the real one', async () => {
     const storage = new FakeFileStorage();
-    const key = await storage.save(RECEIPT, 'image/png');
+    const key = newFileKey();
+    await storage.save(key, RECEIPT, 'image/png');
     const link = await storage.linkTo(key);
 
     expect(storage.open(link)).toEqual(RECEIPT);
@@ -108,11 +108,13 @@ describe('FakeFileStorage', () => {
     const storage = new FakeFileStorage();
     storage.goDown();
 
-    await expect(storage.save(RECEIPT, 'image/png')).rejects.toBeInstanceOf(FileStorageError);
+    await expect(storage.save(newFileKey(), RECEIPT, 'image/png')).rejects.toBeInstanceOf(
+      FileStorageError,
+    );
     expect(storage.files.size).toBe(0);
 
     storage.comeBack();
-    await storage.save(RECEIPT, 'image/png');
+    await storage.save(newFileKey(), RECEIPT, 'image/png');
     expect(storage.files.size).toBe(1);
   });
 });

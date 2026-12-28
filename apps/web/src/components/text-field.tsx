@@ -5,7 +5,8 @@ interface TextFieldProps {
   readonly label: string;
   /** The name the backend knows this field by. */
   readonly name: string;
-  readonly type: 'email' | 'password' | 'text' | 'search' | 'tel';
+  /** `amount` is money, typed on a number keyboard. */
+  readonly type: 'email' | 'password' | 'text' | 'search' | 'tel' | 'date' | 'amount';
   /** Lets the phone and password managers fill it in. */
   readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'tel' | 'off';
   readonly defaultValue?: string;
@@ -43,7 +44,8 @@ export function TextField({
       <input
         id={id}
         name={name}
-        type={type}
+        type={type === 'amount' ? 'text' : type}
+        inputMode={type === 'amount' ? 'decimal' : undefined}
         autoComplete={autoComplete}
         defaultValue={defaultValue}
         onChange={(event) => onType?.(event.target.value)}

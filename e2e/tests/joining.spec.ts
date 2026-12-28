@@ -59,7 +59,8 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await expect(admin.getByText(`${name} is approved`)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bills' })).toBeVisible();
+  await page.getByRole('link', { name: 'Account' }).click();
   await expect(page.getByText(email)).toBeVisible();
 
   await admin.getByRole('link', { name: 'Members', exact: true }).click();

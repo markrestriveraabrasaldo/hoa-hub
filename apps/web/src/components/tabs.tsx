@@ -1,0 +1,68 @@
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router';
+import styles from './tabs.module.css';
+
+export interface Tab {
+  readonly to: string;
+  readonly label: string;
+  readonly icon: 'bill' | 'person';
+}
+
+const ICONS = {
+  bill: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+      <path d="M9 8h6M9 12h6" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+} as const;
+
+/** A phone page with tabs under it. On a wide screen the tabs sit above the page. */
+export function WithTabs({
+  tabs,
+  children,
+}: {
+  readonly tabs: readonly Tab[];
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={styles.frame}>
+      {children}
+      <nav aria-label="Main" className={styles.tabs}>
+        {tabs.map(({ to, label, icon }) => (
+          <NavLink key={to} to={to} className={styles.tab}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+              {ICONS[icon]}
+            </svg>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+/** Two or three parts of one page, like the tabs of a card index. Each has its own address. */
+export function IndexTabs({
+  label,
+  tabs,
+}: {
+  readonly label: string;
+  readonly tabs: readonly { readonly to: string; readonly label: string }[];
+}) {
+  return (
+    <nav aria-label={label} className={styles.index}>
+      {tabs.map((tab) => (
+        <NavLink key={tab.to} to={tab.to} end className={styles.indexTab}>
+          {tab.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}

@@ -19,6 +19,8 @@ export function Rows({
 
 interface RowProps {
   readonly title: string;
+  /** An amount of money, joined to the title by dots. */
+  readonly amount?: string;
   readonly line?: string;
   /** More about the row, under the line. */
   readonly children?: ReactNode;
@@ -26,11 +28,14 @@ interface RowProps {
   readonly end?: ReactNode;
 }
 
-export function Row({ title, line, children, end }: RowProps) {
+export function Row({ title, amount, line, children, end }: RowProps) {
   return (
     <li className={styles.row}>
       <div className={styles.text}>
-        <p className={styles.title}>{title}</p>
+        <p className={amount === undefined ? styles.title : `${styles.title} ${styles.withAmount}`}>
+          <span>{title}</span>
+          {amount === undefined ? null : <span className={styles.amount}>{amount}</span>}
+        </p>
         {line === undefined ? null : <p className={styles.line}>{line}</p>}
         {children}
       </div>
@@ -49,7 +54,7 @@ export function Stamp({
   kind,
   children,
 }: {
-  readonly kind: 'waiting' | 'review' | 'problem';
+  readonly kind: 'waiting' | 'review' | 'problem' | 'good' | 'closed';
   readonly children: string;
 }) {
   return <span className={`${styles.stamp} ${styles[kind]}`}>{children}</span>;

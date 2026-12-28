@@ -7,9 +7,10 @@ import { Note, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { resetPassword } from './auth-api.ts';
 import styles from './auth.module.css';
-import { fieldError, generalError, textOf, tokenFromHash } from './form.ts';
+import { tokenFromHash } from './link-token.ts';
 
 export function ResetPasswordPage() {
   const token = tokenFromHash(useLocation().hash);

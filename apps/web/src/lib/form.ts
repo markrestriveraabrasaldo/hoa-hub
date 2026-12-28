@@ -1,4 +1,4 @@
-import { ApiError } from '../../lib/api-client.ts';
+import { ApiError } from './api-client.ts';
 
 /** A text field's value from a submitted form. */
 export function textOf(form: FormData, name: string): string {
@@ -24,9 +24,4 @@ export function generalError(error: Error | null, shownFields: readonly string[]
   const allShown =
     error.fields.length > 0 && error.fields.every(({ field }) => shownFields.includes(field));
   return allShown ? null : error.message;
-}
-
-/** The secret in an emailed link. It sits after the `#`, which is never sent to a server. */
-export function tokenFromHash(hash: string): string | null {
-  return new URLSearchParams(hash.slice(1)).get('token');
 }

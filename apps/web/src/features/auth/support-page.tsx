@@ -6,10 +6,11 @@ import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders, Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
 import { Confirmation, Note, Warning } from '../../components/slip.tsx';
+import { generalError } from '../../lib/form.ts';
+import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
 import { EraseQuestion } from './erase-question.tsx';
-import { generalError } from './form.ts';
-import { fetchHoa, PAGE_SIZE } from './hoa-api.ts';
+import { fetchHoa } from './hoa-api.ts';
 import {
   eraseForSupport,
   fetchForSupport,

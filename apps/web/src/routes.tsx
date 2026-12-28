@@ -11,12 +11,17 @@ import { JoinPage } from './features/auth/join-page.tsx';
 import { LotsPage } from './features/auth/lots-page.tsx';
 import { MembersPage } from './features/auth/members-page.tsx';
 import { RequestsPage } from './features/auth/requests-page.tsx';
-import { RequireRole } from './features/auth/require-role.tsx';
+import { MemberTabs, RequireRole } from './features/auth/require-role.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
 import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
+import { BillsPage } from './features/payments/bills-page.tsx';
+import { DuesPage } from './features/payments/dues-page.tsx';
+import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
+import { EditPaymentPage, PayPage } from './features/payments/pay-page.tsx';
+import { PaymentPage } from './features/payments/payment-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 
@@ -24,7 +29,7 @@ import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage />, errorElement: <ProblemPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage />, errorElement: <ProblemPage /> },
-  // The three addresses below, and `/requests`, are in emails the backend sends. Do not rename them.
+  // The three addresses below, `/requests`, `/bills` and `/dues` are in emails the backend sends. Do not rename them.
   { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <ProblemPage /> },
   { path: '/verify-email', element: <VerifyEmailPage />, errorElement: <ProblemPage /> },
   { path: '/invite', element: <InvitePage />, errorElement: <ProblemPage /> },
@@ -35,7 +40,27 @@ export const routes: RouteObject[] = [
     errorElement: <ProblemPage />,
     children: [
       { path: '/', element: <HomePage />, errorElement: <ProblemPage /> },
-      { path: '/account', element: <AccountPage /> },
+      {
+        element: <MemberTabs />,
+        children: [
+          { path: '/account', element: <AccountPage /> },
+          {
+            element: <RequireRole only="hoa_member" />,
+            children: [
+              { path: '/bills', element: <BillsPage shown="bills" /> },
+              { path: '/bills/payments', element: <BillsPage shown="payments" /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RequireRole only="hoa_member" />,
+        children: [
+          { path: '/bills/pay', element: <PayPage /> },
+          { path: '/bills/payments/:id', element: <PaymentPage /> },
+          { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
+        ],
+      },
       {
         element: <RequireRole only="product_owner" />,
         children: [
@@ -51,6 +76,8 @@ export const routes: RouteObject[] = [
           { path: '/requests', element: <RequestsPage /> },
           { path: '/members', element: <MembersPage /> },
           { path: '/lots', element: <LotsPage /> },
+          { path: '/dues', element: <DuesPage /> },
+          { path: '/dues/lots/:id', element: <LotBillsPage /> },
           { path: '/guards-and-admins', element: <GuardsAndAdminsPage /> },
           { path: '/audit-trail', element: <AuditTrailPage /> },
         ],

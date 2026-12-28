@@ -16,15 +16,15 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 - [x] 2.3 Implement the lot balance and credit calculation from the ledger rows, including applying credit to new charges (Decisions 1 and 3); verify tests for advance credit, balance staying with the lot after members change, and the calculation matching a hand-worked example
 - [x] 2.4 Implement one-off charges for one lot or all lots; verify tests for both, missing or too-long descriptions, invalid amounts and a member refused
 - [x] 2.5 Implement the daily per-HOA job: monthly bills on the 1st, overdue marking, up to 3 reminders (Decision 10); verify tests with a controlled clock for bill creation in the HOA's time zone, running twice, a vacant lot, no amount set, overdue the day after the due date, paid-on-time bills, the reminder limit and email failure
-- [ ] 2.6 Implement the member bills page; verify tests that a member sees only their own lot, a pending member sees nothing, and Security is refused
+- [x] 2.6 Implement the member bills page; verify tests that a member sees only their own lot, a pending member sees nothing, and Security is refused
 
 ## 3. Submitting payments
 
-- [ ] 3.1 Implement the HOA payment details on the payment page; verify tests for showing them, the "not set up yet" message and another HOA's page being "not found"
-- [ ] 3.2 Implement payment submission with photo or reference, method, date and the credit-or-refund choice (Decisions 7 and 9); verify tests for each valid case, neither photo nor reference, bad amount, bad date, a renamed non-image file, a file over 10 MB, a double submit, a failed upload, another lot, inactive accounts, Security and the 10-waiting limit
-- [ ] 3.3 Enforce the partial-payment switch on submission (Decision 4); verify tests for partial allowed, partial blocked and an advance payment when nothing is owed
-- [ ] 3.4 Implement reference number normalisation and the exact and visual image fingerprints, rendering a PDF's first page for the visual one (Decision 8); tune the visual match threshold with fake sample receipts; verify tests for a duplicate reference with different spacing and case, the same reference in another HOA being accepted, the identical file re-uploaded, a cropped, resized and re-screenshotted copy being flagged after the original was deleted, and a different look-alike receipt not being blocked
-- [ ] 3.5 Implement edit and cancel while waiting; verify tests for editing, cancelling, editing after review being refused and another lot's payment being "not found"
+- [x] 3.1 Implement the HOA payment details on the payment page; verify tests for showing them, the "not set up yet" message and another HOA's page being "not found"
+- [x] 3.2 Implement payment submission with photo or reference, method, date and the credit-or-refund choice (Decisions 7 and 9); verify tests for each valid case, neither photo nor reference, bad amount, bad date, a renamed non-image file, a file over 10 MB, a double submit, a failed upload, another lot, inactive accounts, Security and the 10-waiting limit
+- [x] 3.3 Enforce the partial-payment switch on submission (Decision 4); verify tests for partial allowed, partial blocked and an advance payment when nothing is owed
+- [x] 3.4 Implement reference number normalisation and the exact and visual image fingerprints, rendering a PDF's first page for the visual one (Decision 8); tune the visual match threshold with fake sample receipts; verify tests for a duplicate reference with different spacing and case, the same reference in another HOA being accepted, the identical file re-uploaded, a cropped, resized and re-screenshotted copy being flagged after the original was deleted, and a different look-alike receipt not being blocked
+- [x] 3.5 Implement edit and cancel while waiting; verify tests for editing, cancelling, editing after review being refused and another lot's payment being "not found"
 
 ## 4. Review and records
 

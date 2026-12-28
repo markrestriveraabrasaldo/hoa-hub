@@ -1,0 +1,72 @@
+.torn {
+  /* Follows the torn edge, which a box shadow would not. */
+  filter: drop-shadow(0 2px 3px rgb(40 30 10 / 14%));
+}
+
+.torn::after {
+  display: block;
+  height: 6px;
+  background: conic-gradient(
+      from -45deg at bottom,
+      transparent,
+      var(--color-surface) 1deg 89deg,
+      transparent 90deg
+    )
+    50% / 12px 100%;
+  content: '';
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  background: var(--color-surface);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--text-leader-row-size);
+  font-weight: var(--text-leader-row-weight);
+}
+
+.line::before {
+  flex: 1;
+  order: 1;
+  min-width: 16px;
+  border-bottom: var(--border-row);
+  content: '';
+}
+
+.line dd {
+  order: 2;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: var(--text-amount-mono-weight);
+}
+
+.total {
+  padding-top: 9px;
+  border-top: var(--border-structure);
+  font-size: var(--text-total-row-size);
+  font-weight: var(--text-total-row-weight);
+}

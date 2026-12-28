@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import styles from './button.module.css';
 
 interface ButtonProps {
@@ -29,5 +30,22 @@ export function Button({ kind = 'main', onPress, label, busy = false, children }
     >
       {children}
     </button>
+  );
+}
+
+/** A link that looks like a button, for the one thing to do next. */
+export function ButtonLink({
+  to,
+  kind = 'main',
+  children,
+}: {
+  readonly to: string;
+  readonly kind?: 'main' | 'secondary';
+  readonly children: string;
+}) {
+  return (
+    <Link to={to} className={`${styles.button} ${styles[kind]}`}>
+      {children}
+    </Link>
   );
 }

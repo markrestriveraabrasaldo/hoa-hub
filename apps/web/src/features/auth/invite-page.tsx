@@ -7,9 +7,10 @@ import { Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './auth.module.css';
-import { fieldError, generalError, textOf, tokenFromHash } from './form.ts';
 import { acceptInvite, lookUpInvite } from './hoa-api.ts';
+import { tokenFromHash } from './link-token.ts';
 
 const INVITED_AS = { hoa_admin: 'an HOA Admin', security: 'a security guard' };
 const NOT_VALID = 'This invite has expired or was already used. Ask your HOA to send a new one.';
