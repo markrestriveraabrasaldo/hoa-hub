@@ -22,9 +22,12 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/auth/auth-emails.ts`: the wording of every email add-auth sends. Add a function there, not a string in a service.
 - `src/auth/session-limits.ts`: every session ends 30 days after sign-in, and an admin's also after 12 idle hours. The guard applies it. Any signed-in request counts as activity, so the PWA must not poll in the background.
 - `src/auth/google-sign-in.service.ts`: Google sign-in. It signs in to an account that exists and never creates one. A failure goes back to `/sign-in?google=<word>`; the words are listed in that file. Tests answer in Google's place. In `account_credentials` the owner is `ownerAccountId` in code: calling it `accountId` makes the auth library confuse it with Google's id.
+- `src/auth/invites.service.ts`: invitations for HOA Admins and guards. Inviting the same email again replaces the link and sends it again. `prepare` stores an invite inside a transaction, and `deliver` emails it after the commit. The role comes from the stored invite, never from the person who accepts.
+- `src/auth/lots.service.ts`: the HOA's lot list. A sign-up checks its lot with `lotForSignUp`, which refuses another HOA's lot and an HOA with no lots.
+- `src/auth/join-links.service.ts`: what someone with a join link sees before they have an account. The link's code is all that names the HOA.
 - `src/auth/audit.ts`: the audit action names, and `recordAccountEvent` for something that happened to an account. Write the entry in the same transaction as the change it records.
 - `src/errors/`: the errors a service throws on purpose, the one filter that turns them into responses (API-10), and the pipe that checks input (API-5). A failed request answers with a status and `{ "code": "...", "message": "..." }`. A row of another HOA is `NotFoundError`, never "forbidden". To add an error, extend `AppError` with a status, a code and a plain sentence.
-- **Input.** Give every body, query and path value a Zod schema: `@Body({ schema: signInSchema }) body: SignInInput`. Use `z.strictObject` so unknown fields are refused.
+- **Input.** Give every body, query and path value a Zod schema: `@Body({ schema: signInSchema }) body: SignInInput`. Use `z.strictObject` so unknown fields are refused. The one exception is accepting an invite, where the membership spec says extra fields are ignored. Lists take `pageSchema` and answer with `Page<T>`.
 - **Requests that change data** (anything but GET) must carry an `Origin` header equal to `APP_URL`, or the guard refuses them (SEC-6). Browsers send it by themselves. Tests must set it.
 - `src/seed/`: made-up HOAs, lots and accounts for local use, loaded by `pnpm db:seed`. Never put a real name, address, email or phone number in it. It only runs against a local, empty database.
 - `src/logging/`: `AppLogger`, the only way to write a log line. It hides passwords, tokens and email addresses. Log ids, not people (API-12).
@@ -34,6 +37,7 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `test/global-setup.ts`: migrates the test database before the tests run.
 - `test/test-database.ts`: opens the test database and empties it between tests.
 - `test/test-app.ts`: `startTestApp()` runs the backend over HTTP with the fake email sender and a log you can read. Use it for route tests.
+- `test/hoas.ts`: `createHoa` and `signedInAs`, for tests that need an HOA and someone signed in to it.
 - `test/fake-email-sender.ts`: stands in for the email service in tests, and can pretend it is down.
 
 ## Things that are easy to get wrong

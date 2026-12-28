@@ -1,0 +1,54 @@
+import { hoas, lots, type MembershipRole, memberships } from '../src/auth/auth.schema.js';
+import type { Auth } from '../src/auth/auth.js';
+import { createAccount, signInCookie } from './accounts.js';
+import type { TestDatabase } from './test-database.js';
+
+export interface TestHoa {
+  readonly hoaId: number;
+  readonly joinCode: string;
+  readonly lotIds: readonly number[];
+}
+
+/** An HOA with these lots. */
+export function createHoa(
+  database: TestDatabase,
+  name: string,
+  lotNames: readonly string[] = [],
+): Promise<TestHoa> {
+  return database.across(async (tx) => {
+    const [hoa] = await tx
+      .insert(hoas)
+      .values({ name })
+      .returning({ hoaId: hoas.id, joinCode: hoas.joinCode });
+    if (hoa === undefined) {
+      throw new Error('The database did not return the new HOA.');
+    }
+    const created =
+      lotNames.length === 0
+        ? []
+        : await tx
+            .insert(lots)
+            .values(lotNames.map((lotName) => ({ hoaId: hoa.hoaId, name: lotName })))
+            .returning({ id: lots.id });
+    return { ...hoa, lotIds: created.map((lot) => lot.id) };
+  });
+}
+
+/** Someone with an active place in an HOA, signed in. A member needs a lot. */
+export async function signedInAs(
+  database: TestDatabase,
+  auth: Auth,
+  person: { name: string; role: MembershipRole; hoaId: number; lotId?: number },
+): Promise<{ accountId: number; email: string; cookie: string }> {
+  const account = await createAccount(auth, database.db, person.name);
+  await database.across((tx) =>
+    tx.insert(memberships).values({
+      accountId: account.accountId,
+      hoaId: person.hoaId,
+      role: person.role,
+      status: 'active',
+      ...(person.lotId === undefined ? {} : { lotId: person.lotId, residency: 'owner' as const }),
+    }),
+  );
+  return { ...account, cookie: await signInCookie(auth, account.email) };
+}

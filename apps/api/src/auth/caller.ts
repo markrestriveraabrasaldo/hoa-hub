@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { accounts, type MembershipRole, memberships } from './auth.schema.js';
+import { accounts, hoas, type MembershipRole, memberships } from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 
 /** The caller's place in their HOA. Only an active membership counts. */
 export interface CallerMembership {
   readonly id: number;
   readonly hoaId: number;
+  readonly hoaName: string;
   readonly role: MembershipRole;
   /** The resident's lot. Admins and guards have none. */
   readonly lotId: number | null;
@@ -40,6 +41,7 @@ export class CallerService {
           isProductOwner: accounts.isProductOwner,
           membershipId: memberships.id,
           hoaId: memberships.hoaId,
+          hoaName: hoas.name,
           role: memberships.role,
           lotId: memberships.lotId,
         })
@@ -48,6 +50,7 @@ export class CallerService {
           memberships,
           and(eq(memberships.accountId, accounts.id), eq(memberships.status, 'active')),
         )
+        .leftJoin(hoas, eq(hoas.id, memberships.hoaId))
         .where(eq(accounts.id, accountId))
         .limit(1);
       if (row === undefined) {
@@ -55,9 +58,15 @@ export class CallerService {
       }
 
       const membership =
-        row.membershipId === null || row.hoaId === null || row.role === null
+        row.membershipId === null || row.hoaId === null || row.hoaName === null || row.role === null
           ? undefined
-          : { id: row.membershipId, hoaId: row.hoaId, role: row.role, lotId: row.lotId };
+          : {
+              id: row.membershipId,
+              hoaId: row.hoaId,
+              hoaName: row.hoaName,
+              role: row.role,
+              lotId: row.lotId,
+            };
       return { accountId, isProductOwner: row.isProductOwner, membership };
     });
   }

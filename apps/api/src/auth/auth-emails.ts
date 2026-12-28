@@ -1,4 +1,5 @@
 import type { EmailMessage } from '../email/email-sender.js';
+import type { InviteRole } from './auth.schema.js';
 
 /**
  * The emails add-auth sends, as plain text. Each one is a function from what
@@ -59,6 +60,35 @@ export function passwordResetEmail(to: string, appUrl: string, token: string): E
       '',
       'The link works once and expires in 1 hour.',
       'If you did not ask for this, you can ignore this email. Your password has not changed.',
+    ].join('\n'),
+  };
+}
+
+/** How long an invite works (membership spec, "Invitations for HOA Admins and Security"). */
+export const INVITE_LINK_DAYS = 7;
+
+const INVITED_AS: Readonly<Record<InviteRole, string>> = {
+  hoa_admin: 'an HOA Admin',
+  security: 'a security guard',
+};
+
+/** Invites someone to run or guard an HOA. The token sits after the `#`, as above. */
+export function inviteEmail(
+  to: string,
+  appUrl: string,
+  invite: { readonly hoaName: string; readonly role: InviteRole; readonly token: string },
+): EmailMessage {
+  return {
+    to,
+    subject: `You are invited to ${invite.hoaName} on HOA Hub`,
+    text: [
+      `You are invited to join ${invite.hoaName} on HOA Hub as ${INVITED_AS[invite.role]}.`,
+      'Open this link to create your account:',
+      '',
+      `${appUrl}/invite#token=${invite.token}`,
+      '',
+      `The link works once and expires in ${String(INVITE_LINK_DAYS)} days.`,
+      'If you did not expect this, you can ignore this email.',
     ].join('\n'),
   };
 }

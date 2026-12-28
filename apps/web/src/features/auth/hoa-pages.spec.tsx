@@ -1,0 +1,378 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  answer,
+  done,
+  notSignedIn,
+  openApp,
+  refused,
+  signedIn,
+  signedInAsAdmin,
+  signedInAsProductOwner,
+  stubBackend,
+} from '../../test/open-app.tsx';
+
+const EMAIL = 'pedro.cruz@hoa-hub.test';
+const HOAS = 'GET hoas?page=1&pageSize=50';
+const INVITES = 'GET invites?page=1&pageSize=50';
+const LOTS = 'GET lots?page=1&pageSize=50&search=';
+const NONE = answer({ items: [], total: 0 });
+
+const OPEN_INVITE = {
+  id: 7,
+  email: EMAIL,
+  role: 'security',
+  expiresAt: '2027-01-04T12:00:00.000Z',
+  expired: false,
+  emailSent: true,
+};
+const TWO_LOTS = answer({
+  items: [
+    { id: 1, name: 'Lot 2' },
+    { id: 2, name: 'Lot 14' },
+  ],
+  total: 2,
+});
+
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('the first page after signing in', () => {
+  it.each([
+    ['a Product Owner', signedInAsProductOwner, '/hoas'],
+    ['an HOA Admin', signedInAsAdmin, '/lots'],
+    ['a member', signedIn, '/'],
+  ])('fits %s', async (_, me, first) => {
+    stubBackend({ 'GET auth/me': me, [HOAS]: NONE, [LOTS]: NONE });
+
+    const { address } = openApp('/');
+
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeVisible();
+    await waitFor(() => {
+      expect(address()).toBe(first);
+    });
+  });
+
+  it.each(['/hoas', '/hoas/new', '/hoas/1', '/lots', '/guards-and-admins'])(
+    'sends a member away from %s',
+    async (page) => {
+      const { sent } = stubBackend({ 'GET auth/me': signedIn });
+
+      const { address } = openApp(page);
+
+      expect(await screen.findByText(/You are signed in/)).toBeVisible();
+      expect(address()).toBe('/');
+      expect(Object.keys(sent)).toEqual(['GET auth/me']);
+    },
+  );
+
+  it('goes to the sign-in page when the session ends while a page is open', async () => {
+    const { replies } = stubBackend({ 'GET auth/me': signedInAsAdmin, [LOTS]: TWO_LOTS });
+    const { user } = openApp('/lots');
+    await user.type(await screen.findByLabelText('Lot name'), 'Lot 3');
+
+    replies['GET auth/me'] = notSignedIn;
+    replies['POST lots'] = notSignedIn;
+    await user.click(button('Add lot'));
+
+    expect(await heading('Sign in')).toBeVisible();
+  });
+});
+
+describe('the pages of a Product Owner', () => {
+  it('creates an HOA and shows its join link and the invite that went out', async () => {
+    const { sent } = stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      [HOAS]: NONE,
+      'POST hoas': answer({ id: 3, emailSent: true }),
+      'GET hoas/3': answer({
+        id: 3,
+        name: 'Greenfield Homes',
+        createdAt: '2026-12-28T00:00:00.000Z',
+        adminCount: 0,
+        joinLink: 'https://hoa-hub.test/join/abc123',
+        adminInvites: [{ ...OPEN_INVITE, role: 'hoa_admin' }],
+      }),
+    });
+    const { user } = openApp('/hoas');
+    expect(await screen.findByText('There are no HOAs yet.')).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Create HOA' }));
+    await user.type(await screen.findByLabelText('HOA name'), 'Greenfield Homes');
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.click(button('Create HOA and send invite'));
+
+    expect(await heading('Greenfield Homes')).toBeVisible();
+    expect(sent['POST hoas']).toEqual([{ name: 'Greenfield Homes', adminEmail: EMAIL }]);
+    expect(screen.getByText('https://hoa-hub.test/join/abc123')).toBeVisible();
+    const invites = within(screen.getByRole('list', { name: 'Open invites' }));
+    expect(invites.getByText('Invited')).toBeVisible();
+  });
+
+  it('shows an invite whose email failed, and sends it again', async () => {
+    const details = {
+      id: 3,
+      name: 'Greenfield Homes',
+      createdAt: '2026-12-28T00:00:00.000Z',
+      adminCount: 0,
+      joinLink: 'https://hoa-hub.test/join/abc123',
+    };
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas/3': answer({ ...details, adminInvites: [{ ...OPEN_INVITE, emailSent: false }] }),
+      'POST hoas/3/admin-invites': done,
+    });
+    const { user } = openApp('/hoas/3');
+    expect(await screen.findByText('Not sent')).toBeVisible();
+
+    replies['GET hoas/3'] = answer({ ...details, adminInvites: [OPEN_INVITE] });
+    await user.click(button('Send again'));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(`a new invite to ${EMAIL}`);
+    expect(await screen.findByText('Invited')).toBeVisible();
+    expect(sent['POST hoas/3/admin-invites']).toEqual([{ email: EMAIL }]);
+  });
+
+  it('moves through a long list of HOAs', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      [HOAS]: answer({ items: [{ id: 1, name: 'Greenfield', adminCount: 1 }], total: 51 }),
+      'GET hoas?page=2&pageSize=50': answer({
+        items: [{ id: 51, name: 'Westwood', adminCount: 2 }],
+        total: 51,
+      }),
+    });
+    const { user } = openApp('/hoas');
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+
+    await user.click(button('Next'));
+
+    expect(await screen.findByText('Westwood')).toBeVisible();
+    expect(screen.queryByText('Greenfield')).not.toBeInTheDocument();
+  });
+
+  it('says so when an HOA does not exist', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas/9': refused(404, 'not_found', 'Not found.'),
+    });
+
+    openApp('/hoas/9');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not found.');
+  });
+});
+
+describe('the guards and admins page', () => {
+  it('invites a guard and lists the invite', async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [INVITES]: NONE,
+      'POST invites': done,
+    });
+    const { user } = openApp('/guards-and-admins');
+    expect(await screen.findByText('No open invites.')).toBeVisible();
+
+    replies[INVITES] = answer({ items: [OPEN_INVITE], total: 1 });
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.click(button('Send invite'));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(`We sent an invite to ${EMAIL}`);
+    expect(await screen.findByText(/Security · expires Jan 4/)).toBeVisible();
+    expect(sent['POST invites']).toEqual([{ email: EMAIL, role: 'security' }]);
+  });
+
+  it('can invite another HOA Admin', async () => {
+    const { sent } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [INVITES]: NONE,
+      'POST invites': done,
+    });
+    const { user } = openApp('/guards-and-admins');
+
+    await user.type(await screen.findByLabelText('Email'), EMAIL);
+    await user.selectOptions(screen.getByLabelText('Role'), 'HOA Admin');
+    await user.click(button('Send invite'));
+
+    await waitFor(() => {
+      expect(sent['POST invites']).toEqual([{ email: EMAIL, role: 'hoa_admin' }]);
+    });
+  });
+
+  it('says so when the email could not be sent, and still lists the invite', async () => {
+    const { replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [INVITES]: NONE,
+      'POST invites': refused(
+        503,
+        'email_not_sent',
+        'The email could not be sent. Try again in a few minutes.',
+      ),
+    });
+    const { user } = openApp('/guards-and-admins');
+    await user.type(await screen.findByLabelText('Email'), EMAIL);
+
+    replies[INVITES] = answer({ items: [{ ...OPEN_INVITE, emailSent: false }], total: 1 });
+    await user.click(button('Send invite'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be sent');
+    expect(await screen.findByText('Not sent')).toBeVisible();
+  });
+
+  it('marks an expired invite', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [INVITES]: answer({ items: [{ ...OPEN_INVITE, expired: true }], total: 1 }),
+    });
+
+    openApp('/guards-and-admins');
+
+    expect(await screen.findByText('Expired')).toBeVisible();
+  });
+});
+
+describe('the lots page', () => {
+  it('says what it means to have no lots', async () => {
+    stubBackend({ 'GET auth/me': signedInAsAdmin, [LOTS]: NONE });
+
+    openApp('/lots');
+
+    expect(await screen.findByText(/Residents cannot sign up until you add some/)).toBeVisible();
+  });
+
+  it('adds a lot and clears the field for the next one', async () => {
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: NONE,
+      'POST lots': answer({ id: 1, name: 'Lot 2' }),
+    });
+    const { user } = openApp('/lots');
+    const field = await screen.findByLabelText('Lot name');
+
+    replies[LOTS] = TWO_LOTS;
+    await user.type(field, 'Lot 2{Enter}');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Lot 2 is on the list.');
+    expect(await screen.findByText('Lot 14')).toBeVisible();
+    expect(field).toHaveValue('');
+    expect(sent['POST lots']).toEqual([{ name: 'Lot 2' }]);
+  });
+
+  it('shows a name that is taken beside the field, and keeps what was typed', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: TWO_LOTS,
+      'POST lots': refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'name', message: 'Your HOA already has a lot with this name.' },
+      ]),
+    });
+    const { user } = openApp('/lots');
+
+    await user.type(await screen.findByLabelText('Lot name'), 'Lot 2{Enter}');
+
+    expect(await screen.findByText(/already has a lot with this name/)).toBeVisible();
+    expect(screen.getByLabelText('Lot name')).toHaveValue('Lot 2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('searches once typing stops', async () => {
+    const { sent } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: TWO_LOTS,
+      [`${LOTS}14`]: answer({ items: [{ id: 2, name: 'Lot 14' }], total: 1 }),
+    });
+    const { user } = openApp('/lots');
+    expect(await screen.findByText('Lot 2')).toBeVisible();
+
+    await user.type(screen.getByLabelText('Search lots'), '14');
+
+    await waitFor(() => {
+      expect(screen.queryByText('Lot 2')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Lot 14')).toBeVisible();
+    expect(sent).not.toHaveProperty([`${LOTS}1`]);
+  });
+
+  it('renames a lot', async () => {
+    const { sent } = stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: TWO_LOTS,
+      'PATCH lots/2': done,
+    });
+    const { user } = openApp('/lots');
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Lot 14' }));
+    const field = screen.getByDisplayValue('Lot 14');
+    await user.clear(field);
+    await user.type(field, 'Phase 2, Lot 14');
+    await user.click(button('Save'));
+
+    expect(await screen.findByRole('button', { name: 'Edit Lot 14' })).toBeVisible();
+    expect(sent['PATCH lots/2']).toEqual([{ name: 'Phase 2, Lot 14' }]);
+  });
+
+  it('says why a lot with people cannot be removed', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: TWO_LOTS,
+      'DELETE lots/2': refused(
+        409,
+        'lot_in_use',
+        'People belong to this lot, so it cannot be removed.',
+      ),
+    });
+    const { user } = openApp('/lots');
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Lot 14' }));
+    await user.click(button('Remove lot'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('People belong to this lot');
+  });
+});
+
+describe('the invite page', () => {
+  const LOOK_UP = 'POST invites/look-up';
+  const forGuard = answer({ hoaName: 'Greenfield Village', role: 'security', email: EMAIL });
+  const notValid = refused(400, 'invite_not_valid', 'This invite has expired or was already used.');
+
+  it('says what the invite is for and creates the account', async () => {
+    const { sent } = stubBackend({ [LOOK_UP]: forGuard, 'POST invites/accept': done });
+    const { user } = openApp('/invite#token=made-up-token');
+
+    expect(await heading('Join Greenfield Village')).toBeVisible();
+    expect(screen.getByText(/as a security guard/)).toHaveTextContent(EMAIL);
+    await user.type(screen.getByLabelText('Full name'), 'Pedro Cruz');
+    await user.type(screen.getByLabelText('Password'), 'made-up-password');
+    await user.click(button('Create account'));
+
+    expect(await screen.findByText('Account created')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toBeVisible();
+    expect(sent['POST invites/accept']).toEqual([
+      { token: 'made-up-token', name: 'Pedro Cruz', password: 'made-up-password' },
+    ]);
+  });
+
+  it.each(['/invite', '/invite#token=used'])('refuses %s', async (address) => {
+    stubBackend({ [LOOK_UP]: notValid });
+
+    openApp(address);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('expired or was already used');
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
+  });
+
+  it('shows what is wrong with the password beside it', async () => {
+    stubBackend({
+      [LOOK_UP]: forGuard,
+      'POST invites/accept': refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'password', message: 'Use at least 10 characters.' },
+      ]),
+    });
+    const { user } = openApp('/invite#token=made-up-token');
+
+    await user.type(await screen.findByLabelText('Password'), 'short');
+    await user.click(button('Create account'));
+
+    expect(await screen.findByText('Use at least 10 characters.')).toBeVisible();
+  });
+});

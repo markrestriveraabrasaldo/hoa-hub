@@ -62,9 +62,15 @@ export const hoas = pgTable(
   {
     id: id(),
     name: text().notNull(),
+    // The random part of the HOA's join link (design Decision 7). Not a secret:
+    // residents pass it on, and it only lets someone ask to join.
+    joinCode: text()
+      .notNull()
+      .default(sql`replace(gen_random_uuid()::text, '-', '')`),
     createdAt: createdAt(),
   },
   (table) => [
+    unique('hoas_join_code_unique').on(table.joinCode),
     check('hoas_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
     hoaRowSecurity('hoas_hoa_scope', table.id),
   ],
@@ -247,6 +253,49 @@ export const memberships = pgTable(
     index('memberships_hoa_id_status_index').on(table.hoaId, table.status),
     index('memberships_lot_id_index').on(table.lotId),
     hoaRowSecurity('memberships_hoa_scope', table.hoaId),
+  ],
+);
+
+/** The roles an invite can give. Residents come through the join link instead. */
+export const INVITE_ROLES = ['hoa_admin', 'security'] as const;
+export type InviteRole = (typeof INVITE_ROLES)[number];
+
+/**
+ * An invitation by email to become an HOA Admin or a guard of one HOA. The
+ * role is fixed here, never taken from the person who accepts (Decision 3).
+ */
+export const invites = pgTable(
+  'invites',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    email: text().notNull(),
+    role: text({ enum: INVITE_ROLES }).notNull(),
+    // Only a hash of the link's token is stored (Decision 7).
+    tokenHash: text().notNull(),
+    invitedByAccountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    // Empty when the last email could not be sent.
+    emailSentAt: timestamp({ withTimezone: true }),
+    // Set when the link is used. It works once.
+    acceptedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check('invites_role_valid', sql`${table.role} IN ('hoa_admin', 'security')`),
+    check('invites_email_lower_case', sql`${table.email} = lower(${table.email})`),
+    unique('invites_token_hash_unique').on(table.tokenHash),
+    // One open invite per email in an HOA. Inviting again replaces its link.
+    uniqueIndex('invites_one_open_per_email')
+      .on(table.hoaId, table.email)
+      .where(sql`${table.acceptedAt} IS NULL`),
+    index('invites_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
+    index('invites_invited_by_account_id_index').on(table.invitedByAccountId),
+    hoaRowSecurity('invites_hoa_scope', table.hoaId),
   ],
 );
 

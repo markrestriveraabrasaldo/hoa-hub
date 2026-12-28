@@ -56,7 +56,11 @@ export interface TestApp {
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
-  send(method: 'GET' | 'POST', path: string, options?: SendOptions): Promise<Answer>;
+  send(
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    options?: SendOptions,
+  ): Promise<Answer>;
   close(): Promise<void>;
 }
 

@@ -5,9 +5,12 @@ interface TextFieldProps {
   readonly label: string;
   /** The name the backend knows this field by. */
   readonly name: string;
-  readonly type: 'email' | 'password';
+  readonly type: 'email' | 'password' | 'text' | 'search';
   /** Lets the phone and password managers fill it in. */
-  readonly autoComplete: 'username' | 'current-password' | 'new-password';
+  readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'off';
+  readonly defaultValue?: string;
+  /** Called with the text as it is typed, for a field that acts at once, such as a search. */
+  readonly onType?: (text: string) => void;
   readonly placeholder?: string;
   readonly hint?: string;
   readonly error?: string | undefined;
@@ -19,6 +22,8 @@ export function TextField({
   name,
   type,
   autoComplete,
+  defaultValue,
+  onType,
   placeholder,
   hint,
   error,
@@ -40,6 +45,8 @@ export function TextField({
         name={name}
         type={type}
         autoComplete={autoComplete}
+        defaultValue={defaultValue}
+        onChange={(event) => onType?.(event.target.value)}
         placeholder={placeholder}
         aria-invalid={error !== undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}

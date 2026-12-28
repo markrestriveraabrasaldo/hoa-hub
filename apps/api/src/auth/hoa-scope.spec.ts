@@ -59,7 +59,13 @@ function memberOf(hoa: SeededHoa): Caller {
   return {
     accountId: 1,
     isProductOwner: false,
-    membership: { id: hoa.membershipId, hoaId: hoa.hoaId, role: 'hoa_member', lotId: hoa.lotId },
+    membership: {
+      id: hoa.membershipId,
+      hoaId: hoa.hoaId,
+      hoaName: 'Greenfield Village',
+      role: 'hoa_member',
+      lotId: hoa.lotId,
+    },
   };
 }
 
@@ -302,6 +308,7 @@ describe('HoaScope', () => {
     expect(result.rows).toEqual([
       { name: 'audit_entries', enabled: true, forced: true },
       { name: 'hoas', enabled: true, forced: true },
+      { name: 'invites', enabled: true, forced: true },
       { name: 'lots', enabled: true, forced: true },
       { name: 'memberships', enabled: true, forced: true },
     ]);

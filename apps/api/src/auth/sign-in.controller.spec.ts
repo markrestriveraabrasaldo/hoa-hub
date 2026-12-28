@@ -425,12 +425,23 @@ describe('signing in with email and password', () => {
     it('answers an email with no account exactly as it answers a real account', async () => {
       const { email } = await member('Juan Cruz', 'active');
 
-      const real = await wrongTries(email, 7);
-      const unknown = await wrongTries('nobody@hoa-hub.test', 7);
+      const [real, unknown] = await Promise.all([
+        wrongTries(email, 7),
+        wrongTries('nobody@hoa-hub.test', 7),
+      ]);
 
       expect(shown(unknown)).toEqual(shown(real));
       expect(shown(real)).toEqual(Array.from({ length: 7 }, () => ({ ...WRONG, setCookie: [] })));
       expect(emails.sentTo('nobody@hoa-hub.test')).toEqual([]);
+    });
+
+    it('never refuses sooner than a fixed time, which hides the work done for a real account', async () => {
+      const startedAt = performance.now();
+
+      await wrongTries('nobody@hoa-hub.test', 1);
+
+      // Timers may fire a moment early, so a little less than the 400 ms.
+      expect(performance.now() - startedAt).toBeGreaterThan(390);
     });
 
     it('starts the count again from zero after a successful sign-in', async () => {

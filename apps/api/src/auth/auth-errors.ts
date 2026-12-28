@@ -47,7 +47,7 @@ export class LinkNotValidError extends AppError {
   }
 }
 
-/** The same kind of email went to this account less than a minute ago (design Decision 8). */
+/** The same kind of email went to this address less than a minute ago (design Decision 8). */
 export class EmailSentRecentlyError extends AppError {
   override readonly name = 'EmailSentRecentlyError';
   readonly status = 429;
@@ -55,7 +55,7 @@ export class EmailSentRecentlyError extends AppError {
 
   constructor(readonly secondsToWait: number) {
     super(
-      `We sent you an email less than a minute ago. You can ask again in ${String(secondsToWait)} ${secondsToWait === 1 ? 'second' : 'seconds'}.`,
+      `That email was sent less than a minute ago. You can send it again in ${String(secondsToWait)} ${secondsToWait === 1 ? 'second' : 'seconds'}.`,
     );
   }
 }
@@ -90,5 +90,71 @@ export class GoogleUnavailableError extends AppError {
 
   constructor() {
     super('Google sign-in is unavailable right now. Sign in with your email and password.');
+  }
+}
+
+/** An invite link that is unknown, changed, already used or expired. One answer for all four. */
+export class InviteNotValidError extends AppError {
+  override readonly name = 'InviteNotValidError';
+  readonly status = 400;
+  readonly code = 'invite_not_valid';
+
+  constructor() {
+    super('This invite has expired or was already used. Ask your HOA to send a new one.');
+  }
+}
+
+/** The invited email already has an account, and an email can only have one. Never says where. */
+export class EmailHasAccountError extends AppError {
+  override readonly name = 'EmailHasAccountError';
+  readonly status = 409;
+  readonly code = 'email_has_account';
+
+  constructor() {
+    super('This email already has an account, so it cannot accept an invite.');
+  }
+}
+
+/** The person an HOA Admin invites is already in that same HOA. */
+export class AlreadyInHoaError extends AppError {
+  override readonly name = 'AlreadyInHoaError';
+  readonly status = 409;
+  readonly code = 'already_in_hoa';
+
+  constructor() {
+    super('This person already has an account in your HOA.');
+  }
+}
+
+/** A join link that never existed or has been replaced. */
+export class JoinLinkNotValidError extends AppError {
+  override readonly name = 'JoinLinkNotValidError';
+  readonly status = 404;
+  readonly code = 'join_link_not_valid';
+
+  constructor() {
+    super('This join link is not valid. Ask your HOA for the current one.');
+  }
+}
+
+/** Nobody can sign up to an HOA that has no lots to choose from. */
+export class HoaHasNoLotsError extends AppError {
+  override readonly name = 'HoaHasNoLotsError';
+  readonly status = 409;
+  readonly code = 'hoa_has_no_lots';
+
+  constructor() {
+    super("Your HOA hasn't set up lots yet. Ask your HOA Admin, then try again.");
+  }
+}
+
+/** A lot someone belongs to, now or in the past, stays so the history stays right. */
+export class LotInUseError extends AppError {
+  override readonly name = 'LotInUseError';
+  readonly status = 409;
+  readonly code = 'lot_in_use';
+
+  constructor() {
+    super('People belong to this lot, so it cannot be removed.');
   }
 }

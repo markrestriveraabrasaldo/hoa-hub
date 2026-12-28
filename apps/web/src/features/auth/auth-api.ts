@@ -4,7 +4,11 @@ import { apiGet, apiPost, readJson } from '../../lib/api-client.ts';
 const meSchema = z.object({
   isProductOwner: z.boolean(),
   membership: z
-    .object({ hoaId: z.number(), role: z.enum(['hoa_admin', 'hoa_member', 'security']) })
+    .object({
+      hoaId: z.number(),
+      hoaName: z.string(),
+      role: z.enum(['hoa_admin', 'hoa_member', 'security']),
+    })
     .nullable(),
 });
 /** Who is signed in, as far as the app needs to know. */

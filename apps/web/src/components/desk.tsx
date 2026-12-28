@@ -1,0 +1,89 @@
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router';
+import styles from './desk.module.css';
+
+export interface MenuItem {
+  readonly to: string;
+  readonly label: string;
+}
+
+interface DeskProps {
+  /** The line above the name, such as `HOA Admin`. */
+  readonly kicker: string;
+  readonly organisation: string;
+  readonly menu: readonly MenuItem[];
+  /** What sits at the end of the menu, such as Sign out. */
+  readonly foot: ReactNode;
+  readonly children: ReactNode;
+}
+
+/**
+ * The frame for people who work at a desk: a side menu and the page beside
+ * it. Under 760px the menu becomes a row above the page.
+ */
+export function Desk({ kicker, organisation, menu, foot, children }: DeskProps) {
+  return (
+    <div className={styles.desk}>
+      <header className={styles.side}>
+        <div>
+          <p className={styles.kicker}>{kicker}</p>
+          <p className={styles.organisation}>{organisation}</p>
+        </div>
+        <nav aria-label="Main" className={styles.menu}>
+          {menu.map((item) => (
+            <NavLink key={item.to} to={item.to} className={styles.item}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className={styles.foot}>{foot}</div>
+      </header>
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}
+
+interface DeskPageProps {
+  readonly title: string;
+  readonly summary: string;
+  /** The page's main action, at the top right. */
+  readonly action?: ReactNode;
+  readonly children: ReactNode;
+}
+
+export function DeskPage({ title, summary, action, children }: DeskPageProps) {
+  return (
+    <>
+      <title>{`${title} · HOA Hub`}</title>
+      <div className={styles.pageHead}>
+        <div>
+          <h1 className={styles.title}>{title}</h1>
+          <p className={styles.summary}>{summary}</p>
+        </div>
+        {action}
+      </div>
+      {children}
+    </>
+  );
+}
+
+/** Sheets side by side where there is room for them. */
+export function Sheets({ children }: { readonly children: ReactNode }) {
+  return <div className={styles.sheets}>{children}</div>;
+}
+
+/** A white sheet of paper with a small heading. */
+export function Sheet({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className={styles.sheet}>
+      <h2 className={styles.sheetTitle}>{title}</h2>
+      {children}
+    </section>
+  );
+}

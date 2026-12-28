@@ -48,3 +48,35 @@
 .linkCentered {
   align-self: center;
 }
+
+/* A link that is the page's main action, drawn as the main button. */
+.buttonLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  background: var(--color-ink);
+  color: var(--color-on-brand);
+  font-size: var(--text-button-size);
+  font-weight: var(--text-button-weight);
+  text-decoration: none;
+}
+
+.deskForm {
+  flex: none;
+  max-width: 560px;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-body-small-size);
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}

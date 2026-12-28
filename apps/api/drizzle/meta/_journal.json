@@ -36,6 +36,20 @@
       "when": 1798441397155,
       "tag": "0004_index_link_tokens_by_account",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798443039888,
+      "tag": "0005_add_invites_and_join_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798443040213,
+      "tag": "0006_force_invites_row_security_and_order_lots",
+      "breakpoints": true
     }
   ]
 }
