@@ -213,11 +213,11 @@ export class ReviewsService {
         {
           action: PAYMENT_AUDIT_ACTIONS.paymentRejected,
           lotId: payment.lotId,
-          // Not the reason: it may name someone, and an entry can never be erased. The payment keeps it.
           details: {
             paymentId,
             claimed: payment.amountClaimed,
             currency: (await billingBasics(data)).currency,
+            reason,
           },
         },
       ]);

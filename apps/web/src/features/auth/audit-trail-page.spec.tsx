@@ -121,8 +121,8 @@ describe('the audit trail page', () => {
         ],
         [
           'payment_rejected',
-          { claimed: 150_000, currency: 'PHP' },
-          'rejected a payment of ₱1,500.00 from Lot 12',
+          { claimed: 150_000, currency: 'PHP', reason: 'No matching transfer' },
+          'rejected a payment of ₱1,500.00 from Lot 12: No matching transfer',
         ],
       ] as const
     ).map(([action, details, did]): [object, string, string] => [

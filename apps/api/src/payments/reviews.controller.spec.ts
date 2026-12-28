@@ -317,11 +317,15 @@ describe('reviewing payments', () => {
         status: 'rejected',
         rejectionReason: 'No matching GCash transfer found',
       });
-      // The reason is not in the audit trail, which can never be erased.
       expect((await audited()).map(({ action, details }) => ({ action, details }))).toEqual([
         {
           action: 'payment_rejected',
-          details: { paymentId: id, claimed: 150_000, currency: 'PHP' },
+          details: {
+            paymentId: id,
+            claimed: 150_000,
+            currency: 'PHP',
+            reason: 'No matching GCash transfer found',
+          },
         },
       ]);
     });

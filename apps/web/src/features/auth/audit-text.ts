@@ -72,8 +72,8 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
       return `${who} approved a payment of ${formatAmount(received, currency)} from ${lot}${typed}`;
     }
     case 'payment_rejected': {
-      const { claimed, currency } = entry.details;
-      return `${who} rejected a payment of ${formatAmount(claimed, currency)} from ${lot}`;
+      const { claimed, currency, reason } = entry.details;
+      return `${who} rejected a payment of ${formatAmount(claimed, currency)} from ${lot}: ${reason}`;
     }
     case 'charge_added':
     default: {

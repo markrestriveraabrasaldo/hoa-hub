@@ -67,7 +67,7 @@ const paymentEntry = z.discriminatedUnion('action', [
   }),
   common.extend({
     action: z.literal('payment_rejected'),
-    details: z.object({ claimed: z.number(), currency: z.string() }),
+    details: z.object({ claimed: z.number(), currency: z.string(), reason: z.string() }),
   }),
 ]);
 /** Something about dues and payments. */
