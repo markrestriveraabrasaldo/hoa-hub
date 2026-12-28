@@ -65,7 +65,7 @@ export async function seedDatabase(
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
   const plans: PlanFile[] = [];
-  const added = await runAcrossHoas(db, async (tx) => {
+  const everythingAdded = await runAcrossHoas(db, async (tx) => {
     const [existingAccount] = await tx.select({ id: accounts.id }).from(accounts).limit(1);
     const [existingHoa] = await tx.select({ id: hoas.id }).from(hoas).limit(1);
     if (existingAccount !== undefined || existingHoa !== undefined) {
@@ -167,5 +167,5 @@ export async function seedDatabase(
   });
 
   await Promise.all(plans.map(({ key, content }) => files.save(key, content, 'image/png')));
-  return added;
+  return everythingAdded;
 }
