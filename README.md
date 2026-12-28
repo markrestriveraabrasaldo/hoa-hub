@@ -51,19 +51,24 @@ Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
 
 ## Run the app locally
 
-You need Node.js 22.12 or newer. pnpm comes through Corepack, which ships with Node.js 22 and 24.
+You need Node.js 22.12 or newer and Docker. pnpm comes through Corepack, which ships with Node.js 22 and 24.
 
 ```sh
-corepack enable      # once per machine: uses the pnpm version pinned in package.json
+corepack enable                              # once per machine: uses the pnpm version pinned in package.json
 pnpm install
-pnpm dev             # backend on http://localhost:3000, PWA on http://localhost:5173
+docker compose up -d                         # the local database: PostgreSQL with PostGIS
+cp apps/api/.env.example apps/api/.env       # once: local settings, never committed
+pnpm db:migrate                              # bring the database up to date
+pnpm dev                                     # backend on http://localhost:3000, PWA on http://localhost:5173
 ```
 
 Open http://localhost:5173. The PWA sends `/api` to the backend, so the browser sees one address.
 
-- `pnpm build` builds both apps.
-- `pnpm typecheck` type checks both apps.
+- `pnpm test` runs the tests. Backend tests use a real database, `hoa_hub_test`, which the local database creates for you. They refuse to run against any database whose name does not end in `_test`.
+- `pnpm build` builds both apps, and `pnpm typecheck` type checks them.
+- `pnpm db:generate` writes a migration file from the table definitions in `apps/api/src/**/*.schema.ts`. Read the SQL, then commit it with the code (DB-1).
 - To try the installable version, run `pnpm build`, then `pnpm --filter @hoa-hub/api start` and `pnpm --filter @hoa-hub/web preview` in two terminals, and open http://localhost:4173.
+- `docker compose down` stops the database. Add `-v` to delete its data too.
 
 The backend is in [apps/api](apps/api) and the PWA is in [apps/web](apps/web).
 
