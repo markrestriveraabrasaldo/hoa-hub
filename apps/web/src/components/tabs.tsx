@@ -47,3 +47,22 @@ export function WithTabs({
     </div>
   );
 }
+
+/** Two or three parts of one page, like the tabs of a card index. Each has its own address. */
+export function IndexTabs({
+  label,
+  tabs,
+}: {
+  readonly label: string;
+  readonly tabs: readonly { readonly to: string; readonly label: string }[];
+}) {
+  return (
+    <nav aria-label={label} className={styles.index}>
+      {tabs.map((tab) => (
+        <NavLink key={tab.to} to={tab.to} end className={styles.indexTab}>
+          {tab.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}

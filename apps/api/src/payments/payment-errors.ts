@@ -1,0 +1,58 @@
+import { AppError } from '../errors/app-errors.js';
+
+/** The HOA's admins have not said where to pay yet. */
+export class PaymentsNotSetUpError extends AppError {
+  override readonly name = 'PaymentsNotSetUpError';
+  readonly status = 409;
+  readonly code = 'payments_not_set_up';
+
+  constructor() {
+    super('Your HOA hasn’t set up payments yet. Ask your HOA Admin.');
+  }
+}
+
+/** The lot has as many payments waiting for review as it may have. */
+export class TooManyWaitingError extends AppError {
+  override readonly name = 'TooManyWaitingError';
+  readonly status = 409;
+  readonly code = 'too_many_waiting';
+
+  constructor(limit: number) {
+    super(
+      `Your lot has ${String(limit)} payments waiting for review. Wait for your HOA Admin to check them first.`,
+    );
+  }
+}
+
+/** The payment was reviewed or cancelled, so a member cannot change it. */
+export class PaymentNotWaitingError extends AppError {
+  override readonly name = 'PaymentNotWaitingError';
+  readonly status = 409;
+  readonly code = 'payment_not_waiting';
+
+  constructor() {
+    super('This payment is no longer waiting for review, so it can’t be changed.');
+  }
+}
+
+/** Someone else changed the payment after this person opened it (design Decision 5). */
+export class PaymentChangedError extends AppError {
+  override readonly name = 'PaymentChangedError';
+  readonly status = 409;
+  readonly code = 'payment_changed';
+
+  constructor() {
+    super('This payment was changed after you opened it. Open it again to see the latest.');
+  }
+}
+
+/** The file storage is down, so the receipt, and with it the payment, is not saved. */
+export class ReceiptNotSavedError extends AppError {
+  override readonly name = 'ReceiptNotSavedError';
+  readonly status = 503;
+  readonly code = 'receipt_not_saved';
+
+  constructor() {
+    super('We couldn’t save your receipt, so nothing was sent. Please try again.');
+  }
+}

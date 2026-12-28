@@ -9,17 +9,28 @@ import { DuesSettingsController } from './dues-settings.controller.js';
 import { DuesSettingsService } from './dues-settings.service.js';
 import { LotAmountsController } from './lot-amounts.controller.js';
 import { LotAmountsService } from './lot-amounts.service.js';
+import { PaymentsController } from './payments.controller.js';
+import { PaymentsService } from './payments.service.js';
+import { ReceiptsService } from './receipts.service.js';
 
 /** The add-manual-payment module: dues, bills and payments. */
 @Module({
   imports: [AuthModule],
-  controllers: [DuesSettingsController, LotAmountsController, ChargesController, BillsController],
+  controllers: [
+    DuesSettingsController,
+    LotAmountsController,
+    ChargesController,
+    BillsController,
+    PaymentsController,
+  ],
   providers: [
     DuesSettingsService,
     LotAmountsService,
     ChargesService,
     BillsService,
     BillingJobService,
+    PaymentsService,
+    ReceiptsService,
   ],
 })
 export class PaymentsModule {}

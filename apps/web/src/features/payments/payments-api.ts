@@ -99,3 +99,58 @@ export async function setCustomAmount(input: {
 export async function removeCustomAmount(lotId: number): Promise<void> {
   await apiDelete(`lots/${String(lotId)}/monthly-amounts`);
 }
+
+const paymentPage = z.object({
+  lot: z.object({ id: z.number(), name: z.string() }),
+  hoaName: z.string(),
+  currency: z.string(),
+  balance: z.number(),
+  credit: z.number(),
+  partialPaymentsAllowed: z.boolean(),
+  /** Nobody can submit a payment before an admin sets this. */
+  paymentDetails: z.string().nullable(),
+});
+export type PaymentPage = z.infer<typeof paymentPage>;
+
+const payment = z.object({
+  id: z.number(),
+  status: z.enum(['pending', 'approved', 'rejected', 'cancelled']),
+  amountClaimed: z.number(),
+  amountReceived: z.number().nullable(),
+  currency: z.string(),
+  paidOn: z.string(),
+  method: z.enum(['gcash', 'bank_transfer', 'cash', 'other']),
+  referenceNumber: z.string().nullable(),
+  extraMoney: z.enum(['credit', 'refund']),
+  hasReceipt: z.boolean(),
+  rejectionReason: z.string().nullable(),
+  version: z.number(),
+});
+export type Payment = z.infer<typeof payment>;
+
+const newPayment = z.object({ id: z.number() });
+
+export function fetchPaymentPage(signal: AbortSignal) {
+  return apiGet('payment-page', paymentPage, signal);
+}
+
+export function fetchPayments(lotId: number, page: number, signal: AbortSignal) {
+  return apiGet(listPath(`lots/${String(lotId)}/payments`, page), pageOf(payment), signal);
+}
+
+export function fetchPayment(id: string, signal: AbortSignal) {
+  return apiGet(`payments/${encodeURIComponent(id)}`, payment, signal);
+}
+
+/** The form holds the fields by the names the backend knows, and maybe a file named `receipt`. */
+export async function submitPayment(lotId: number, form: FormData) {
+  return newPayment.parse(await readJson(await apiPost(`lots/${String(lotId)}/payments`, form)));
+}
+
+export async function editPayment(id: number, form: FormData): Promise<void> {
+  await apiPatch(`payments/${String(id)}`, form);
+}
+
+export async function cancelPayment(id: number): Promise<void> {
+  await apiPost(`payments/${String(id)}/cancel`);
+}

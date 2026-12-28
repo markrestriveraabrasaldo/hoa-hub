@@ -7,10 +7,14 @@ import { DatabaseModule } from '../src/database/database.module.js';
 import { EmailSender } from '../src/email/email-sender.js';
 import { EmailModule } from '../src/email/email.module.js';
 import { ErrorsModule } from '../src/errors/errors.module.js';
+import { FileStorage } from '../src/files/file-storage.js';
+import { FilesModule } from '../src/files/files.module.js';
 import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentsModule } from '../src/payments/payments.module.js';
+import { ReceiptsService } from '../src/payments/receipts.service.js';
+import { FakeFileStorage } from './fake-file-storage.js';
 import { FakeEmailSender } from './fake-email-sender.js';
 import { FakeJobsModule, FakeScheduledJobs } from './fake-jobs.module.js';
 
@@ -29,6 +33,7 @@ export interface Answer {
 }
 
 export interface SendOptions {
+  /** Sent as JSON, or as a form when it is a `FormData`. */
   readonly body?: unknown;
   readonly cookie?: string;
   /** Left out, the request comes from the PWA. `null` sends no `Origin` at all. */
@@ -57,10 +62,14 @@ export interface TestApp {
   readonly auth: Auth;
   /** What the app tried to email. Empty it in `beforeEach`. */
   readonly emails: FakeEmailSender;
+  /** The files the app keeps. Empty it in `beforeEach`. */
+  readonly files: FakeFileStorage;
   /** The jobs that would run every hour, by name. */
   readonly hourlyJobs: ReadonlyMap<string, Job>;
   /** Runs the billing job as if it were this moment. */
   runBilling(now: Date): Promise<void>;
+  /** Deletes the receipts that are due as if it were this moment. */
+  cleanUpReceipts(now: Date): Promise<void>;
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
@@ -78,6 +87,7 @@ export interface TestApp {
  */
 export async function startTestApp(): Promise<TestApp> {
   const emails = new FakeEmailSender();
+  const files = new FakeFileStorage();
   const logger = new RecordingLogger();
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -85,6 +95,7 @@ export async function startTestApp(): Promise<TestApp> {
       LoggingModule,
       DatabaseModule,
       EmailModule,
+      FilesModule,
       FakeJobsModule,
       ErrorsModule,
       AuthModule,
@@ -93,6 +104,8 @@ export async function startTestApp(): Promise<TestApp> {
   })
     .overrideProvider(EmailSender)
     .useValue(emails)
+    .overrideProvider(FileStorage)
+    .useValue(files)
     .compile();
   const app: INestApplication = moduleRef.createNestApplication();
   await app.listen(0);
@@ -102,8 +115,10 @@ export async function startTestApp(): Promise<TestApp> {
   return {
     auth: moduleRef.get<Auth>(AUTH),
     emails,
+    files,
     hourlyJobs: moduleRef.get(FakeScheduledJobs).hourly,
     runBilling: (now) => moduleRef.get(BillingJobService, { strict: false }).run(now),
+    cleanUpReceipts: (now) => moduleRef.get(ReceiptsService, { strict: false }).cleanUp(now),
     logged: logger.lines,
     async send(method, path, options = {}) {
       const headers = new Headers();
@@ -113,14 +128,16 @@ export async function startTestApp(): Promise<TestApp> {
       if (options.cookie !== undefined) {
         headers.set('cookie', options.cookie);
       }
-      if (options.body !== undefined) {
+      const { body } = options;
+      const isForm = body instanceof FormData;
+      if (body !== undefined && !isForm) {
         headers.set('content-type', 'application/json');
       }
       const response = await fetch(`${baseUrl}/${path}`, {
         method,
         headers,
         redirect: 'manual',
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        ...(body === undefined ? {} : { body: isForm ? body : JSON.stringify(body) }),
       });
       const text = await response.text();
       const setCookie = response.headers.getSetCookie();

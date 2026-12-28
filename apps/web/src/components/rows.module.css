@@ -93,6 +93,10 @@
   color: var(--color-status-paid);
 }
 
+.closed {
+  color: var(--color-muted);
+}
+
 .problem {
   color: var(--color-status-overdue);
 }

@@ -1,0 +1,58 @@
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px;
+  border: 1.5px dashed var(--color-control-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  text-align: center;
+  cursor: pointer;
+}
+
+.box:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.box svg {
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Over the whole box, so a tap or a dropped file anywhere in it lands here. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.label {
+  font-size: var(--text-body-small-size);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.hint {
+  color: var(--color-muted);
+}
+
+.error {
+  color: var(--color-status-overdue);
+  font-weight: 600;
+}
