@@ -15,9 +15,9 @@ export function App() {
     <main className="setup-page">
       <h1 className="setup-page__title">HOA Hub</h1>
       <p className="setup-page__text">The app is set up. Its screens are not built yet.</p>
-      <p className="setup-page__status" data-status={status} role="status">
+      <output className="setup-page__status" data-status={status}>
         {STATUS_TEXT[status]}
-      </p>
+      </output>
     </main>
   );
 }

@@ -1,0 +1,31 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const IS_CI = process.env['CI'] !== undefined;
+
+/**
+ * End-to-end tests: a real browser against both apps running together.
+ * Run `pnpm test:e2e` from the repo root, with the local database up.
+ */
+export default defineConfig({
+  testDir: './tests',
+  forbidOnly: IS_CI,
+  retries: IS_CI ? 1 : 0,
+  reporter: IS_CI ? 'github' : 'list',
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'on-first-retry',
+  },
+  // The app must work on a phone, so every test runs phone-sized first.
+  projects: [
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+  ],
+  webServer: {
+    // Starts the backend and the PWA, and waits until the PWA can reach the backend.
+    command: 'pnpm dev',
+    cwd: '..',
+    url: 'http://localhost:5173/api/health',
+    reuseExistingServer: !IS_CI,
+    timeout: 60_000,
+  },
+});

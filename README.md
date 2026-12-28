@@ -65,6 +65,8 @@ pnpm dev                                     # backend on http://localhost:3000,
 Open http://localhost:5173. The PWA sends `/api` to the backend, so the browser sees one address.
 
 - `pnpm test` runs the tests. Backend tests use a real database, `hoa_hub_test`, which the local database creates for you. They refuse to run against any database whose name does not end in `_test`.
+- `pnpm test:e2e` runs the end-to-end tests in a real browser, phone-sized and desktop. Once per machine, install the browser first: `pnpm --filter @hoa-hub/e2e exec playwright install chromium`.
+- `pnpm lint` checks the code against the rules in `.oxlintrc.json`, and `pnpm format` lays it out with Prettier.
 - `pnpm build` builds both apps, and `pnpm typecheck` type checks them.
 - `pnpm db:generate` writes a migration file from the table definitions in `apps/api/src/**/*.schema.ts`. Read the SQL, then commit it with the code (DB-1).
 - To try the installable version, run `pnpm build`, then `pnpm --filter @hoa-hub/api start` and `pnpm --filter @hoa-hub/web preview` in two terminals, and open http://localhost:4173.
@@ -92,5 +94,5 @@ The backend is in [apps/api](apps/api) and the PWA is in [apps/web](apps/web).
 ## Still to decide
 
 - Hosting, email service and file storage provider (the rest of the stack is in [AGENTS.md](AGENTS.md))
-- Linter, formatter and the other tool choices listed as open or proposed in [docs/standards/](docs/standards/README.md)
+- The tools in [docs/standards/](docs/standards/README.md) were set up as the default choice and can still be swapped. The PWA data fetching library and styling method are not picked
 - CI checks and the pull request reviewer (added when the project is set up)

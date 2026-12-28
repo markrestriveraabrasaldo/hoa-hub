@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // In development and preview the PWA sends /api to the backend, so the browser
@@ -45,4 +45,11 @@ export default defineConfig({
   ],
   server: { proxy: API_PROXY },
   preview: { proxy: API_PROXY },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.spec.{ts,tsx}'],
+    setupFiles: ['./src/test-setup.ts'],
+    // Put back anything a test stubbed, such as `fetch`, after each test (TEST-9).
+    unstubGlobals: true,
+  },
 });
