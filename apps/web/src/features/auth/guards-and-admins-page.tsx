@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
@@ -21,7 +21,8 @@ const ROLE_CHOICES = [
   { value: 'hoa_admin', label: ROLE_NAMES.hoa_admin },
 ];
 
-export function GuardsAndAdminsPage() {
+/** Has room for the gates, which another part of the app draws. */
+export function GuardsAndAdminsPage({ gates }: { readonly gates: ReactNode }) {
   const [page, setPage] = useState(1);
   const actions = usePeopleActions();
   const invites = useQuery({
@@ -32,11 +33,12 @@ export function GuardsAndAdminsPage() {
 
   return (
     <DeskPage
-      title="Guards and admins"
-      summary="Invite guards and other admins to your HOA, or remove them"
+      title="Guards and gates"
+      summary="Invite guards and admins, choose what each gate covers, and assign guards"
     >
       <PeopleActionResult actions={actions} />
       <Sheets>
+        {gates}
         <PeopleSheet
           title="Guards and admins"
           group="guards_and_admins"

@@ -6,7 +6,7 @@ import type { Me } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
 import { meQuery } from './use-me.ts';
 
-const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/map' } as const;
+const FIRST_PAGES = { hoa_admin: '/requests', hoa_member: '/bills', security: '/gate' } as const;
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   { to: '/hoas', label: 'HOAs' },
   { to: '/estates', label: 'Estates and areas' },
@@ -18,7 +18,7 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
-  { to: '/guards-and-admins', label: 'Guards and admins' },
+  { to: '/guards-and-admins', label: 'Guards and gates' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [
@@ -27,6 +27,7 @@ const MEMBER_TABS: readonly Tab[] = [
   { to: '/account', label: 'Account', icon: 'person' },
 ];
 const GUARD_TABS: readonly Tab[] = [
+  { to: '/gate', label: 'Gate', icon: 'gate' },
   { to: '/map', label: 'Map', icon: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];
@@ -43,7 +44,7 @@ export function firstPage(me: Me): string | null {
 }
 
 /**
- * The pages of one role, in their frame. `MemberTabs` draws the frame of a member. Anyone else is sent to their own
+ * The pages of one role, in their frame. Anyone else is sent to their own
  * first page. This only decides what to draw: the backend checks the role
  * again on every request. Sits under `RequireSignIn`, which has loaded who
  * is signed in.
@@ -51,7 +52,7 @@ export function firstPage(me: Me): string | null {
 export function RequireRole({
   only,
 }: {
-  readonly only: 'product_owner' | 'hoa_admin' | 'hoa_member';
+  readonly only: 'product_owner' | 'hoa_admin' | 'hoa_member' | 'security';
 }) {
   const { data: me } = useQuery(meQuery);
   if (only === 'product_owner' && me?.isProductOwner === true) {
@@ -78,7 +79,8 @@ export function RequireRole({
       </Desk>
     );
   }
-  if (only === 'hoa_member' && me?.membership?.role === 'hoa_member') {
+  // `MemberTabs` draws the frame of these two.
+  if ((only === 'hoa_member' || only === 'security') && me?.membership?.role === only) {
     return <Outlet />;
   }
   return <Navigate to="/" replace />;

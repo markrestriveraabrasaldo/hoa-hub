@@ -4,7 +4,6 @@ import { AccountPage } from './features/auth/account-page.tsx';
 import { AuditTrailPage } from './features/auth/audit-trail-page.tsx';
 import { CreateHoaPage } from './features/auth/create-hoa-page.tsx';
 import { EstatesPage } from './features/auth/estates-page.tsx';
-import { GuardsAndAdminsPage } from './features/auth/guards-and-admins-page.tsx';
 import { HoaPage } from './features/auth/hoa-page.tsx';
 import { HoasPage } from './features/auth/hoas-page.tsx';
 import { InvitePage } from './features/auth/invite-page.tsx';
@@ -18,6 +17,7 @@ import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
+import { GatePage } from './features/gate-pass/gate-page.tsx';
 import { BillsPage } from './features/payments/bills-page.tsx';
 import { DuesPage } from './features/payments/dues-page.tsx';
 import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
@@ -26,6 +26,7 @@ import { SupportPaymentsPage } from './features/payments/support-payments-page.t
 import { PaymentPage } from './features/payments/payment-page.tsx';
 import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
 import { ReviewPage } from './features/payments/review-page.tsx';
+import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 
@@ -65,6 +66,10 @@ export const routes: RouteObject[] = [
               { path: '/bills', element: <BillsPage shown="bills" /> },
               { path: '/bills/payments', element: <BillsPage shown="payments" /> },
             ],
+          },
+          {
+            element: <RequireRole only="security" />,
+            children: [{ path: '/gate', element: <GatePage /> }],
           },
         ],
       },
@@ -112,7 +117,7 @@ export const routes: RouteObject[] = [
           },
           { path: '/dues', element: <DuesPage /> },
           { path: '/dues/lots/:id', element: <LotBillsPage /> },
-          { path: '/guards-and-admins', element: <GuardsAndAdminsPage /> },
+          { path: '/guards-and-admins', element: <GuardsAndGatesPage /> },
           { path: '/audit-trail', element: <AuditTrailPage /> },
         ],
       },

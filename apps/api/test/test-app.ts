@@ -13,6 +13,7 @@ import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
 import { MapPicturesService } from '../src/map/map-pictures.service.js';
 import { MapVisitorAccess } from '../src/map/map-visitor-access.js';
+import { GatePassModule } from '../src/gate-pass/gate-pass.module.js';
 import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
@@ -119,6 +120,7 @@ export async function startTestApp({
       AuthModule,
       PaymentsModule,
       MapModule,
+      GatePassModule,
     ],
   })
     .overrideProvider(EmailSender)

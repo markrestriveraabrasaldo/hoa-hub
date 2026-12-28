@@ -176,6 +176,44 @@ describe('the audit trail page', () => {
       `Maria Lim ${what ?? ''}`,
       'Villages and phases · ',
     ]),
+    [
+      {
+        ...NOBODY,
+        action: 'gate_created',
+        details: { gate: 'North Gate' },
+        actorName: 'Maria Lim',
+      },
+      'Maria Lim added the gate North Gate',
+      'Gates · ',
+    ],
+    [
+      {
+        ...NOBODY,
+        action: 'gate_renamed',
+        details: { gate: 'North Gate', from: 'Old Gate' },
+        actorName: 'Maria Lim',
+      },
+      'Maria Lim renamed the gate Old Gate to North Gate',
+      'Gates · ',
+    ],
+    [
+      {
+        ...NOBODY,
+        action: 'gate_coverage_changed',
+        details: { gate: 'North Gate', added: ['Phase 1', 'Phase 2'], removed: ['Phase 3'] },
+        actorName: 'Maria Lim',
+      },
+      'Maria Lim added Phase 1 and Phase 2 to and removed Phase 3 from what North Gate covers',
+      'Gates · ',
+    ],
+    ...[
+      ['guard_assigned', 'put Rico Santos at North Gate'],
+      ['guard_unassigned', 'took Rico Santos off North Gate'],
+    ].map(([action, what]): [object, string, string] => [
+      { action, personName: 'Rico Santos', lotName: null, details: { gate: 'North Gate' } },
+      `Maria Lim ${what ?? ''}`,
+      'Gates · ',
+    ]),
   ])('says what happened: %o', async (changes, sentence, line) => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
