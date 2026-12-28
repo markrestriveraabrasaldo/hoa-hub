@@ -6,7 +6,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
 
 - **What it is:** a website for a homeowners association (announcements, dues, documents, requests).
 - **Stack** (chosen Dec 28, 2026; TypeScript on both sides):
-  - Frontend: React, TypeScript and Vite, built as an installable PWA (`vite-plugin-pwa`). It calls the backend as an API on the same domain.
+  - Frontend: React, TypeScript and Vite, built as an installable PWA (`vite-plugin-pwa`). It calls the backend as an API on the same domain. Pages use React Router, backend data goes through TanStack Query, and styles are CSS Modules that use the Paper pass tokens. The fonts, Archivo and DM Mono, ship inside the app.
   - Backend: NestJS 12 on Node.js, one module per change (auth, payments, map, gate pass).
   - Database: PostgreSQL with PostGIS.
   - Auth: Better Auth, with password hashing set to Argon2id. The lockout rule in `add-auth` is not built in and is ours to write.

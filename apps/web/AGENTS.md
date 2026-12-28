@@ -24,4 +24,4 @@ React 19 and Vite 8, built as an installable PWA with `vite-plugin-pwa`. Read th
 - The service worker stores the app's own files only, never an API response (WEB-12).
 - In development and preview, `/api` is sent to the backend on port 3000, so the browser sees one address.
 - Tests sit beside the code as `*.spec.ts` or `*.spec.tsx`. Find elements by role and name (TEST-7).
-- A data fetching library and a styling method are not picked yet. Ask before adding one.
+- The tools are picked: React Router for pages, TanStack Query for backend data (WEB-3), CSS Modules with the Paper pass tokens for styles (UI-10), and Archivo and DM Mono shipped inside the app. They are installed with the first screens. Ask before adding any other library.

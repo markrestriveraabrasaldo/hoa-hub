@@ -10,7 +10,7 @@ Why: React assumes these rules. Breaking them causes bugs that only appear somet
 **WEB-2 (Review). Effects are for outside systems only.** Use an Effect to sync with something outside React, such as the map, the camera or a timer. Do not use one to compute a value, to react to a click, or to copy props into state. Compute during render. Put event logic in the event handler. Reset a component by giving it a different `key`.
 Why: React's own guide lists these as the main source of needless complexity and stale screens.
 
-**WEB-3 (Review). Server data goes through one data layer.** Data from the backend is loaded and cached by one data-fetching library, not by hand-written Effects, and not copied into component state. The library is not picked yet.
+**WEB-3 (Review). Server data goes through one data layer.** Data from the backend is loaded and cached by one data-fetching library, not by hand-written Effects, and not copied into component state. The library is TanStack Query.
 Why: hand-written fetching gets races, double loads and stale data wrong, the same way every time.
 
 **WEB-4 (Review). Keep state small and close.** Store the least state that describes the screen and derive the rest. Keep it in the component that uses it, and lift it only when two components need it.

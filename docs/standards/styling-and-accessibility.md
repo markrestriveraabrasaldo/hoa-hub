@@ -39,7 +39,7 @@ Why: most members and every guard use a phone.
 
 ## CSS
 
-**UI-10 (Review). Styles stay with their component.** Whichever styling method is picked, a component's styles do not affect other components. No `!important`. No element selectors outside the base stylesheet. Inline styles only for values computed at run time.
+**UI-10 (Review). Styles stay with their component.** Styles are CSS Modules, one `*.module.css` file beside its component, so a component's styles do not affect other components. No `!important`. No element selectors outside the base stylesheet. Inline styles only for values computed at run time.
 Why: a style that leaks is a bug found on a different screen from the one that was changed.
 
 ## Reference
