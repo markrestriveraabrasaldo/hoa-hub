@@ -30,6 +30,7 @@ const ANA = {
   startsAt: '2026-12-11T06:00:00.000Z',
   endsAt: '2026-12-11T12:00:00.000Z',
   status: 'active',
+  visits: [],
 };
 const CREW = {
   ...ANA,
@@ -55,6 +56,9 @@ const DETAILS = {
   backupCode: 'K7Q2M9XD',
   linkToken: 'made-up-token',
 };
+
+/** What a guard recorded. */
+const event = (kind: string, gate: string, at: string) => ({ kind, gate, at });
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 const listed = async () =>
@@ -118,6 +122,41 @@ describe('the passes of a lot', () => {
       ]);
     });
     expect(address()).toBe('/passes/history');
+  });
+
+  it('says when the visitor came in and left', async () => {
+    const cameIn = event('check_in', 'East Outer Gate', '2026-12-11T06:05:00.000Z');
+    const second = event('check_in', 'North Gate', '2026-12-11T06:12:00.000Z');
+    const left = event('check_out', 'North Gate', '2026-12-11T09:10:00.000Z');
+    const inside = { status: 'in', events: [cameIn, second] };
+    const out = { status: 'out', events: [cameIn, second, left] };
+    const crew = { ...CREW, status: 'active', multiDay: true };
+    open('/passes', {
+      [ACTIVE]: answer({
+        ...LIST,
+        total: 5,
+        items: [
+          { ...ANA, visits: [inside] },
+          { ...ANA, id: 11, visits: [out] },
+          {
+            ...ANA,
+            id: 12,
+            status: 'ended',
+            visits: [{ ...inside, status: 'closed_no_checkout' }],
+          },
+          { ...crew, id: 13, visits: [inside, out] },
+          { ...crew, id: 14, visits: [out, inside] },
+        ],
+      }),
+    });
+
+    expect(await listed()).toEqual([
+      'Today 2–8 PM Ana Cruz Guest · 3 people In 2:05 PM Checked in',
+      'Today 2–8 PM Ana Cruz Guest · 3 people In 2:05 PM · Out 5:10 PM Checked out',
+      'Today 2–8 PM Ana Cruz Guest · 3 people In 2:05 PM · No check-out recorded Ended',
+      'Dec 12–16 BuildRight crew Construction · 1 person In Dec 11, 2:05 PM · Out Dec 11, 5:10 PM Valid',
+      'Dec 12–16 BuildRight crew Construction · 1 person In Dec 11, 2:05 PM Checked in',
+    ]);
   });
 
   it('says so when there are none', async () => {
@@ -232,6 +271,50 @@ describe('one pass', () => {
     expect(ticket.getByText('K7Q2 M9XD')).toBeVisible();
     expect(ticket.getByText('Valid')).toBeVisible();
     expect(screen.getByText('Dec 11, 1:40 PM')).toBeVisible();
+  });
+
+  it('has the time at every gate', async () => {
+    const visits = [
+      {
+        status: 'out',
+        events: [
+          event('check_in', 'East Outer Gate', '2026-12-11T06:05:00.000Z'),
+          event('check_in', 'North Gate', '2026-12-11T06:12:00.000Z'),
+          event('check_out', 'North Gate', '2026-12-11T09:10:00.000Z'),
+        ],
+      },
+      {
+        status: 'closed_no_checkout',
+        events: [event('check_in', 'North Gate', '2026-12-12T06:00:00.000Z')],
+      },
+      { status: 'in', events: [event('check_in', 'North Gate', '2026-12-13T06:00:00.000Z')] },
+    ];
+    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, multiDay: true, visits }) });
+
+    expect(await heading('Checked in')).toBeVisible();
+    const rows = [...screen.getAllByRole('term')].map(
+      (term) => `${term.textContent}: ${term.nextElementSibling?.textContent ?? ''}`,
+    );
+    expect(rows.slice(-8)).toEqual([
+      'Note: Birthday visit',
+      'In at East Outer Gate: Dec 11, 2:05 PM',
+      'In at North Gate: Dec 11, 2:12 PM',
+      'Out at North Gate: Dec 11, 5:10 PM',
+      'In at North Gate: Dec 12, 2 PM',
+      'Checked out: Not recorded',
+      'In at North Gate: Dec 13, 2 PM',
+      'Checked out: Not yet',
+    ]);
+  });
+
+  it.each([
+    ['active', 'Not yet'],
+    ['ended', 'Never'],
+  ])('says so when nobody came in on one that is %s', async (status, text) => {
+    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, status }) });
+
+    expect(await screen.findByText('Checked in')).toBeVisible();
+    expect(screen.getByText(text)).toBeVisible();
   });
 
   it('says that an admin still has to approve it', async () => {

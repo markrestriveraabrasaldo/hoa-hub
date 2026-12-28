@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import {
   accounts,
@@ -294,6 +295,7 @@ export const lotPassLimits = pgTable(
 );
 
 export const VISIT_STATUSES = ['in', 'out', 'closed_no_checkout'] as const;
+export type VisitStatus = (typeof VISIT_STATUSES)[number];
 
 /**
  * A visitor who came in on a pass: once, or once a day on a multi-day pass
@@ -320,5 +322,46 @@ export const visits = pgTable(
     index('visits_hoa_id_index').on(table.hoaId),
     check('visits_status_valid', sql`${table.status} IN ('in', 'out', 'closed_no_checkout')`),
     hoaRowSecurity('visits_hoa_scope', table.hoaId),
+  ],
+);
+
+export const GATE_EVENT_KINDS = ['check_in', 'check_out'] as const;
+export type GateEventKind = (typeof GATE_EVENT_KINDS)[number];
+
+/** What a guard recorded of a visit at one gate (add-gate-pass, Decision 5). `createdAt` is when. */
+export const gateEvents = pgTable(
+  'gate_events',
+  {
+    id: id(),
+    // The HOA of the lot that was visited. The gate can be the estate's.
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    visitId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => visits.id),
+    gateId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => gates.id),
+    // Its name at that moment: the HOA can't read a gate of the estate, and a gate can get another name.
+    gateName: text().notNull(),
+    guardAccountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    kind: text({ enum: GATE_EVENT_KINDS }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    // One check-in for each gate, also when two phones send it at once.
+    uniqueIndex('gate_events_one_check_in')
+      .on(table.visitId, table.gateId)
+      .where(sql`${table.kind} = 'check_in'`),
+    index('gate_events_visit_id_index').on(table.visitId),
+    index('gate_events_hoa_id_index').on(table.hoaId),
+    index('gate_events_gate_id_index').on(table.gateId),
+    index('gate_events_guard_account_id_index').on(table.guardAccountId),
+    check('gate_events_kind_valid', sql`${table.kind} IN ('check_in', 'check_out')`),
+    check('gate_events_gate_name_length', sql`char_length(${table.gateName}) BETWEEN 1 AND 100`),
+    hoaRowSecurity('gate_events_hoa_scope', table.hoaId),
   ],
 );

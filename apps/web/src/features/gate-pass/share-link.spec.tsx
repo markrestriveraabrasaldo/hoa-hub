@@ -15,6 +15,7 @@ const PASS = {
   startsAt: '2026-12-11T06:00:00.000Z',
   endsAt: '2026-12-11T12:00:00.000Z',
   status: 'active',
+  visits: [],
   lotId: 14,
   hoaName: 'Greenfield Village',
   lotName: 'Phase 2, Lot 14',

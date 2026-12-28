@@ -64,6 +64,7 @@ describe('seedDatabase', () => {
       lots: 2011,
       accounts: 22,
       gates: 6,
+      passes: 3,
       charges: 2022,
       payments: 7,
       maps: 5,

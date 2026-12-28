@@ -1,5 +1,5 @@
 import type { Residency } from '../auth/auth.schema.js';
-import type { GateKind } from '../gate-pass/gate-pass.schema.js';
+import type { GateEventKind, GateKind, PassType } from '../gate-pass/gate-pass.schema.js';
 import type { Position } from '../map/geometry.js';
 import type { PlaceType } from '../map/map.schema.js';
 import type { Centavos } from '../payments/money.js';
@@ -116,6 +116,24 @@ export interface SeedEstate {
   readonly admins: readonly SeedPerson[];
   readonly security: readonly SeedPerson[];
   readonly gates: readonly SeedGate[];
+}
+
+/** A pass that is over, for a visit of six hours at most. */
+export interface SeedPass {
+  /** The name of the member who made it. */
+  readonly by: string;
+  readonly visitorName: string;
+  readonly type: PassType;
+  readonly people: number;
+  readonly daysAgo: number;
+  readonly isCancelled: boolean;
+  readonly events: readonly {
+    readonly kind: GateEventKind;
+    readonly gate: string;
+    readonly guard: string;
+    /** Minutes after the pass started. */
+    readonly after: number;
+  }[];
 }
 
 export interface SeedHoa {
@@ -238,6 +256,40 @@ export const SEED_ESTATES: readonly SeedEstate[] = [
         guards: ['Dan Flores'],
       },
     ],
+  },
+];
+
+export const SEED_PASSES: readonly SeedPass[] = [
+  {
+    by: 'Juan Cruz',
+    visitorName: 'Lola Remy',
+    type: 'guest',
+    people: 2,
+    daysAgo: 1,
+    isCancelled: false,
+    events: [
+      { kind: 'check_in', gate: 'East Outer Gate', guard: 'Nilo Garcia', after: 12 },
+      { kind: 'check_in', gate: 'North Gate', guard: 'Rico Santos', after: 19 },
+      { kind: 'check_out', gate: 'North Gate', guard: 'Rico Santos', after: 204 },
+    ],
+  },
+  {
+    by: 'Juan Cruz',
+    visitorName: 'Aircon cleaner',
+    type: 'service',
+    people: 1,
+    daysAgo: 4,
+    isCancelled: false,
+    events: [{ kind: 'check_in', gate: 'North Gate', guard: 'Rico Santos', after: 31 }],
+  },
+  {
+    by: 'Juan Cruz',
+    visitorName: 'Carlo Diaz',
+    type: 'guest',
+    people: 4,
+    daysAgo: 6,
+    isCancelled: true,
+    events: [],
   },
 ];
 

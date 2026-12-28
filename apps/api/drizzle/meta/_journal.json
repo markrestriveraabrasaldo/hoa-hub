@@ -204,6 +204,13 @@
       "when": 1798481963139,
       "tag": "0028_add_pass_limits_and_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798485326058,
+      "tag": "0029_add_gate_events",
+      "breakpoints": true
     }
   ]
 }

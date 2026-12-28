@@ -5,6 +5,7 @@ import type { Database } from '../database/database.js';
 import type { FileStorage } from '../files/file-storage.js';
 import { seedBilling } from './seed-billing.js';
 import { seedAreas, seedGates, seedHoaArea } from './seed-gates.js';
+import { seedPasses } from './seed-passes.js';
 import { type PlanFile, seedMap } from './seed-map.js';
 import {
   SEED_ESTATES,
@@ -35,11 +36,13 @@ export interface SeedSummary {
   readonly lots: number;
   readonly accounts: number;
   readonly gates: number;
+  readonly passes: number;
   readonly charges: number;
   readonly payments: number;
   readonly maps: number;
 }
 
+const YEAR = 365 * 24 * 60 * 60 * 1000;
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
@@ -59,7 +62,7 @@ export function assertLocalDatabase(databaseUrl: string): void {
 
 /**
  * Fills an empty database with the made-up estates, HOAs, lots, accounts, gates,
- * bills, payments and maps in `seed-data.ts`. Bills are for the months up to `now`. It adds
+ * bills, payments, maps and passes in `seed-data.ts`. Bills are for the months up to `now`. It adds
  * everything or nothing, and it refuses a database that already has an HOA or
  * an account.
  */
@@ -124,7 +127,7 @@ export async function seedDatabase(
 
     const addHoa = async (
       hoa: SeedHoa,
-    ): Promise<Omit<SeedSummary, 'estates' | 'hoas' | 'maps'>> => {
+    ): Promise<Omit<SeedSummary, 'estates' | 'hoas' | 'maps' | 'passes'>> => {
       const [created] = await tx.insert(hoas).values({ name: hoa.name }).returning({ id: hoas.id });
       if (created === undefined) {
         throw new Error('The database did not return the new HOA.');
@@ -163,6 +166,8 @@ export async function seedDatabase(
           status: member.status,
           lotId,
           residency: member.residency,
+          // Before everything the seed adds, or they would not see it.
+          ...(member.status === 'active' ? { joinedAt: new Date(now.getTime() - YEAR) } : {}),
         });
       }
 
@@ -188,6 +193,7 @@ export async function seedDatabase(
       lots: 0,
       accounts: 0,
       gates: 0,
+      passes: 0,
       charges: 0,
       payments: 0,
       maps: 0,
@@ -212,6 +218,7 @@ export async function seedDatabase(
       summary.accounts += estate.admins.length + estate.security.length;
       summary.gates += estate.gates.length;
     }
+    summary.passes = await seedPasses(tx, now);
     return summary;
   });
 

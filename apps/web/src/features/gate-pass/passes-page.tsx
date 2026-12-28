@@ -8,8 +8,14 @@ import { Screen } from '../../components/screen.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { type PassTimes, stubTimes } from './pass-times.ts';
-import { approvalText, peopleText, statusOf, typeName } from './pass-words.ts';
-import { fetchPasses, type Pass, type PassGroup } from './passes-api.ts';
+import {
+  approvalText,
+  lastVisitText,
+  peopleText,
+  typeName,
+  visitedStatusOf,
+} from './pass-words.ts';
+import { fetchPasses, type PassGroup, type VisitedPass } from './passes-api.ts';
 import styles from './passes.module.css';
 
 const TABS = [
@@ -75,12 +81,13 @@ function Stub({
   times,
   now,
 }: {
-  readonly pass: Pass;
+  readonly pass: VisitedPass;
   readonly times: PassTimes;
   readonly now: Date;
 }) {
   const [day, hours] = stubTimes(times, now);
-  const { look, word } = statusOf(pass);
+  const { look, word } = visitedStatusOf(pass);
+  const visited = lastVisitText(pass, times.timeZone);
   return (
     <li>
       <Link to={`/passes/${String(pass.id)}`} className={styles.stub}>
@@ -93,6 +100,7 @@ function Stub({
           <span>
             {typeName(pass)} · {peopleText(pass)}
           </span>
+          {visited === null ? null : <span> {visited}</span>}
         </span>{' '}
         <span className={`${styles.status} ${styles[look]}`}>{word}</span>
       </Link>

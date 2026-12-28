@@ -59,7 +59,7 @@ pnpm install
 docker compose up -d                         # the local database (PostgreSQL with PostGIS), a test inbox for email, and file storage
 cp apps/api/.env.example apps/api/.env       # once: local settings, never committed
 pnpm db:migrate                              # bring the database up to date
-pnpm db:seed                                 # optional, once: made-up HOAs, accounts, bills and maps to try the app with
+pnpm db:seed                                 # optional, once: made-up HOAs, accounts, bills, maps and passes to try the app with
 pnpm dev                                     # backend on http://localhost:3000, PWA on http://localhost:5173
 ```
 
