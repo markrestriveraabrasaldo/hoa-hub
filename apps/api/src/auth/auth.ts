@@ -1,9 +1,16 @@
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import type { AppConfig } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
 import { accountCredentials, accounts, linkTokens, sessions } from './auth.schema.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  PASSWORD_PROBLEM_MESSAGES,
+  passwordProblem,
+} from './password-rules.js';
 
 /** Injection token: `@Inject(AUTH) private readonly auth: Auth`. */
 export const AUTH = Symbol('AUTH');
@@ -63,8 +70,12 @@ export function createAuth(db: Database, config: AppConfig) {
       },
     },
 
+    hooks: { before: checkNewPassword },
     emailAndPassword: {
       enabled: true,
+      // The hook above gives the message. These are the library's own backstop.
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
       // Argon2id in place of the library's default (SEC-4).
       password: {
         hash: hashPassword,
@@ -73,3 +84,33 @@ export function createAuth(db: Database, config: AppConfig) {
     },
   });
 }
+
+/** Where a new password arrives, and the field that holds it. */
+const NEW_PASSWORD_FIELDS: Readonly<Record<string, string>> = {
+  '/sign-up/email': 'password',
+  '/reset-password': 'newPassword',
+  '/change-password': 'newPassword',
+  '/set-password': 'newPassword',
+};
+
+/**
+ * Refuses a new password that breaks the rules, before anything is stored
+ * (sign-in spec, "Password rules"). It runs wherever a password is set:
+ * sign-up, reset and change.
+ */
+const checkNewPassword = createAuthMiddleware((ctx) => {
+  const field = NEW_PASSWORD_FIELDS[ctx.path];
+  const body: unknown = ctx.body;
+  if (field === undefined || body === null || typeof body !== 'object' || !(field in body)) {
+    return Promise.resolve();
+  }
+  const password: unknown = Reflect.get(body, field);
+  const problem = typeof password === 'string' ? passwordProblem(password) : undefined;
+  if (problem !== undefined) {
+    throw new APIError('BAD_REQUEST', {
+      code: `PASSWORD_${problem.toUpperCase()}`,
+      message: PASSWORD_PROBLEM_MESSAGES[problem],
+    });
+  }
+  return Promise.resolve();
+});

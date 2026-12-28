@@ -33,6 +33,12 @@ describe('the auth library on our tables', () => {
     await testDatabase.close();
   });
 
+  function signUp(password: string): Promise<unknown> {
+    return auth.api.signUpEmail({
+      body: { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test', password },
+    });
+  }
+
   it('stores an account with an Argon2id hash and no readable password', async () => {
     await auth.api.signUpEmail({
       body: { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test', password: PASSWORD },
@@ -62,6 +68,31 @@ describe('the auth library on our tables', () => {
     const rows = await db.select().from(accounts);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.isProductOwner).toBe(false);
+  });
+
+  describe('password rules', () => {
+    it('accepts a 12-character password that is not common', async () => {
+      await signUp('tuba-lake-47');
+
+      await expect(db.$count(accounts)).resolves.toBe(1);
+    });
+
+    it('rejects a 9-character password and says the minimum is 10', async () => {
+      await expect(signUp('tuba-la47')).rejects.toMatchObject({
+        body: { code: 'PASSWORD_TOO_SHORT', message: 'Use at least 10 characters.' },
+      });
+      await expect(db.$count(accounts)).resolves.toBe(0);
+    });
+
+    it('rejects "password123456" as too common', async () => {
+      await expect(signUp('password123456')).rejects.toMatchObject({
+        body: {
+          code: 'PASSWORD_TOO_COMMON',
+          message: 'That password is too common. Choose one that is harder to guess.',
+        },
+      });
+      await expect(db.$count(accounts)).resolves.toBe(0);
+    });
   });
 
   it('stores a session without a network address or a browser name', async () => {

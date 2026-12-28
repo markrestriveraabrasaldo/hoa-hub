@@ -16,7 +16,7 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 
 ## 3. Sign-in
 
-- [ ] 3.1 Implement password rules and hashing; verify tests for the 10-character minimum, common-password rejection and no readable password in storage
+- [x] 3.1 Implement password rules and hashing; verify tests for the 10-character minimum, common-password rejection and no readable password in storage
 - [ ] 3.2 Implement email and password sign-in with server-side sessions in secure cookies; verify tests for correct sign-in, the identical message for wrong password and unknown email, unverified email and removed account
 - [ ] 3.3 Implement lockout after 5 wrong passwords with the alert email and audit entry; verify tests for the fifth wrong try, correct password during lockout, unknown-email lockout looking the same, and the count resetting after success
 - [ ] 3.4 Implement email verification and resend; verify tests for valid, used and expired links, email service failure and resending within a minute

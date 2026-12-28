@@ -9,7 +9,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Frontend: React, TypeScript and Vite, built as an installable PWA (`vite-plugin-pwa`). It calls the backend as an API on the same domain. Pages use React Router, backend data goes through TanStack Query, and styles are CSS Modules that use the Paper pass tokens. The fonts, Archivo and DM Mono, ship inside the app.
   - Backend: NestJS 12 on Node.js, one module per change (auth, payments, map, gate pass).
   - Database: PostgreSQL with PostGIS.
-  - Auth: Better Auth, with password hashing set to Argon2id. The lockout rule in `add-auth` is not built in and is ours to write.
+  - Auth: Better Auth, with password hashing set to Argon2id. The lockout rule in `add-auth` is not built in and is ours to write. New passwords are checked against a bundled list of common passwords (`@zxcvbn-ts/language-common`), never an outside service.
   - Scheduled jobs: pg-boss, on the same Postgres.
   - Set by the proposals, not chosen here: MapLibre GL JS, OpenFreeMap tiles and Terra Draw (`add-map`); a free browser QR scanner and generator (`add-gate-pass`).
   - Design: the Paper pass direction, brand color Pine `#173B2D`. Read `docs/design/foundations.md`, then `docs/design/paper-pass.md`, and use `docs/design/tokens/paper-pass.css`.
