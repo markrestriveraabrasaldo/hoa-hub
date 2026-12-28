@@ -68,9 +68,9 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
       return `${who} removed the custom monthly dues of ${lot}`;
     case 'charge_added':
     default: {
-      const { amount, currency, description, dueOn } = entry.details;
+      const { amount, currency, dueOn } = entry.details;
       const lots = entry.lotName ?? 'all lots';
-      return `${who} charged ${lots} ${formatAmount(amount, currency)} for ${description}, due ${formatDay(dueOn)}`;
+      return `${who} charged ${lots} ${formatAmount(amount, currency)}, due ${formatDay(dueOn)}`;
     }
   }
 }

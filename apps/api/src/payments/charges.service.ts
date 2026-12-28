@@ -51,7 +51,8 @@ export class ChargesService {
         {
           action: PAYMENT_AUDIT_ACTIONS.chargeAdded,
           ...(lotId === null ? {} : { lotId }),
-          details: { amount, currency, description, dueOn },
+          // Not the description: an admin may have typed a name, and an entry can never be erased.
+          details: { amount, currency, dueOn },
         },
       ]);
       return { lots: charged.length };

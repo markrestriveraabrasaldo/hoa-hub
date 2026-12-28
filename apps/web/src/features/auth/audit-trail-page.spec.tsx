@@ -21,10 +21,9 @@ const FORMER = { personName: 'Former resident', personErased: true };
 const ROAD_REPAIR = {
   amount: 300_000,
   currency: 'PHP',
-  description: 'Road repair',
   dueOn: '2027-04-30',
 };
-const ROAD_REPAIR_TEXT = '₱3,000.00 for Road repair, due Apr 30, 2027';
+const ROAD_REPAIR_TEXT = '₱3,000.00, due Apr 30, 2027';
 
 describe('the audit trail page', () => {
   it.each<[object, string, string]>([

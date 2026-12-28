@@ -15,6 +15,22 @@ import { allocations } from './payments.schema.js';
 
 const testDatabase = openTestDatabase();
 
+/** Lets nobody through until this many have arrived. */
+function barrier(count: number): () => Promise<void> {
+  let arrived = 0;
+  let open: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return () => {
+    arrived += 1;
+    if (arrived === count) {
+      open();
+    }
+    return opened;
+  };
+}
+
 describe('the ledger of a lot', () => {
   let lot5: LedgerOf;
   let lot6: LedgerOf;
@@ -128,10 +144,13 @@ describe('the ledger of a lot', () => {
   it('never uses the same credit twice when two charges come at once', async () => {
     await inHoa((data) => addApprovedPayment(data.tx, lot5, 150_000));
 
+    // Both charges are in before either one looks for credit.
+    const bothAdded = barrier(2);
     await Promise.all(
       ['2026-12-15', '2026-12-31'].map((dueOn) =>
         inHoa(async (data) => {
           await addCharge(data.tx, lot5, { amount: 150_000, dueOn });
+          await bothAdded();
           await applyCredit(data, [lot5.lotId]);
         }),
       ),

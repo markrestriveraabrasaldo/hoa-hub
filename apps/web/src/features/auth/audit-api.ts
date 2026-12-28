@@ -58,7 +58,6 @@ const paymentEntry = z.discriminatedUnion('action', [
     details: z.object({
       amount: z.number(),
       currency: z.string(),
-      description: z.string(),
       dueOn: z.string(),
     }),
   }),

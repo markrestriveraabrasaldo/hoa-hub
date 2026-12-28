@@ -311,7 +311,7 @@ describe('billing', () => {
         {
           action: PAYMENT_AUDIT_ACTIONS.chargeAdded,
           targetType: 'hoa',
-          details: { amount: 300_000, description: 'Road repair', dueOn: '2027-04-30' },
+          details: { amount: 300_000, currency: 'PHP', dueOn: '2027-04-30' },
         },
       ]);
     });
@@ -334,9 +334,12 @@ describe('billing', () => {
           { name: 'Lot 14', balance: 0 },
         ],
       });
-      expect(await audited()).toMatchObject([
+      const entries = await audited();
+      expect(entries).toMatchObject([
         { actor: maria.accountId, targetType: 'lot', targetId: lot6 },
       ]);
+      // Free text may name someone, and an entry can never be erased.
+      expect(JSON.stringify(entries)).not.toContain('penalty');
     });
 
     it('uses the credit of a lot first', async () => {

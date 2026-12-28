@@ -126,13 +126,15 @@ export async function applyCredit(data: HoaData, only?: readonly number[]): Prom
   if (only?.length === 0) {
     return;
   }
-  // Locked before the money is counted, and always in the same order.
+  // Locked before the money is counted, and always in the same order. Adding a
+  // charge already holds a light lock on its lot. `no key update` goes together
+  // with that one, where `update` would make two charges wait for each other.
   await tx
     .select({ id: lots.id })
     .from(lots)
     .where(data.owns(lots, only === undefined ? undefined : inArray(lots.id, [...only])))
     .orderBy(asc(lots.id))
-    .for('update');
+    .for('no key update');
 
   const money = moneyByLot(data);
   const withCredit = await tx
