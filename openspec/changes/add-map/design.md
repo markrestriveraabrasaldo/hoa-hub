@@ -137,6 +137,8 @@ Publishing, restoring a version, taking over a stale lock, and any Product Owner
 
 The published map is sent as one compact GeoJSON response, cached per HOA and version, and only the small "Your home" or dues data is per user. MapLibre draws lots as one layer, which stays smooth with thousands of shapes. Labels only appear from zoom 17. A test checks a seeded HOA with 2,000 lots loads and pans within budget on a throttled mobile profile.
 
+The budget: on a first visit over slow 4G (1.6 Mbit/s, 150 ms) with the processor slowed four times, the map of 2,000 lots shows within 6 seconds. Moving it takes no more than two and a half times as long per picture as moving a map of a few lots on the same device, because computers without a graphics chip draw every map slowly. The backend compresses the map, which makes 535 KB into about 80 KB.
+
 ### 14. Quicker drawing
 
 All of this runs in the editor. What it makes is saved like any other change (Decision 11), so the server needs nothing new.

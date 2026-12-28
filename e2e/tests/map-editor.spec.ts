@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 
 // The street map is outside our control, so this test answers in its place (TEST-6).
 const STREET_MAP = 'https://tiles.openfreemap.org/**';
@@ -216,4 +216,144 @@ test('the location button says so when the browser does not allow it', async ({
   await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 
   await expect(page.getByText(/We could not get your location/)).toBeVisible();
+});
+
+// The people of the two HOAs whose maps this file may change.
+const PEOPLE = {
+  phone: { member: 'juan.cruz@hoa-hub.test', guard: 'rico.santos@hoa-hub.test' },
+  desktop: { member: 'maria.lopez@hoa-hub.test', guard: 'ben.aquino@hoa-hub.test' },
+};
+
+/** Signs someone in on a device of their own. */
+async function pageOf(browser: Browser, email: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.route(STREET_MAP, (route) => route.abort());
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('hoa-hub-local-only');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeHidden();
+  return page;
+}
+
+async function hoaIdOf(page: Page): Promise<number> {
+  const me = await (await page.request.get('/api/auth/me')).text();
+  const hoaId = /"hoaId":(\d+)/.exec(me)?.[1];
+  if (hoaId === undefined) {
+    throw new Error('This person has no HOA.');
+  }
+  return Number(hoaId);
+}
+
+test('a map from its first new lot to the people who use it, and nothing of it for another HOA', async ({
+  browser,
+  hasTouch,
+}, { project }) => {
+  test.slow();
+  const isPhone = project.name === 'phone';
+  const people = isPhone ? PEOPLE.phone : PEOPLE.desktop;
+  const lot = `Lot ${project.name} ${String(Date.now())}`;
+  const admin = await pageOf(browser, isPhone ? ADMINS.phone : ADMINS.desktop);
+  const hoaId = await hoaIdOf(admin);
+  const saved = admin.getByText('All changes are saved.');
+  const published = admin.getByText(/^Members now see version \d+/);
+
+  await admin.goto('/lots');
+  await admin.getByLabel('Lot name').fill(lot);
+  await admin.getByRole('button', { name: 'Add lot' }).click();
+  await expect(admin.getByRole('button', { name: `Edit ${lot}` })).toBeVisible();
+
+  // The admin traces the lot, and publishes.
+  await admin.goto('/map/edit');
+  await expect(admin.getByText('Map details unavailable')).toBeVisible();
+  // What a run that was cut short left on the map would be in the way.
+  const seeded = admin.getByRole('button', { name: 'Restore version 1', exact: true });
+  if (await seeded.isVisible()) {
+    await seeded.click();
+    await admin.getByRole('button', { name: 'Publish it again' }).click();
+    await expect(published).toBeVisible();
+    await admin.getByRole('button', { name: 'Edit the map again' }).click();
+    await expect(admin.getByText('Map details unavailable')).toBeVisible();
+  }
+  await admin.getByRole('button', { name: 'Trace lot' }).click();
+  for (const [across, down] of [
+    [0.55, 0.82],
+    [0.75, 0.82],
+    [0.75, 0.92],
+    [0.55, 0.92],
+    [0.55, 0.92],
+  ] as const) {
+    await touchMap(admin, across, down, hasTouch);
+  }
+  await admin.getByRole('combobox', { name: 'Lot', exact: true }).selectOption(lot);
+  await expect(saved).toBeVisible();
+  await admin.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(published).toBeVisible();
+  const version = Number(/\d+/.exec((await published.textContent()) ?? '')?.[0]);
+
+  // The member sees their own home, and the new lot.
+  const member = await pageOf(browser, people.member);
+  await member.goto('/map');
+  const memberPanel = member.getByRole('region', { name: 'On the map' });
+  await expect(memberPanel.getByText('Your home')).toBeVisible();
+  await member.getByRole('combobox', { name: 'Go to a lot' }).selectOption(lot);
+  await expect(memberPanel.getByRole('heading', { name: lot })).toBeVisible();
+
+  // The guard finds it, and sees the way.
+  const guard = await pageOf(browser, people.guard);
+  await guard.goto('/map');
+  await guard.getByRole('searchbox', { name: 'Find a lot' }).fill(lot);
+  await guard.getByRole('button', { name: lot }).click();
+  const guardPanel = guard.getByRole('region', { name: 'On the map' });
+  // A phone's map reaches further south, so there the lot is too far from the road for more than the direction.
+  await expect(guardPanel.getByText(/(Route|direction) from (North|Main) Gate/)).toBeVisible();
+
+  // The admin sees what it owes.
+  await admin.goto('/map/dues');
+  await admin.getByRole('combobox', { name: 'Go to a lot' }).selectOption(lot);
+  const adminPanel = admin.getByRole('region', { name: 'On the map' });
+  await expect(adminPanel.getByRole('link', { name: 'Open this lot’s bills' })).toBeVisible();
+
+  // Someone from hoa-hub changes the map, and the admin can see that they did.
+  const support = await pageOf(browser, 'sam.navarro@hoa-hub.test');
+  await support.goto(`/hoas/${String(hoaId)}/map/edit`);
+  await expect(support.getByText('Map details unavailable')).toBeVisible();
+  await support.getByRole('button', { name: 'Add place' }).click();
+  await touchMap(support, 0.25, 0.9, hasTouch);
+  await support.getByLabel('Name', { exact: true }).fill('Garden');
+  await expect(support.getByText('All changes are saved.')).toBeVisible();
+  await support.getByRole('link', { name: 'Exit' }).click();
+  await admin.goto('/audit-trail');
+  await expect(
+    admin.getByRole('list', { name: 'Audit trail' }).getByRole('listitem').first(),
+  ).toContainText('edited the map');
+
+  // The admin brings back the map from before the new lot.
+  await admin.goto('/map/edit');
+  await admin
+    .getByRole('button', { name: `Restore version ${String(version - 1)}`, exact: true })
+    .click();
+  await admin.getByRole('button', { name: 'Publish it again' }).click();
+  await expect(published).toBeVisible();
+  await member.reload();
+  await expect(memberPanel.getByText('Your home')).toBeVisible();
+  await expect(member.getByRole('option', { name: lot })).toHaveCount(0);
+
+  // To everyone in another HOA, whatever their role, there is no such map.
+  const map = `/api/hoas/${String(hoaId)}/map`;
+  const origin = new URL(admin.url()).origin;
+  for (const name of ['nora.diaz', 'leo.ramos', 'paolo.reyes']) {
+    const { request } = await pageOf(browser, `${name}@hoa-hub.test`);
+    const answers = await Promise.all([
+      request.get(map),
+      request.get(`${map}/dues`),
+      request.get(`${map}/lots/${crypto.randomUUID()}/route`),
+      request.get(`${map}-editor/versions`),
+      request.post(`${map}-editor`, { headers: { origin } }),
+    ]);
+    // "Not allowed" is for a role that could not do this in its own HOA either.
+    const refusals = answers.map((answer) => answer.status());
+    expect(refusals[0]).toBe(404);
+    expect(refusals.filter((status) => status !== 404 && status !== 403)).toEqual([]);
+  }
 });

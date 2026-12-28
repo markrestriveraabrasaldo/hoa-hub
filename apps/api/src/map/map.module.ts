@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
+import compression from 'compression';
 import { AuthModule } from '../auth/auth.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { DuesViewController } from './dues-view.controller.js';
@@ -33,4 +34,9 @@ import { VisitorMapService } from './visitor-map.service.js';
     { provide: MapVisitorAccess, useClass: NoVisitorAccess },
   ],
 })
-export class MapModule {}
+export class MapModule implements NestModule {
+  /** The map of 2,000 lots is half a megabyte of text, and a sixth of that when compressed (design Decision 13). */
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(compression()).forRoutes(PublishedMapController, MapEditorController);
+  }
+}
