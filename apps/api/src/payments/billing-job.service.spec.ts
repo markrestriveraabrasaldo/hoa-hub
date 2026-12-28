@@ -1,11 +1,12 @@
 import { asc, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { addApprovedPayment, addCharge } from '../../test/payments.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { hoas, lots } from '../auth/auth.schema.js';
 import { runInHoa } from '../auth/hoa-scope.js';
+import { EmailNotSentError } from '../email/email-sender.js';
 import { applyCredit } from './ledger.js';
 import { charges, duesSettings, lotDuesOverrides } from './payments.schema.js';
 
@@ -251,6 +252,25 @@ describe('the billing job', () => {
       await testApp.send('PATCH', 'dues-settings', set);
       await runAt('2027-03-10T12:00:00');
       expect(await bills()).toEqual([]);
+    });
+
+    it('does not bill the month that began when an admin sets the amount while it writes', async () => {
+      const maria = await withAdmin('Maria Lim');
+      await setUp({ monthlyAmount: null });
+      vi.spyOn(testApp.emails, 'send').mockImplementationOnce(async () => {
+        const set = { cookie: maria.cookie, body: { monthlyAmount: '1500' } };
+        await testApp.send('PATCH', 'dues-settings', set);
+        throw new EmailNotSentError();
+      });
+
+      await runAt('2027-03-01T00:00:00');
+      await runAt('2027-03-01T01:00:00');
+      expect(await bills()).toEqual([]);
+
+      await runAt('2027-04-01T00:00:00');
+      expect((await bills()).map(({ month }) => month)).toEqual(
+        Array.from({ length: 3 }, () => '2027-04-01'),
+      );
     });
 
     it('leaves a new HOA alone until its first 1st', async () => {

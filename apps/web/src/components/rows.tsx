@@ -54,7 +54,7 @@ export function Stamp({
   kind,
   children,
 }: {
-  readonly kind: 'waiting' | 'review' | 'problem' | 'good';
+  readonly kind: 'waiting' | 'review' | 'problem' | 'good' | 'closed';
   readonly children: string;
 }) {
   return <span className={`${styles.stamp} ${styles[kind]}`}>{children}</span>;

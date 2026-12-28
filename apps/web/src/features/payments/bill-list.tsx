@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Sheet } from '../../components/desk.tsx';
 import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
 import { Statement } from '../../components/statement.tsx';
@@ -7,14 +8,22 @@ import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './payments.module.css';
 import type { Bill, LotBills } from './payments-api.ts';
 
-export function LotStatement({ bills }: { readonly bills: LotBills }) {
+export function LotStatement({
+  bills,
+  children,
+}: {
+  readonly bills: LotBills;
+  readonly children?: ReactNode;
+}) {
   const { credit, balance, currency } = bills;
   return (
     <Statement
       title="Statement of account"
       lines={[{ label: 'Credit', amount: formatAmount(credit, currency) }]}
       total={{ label: 'Balance', amount: formatAmount(balance, currency) }}
-    />
+    >
+      {children}
+    </Statement>
   );
 }
 

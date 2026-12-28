@@ -12,6 +12,7 @@
   font-size: var(--text-button-size);
   font-weight: var(--text-button-weight);
   line-height: var(--text-button-line);
+  text-decoration: none;
   cursor: pointer;
 }
 

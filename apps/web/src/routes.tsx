@@ -20,6 +20,8 @@ import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
 import { BillsPage } from './features/payments/bills-page.tsx';
 import { DuesPage } from './features/payments/dues-page.tsx';
 import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
+import { EditPaymentPage, PayPage } from './features/payments/pay-page.tsx';
+import { PaymentPage } from './features/payments/payment-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 
@@ -44,8 +46,19 @@ export const routes: RouteObject[] = [
           { path: '/account', element: <AccountPage /> },
           {
             element: <RequireRole only="hoa_member" />,
-            children: [{ path: '/bills', element: <BillsPage /> }],
+            children: [
+              { path: '/bills', element: <BillsPage shown="bills" /> },
+              { path: '/bills/payments', element: <BillsPage shown="payments" /> },
+            ],
           },
+        ],
+      },
+      {
+        element: <RequireRole only="hoa_member" />,
+        children: [
+          { path: '/bills/pay', element: <PayPage /> },
+          { path: '/bills/payments/:id', element: <PaymentPage /> },
+          { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
         ],
       },
       {

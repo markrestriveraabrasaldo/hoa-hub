@@ -43,3 +43,47 @@ test('an HOA Admin charges a lot, and its member sees the bill', async ({
   ).toBeVisible();
   await adminContext.close();
 });
+
+test('a member sends a payment with a photo, corrects it and takes it back', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const reference = `GC ${testInfo.project.name} ${String(Date.now())}`;
+  const adminContext = await browser.newContext(testInfo.project.use);
+  const admin = await adminContext.newPage();
+  await signIn(admin, 'maria.lim@hoa-hub.test');
+  await admin.getByRole('link', { name: 'Dues', exact: true }).click();
+  await admin.getByLabel('Where members pay').fill('GCash: 0917 000 0000');
+  await admin.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(admin.getByText('Saved')).toBeVisible();
+  await adminContext.close();
+
+  await signIn(page, 'juan.cruz@hoa-hub.test');
+  await page.getByRole('link', { name: 'Submit a payment' }).click();
+  await expect(page.getByText('GCash: 0917 000 0000')).toBeVisible();
+  await page.getByLabel('Amount paid').fill('10000000');
+  await page
+    .getByLabel('Date paid')
+    .fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  await page.getByLabel('Reference number').fill(reference);
+  await page.getByLabel('Add receipt photo').setInputFiles({
+    name: 'receipt.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot(),
+  });
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sent for review' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByLabel('Amount paid').fill('9000000');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('9,000,000.00')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cancel payment' }).click();
+  await page.getByRole('button', { name: 'Yes, cancel it' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Payment cancelled' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: reference })).toContainText(
+    'Cancelled',
+  );
+});

@@ -123,9 +123,13 @@ export class BillingJobService implements OnModuleInit {
       noDuesAmountEmail(email, this.config.appUrl, { hoaName, month }),
     );
     if (!sent) {
-      // Nobody was told, so the next run tries again.
+      // Nobody was told, so the next run tries again. Not if an admin set the
+      // amount in the meantime: that made this month count as billed.
       await this.scope.run(hoaId, (data) =>
-        data.tx.update(duesSettings).set({ billedThrough }).where(data.owns(duesSettings)),
+        data.tx
+          .update(duesSettings)
+          .set({ billedThrough })
+          .where(data.owns(duesSettings, isNull(duesSettings.monthlyAmount))),
       );
     }
   }

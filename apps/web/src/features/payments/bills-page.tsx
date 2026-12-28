@@ -1,12 +1,20 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Screen } from '../../components/screen.tsx';
+import { IndexTabs } from '../../components/tabs.tsx';
 import { BillList, LotStatement } from './bill-list.tsx';
+import { PaymentList } from './payment-list.tsx';
 import { fetchOwnBills } from './payments-api.ts';
 
-/** What a member's own lot owes. */
-export function BillsPage() {
+const TABS = [
+  { to: '/bills', label: 'Bills' },
+  { to: '/bills/payments', label: 'Payments' },
+];
+
+/** What a member's own lot owes, and what was paid for it. */
+export function BillsPage({ shown }: { readonly shown: 'bills' | 'payments' }) {
   const [page, setPage] = useState(1);
   const own = useQuery({
     queryKey: ['bills', 'own', page],
@@ -19,8 +27,15 @@ export function BillsPage() {
       <Loaded query={own}>
         {(bills) => (
           <>
-            <LotStatement bills={bills} />
-            <BillList bills={bills} page={page} onPage={setPage} />
+            <LotStatement bills={bills}>
+              <ButtonLink to="/bills/pay">Submit a payment</ButtonLink>
+            </LotStatement>
+            <IndexTabs label="Bills and payments" tabs={TABS} />
+            {shown === 'bills' ? (
+              <BillList bills={bills} page={page} onPage={setPage} />
+            ) : (
+              <PaymentList lotId={bills.lot.id} />
+            )}
           </>
         )}
       </Loaded>

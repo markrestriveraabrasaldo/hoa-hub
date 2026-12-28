@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import styles from './statement.module.css';
 
 interface StatementProps {
@@ -5,10 +6,12 @@ interface StatementProps {
   readonly lines: readonly { readonly label: string; readonly amount: string }[];
   /** The last line, under a rule. */
   readonly total: { readonly label: string; readonly amount: string };
+  /** What to do about it, such as paying. */
+  readonly children?: ReactNode;
 }
 
 /** A sheet with amounts and what they come to, torn off at the bottom like a statement of account. */
-export function Statement({ title, lines, total }: StatementProps) {
+export function Statement({ title, lines, total, children }: StatementProps) {
   return (
     <section className={styles.torn}>
       <div className={styles.sheet}>
@@ -25,6 +28,7 @@ export function Statement({ title, lines, total }: StatementProps) {
             <dd>{total.amount}</dd>
           </div>
         </dl>
+        {children}
       </div>
     </section>
   );

@@ -64,11 +64,11 @@ export async function apiGet<T>(
 }
 
 /** Sends something that changes data. Gives back the response, for the few that answer with a body. */
-export function apiPost(path: string, body?: object): Promise<Response> {
+export function apiPost(path: string, body?: object | FormData): Promise<Response> {
   return send('POST', path, body);
 }
 
-export function apiPatch(path: string, body: object): Promise<Response> {
+export function apiPatch(path: string, body: object | FormData): Promise<Response> {
   return send('PATCH', path, body);
 }
 
@@ -80,7 +80,11 @@ export function apiDelete(path: string): Promise<Response> {
   return send('DELETE', path);
 }
 
-function send(method: string, path: string, body?: object): Promise<Response> {
+/** A form goes as it is, because it may hold a file. Anything else goes as JSON. */
+function send(method: string, path: string, body?: object | FormData): Promise<Response> {
+  if (body instanceof FormData) {
+    return request(path, { method, body });
+  }
   return request(path, {
     method,
     ...(body === undefined

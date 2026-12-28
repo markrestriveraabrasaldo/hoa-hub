@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
+import {
+  FOREIGN_KEY_VIOLATION,
+  postgresCode,
+  UNIQUE_VIOLATION,
+} from '../database/postgres-error.js';
 import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { HoaHasNoLotsError, LotInUseError } from './auth-errors.js';
 import type { Page, PageInput } from './auth-input.js';
@@ -123,13 +128,4 @@ function nameTaken(): InvalidInputError {
   return new InvalidInputError([
     { field: 'name', message: 'Your HOA already has a lot with this name.' },
   ]);
-}
-
-const UNIQUE_VIOLATION = '23505';
-const FOREIGN_KEY_VIOLATION = '23503';
-
-/** PostgreSQL's code for what went wrong. Drizzle wraps the original error. */
-function postgresCode(error: unknown): unknown {
-  const cause = error instanceof Error ? error.cause : undefined;
-  return cause instanceof Error && 'code' in cause ? cause.code : undefined;
 }

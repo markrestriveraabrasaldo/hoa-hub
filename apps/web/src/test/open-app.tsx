@@ -47,6 +47,14 @@ export const signedInAsGuard = signedInWithRole('security');
 export const signedInAsAdmin = signedInWithRole('hoa_admin');
 export const signedInAsProductOwner = answer({ isProductOwner: true, membership: null });
 
+/** A form is given back as an object with its fields. */
+function bodyOf(body: BodyInit | null | undefined): unknown {
+  if (body instanceof FormData) {
+    return Object.fromEntries(body);
+  }
+  return typeof body === 'string' ? JSON.parse(body) : undefined;
+}
+
 /**
  * Answers in the backend's place, by method and path, such as
  * `'POST auth/sign-in'`. Gives back the bodies sent to each. A request with
@@ -60,8 +68,7 @@ export function stubBackend(replies: Record<string, Reply>) {
     vi.fn<typeof fetch>(async (input, init) => {
       const path = typeof input === 'string' ? input.replace('/api/', '') : '';
       const key = `${init?.method ?? 'GET'} ${path}`;
-      const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-      (sent[key] ??= []).push(body);
+      (sent[key] ??= []).push(bodyOf(init?.body));
       const reply = replies[key];
       if (reply === undefined) {
         throw new TypeError('Failed to fetch');

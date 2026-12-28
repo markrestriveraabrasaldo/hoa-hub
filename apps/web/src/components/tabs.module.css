@@ -47,6 +47,30 @@
   stroke-linejoin: round;
 }
 
+.index {
+  display: flex;
+  gap: 4px;
+  border-bottom: var(--border-structure);
+}
+
+.indexTab {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  padding: 0 18px;
+  border-radius: 7px 7px 0 0;
+  background: var(--color-tab-idle);
+  color: var(--color-ink);
+  font-size: var(--text-body-small-size);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.indexTab[aria-current='page'] {
+  background: var(--color-ink);
+  color: var(--color-on-brand);
+}
+
 @media (min-width: 760px) {
   .frame > div {
     flex: none;

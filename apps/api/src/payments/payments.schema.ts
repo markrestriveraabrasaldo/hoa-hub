@@ -303,6 +303,61 @@ export const allocations = pgTable(
   ],
 );
 
+/**
+ * The receipt of a payment (Decisions 7 to 9). The row is written before the
+ * file is stored, so a file that ends up with no payment is found and deleted.
+ * It stays when its file is deleted: the fingerprints still catch a reused receipt.
+ */
+export const receipts = pgTable(
+  'receipts',
+  {
+    id: id(),
+    hoaId: hoaId(),
+    // Empty until its payment is saved.
+    paymentId: rowId(),
+    // Where the file is. Empty once it is deleted.
+    fileKey: uuid(),
+    fileType: text({ enum: ['image/jpeg', 'image/png', 'application/pdf'] }).notNull(),
+    exactFingerprint: text().notNull(),
+    visualFingerprint: text().notNull(),
+    // The earlier receipt this one looks most like, if it looks like any.
+    looksLikeReceiptId: rowId(),
+    // When a member put another receipt in its place.
+    replacedAt: timestamp({ withTimezone: true }),
+    // From when on the cleanup job may delete the file. Empty while it is needed.
+    deleteAfter: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      'receipts_unused_is_deleted',
+      sql`${table.paymentId} IS NOT NULL OR ${table.deleteAfter} IS NOT NULL`,
+    ),
+    foreignKey({
+      name: 'receipts_payment_in_same_hoa',
+      columns: [table.paymentId, table.hoaId],
+      foreignColumns: [payments.id, payments.hoaId],
+    }),
+    foreignKey({
+      name: 'receipts_looks_like_receipt_in_same_hoa',
+      columns: [table.looksLikeReceiptId, table.hoaId],
+      foreignColumns: [table.id, table.hoaId],
+    }),
+    unique('receipts_id_hoa_id_unique').on(table.id, table.hoaId),
+    unique('receipts_file_key_unique').on(table.fileKey),
+    uniqueIndex('receipts_payment_id_unique')
+      .on(table.paymentId)
+      .where(sql`${table.replacedAt} IS NULL`),
+    index('receipts_hoa_id_exact_fingerprint_index').on(table.hoaId, table.exactFingerprint),
+    index('receipts_payment_id_index').on(table.paymentId),
+    index('receipts_looks_like_receipt_id_index').on(table.looksLikeReceiptId),
+    index('receipts_delete_after_index')
+      .on(table.deleteAfter)
+      .where(sql`${table.fileKey} IS NOT NULL`),
+    hoaRowSecurity('receipts_hoa_scope', table.hoaId),
+  ],
+);
+
 /** Credit an admin sent back to a lot, outside the app. */
 export const refunds = pgTable(
   'refunds',

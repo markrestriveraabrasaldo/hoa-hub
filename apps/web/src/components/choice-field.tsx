@@ -5,11 +5,13 @@ interface ChoiceFieldProps {
   readonly label: string;
   readonly name: string;
   readonly choices: readonly { readonly value: string; readonly label: string }[];
+  /** The one that is picked at first. Left out, it is the first one. */
+  readonly initial?: string;
   readonly error?: string | undefined;
 }
 
 /** One choice from a short list, drawn like a text field. */
-export function ChoiceField({ label, name, choices, error }: ChoiceFieldProps) {
+export function ChoiceField({ label, name, choices, initial, error }: ChoiceFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
 
@@ -21,6 +23,7 @@ export function ChoiceField({ label, name, choices, error }: ChoiceFieldProps) {
       <select
         id={id}
         name={name}
+        defaultValue={initial}
         aria-invalid={error !== undefined}
         aria-describedby={error === undefined ? undefined : errorId}
         className={styles.input}
