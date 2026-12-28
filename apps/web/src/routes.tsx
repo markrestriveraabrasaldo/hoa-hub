@@ -31,6 +31,7 @@ import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 /** The map engine is large, so it loads with the pages that need it (WEB-13). */
 const loadMapPages = () => import('./pages/edit-map-page.tsx');
 const loadMapPage = () => import('./pages/map-page.tsx');
+const loadVisitorPage = () => import('./features/map/visitor-page.tsx');
 
 /** Every page of the app. A page that needs a session goes under `RequireSignIn`. */
 export const routes: RouteObject[] = [
@@ -42,6 +43,12 @@ export const routes: RouteObject[] = [
   { path: '/invite', element: <InvitePage />, errorElement: <ProblemPage /> },
   // On paper and in chats, wherever an HOA hands out its join link. Do not rename it.
   { path: '/join/:joinCode', element: <JoinPage />, errorElement: <ProblemPage /> },
+  // For visitors, who have no account. Gate passes will hand out this address, with the token after the `#`.
+  {
+    path: '/visit',
+    lazy: async () => ({ Component: (await loadVisitorPage()).VisitorPage }),
+    errorElement: <ProblemPage />,
+  },
   {
     element: <RequireSignIn />,
     errorElement: <ProblemPage />,

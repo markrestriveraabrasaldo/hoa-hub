@@ -7,6 +7,7 @@ import { NotFoundError } from '../errors/app-errors.js';
 import { FileStorage } from '../files/file-storage.js';
 import { type DraftLot, type DraftRoad, readShapes } from './draft.js';
 import type { LineShape, PointShape } from './geometry.js';
+import type { VisitorPass } from './map-visitor-access.js';
 import { mapPlaces, mapVersions, type PlaceType } from './map.schema.js';
 import { RoadNetwork } from './road-network.js';
 
@@ -50,6 +51,14 @@ export interface LotRoute {
   /** `straight` when no road leads there: the line then only shows the direction. */
   readonly kind: 'along_roads' | 'straight' | 'no_gate';
   readonly line: LineShape | null;
+}
+
+/** All that a visitor gets: one gate, one lot and the way between them (design Decision 9). */
+export interface VisitorMap {
+  /** Nothing when the gate of the pass is not on the map. */
+  readonly gate: Pick<Gate, 'name' | 'shape'> | null;
+  readonly lot: Pick<PublishedLot, 'name' | 'shape'>;
+  readonly route: Pick<LotRoute, 'kind' | 'line'>;
 }
 
 interface Version {
@@ -147,18 +156,27 @@ export class PublishedMapService {
       if (drawing === undefined || lot === undefined) {
         throw new NotFoundError();
       }
-      const gate = gateOf(drawing.gates, gateKey);
-      if (gate === undefined) {
-        return { gate: null, kind: 'no_gate', line: null };
+      return wayTo(drawing, gateOf(drawing.gates, gateKey), lot);
+    });
+  }
+
+  /** What the visitor of this pass may see, or nothing when the lot is not on the published map. */
+  viewForVisitor({ hoaId, lotId, gateKey }: VisitorPass): Promise<VisitorMap | null> {
+    return this.scope.run(hoaId, async (data) => {
+      const version = await findPublished(data);
+      const drawing = version === undefined ? undefined : await this.drawingOf(data, version);
+      const drawn = drawing?.lots.find((lot) => lot.lotId === lotId);
+      const lot = await data.find(lots, lotId);
+      if (drawing === undefined || drawn === undefined || lot === undefined) {
+        return null;
       }
-      const network = (drawing.network ??= new RoadNetwork(
-        drawing.roads.map(({ shape }) => shape),
-      ));
-      const route = network.route(gate.shape, lot.shape);
+      // Another gate would send the visitor to a guard who does not expect them.
+      const gate = drawing.gates.find(({ key }) => key === gateKey);
+      const { kind, line } = wayTo(drawing, gate, drawn);
       return {
-        gate: { key: gate.key, name: gate.name },
-        kind: route === null ? 'straight' : 'along_roads',
-        line: route ?? network.straight(gate.shape, lot.shape),
+        gate: gate === undefined ? null : { name: gate.name, shape: gate.shape },
+        lot: { name: lot.name, shape: drawn.shape },
+        route: { kind, line },
       };
     });
   }
@@ -188,6 +206,19 @@ export class PublishedMapService {
     }
     return drawing;
   }
+}
+
+function wayTo(drawing: Drawing, gate: Gate | undefined, lot: DraftLot): LotRoute {
+  if (gate === undefined) {
+    return { gate: null, kind: 'no_gate', line: null };
+  }
+  const network = (drawing.network ??= new RoadNetwork(drawing.roads.map(({ shape }) => shape)));
+  const route = network.route(gate.shape, lot.shape);
+  return {
+    gate: { key: gate.key, name: gate.name },
+    kind: route === null ? 'straight' : 'along_roads',
+    line: route ?? network.straight(gate.shape, lot.shape),
+  };
 }
 
 /** The gate that was asked for. Else the main one, or the first when none is marked as main. */

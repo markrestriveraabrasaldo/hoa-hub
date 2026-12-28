@@ -10,7 +10,7 @@ import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { resendVerification, verifyEmail } from './auth-api.ts';
 import styles from './auth.module.css';
-import { tokenFromHash } from './link-token.ts';
+import { tokenFromHash } from '../../lib/link-token.ts';
 
 /** The sign-in page passes the email along when it sends someone here. */
 const arrivedWith = z.object({ email: z.string() });

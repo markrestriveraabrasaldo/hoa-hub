@@ -69,3 +69,25 @@ export class PictureNotSavedError extends AppError {
     super('We couldn’t save this picture, so your map is unchanged. Please try again.');
   }
 }
+
+/** A visitor's link has expired, or never was one. It says nothing about the HOA. */
+export class VisitorLinkExpiredError extends AppError {
+  override readonly name = 'VisitorLinkExpiredError';
+  readonly status = 404;
+  readonly code = 'visitor_link_expired';
+
+  constructor() {
+    super('This link has expired.');
+  }
+}
+
+/** One link or one network address asked for the visitor view more than 30 times in a minute. */
+export class TooManyVisitorRequestsError extends AppError {
+  override readonly name = 'TooManyVisitorRequestsError';
+  readonly status = 429;
+  readonly code = 'too_many_visitor_requests';
+
+  constructor() {
+    super('This link was opened too many times. Try again in a minute.');
+  }
+}
