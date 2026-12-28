@@ -66,5 +66,5 @@ Each session: `git pull` and `bd dolt pull` to start, `bd dolt push` to finish.
 
 ## Still to decide
 
-- Hosting, email service, file storage provider and database library (the rest of the stack is in [AGENTS.md](AGENTS.md))
+- Hosting, email service and file storage provider (the rest of the stack is in [AGENTS.md](AGENTS.md))
 - Linters, tests and CI checks (added once the stack is chosen)

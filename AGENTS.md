@@ -14,7 +14,8 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Set by the proposals, not chosen here: MapLibre GL JS, OpenFreeMap tiles and Terra Draw (`add-map`); a free browser QR scanner and generator (`add-gate-pass`).
   - Design: the Paper pass direction, brand color Pine `#173B2D`. Read `docs/design/foundations.md`, then `docs/design/paper-pass.md`, and use `docs/design/tokens/paper-pass.css`.
   - Package manager: pnpm, with one repo holding both the PWA and the backend.
-  - _Still to decide: hosting, email service, file storage provider and database library (ORM)._
+  - Database library: Drizzle ORM, pinned to the stable 0.45 line until 1.0 is stable. Use the SQL-style query builder, not the relational query API (`db.query`), which 1.0 replaces. Change the schema with generated migrations, not `push`. Only points are built in, so lot shapes and roads use one custom PostGIS type in the map module.
+  - _Still to decide: hosting, email service and file storage provider._
 - **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
   - `install`: …
   - `dev`: …
