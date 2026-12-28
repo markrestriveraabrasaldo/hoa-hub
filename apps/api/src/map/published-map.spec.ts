@@ -217,6 +217,24 @@ describe('the published map', () => {
     });
   });
 
+  it('is compressed on its way to a phone', async () => {
+    const [first] = greenfield.lotIds;
+    const { versionId } = await drawVersion(greenfield, 'published');
+    // Too small an answer is not worth it, so the map gets some more roads.
+    await database.across((tx) =>
+      tx
+        .insert(mapRoads)
+        .values(
+          Array.from({ length: 20 }, () => ({ hoaId: greenfield.hoaId, versionId, shape: ROAD })),
+        ),
+    );
+
+    const { headers, text } = await testApp.download(address(), maria.cookie);
+
+    expect(headers.get('content-encoding')).toBe('gzip');
+    expect(JSON.parse(text)).toMatchObject({ homeKey: await keyOfLot(first) });
+  });
+
   it('shows the new name of a lot, and the last name of one that was removed', async () => {
     await drawVersion(greenfield, 'published');
     await view(maria.cookie);
