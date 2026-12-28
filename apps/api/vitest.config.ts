@@ -18,6 +18,9 @@ export default defineConfig({
       MAIL_FROM: 'HOA Hub <no-reply@hoa-hub.test>',
       APP_URL: 'http://localhost:5173',
       AUTH_SECRET: 'test-only-not-a-real-secret-000000000000',
+      // Made up. Tests answer in Google's place and never call it.
+      GOOGLE_CLIENT_ID: 'test-only-client-id',
+      GOOGLE_CLIENT_SECRET: 'test-only-client-secret',
     },
     // Tests share one real database (TEST-6), so files run one after another.
     fileParallelism: false,

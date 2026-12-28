@@ -22,7 +22,7 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 - [x] 3.4 Implement email verification and resend; verify tests for valid, used and expired links, email service failure and resending within a minute
 - [x] 3.5 Implement password reset; verify tests for a valid reset ending other sessions, unknown email, expired, used and altered links, and another user's link
 - [x] 3.6 Implement session limits by role and sign-out on password change; verify tests for the 30-day member session, the 12-hour admin idle limit and the password-change sign-out
-- [ ] 3.7 Implement Google sign-in (Decision 5); verify tests with a faked Google response for matching an existing account, no account without a join link, Google unavailable and an unverified Google email
+- [x] 3.7 Implement Google sign-in (Decision 5); verify tests with a faked Google response for matching an existing account, no account without a join link, Google unavailable and an unverified Google email
 
 ## 4. HOA setup and invitations
 

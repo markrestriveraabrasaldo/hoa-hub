@@ -20,6 +20,8 @@ export interface Answer {
   /** The `Cookie` header a browser would send after this answer. */
   readonly cookie: string;
   readonly setCookie: readonly string[];
+  /** Where a redirect points. The test client never follows one. */
+  readonly location: string | null;
 }
 
 export interface SendOptions {
@@ -94,6 +96,7 @@ export async function startTestApp(): Promise<TestApp> {
       const response = await fetch(`${baseUrl}/${path}`, {
         method,
         headers,
+        redirect: 'manual',
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       });
       const text = await response.text();
@@ -102,6 +105,7 @@ export async function startTestApp(): Promise<TestApp> {
         status: response.status,
         body: text === '' ? undefined : (JSON.parse(text) as unknown),
         setCookie,
+        location: response.headers.get('location'),
         cookie: setCookie.map((value) => value.split(';')[0]).join('; '),
       };
     },

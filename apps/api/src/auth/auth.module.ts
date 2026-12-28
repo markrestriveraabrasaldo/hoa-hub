@@ -7,6 +7,8 @@ import { AUTH, createAuth } from './auth.js';
 import { CallerService } from './caller.js';
 import { EmailVerificationController } from './email-verification.controller.js';
 import { EmailVerificationService } from './email-verification.service.js';
+import { GoogleSignInController } from './google-sign-in.controller.js';
+import { GoogleSignInService } from './google-sign-in.service.js';
 import { HoaScope } from './hoa-scope.js';
 import { LinkTokens } from './link-tokens.js';
 import { PasswordChangeController } from './password-change.controller.js';
@@ -25,6 +27,7 @@ import { SignInService } from './sign-in.service.js';
     EmailVerificationController,
     PasswordResetController,
     PasswordChangeController,
+    GoogleSignInController,
   ],
   providers: [
     {
@@ -39,6 +42,7 @@ import { SignInService } from './sign-in.service.js';
     EmailVerificationService,
     PasswordResetService,
     PasswordChangeService,
+    GoogleSignInService,
     SessionLimits,
     SignInService,
     // In front of every route in the app, not only this module's (API-8).

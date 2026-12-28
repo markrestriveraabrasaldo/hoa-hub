@@ -59,7 +59,6 @@ function memberOf(hoa: SeededHoa): Caller {
   return {
     accountId: 1,
     isProductOwner: false,
-    locked: false,
     membership: { id: hoa.membershipId, hoaId: hoa.hoaId, role: 'hoa_member', lotId: hoa.lotId },
   };
 }
@@ -193,7 +192,7 @@ describe('HoaScope', () => {
     it('does not see an audit entry that belongs to no HOA', async () => {
       await testDatabase.across((tx) =>
         tx.insert(auditEntries).values([
-          { hoaId: null, action: 'account_locked', targetType: 'account' },
+          { hoaId: null, action: 'account_locked_out', targetType: 'account' },
           { hoaId: hoaA.hoaId, action: 'member_approved', targetType: 'membership' },
           { hoaId: hoaB.hoaId, action: 'member_approved', targetType: 'membership' },
         ]),
@@ -255,12 +254,11 @@ describe('HoaScope', () => {
       expect(seen).toEqual([{ id: hoaB.lotId }]);
     });
 
-    it('refuses a caller with no active membership, a locked caller and a Product Owner', async () => {
+    it('refuses a caller with no active membership, and a Product Owner', async () => {
       const pending: Caller = { ...memberOf(hoaA), membership: undefined };
-      const locked: Caller = { ...memberOf(hoaA), locked: true };
       const productOwner: Caller = { ...pending, isProductOwner: true };
 
-      for (const caller of [pending, locked, productOwner]) {
+      for (const caller of [pending, productOwner]) {
         await expect(
           scope.runFor(caller, (data) => data.tx.select().from(lots)),
         ).rejects.toBeInstanceOf(ForbiddenError);

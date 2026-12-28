@@ -2,8 +2,9 @@ import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { eq, sql } from 'drizzle-orm';
-import type { AppConfig } from '../config/app-config.js';
+import type { AppConfig, GoogleCredentials } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
+import { AppLogger } from '../logging/app-logger.js';
 import { accountCredentials, accounts, linkTokens, memberships, sessions } from './auth.schema.js';
 import { runAcrossHoas } from './hoa-scope.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
@@ -17,6 +18,8 @@ import { SESSION_DAYS } from './session-limits.js';
 
 /** Injection token: `@Inject(AUTH) private readonly auth: Auth`. */
 export const AUTH = Symbol('AUTH');
+
+const libraryLog = new AppLogger();
 
 export type Auth = ReturnType<typeof createAuth>;
 
@@ -32,6 +35,13 @@ export function createAuth(db: Database, config: AppConfig) {
     basePath: '/api/auth',
     secret: config.authSecret,
     telemetry: { enabled: false },
+    logger: {
+      level: 'warn',
+      // Through our own logger, which hides secrets and addresses (API-12).
+      log: (level, message, ...details: unknown[]) => {
+        libraryLog.warn('auth_library', { level, message, details });
+      },
+    },
 
     // Our table and column names, mapped to the names the library uses.
     database: drizzleAdapter(db, {
@@ -44,8 +54,16 @@ export function createAuth(db: Database, config: AppConfig) {
       },
     }),
     account: {
-      fields: { userId: 'accountId', accountId: 'providerAccountId', password: 'passwordHash' },
+      fields: {
+        userId: 'ownerAccountId',
+        accountId: 'providerAccountId',
+        password: 'passwordHash',
+      },
+      updateAccountOnSignIn: false,
     },
+    ...(config.google === undefined
+      ? {}
+      : { socialProviders: { google: googleProvider(config.google) } }),
     session: {
       fields: { userId: 'accountId' },
       // 30 days from the sign-in, and not moved by use. `SessionLimits` adds
@@ -70,6 +88,23 @@ export function createAuth(db: Database, config: AppConfig) {
       ipAddress: { disableIpTracking: true },
     },
     databaseHooks: {
+      account: {
+        create: {
+          // No proposal needs Google's tokens after the sign-in, so none is kept.
+          before: (credential) =>
+            Promise.resolve({
+              data: {
+                ...credential,
+                accessToken: null,
+                refreshToken: null,
+                idToken: null,
+                accessTokenExpiresAt: null,
+                refreshTokenExpiresAt: null,
+                scope: null,
+              },
+            }),
+        },
+      },
       session: {
         create: {
           before: async (session) => {
@@ -100,6 +135,27 @@ export function createAuth(db: Database, config: AppConfig) {
       },
     },
   });
+}
+
+/** The code on the error for a Google account whose email Google has not verified. */
+export const GOOGLE_EMAIL_NOT_VERIFIED = 'GOOGLE_EMAIL_NOT_VERIFIED';
+
+/**
+ * Google sign-in (design Decision 5). It signs in to an account that exists
+ * and never creates one: a new person must come through a join link.
+ */
+function googleProvider(credentials: GoogleCredentials) {
+  return {
+    ...credentials,
+    disableSignUp: true,
+    // Runs on every Google sign-in, before any account is looked up or linked.
+    mapProfileToUser: (profile: { email_verified: boolean }) => {
+      if (!profile.email_verified) {
+        throw new APIError('FORBIDDEN', { code: GOOGLE_EMAIL_NOT_VERIFIED });
+      }
+      return {};
+    },
+  };
 }
 
 /** Where a new password arrives, and the field that holds it. */

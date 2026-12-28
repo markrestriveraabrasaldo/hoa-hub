@@ -310,7 +310,7 @@ describe('resetting a forgotten password', () => {
       .from(accountCredentials)
       .where(
         and(
-          eq(accountCredentials.accountId, ana.accountId),
+          eq(accountCredentials.ownerAccountId, ana.accountId),
           eq(accountCredentials.providerId, 'credential'),
         ),
       );
@@ -323,7 +323,7 @@ describe('resetting a forgotten password', () => {
   });
 
   it('gives an account that has no password yet its first one', async () => {
-    await db.delete(accountCredentials).where(eq(accountCredentials.accountId, ana.accountId));
+    await db.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, ana.accountId));
 
     await reset(await linkFor(ana.email));
 

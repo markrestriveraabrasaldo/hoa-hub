@@ -81,3 +81,14 @@ export class WrongCurrentPasswordError extends AppError {
     super('That is not your current password.');
   }
 }
+
+/** Google sign-in is not set up here, or could not be started. */
+export class GoogleUnavailableError extends AppError {
+  override readonly name = 'GoogleUnavailableError';
+  readonly status = 503;
+  readonly code = 'google_unavailable';
+
+  constructor() {
+    super('Google sign-in is unavailable right now. Sign in with your email and password.');
+  }
+}

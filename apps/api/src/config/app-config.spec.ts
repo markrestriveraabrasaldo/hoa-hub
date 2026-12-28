@@ -78,4 +78,23 @@ describe('loadAppConfig', () => {
     );
     expect(() => loadAppConfig({ ...VALID, AUTH_SECRET: 'too-short' })).not.toThrow(/too-short/);
   });
+
+  it('has no Google credentials when neither is set, or when both are empty', () => {
+    expect(loadAppConfig(VALID).google).toBeUndefined();
+    expect(
+      loadAppConfig({ ...VALID, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' }).google,
+    ).toBeUndefined();
+  });
+
+  it('reads both Google credentials, and refuses one without the other', () => {
+    const id = { GOOGLE_CLIENT_ID: 'made-up-id' };
+    const secret = { GOOGLE_CLIENT_SECRET: 'made-up-secret' };
+
+    expect(loadAppConfig({ ...VALID, ...id, ...secret }).google).toEqual({
+      clientId: 'made-up-id',
+      clientSecret: 'made-up-secret',
+    });
+    expect(() => loadAppConfig({ ...VALID, ...id })).toThrow('or neither');
+    expect(() => loadAppConfig({ ...VALID, ...secret })).toThrow('or neither');
+  });
 });

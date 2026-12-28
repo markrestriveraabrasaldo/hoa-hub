@@ -28,6 +28,10 @@ export interface PasswordTry {
  * however many tries arrive at the same moment, only five passwords are ever
  * checked before the lockout, and the fifth try locks the account while it is
  * still being checked. A try that proves right takes its count back.
+ *
+ * A lockout blocks typing a password and nothing else. Devices already signed
+ * in and Google sign-in go on, so a stranger cannot freeze a guard's phone by
+ * guessing.
  */
 @Injectable()
 export class SignInLockout {

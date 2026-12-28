@@ -8,7 +8,7 @@ const PASSWORD_CREDENTIAL = 'credential';
 
 function passwordOf(accountId: number) {
   return and(
-    eq(accountCredentials.accountId, accountId),
+    eq(accountCredentials.ownerAccountId, accountId),
     eq(accountCredentials.providerId, PASSWORD_CREDENTIAL),
   );
 }
@@ -35,7 +35,7 @@ export async function savePasswordHash(
   await tx
     .insert(accountCredentials)
     .values({
-      accountId,
+      ownerAccountId: accountId,
       providerId: PASSWORD_CREDENTIAL,
       providerAccountId: String(accountId),
       passwordHash,

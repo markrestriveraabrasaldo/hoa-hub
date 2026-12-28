@@ -59,7 +59,7 @@ export class AccessGuard implements CanActivate {
       this.logger.warn('route_without_access_rule', { route });
       throw new ForbiddenError();
     }
-    if (caller.locked || !rule.some((access) => has(caller, access))) {
+    if (!rule.some((access) => has(caller, access))) {
       this.logger.warn('access_refused', {
         route,
         accountId: caller.accountId,

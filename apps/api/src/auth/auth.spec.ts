@@ -55,7 +55,7 @@ describe('the auth library on our tables', () => {
     const [credential] = await db
       .select()
       .from(accountCredentials)
-      .where(eq(accountCredentials.accountId, account?.id ?? 0));
+      .where(eq(accountCredentials.ownerAccountId, account?.id ?? 0));
     expect(account).toMatchObject({
       name: 'Ana Reyes',
       email: 'ana.reyes@hoa-hub.test',

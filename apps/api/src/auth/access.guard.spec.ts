@@ -265,7 +265,7 @@ describe('AccessGuard', () => {
         expect(await call('POST', 'admin-action', cookie)).toEqual(REFUSED);
         expect(await call('GET', 'me', cookie)).toEqual({
           status: 200,
-          body: { accountId, isProductOwner: false, locked: false },
+          body: { accountId, isProductOwner: false },
         });
       },
     );
@@ -277,21 +277,12 @@ describe('AccessGuard', () => {
     });
   });
 
-  describe('a locked account', () => {
-    it('is refused everything until the lockout ends', async () => {
+  describe('an account locked out after wrong passwords', () => {
+    it('keeps the sessions it already has, so nobody can freeze a phone by guessing', async () => {
       const admin = await signUpWithMembership('Maria Lim', 'hoa_admin', 'active');
-      const owner = await signUpProductOwner('Sam Navarro');
       await db.update(accounts).set({ lockedUntil: sql`now() + interval '15 minutes'` });
 
-      expect(await call('GET', 'hoa', admin.cookie)).toEqual(REFUSED);
-      expect(await call('POST', 'admin-action', admin.cookie)).toEqual(REFUSED);
-      expect(await call('GET', 'me', admin.cookie)).toEqual(REFUSED);
-      expect(await call('POST', 'create-hoa', owner.cookie)).toEqual(REFUSED);
-
-      await db.update(accounts).set({ lockedUntil: sql`now() - interval '1 second'` });
-
       expect((await call('GET', 'hoa', admin.cookie)).status).toBe(200);
-      expect((await call('POST', 'create-hoa', owner.cookie)).status).toBe(201);
     });
   });
 
