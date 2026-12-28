@@ -203,6 +203,8 @@ export const memberships = pgTable(
     residency: text({ enum: RESIDENCIES }),
     // When the HOA's admins were reminded that this request is still waiting.
     remindedAt: timestamp({ withTimezone: true }),
+    // When an admin approved the request. Empty when the place did not begin with one.
+    joinedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     // For a removed person this is when they were removed: nothing changes the row after that.
     updatedAt: updatedAt(),

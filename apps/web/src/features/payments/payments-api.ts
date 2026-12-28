@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
+import {
+  apiDelete,
+  apiGet,
+  apiGetFile,
+  apiPatch,
+  apiPost,
+  apiPut,
+  readJson,
+} from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 
 // Every amount that comes from the backend is a whole number of centavos.
@@ -189,9 +197,14 @@ export function fetchReview(id: string, signal: AbortSignal) {
   return apiGet(`payment-reviews/${encodeURIComponent(id)}`, paymentReview, signal);
 }
 
-/** Works for a minute, so ask for it right before opening the receipt. */
+/** Like the two below, it works for a minute, so ask for it right before opening the receipt. */
 export async function fetchReceiptUrl(id: number): Promise<string> {
   return (await apiGet(`payment-reviews/${String(id)}/receipt`, link)).url;
+}
+
+/** For a member of the lot. */
+export async function fetchOwnReceiptUrl(id: number): Promise<string> {
+  return (await apiGet(`payments/${String(id)}/receipt`, link)).url;
 }
 
 export async function approvePayment(input: {
@@ -273,4 +286,29 @@ export async function recordRefund(input: {
 }): Promise<void> {
   const { lotId, ...sent } = input;
   await apiPost(`lots/${String(lotId)}/refunds`, sent);
+}
+
+const supportPayment = payment.extend({ lot, submittedBy: z.string().nullable() });
+export type SupportPayment = z.infer<typeof supportPayment>;
+
+function supportPath(hoaId: string, rest = ''): string {
+  return `hoas/${encodeURIComponent(hoaId)}/payments${rest}`;
+}
+
+/** For a Product Owner. Each load of this and of a receipt is written to the HOA's audit trail. */
+export function fetchSupportPayments(hoaId: string, page: number) {
+  return apiGet(listPath(supportPath(hoaId), page), pageOf(supportPayment));
+}
+
+export async function fetchSupportReceiptUrl(hoaId: string, id: number): Promise<string> {
+  return (await apiGet(supportPath(hoaId, `/${String(id)}/receipt`), link)).url;
+}
+
+export function fetchHoaName(hoaId: string, signal: AbortSignal) {
+  return apiGet(`hoas/${encodeURIComponent(hoaId)}`, z.object({ name: z.string() }), signal);
+}
+
+/** A CSV file with every payment of the HOA and the balance of each lot. */
+export function fetchPaymentReport(): Promise<Blob> {
+  return apiGetFile('payment-report');
 }

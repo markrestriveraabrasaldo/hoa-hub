@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { desc, eq, exists, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { desc, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { Page } from '../auth/auth-input.js';
-import { hoas, lots, memberships } from '../auth/auth.schema.js';
+import { accounts, hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import type { LotView } from '../auth/lots.service.js';
@@ -9,6 +9,7 @@ import { brokenConstraint } from '../database/postgres-error.js';
 import { ForbiddenError, InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { type Day, dayIn } from './hoa-calendar.js';
 import { type LotMoney, lockLots, moneyOf } from './ledger.js';
+import { sinceTheyJoined } from './since-joined.js';
 import { type Centavos, formatAmount } from './money.js';
 import {
   PaymentChangedError,
@@ -138,6 +139,15 @@ export class PaymentsService {
       }
       return payment;
     });
+  }
+
+  /** A link that downloads the receipt of a payment they may see. It works for a minute. */
+  async receiptLink(caller: Caller, paymentId: number): Promise<{ url: string }> {
+    const { hasReceipt: canOpen } = await this.one(caller, paymentId);
+    if (!canOpen) {
+      throw new NotFoundError();
+    }
+    return this.scope.runFor(caller, (data) => this.receiptFiles.linkTo(data, paymentId));
   }
 
   /**
@@ -325,27 +335,25 @@ function visibleTo(data: HoaData, caller: Caller, lotId: number, also?: ReturnTy
     payments,
     eq(payments.lotId, lotId),
     also,
-    exists(
-      data.tx
-        .select({ id: memberships.id })
-        .from(memberships)
-        .where(
-          data.owns(
-            memberships,
-            eq(memberships.id, caller.membership?.id ?? 0),
-            gte(payments.createdAt, memberships.createdAt),
-          ),
-        ),
-    ),
+    sinceTheyJoined(data, caller, payments.createdAt),
   );
 }
 
+/** Whether there is a receipt that may still be opened, as `openReceipt` finds it. */
 function hasReceipt(data: HoaData) {
   return exists(
     data.tx
       .select({ id: receipts.id })
       .from(receipts)
-      .where(data.owns(receipts, eq(receipts.paymentId, payments.id), isNull(receipts.replacedAt))),
+      .where(
+        data.owns(
+          receipts,
+          eq(receipts.paymentId, payments.id),
+          isNull(receipts.replacedAt),
+          isNotNull(receipts.fileKey),
+          ne(payments.status, 'approved'),
+        ),
+      ),
   ).mapWith(Boolean);
 }
 
@@ -483,3 +491,8 @@ function neitherProof(): InvalidInputError {
 export function fieldProblem(field: string, message: string): InvalidInputError {
   return new InvalidInputError([{ field, message }]);
 }
+
+/** Who sent it. Empty when the person's details were erased. Join `accounts` to it. */
+export const submittedBy = sql<
+  string | null
+>`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`;

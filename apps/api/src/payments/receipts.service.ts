@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { NotFoundError } from '../errors/app-errors.js';
 import { FileStorage, newFileKey } from '../files/file-storage.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { ReceiptNotSavedError } from './payment-errors.js';
-import { receipts } from './payments.schema.js';
+import { payments, receipts } from './payments.schema.js';
 import type { CheckedReceipt } from './receipt-file.js';
 import { LOOKS_ALIKE, similarity, type VisualFingerprint } from './visual-fingerprint.js';
 
@@ -71,6 +72,15 @@ export class ReceiptsService {
     return receiptId;
   }
 
+  /** A link that downloads a payment's receipt and works for a minute. There is none once it is approved. */
+  async linkTo(data: HoaData, paymentId: number): Promise<{ url: string }> {
+    const receipt = await openReceipt(data, paymentId);
+    if (receipt === undefined) {
+      throw new NotFoundError();
+    }
+    return { url: await this.files.linkTo(receipt.fileKey) };
+  }
+
   /** Deletes the files whose time has come. One that fails is tried again the next hour. */
   async cleanUp(now: Date): Promise<void> {
     const due = await this.scope.runAcrossHoas((tx) =>
@@ -97,6 +107,25 @@ export class ReceiptsService {
       }
     }
   }
+}
+
+/** The receipt of a payment, while there is one that may still be opened. */
+export async function openReceipt(data: HoaData, paymentId: number) {
+  const [receipt] = await data.tx
+    .select({ fileKey: receipts.fileKey, fileType: receipts.fileType })
+    .from(receipts)
+    .innerJoin(payments, eq(payments.id, receipts.paymentId))
+    .where(
+      data.owns(
+        receipts,
+        eq(receipts.paymentId, paymentId),
+        isNull(receipts.replacedAt),
+        ne(payments.status, 'approved'),
+      ),
+    );
+  return typeof receipt?.fileKey === 'string'
+    ? { ...receipt, fileKey: receipt.fileKey }
+    : undefined;
 }
 
 /** Gives a stored receipt to a payment, in place of the one it had. */

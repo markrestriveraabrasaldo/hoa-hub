@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { userEvent } from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   answer,
   done,
@@ -250,4 +250,35 @@ it('lists the members who want their credit back', async () => {
     'href',
     '/dues/lots/14',
   );
+});
+
+describe('the report', () => {
+  const REPORT = 'GET payment-report';
+
+  it('is saved as a file', async () => {
+    const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: () => 'blob:made-up',
+        revokeObjectURL: vi.fn<() => void>(),
+      }),
+    );
+    const { user, sent } = open('/payments', { [REPORT]: () => new Response('Date paid,Lot') });
+    await press(user, 'Download CSV');
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    expect(save.mock.contexts[0]).toMatchObject({ download: 'payments.csv', href: 'blob:made-up' });
+    expect(sent[REPORT]).toHaveLength(1);
+    save.mockRestore();
+  });
+
+  it('says when it could not be made', async () => {
+    const { user } = open('/payments');
+    await press(user, 'Download CSV');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No connection.');
+  });
 });

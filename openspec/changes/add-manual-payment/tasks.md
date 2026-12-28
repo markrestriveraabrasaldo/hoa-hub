@@ -36,11 +36,11 @@ Before any of these start, `add-auth` must be approved and its foundation tasks 
 
 ## 5. Privacy, notifications and reports
 
-- [ ] 5.1 Implement receipt access rules and short-lived signed links (Decisions 7 and 11); verify tests for a neighbour getting "not found", an expired or signed-out link, Security refused, new owners seeing only their own period, read-only audited support access and "former resident" after erasure
-- [ ] 5.2 Implement payment emails with retry (Decision 12); verify tests that each event emails the lot's active members, no email contains a photo or reference number, and a failed send is retried without undoing the action
-- [ ] 5.3 Implement the CSV report (Decision 14); verify tests that it holds only the admin's HOA, escapes formula-like values, has no photos, and members and guards are refused
-- [ ] 5.4 Write every money action to the audit trail (Decision 13); verify tests that each listed event is recorded and entries can't be edited or deleted
-- [ ] 5.5 Check logs for personal data; verify a test that payment logs contain no reference numbers, file names or email addresses
+- [x] 5.1 Implement receipt access rules and short-lived signed links (Decisions 7 and 11); verify tests for a neighbour getting "not found", an expired or signed-out link, Security refused, new owners seeing only their own period, read-only audited support access and "former resident" after erasure
+- [x] 5.2 Implement payment emails with retry (Decision 12); verify tests that each event emails the lot's active members, no email contains a photo or reference number, and a failed send is retried without undoing the action
+- [x] 5.3 Implement the CSV report (Decision 14); verify tests that it holds only the admin's HOA, escapes formula-like values, has no photos, and members and guards are refused
+- [x] 5.4 Write every money action to the audit trail (Decision 13); verify tests that each listed event is recorded and entries can't be edited or deleted
+- [x] 5.5 Check logs for personal data; verify a test that payment logs contain no reference numbers, file names or email addresses
 
 ## 6. Integration check
 

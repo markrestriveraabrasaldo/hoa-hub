@@ -1,11 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Button } from '../../components/button.tsx';
-import { DeskPage, Sheet } from '../../components/desk.tsx';
+import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders, Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
-import { Confirmation, Note, Warning } from '../../components/slip.tsx';
+import { Confirmation, Warning } from '../../components/slip.tsx';
+import { LOAD_ONCE, SupportDesk } from '../../components/support-desk.tsx';
 import { generalError } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
@@ -18,12 +19,6 @@ import {
   type PersonInSupportList,
 } from './member-api.ts';
 import { nameOf, placeOf } from './person-text.ts';
-
-/**
- * Every load is written to the HOA's audit trail, so nothing here loads again
- * by itself, and nothing is kept once it is closed.
- */
-const LOAD_ONCE = { staleTime: Infinity, gcTime: 0 };
 
 /** A Product Owner's look at the people of one HOA. Read-only, but for erasing a removed person's details. */
 export function SupportPage() {
@@ -48,16 +43,7 @@ export function SupportPage() {
   const warning = generalError(erase.error, []);
 
   return (
-    <DeskPage
-      title="Support view"
-      summary={hoa.data?.name ?? ''}
-      action={
-        <Link to={`/hoas/${id}`} className={styles.link}>
-          Exit support view
-        </Link>
-      }
-    >
-      <Note>Read-only. Everything you open here is recorded in this HOA’s audit trail.</Note>
+    <SupportDesk hoaId={id} hoaName={hoa.data?.name}>
       {warning === null ? null : <Warning>{warning}</Warning>}
       {erase.isSuccess ? <Confirmation>The name, email and phone are erased.</Confirmation> : null}
       <Sheet title="Members">
@@ -83,7 +69,7 @@ export function SupportPage() {
           )}
         </Loaded>
       </Sheet>
-    </DeskPage>
+    </SupportDesk>
   );
 }
 

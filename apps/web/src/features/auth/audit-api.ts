@@ -61,6 +61,7 @@ const paymentEntry = z.discriminatedUnion('action', [
       dueOn: z.string(),
     }),
   }),
+  common.extend({ action: z.enum(['support_payments_viewed', 'support_receipt_viewed']) }),
   common.extend({
     action: z.enum(['payment_recorded', 'refund_recorded']),
     details: z.object({ amount: z.number(), currency: z.string() }),

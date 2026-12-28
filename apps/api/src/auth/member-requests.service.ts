@@ -170,6 +170,7 @@ export class MemberRequestsService {
         .update(memberships)
         .set({
           status: decision === 'approved' ? 'active' : 'rejected',
+          ...(decision === 'approved' ? { joinedAt: sql`now()` } : {}),
           updatedAt: sql`now()`,
         })
         .where(

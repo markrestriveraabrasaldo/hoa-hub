@@ -12,6 +12,7 @@ import { FilesModule } from '../src/files/files.module.js';
 import type { Job } from '../src/jobs/scheduled-jobs.js';
 import { LoggingModule } from '../src/logging/logging.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
+import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
 import { PaymentsModule } from '../src/payments/payments.module.js';
 import { ReceiptsService } from '../src/payments/receipts.service.js';
 import { FakeFileStorage } from './fake-file-storage.js';
@@ -68,6 +69,8 @@ export interface TestApp {
   readonly hourlyJobs: ReadonlyMap<string, Job>;
   /** Runs the billing job as if it were this moment. */
   runBilling(now: Date): Promise<void>;
+  /** Sends the payment emails that failed before as if it were this moment. */
+  retryPaymentEmails(now: Date): Promise<void>;
   /** Deletes the receipts that are due as if it were this moment. */
   cleanUpReceipts(now: Date): Promise<void>;
   /** Every log line written so far. Empty it in `beforeEach`. */
@@ -78,6 +81,11 @@ export interface TestApp {
     path: string,
     options?: SendOptions,
   ): Promise<Answer>;
+  /** Downloads a file, such as a report. */
+  download(
+    path: string,
+    cookie: string,
+  ): Promise<{ status: number; headers: Headers; text: string }>;
   close(): Promise<void>;
 }
 
@@ -118,6 +126,7 @@ export async function startTestApp(): Promise<TestApp> {
     files,
     hourlyJobs: moduleRef.get(FakeScheduledJobs).hourly,
     runBilling: (now) => moduleRef.get(BillingJobService, { strict: false }).run(now),
+    retryPaymentEmails: (now) => moduleRef.get(PaymentMailerService, { strict: false }).retry(now),
     cleanUpReceipts: (now) => moduleRef.get(ReceiptsService, { strict: false }).cleanUp(now),
     logged: logger.lines,
     async send(method, path, options = {}) {
@@ -148,6 +157,12 @@ export async function startTestApp(): Promise<TestApp> {
         location: response.headers.get('location'),
         cookie: setCookie.map((value) => value.split(';')[0]).join('; '),
       };
+    },
+    async download(path, cookie) {
+      const response = await fetch(`${baseUrl}/${path}`, { headers: { cookie } });
+      // `text()` would drop the mark at the start that a spreadsheet needs.
+      const text = Buffer.from(await response.arrayBuffer()).toString('utf8');
+      return { status: response.status, headers: response.headers, text };
     },
     async close() {
       Logger.overrideLogger(false);

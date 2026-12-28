@@ -23,6 +23,9 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/payments/payments.service.ts`: what members send for their lot. The checks run before the receipt is stored and again in the transaction that saves the payment.
 - `src/payments/reviews.service.ts`: an admin's queue and decisions. Lock the lot before the payment, as everything that touches a lot's money does.
 - `src/payments/records.service.ts`, `refunds.service.ts`: payments an admin records, reversals, and credit that goes back. Nothing approved is ever changed. A refund request is open until a refund is recorded or the credit is gone.
+- `src/payments/payment-mailer.service.ts`: emails about money. Call `saveNews` in the transaction and `send` after it; the hourly job retries what failed. Never put a reference number or a receipt in one.
+- `src/payments/since-joined.ts`: what a member may see of the past. Use it for every list of payments a member gets.
+- `src/payments/support-payments.service.ts`: how a Product Owner sees payments. Each read writes an audit entry.
 - `src/payments/receipt-file.ts`, `visual-fingerprint.ts`: what a receipt really is, and the two codes that find a reused one. The visual code is compared with `similarity`, and `LOOKS_ALIKE` was tuned with `test/receipts.ts`. PDFs are drawn in a worker thread with a time limit.
 - `src/payments/receipts.service.ts`: stores receipts and deletes them. Set `deleteAfter` to have the hourly job delete a file. Its fingerprints stay.
 - `src/payments/payment-emails.ts`: the wording of every email about bills.

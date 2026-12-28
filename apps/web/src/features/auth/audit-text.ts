@@ -75,6 +75,10 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
       const { claimed, currency, reason } = entry.details;
       return `${who} rejected a payment of ${formatAmount(claimed, currency)} from ${lot}: ${reason}`;
     }
+    case 'support_payments_viewed':
+      return `${who} opened the list of payments`;
+    case 'support_receipt_viewed':
+      return `${who} opened a receipt from ${lot}`;
     case 'payment_recorded':
       return `${who} recorded a payment of ${formatAmount(entry.details.amount, entry.details.currency)} for ${lot}`;
     case 'refund_recorded':
@@ -117,8 +121,9 @@ export function sentenceFor(entry: AuditEntry): string {
 /** `Join request · Lot 12 · Dec 28, 2026, 4:32 PM`. */
 export function lineFor(entry: AuditEntry): string {
   const { role, lotName, personErased, at } = entry;
+  const isSupport = entry.action.startsWith('support_');
   return [
-    isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area,
+    isSupport ? 'Support view' : isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area,
     role === null || role === 'hoa_member' ? null : ROLE_NAMES[role],
     // For an erased person and for dues the sentence already says the lot.
     personErased || isAboutPayments(entry) ? null : lotName,

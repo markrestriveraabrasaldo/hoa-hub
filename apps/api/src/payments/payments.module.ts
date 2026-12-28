@@ -9,6 +9,9 @@ import { DuesSettingsController } from './dues-settings.controller.js';
 import { DuesSettingsService } from './dues-settings.service.js';
 import { LotAmountsController } from './lot-amounts.controller.js';
 import { LotAmountsService } from './lot-amounts.service.js';
+import { PaymentMailerService } from './payment-mailer.service.js';
+import { PaymentReportController } from './payment-report.controller.js';
+import { PaymentReportService } from './payment-report.service.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
 import { ReviewsController } from './reviews.controller.js';
@@ -17,6 +20,8 @@ import { ReceiptsService } from './receipts.service.js';
 import { RecordsController } from './records.controller.js';
 import { RecordsService } from './records.service.js';
 import { RefundsService } from './refunds.service.js';
+import { SupportPaymentsController } from './support-payments.controller.js';
+import { SupportPaymentsService } from './support-payments.service.js';
 
 /** The add-manual-payment module: dues, bills and payments. */
 @Module({
@@ -29,6 +34,8 @@ import { RefundsService } from './refunds.service.js';
     PaymentsController,
     ReviewsController,
     RecordsController,
+    SupportPaymentsController,
+    PaymentReportController,
   ],
   providers: [
     DuesSettingsService,
@@ -41,6 +48,9 @@ import { RefundsService } from './refunds.service.js';
     ReviewsService,
     RecordsService,
     RefundsService,
+    SupportPaymentsService,
+    PaymentMailerService,
+    PaymentReportService,
   ],
 })
 export class PaymentsModule {}
