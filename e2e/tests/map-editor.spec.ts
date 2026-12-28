@@ -79,6 +79,35 @@ test('an admin draws on the map, and it is still there after opening it again', 
   await expect(saved).toBeVisible();
 });
 
+test('an admin splits a block into lots, and undoes it in one step', async ({ page, hasTouch }, {
+  project,
+}) => {
+  await openEditor(page, project.name);
+  const notOnMap = page.getByRole('heading', { name: /^Not on map/ });
+  const before = await notOnMap.textContent();
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Split block' }).click();
+  for (const [across, down] of [
+    [0.15, 0.72],
+    [0.75, 0.72],
+    [0.75, 0.85],
+    [0.15, 0.85],
+    [0.15, 0.85],
+  ] as const) {
+    await touchMap(page, across, down, hasTouch);
+  }
+  await page.getByRole('button', { name: 'Add 20 lots' }).click();
+  await expect(page.getByText('All changes are saved.')).toBeVisible();
+  await expect(undo).toBeEnabled();
+
+  await undo.click();
+  await expect(undo).toBeDisabled();
+  await expect(notOnMap).toHaveText(before ?? '');
+  await expect(page.getByText('All changes are saved.')).toBeVisible();
+});
+
 test('an admin lines up a plan image, and it is still there after opening it again', async ({
   page,
 }, { project }) => {
@@ -87,8 +116,14 @@ test('an admin lines up a plan image, and it is still there after opening it aga
   const middle = page.getByTitle('Move the plan');
   await openEditor(page, project.name);
   await page.getByRole('button', { name: 'Plan image' }).click();
+  // The seed has a plan. It goes first, so that what follows is about the new one.
+  const takeOff = page.getByRole('button', { name: 'Take off the plan' });
+  if (await takeOff.isVisible()) {
+    await takeOff.click();
+    await page.getByRole('button', { name: 'Take it off' }).click();
+  }
   // A picture of the page will do for a plan.
-  await page.getByLabel(/^(Add your|Replace the) plan$/).setInputFiles({
+  await page.getByLabel('Add your plan').setInputFiles({
     name: 'plan.png',
     mimeType: 'image/png',
     buffer: await page.screenshot(),
@@ -116,7 +151,7 @@ test('an admin lines up a plan image, and it is still there after opening it aga
   await expect(middle).toBeVisible();
   await expect(page.getByText('The plan image could not be shown.')).toBeHidden();
 
-  await page.getByRole('button', { name: 'Take off the plan' }).click();
+  await takeOff.click();
   await page.getByRole('button', { name: 'Take it off' }).click();
   await expect(middle).toBeHidden();
   await expect(saved).toBeVisible();

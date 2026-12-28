@@ -13,21 +13,22 @@ import {
   PLAN_KEY,
   toMapLots,
 } from './draft.ts';
+import { BlockForm } from './block-form.tsx';
 import { DraftSession, type SaveState } from './draft-session.ts';
 import type { PlanView, Tool } from './editor-canvas.ts';
 import { EditorMap } from './editor-map.tsx';
 import { keepChanges, keptChanges } from './kept-changes.ts';
 import { type OpenedEditor, openEditor, type StoredPicture } from './map-editor-api.ts';
 import styles from './map-editor.module.css';
+import { NotOnMap } from './not-on-map.tsx';
 import type { HoaShapes, Shape } from './map-style.ts';
 import { PlanForm } from './plan-form.tsx';
 import { type Area, placeInView } from './plan-placement.ts';
 import { ShapeForm } from './shape-form.tsx';
+import { type Block, splitBlock, toOutline, toPreview } from './split-block.ts';
 import { usePictureLink } from './use-picture-link.ts';
 
 const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
-/** How many names a list shows before it only counts the rest. */
-const NAMES_SHOWN = 60;
 /** How much a new plan covers the streets, so that both can be seen. */
 const NEW_PLAN_OPACITY = 60;
 
@@ -50,11 +51,19 @@ const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly hi
     hint: 'Tap along the road. Tap the last point again to finish. Start on another road’s point to join them.',
   },
   {
+    tool: 'block',
+    label: 'Split block',
+    hint: 'Tap the corner of the block where the first lot is, then the other three. Tap the last corner again to finish.',
+  },
+  {
     tool: 'plan',
     label: 'Plan image',
     hint: 'Put your subdivision’s plan under the map, and trace the lots over it.',
   },
 ];
+
+/** How a block is split until the admin says otherwise. */
+const NEW_BLOCK = { rows: '2', lotsInRow: '10', isTurned: false, goesAround: false };
 
 interface MapEditorProps {
   readonly hoaId: number;
@@ -232,15 +241,35 @@ function Workspace({
   readonly isLoading: boolean;
   readonly onReload: () => void;
 }) {
-  const { draft, state } = useSyncExternalStore(session.subscribe, session.getView);
+  const { draft, state, canUndo } = useSyncExternalStore(session.subscribe, session.getView);
   const [tool, setTool] = useState<Tool>('select');
   const [selected, setSelected] = useState<string | null>(null);
   /** The pin that gets the next traced shape. */
   const [pin, setPin] = useState<string | null>(null);
-  const shapes = useMapShapes(draft, selected);
+  /** The lot that was picked to be drawn. Those after it on the list follow. */
+  const [picked, setPicked] = useState<number | null>(null);
+  /** An outlined block that is not on the draft yet. */
+  const [block, setBlock] = useState<Block | null>(null);
+  const [isBadOutline, setIsBadOutline] = useState(false);
+  /** The fields of the open shape start over after an undo. */
+  const [undone, setUndone] = useState(0);
+  const isStopped = state.kind === 'stopped';
   const { plan, warning, noteMissing } = usePlan(hoaId, draft.plan);
   const area = useRef<Area>(undefined);
-  const notOnMap = lotsNotOnMap(draft, lots);
+  const notOnMap = useMemo(() => lotsNotOnMap(draft, lots), [draft, lots]);
+  const split = useMemo(
+    () => (block === null ? null : splitBlock(block, notOnMap)),
+    [block, notOnMap],
+  );
+  const drawn = useMapShapes(draft, selected);
+  const shapes = useMemo(
+    () =>
+      block === null || split === null || isStopped
+        ? drawn
+        : { ...drawn, lots: [...drawn.lots, ...toPreview(block, split)] },
+    [drawn, block, split, isStopped],
+  );
+  const ready = nextLot(picked, lots, notOnMap);
   const open = findShape(draft, selected);
 
   useEffect(() => session.start(), [session]);
@@ -248,6 +277,11 @@ function Workspace({
   const pickTool = (next: Tool) => {
     setTool(next);
     setPin(null);
+    setBlock(null);
+    setIsBadOutline(false);
+    if (next !== 'trace' && next !== 'pin') {
+      setPicked(null);
+    }
     if (next !== 'select') {
       setSelected(null);
     }
@@ -258,12 +292,54 @@ function Workspace({
       setSelected(null);
     }
   };
+  const startBlock = (shape: Shape) => {
+    const outline = toOutline(shape);
+    setIsBadOutline(outline === undefined);
+    if (outline !== undefined) {
+      setBlock({ ...NEW_BLOCK, outline, firstLotId: notOnMap[0]?.id ?? null });
+    }
+  };
+  const addBlock = () => {
+    session.change(
+      ...(split?.lots ?? []).map(({ lot, shape }) => ({
+        kind: 'lot' as const,
+        item: {
+          key: crypto.randomUUID(),
+          lotId: lot?.id ?? null,
+          lotName: lot?.name ?? null,
+          street: null,
+          shape,
+        },
+      })),
+    );
+    setBlock(null);
+  };
   const addDrawn = (shape: Shape) => {
+    if (tool === 'block') {
+      startBlock(shape);
+      return;
+    }
     const pinned = draft.lots.find(({ key }) => key === pin);
-    const drawn = newShape(shape, tool, pinned);
-    session.change(drawn);
-    setSelected(drawn.item.key);
+    const added = newShape(
+      shape,
+      tool,
+      pinned ?? (ready && { lotId: ready.id, lotName: ready.name }),
+    );
+    session.change(added);
+    setSelected(added.item.key);
     setPin(null);
+    if (
+      ready !== undefined &&
+      nextLot(
+        ready.id,
+        lots,
+        notOnMap.filter(({ id }) => id !== ready.id),
+      ) === undefined
+    ) {
+      // That was the last one on the list.
+      setPicked(null);
+      setTool('select');
+    }
     // Lots and roads come many in a row. A place is named first.
     if (tool === 'place' || pinned !== undefined) {
       setTool('select');
@@ -315,12 +391,36 @@ function Workspace({
           ))}
         </fieldset>
         <div className={styles.middle}>
-          <p className={styles.hint}>{TOOLS.find((each) => each.tool === tool)?.hint}</p>
+          <div className={styles.over}>
+            <p className={styles.hint}>
+              {ready === undefined ? null : (
+                <output className={styles.ready}>Now drawing {ready.name}. </output>
+              )}
+              {TOOLS.find((each) => each.tool === tool)?.hint}
+            </p>
+            <button
+              type="button"
+              className={styles.tool}
+              disabled={!canUndo}
+              onClick={() => {
+                session.undo();
+                setUndone(undone + 1);
+              }}
+            >
+              Undo
+            </button>
+          </div>
+          {isBadOutline ? (
+            <Warning>
+              This block cannot be split. Outline it with four corners that do not cross or point
+              inward.
+            </Warning>
+          ) : null}
           <div className={styles.map}>
             <EditorMap
               label="Map draft"
               shapes={shapes}
-              tool={state.kind === 'stopped' ? null : tool}
+              tool={isStopped || block !== null ? null : tool}
               selected={selected}
               onDraw={addDrawn}
               onSelect={setSelected}
@@ -344,20 +444,33 @@ function Workspace({
           </div>
         </div>
         <div className={styles.sheets}>
-          {tool === 'plan' && state.kind !== 'stopped' ? (
+          {block === null || split === null || isStopped ? null : (
+            <BlockForm
+              block={block}
+              split={split}
+              notOnMap={notOnMap}
+              onChange={setBlock}
+              onAdd={addBlock}
+              onCancel={() => {
+                setBlock(null);
+              }}
+            />
+          )}
+          {tool === 'plan' && !isStopped ? (
             <PlanForm hoaId={hoaId} plan={draft.plan} onAdded={addPlan} onChange={changePlan} />
           ) : null}
-          {open === undefined || state.kind === 'stopped' ? null : (
+          {open === undefined || isStopped ? null : (
             <ShapeForm
-              key={open.item.key}
+              key={`${open.item.key} ${String(undone)}`}
               hoaId={hoaId}
               shape={open}
               notOnMap={notOnMap}
               onChange={change}
               onPhotoAdded={addPhoto}
               onTraceShape={() => {
+                pickTool('trace');
+                setPicked(null);
                 setPin(open.item.key);
-                setTool('trace');
               }}
             />
           )}
@@ -368,11 +481,33 @@ function Workspace({
               setSelected(key);
             }}
           />
-          <NotOnMap lots={notOnMap} />
+          {isStopped ? (
+            <NotOnMap lots={notOnMap} />
+          ) : (
+            <NotOnMap
+              lots={notOnMap}
+              readyLotId={ready?.id}
+              onDraw={(lotId) => {
+                pickTool(tool === 'pin' ? 'pin' : 'trace');
+                setPicked(lotId);
+              }}
+            />
+          )}
         </div>
       </div>
     </>
   );
+}
+
+/** The picked lot, or the first one after it on the lot list that is not on the map. */
+function nextLot(
+  picked: number | null,
+  lots: readonly Lot[],
+  notOnMap: readonly Lot[],
+): Lot | undefined {
+  const from = lots.findIndex(({ id }) => id === picked);
+  const left = new Set(notOnMap.map(({ id }) => id));
+  return from === -1 ? undefined : lots.slice(from).find(({ id }) => left.has(id));
 }
 
 /** Whether the work is safe. It is said to screen readers too, but only when something is wrong. */
@@ -442,23 +577,6 @@ function WithoutLot({
           </li>
         ))}
       </ul>
-    </Sheet>
-  );
-}
-
-function NotOnMap({ lots }: { readonly lots: readonly Lot[] }) {
-  const more = lots.length - NAMES_SHOWN;
-  return (
-    <Sheet title={`Not on map (${String(lots.length)})`}>
-      <p className={styles.text}>
-        {lots.length === 0
-          ? 'Every lot is on the map.'
-          : lots
-              .slice(0, NAMES_SHOWN)
-              .map(({ name }) => name)
-              .join(' · ')}
-        {more > 0 ? ` and ${String(more)} more` : null}
-      </p>
     </Sheet>
   );
 }
@@ -543,7 +661,12 @@ function withShape(open: OpenShape | undefined, shape: Shape): OpenShape | undef
   return undefined;
 }
 
-function newShape(shape: Shape, tool: Tool, pinned: Draft['lots'][number] | undefined): OpenShape {
+function newShape(
+  shape: Shape,
+  tool: Tool,
+  /** What is known about the lot that is drawn. */
+  known: Partial<Draft['lots'][number]> | undefined,
+): OpenShape {
   const key = crypto.randomUUID();
   if (shape.type === 'LineString') {
     return { kind: 'road', item: { key, shape } };
@@ -565,7 +688,7 @@ function newShape(shape: Shape, tool: Tool, pinned: Draft['lots'][number] | unde
   }
   return {
     kind: 'lot',
-    item: { key, lotId: null, lotName: null, street: null, ...pinned, shape },
+    item: { key, lotId: null, lotName: null, street: null, ...known, shape },
   };
 }
 

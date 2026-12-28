@@ -138,7 +138,9 @@ it('opens the draft of the admin’s own HOA, with the lots that are not on it',
   openApp('/map/edit');
 
   expect(await screen.findByRole('heading', { name: 'Not on map (2)' })).toBeVisible();
-  expect(screen.getByText('Lot 2 · Lot 3')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Lot 2' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Lot 3' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   expect(
     screen.getByText('Draft · members still see the version published Dec 9, 2026'),
   ).toBeVisible();
@@ -511,6 +513,230 @@ it('adds a photo to a place, keeps what was typed meanwhile, and takes it off', 
   await user.click(screen.getByRole('button', { name: 'Take off the photo' }));
   await wait(2100);
   expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({ places: [{ photoKey: null }] });
+});
+
+const undo = { name: 'Undo' };
+const BLOCK: Shape = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [120.73, 15.21],
+      [120.74, 15.21],
+      [120.74, 15.206],
+      [120.73, 15.206],
+      [120.73, 15.21],
+    ],
+  ],
+};
+
+it('undoes a moved corner, and saves that', async () => {
+  const { sent } = backend();
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('button', { name: 'Trace lot' });
+  select(PINNED.key);
+  act(() => {
+    drawnOn().onReshape(PINNED.key, SQUARE);
+  });
+  await wait(2100);
+
+  await user.click(screen.getByRole('button', undo));
+
+  expect(drawnOn().shapes.lots).toMatchObject([{ id: PINNED.key, shape: PIN }]);
+  expect(screen.getByRole('button', undo)).toBeDisabled();
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({
+    lots: [{ key: PINNED.key, lotId: 1, street: 'Acacia Street', shape: PIN }],
+  });
+});
+
+it('brings a lot back that was taken off and drawn again, and never has it twice', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('button', { name: 'Trace lot' });
+  select(PINNED.key);
+  await user.click(screen.getByRole('button', { name: 'Take off the map' }));
+  await user.click(screen.getByRole('button', { name: 'Take it off' }));
+  await user.click(screen.getByRole('button', { name: 'Lot 1' }));
+  draw(SQUARE);
+  expect(drawnOn().shapes.lots).toMatchObject([{ name: 'Lot 1', shape: SQUARE }]);
+
+  await user.click(screen.getByRole('button', undo));
+  expect(drawnOn().shapes.lots).toEqual([]);
+  await user.click(screen.getByRole('button', undo));
+
+  expect(drawnOn().shapes.lots).toMatchObject([{ id: PINNED.key, name: 'Lot 1', shape: PIN }]);
+  select(PINNED.key);
+  expect(screen.getByLabelText('Street name (optional)')).toHaveValue('Acacia Street');
+});
+
+it('undoes what was typed in one field at once, and shows the text from before', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('button', { name: 'Trace lot' });
+  select(PINNED.key);
+  await user.type(screen.getByLabelText('Street name (optional)'), ' North');
+
+  await user.click(screen.getByRole('button', undo));
+
+  expect(screen.getByLabelText('Street name (optional)')).toHaveValue('Acacia Street');
+  expect(screen.getByRole('button', undo)).toBeDisabled();
+});
+
+it('undoes up to 50 steps', async () => {
+  backend();
+  openApp('/map/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'Trace lot' }));
+  for (let count = 0; count < 51; count += 1) {
+    draw(SQUARE);
+  }
+  for (let count = 0; count < 50; count += 1) {
+    fireEvent.click(screen.getByRole('button', undo));
+  }
+
+  // The pin that was there, and the first of the 51.
+  expect(drawnOn().shapes.lots).toHaveLength(2);
+  expect(screen.getByRole('button', undo)).toBeDisabled();
+});
+
+it('cannot undo once someone else changed the map, also not after loading it', async () => {
+  const { replies } = backend({
+    [`PATCH ${EDITOR}`]: refused(409, 'draft_changed', 'This map was changed somewhere else.'),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Trace lot' }));
+  draw(SQUARE);
+  expect(screen.getByRole('button', undo)).toBeEnabled();
+  await wait(2100);
+  expect(screen.getByRole('button', undo)).toBeDisabled();
+
+  replies[`PATCH ${EDITOR}`] = answer({ revision: 'ignored' });
+  await user.click(screen.getByRole('button', { name: 'Load the latest map' }));
+  await user.click(await screen.findByRole('button', { name: 'Put them back' }));
+  expect(screen.getByRole('button', undo)).toBeDisabled();
+});
+
+it('draws the lots that are not on the map one after another', async () => {
+  const { sent } = backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Lot 2' }));
+  expect(drawnOn().tool).toBe('trace');
+  expect(screen.getByText('Now drawing Lot 2.')).toBeVisible();
+
+  draw(SQUARE);
+  expect(screen.getByText('Now drawing Lot 3.')).toBeVisible();
+  // Undoing it makes that lot the next one again.
+  await user.click(screen.getByRole('button', undo));
+  expect(screen.getByText('Now drawing Lot 2.')).toBeVisible();
+  draw(SQUARE);
+  await user.click(screen.getByRole('button', { name: 'Drop pin' }));
+  draw(PIN);
+
+  // That was the last one.
+  expect(screen.queryByText(/Now drawing/)).toBeNull();
+  expect(drawnOn().tool).toBe('select');
+  expect(screen.getByText('Every lot is on the map.')).toBeVisible();
+  await wait(2100);
+  const lots = (sent[`PATCH ${EDITOR}`] ?? []).flatMap((save) => lotsOf(save));
+  expect(lots).toMatchObject([
+    { lotId: 2, shape: SQUARE },
+    { lotId: 3, shape: PIN },
+  ]);
+});
+
+function lotsOf(save: unknown): unknown[] {
+  return save !== null && typeof save === 'object' && 'lots' in save && Array.isArray(save.lots)
+    ? save.lots
+    : [];
+}
+
+it('stops drawing lots in a row with the select tool', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Lot 2' }));
+  await user.click(screen.getByRole('button', { name: 'Select' }));
+  expect(screen.queryByText(/Now drawing/)).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Trace lot' }));
+  draw(SQUARE);
+  expect(screen.getByRole('heading', { name: 'Shapes without a lot (1)' })).toBeVisible();
+});
+
+it('shows a split block before it is added, and undoes all of it in one step', async () => {
+  const { sent } = backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Split block' }));
+  draw(BLOCK);
+
+  await user.clear(screen.getByLabelText('Rows'));
+  expect(screen.getByText('Use a whole number from 1 to 10.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Add \d/ })).toBeNull();
+  await user.type(screen.getByLabelText('Rows'), '1');
+  await user.clear(screen.getByLabelText('Lots in each row'));
+  await user.type(screen.getByLabelText('Lots in each row'), '3');
+
+  expect(screen.getByText(/From Lot 2 to Lot 3\..*the last shape has no lot yet/)).toBeVisible();
+  expect(drawnOn().shapes.lots.map(({ name }) => name)).toEqual(['Lot 1', 'Lot 2', 'Lot 3', '']);
+  await user.click(screen.getByRole('checkbox', { name: 'Start each row from its other end' }));
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
+
+  await user.click(screen.getByRole('button', { name: 'Add 3 lots' }));
+  expect(screen.getByRole('heading', { name: 'Not on map (0)' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Shapes without a lot (1)' })).toBeVisible();
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]).toMatchObject([
+    { lots: [{ lotId: 2 }, { lotId: 3 }, { lotId: null }] },
+  ]);
+
+  await user.click(screen.getByRole('button', undo));
+  expect(drawnOn().shapes.lots).toHaveLength(1);
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({
+    lots: [],
+    removed: [expect.any(String), expect.any(String), expect.any(String)],
+  });
+});
+
+it('lets one lot of a split block be moved, relinked and taken off by itself', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Split block' }));
+  draw(BLOCK);
+  await user.clear(screen.getByLabelText('Lots in each row'));
+  await user.type(screen.getByLabelText('Lots in each row'), '1');
+  await user.click(screen.getByRole('button', { name: 'Add 2 lots' }));
+  await user.click(screen.getByRole('button', { name: 'Select' }));
+  const [, first, second] = drawnOn().shapes.lots;
+  const key = String(first?.id);
+
+  select(key);
+  act(() => {
+    drawnOn().onReshape(key, SQUARE);
+  });
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Lot' }), 'Pick a lot');
+  expect(drawnOn().shapes.lots[1]).toMatchObject({ name: '', shape: SQUARE });
+  expect(drawnOn().shapes.lots[2]).toEqual(second);
+
+  await user.click(screen.getByRole('button', { name: 'Take off the map' }));
+  await user.click(screen.getByRole('button', { name: 'Take it off' }));
+  expect(drawnOn().shapes.lots).toHaveLength(2);
+});
+
+it('leaves the draft as it was when a split is cancelled or the block is not usable', async () => {
+  const { sent } = backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Split block' }));
+  draw(SQUARE);
+  expect(screen.getByRole('alert')).toHaveTextContent('This block cannot be split.');
+
+  draw(BLOCK);
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(drawnOn().shapes.lots).toHaveLength(1);
+  expect(screen.getByRole('button', undo)).toBeDisabled();
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
 });
 
 it('says the editor is at work only when it is used, and lets go when it is left', async () => {
