@@ -196,7 +196,16 @@ async function visitsOf(
     .innerJoin(passes, eq(passes.id, visits.passId))
     .innerJoin(lots, eq(lots.id, passes.lotId))
     .innerJoin(hoas, eq(hoas.id, visits.hoaId))
-    .where(inArray(visits.id, [...ids]));
+    .where(
+      and(
+        inArray(visits.id, [...ids]),
+        // Scoped by itself too, and not only by where the ids come from (DB-7).
+        inArray(
+          visits.id,
+          tx.select({ id: gateEvents.visitId }).from(gateEvents).where(seen.events),
+        ),
+      ),
+    );
   const events = await tx
     .select({
       visitId: gateEvents.visitId,

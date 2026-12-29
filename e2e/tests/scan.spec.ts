@@ -158,4 +158,14 @@ test('a guard checks the IDs and lets the visitor in, once, and out again', asyn
   await expect(guard.getByText(/^Checked out \d/)).toBeVisible();
   await page.reload();
   await expect(page.getByText('Checked out', { exact: true }).first()).toBeVisible();
+
+  // Who made the pass was told each time.
+  await page.goto('/passes');
+  await page.getByRole('link', { name: 'Notifications' }).click();
+  const today = page.getByRole('list', { name: 'Today' });
+  for (const what of ['checked out', 'checked in', 'was refused']) {
+    await expect(
+      today.getByRole('link', { name: `${visitor} ${what} at North Gate` }),
+    ).toBeVisible();
+  }
 });

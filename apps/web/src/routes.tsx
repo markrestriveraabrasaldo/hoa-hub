@@ -15,6 +15,7 @@ import {
   MemberTabs,
   RequireAdmin,
   RequireHoa,
+  RequireNotified,
   RequireRole,
 } from './features/auth/require-role.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
@@ -45,6 +46,7 @@ import { ReviewPage } from './features/payments/review-page.tsx';
 import { GateWithMapPage } from './pages/gate-page.tsx';
 import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
+import { NotificationsPage } from './pages/notifications-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
 import { VisitorPage } from './pages/visitor-page.tsx';
 
@@ -148,6 +150,10 @@ export const routes: RouteObject[] = [
       {
         element: <RequireRole only="estate_admin" />,
         children: [{ path: '/gate-log', element: <EstateGateLogPage /> }],
+      },
+      {
+        element: <RequireNotified />,
+        children: [{ path: '/notifications', element: <NotificationsPage /> }],
       },
       {
         element: <RequireAdmin />,

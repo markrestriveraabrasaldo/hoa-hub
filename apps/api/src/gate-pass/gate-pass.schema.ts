@@ -507,6 +507,10 @@ export type GateNews =
   | {
       readonly kind: 'checked_in' | 'checked_out' | 'entry_refused';
       readonly gateEventId: number;
+    }
+  | {
+      readonly kind: 'pass_approved' | 'pass_rejected' | 'pass_not_approved';
+      readonly passId: number;
     };
 
 /**

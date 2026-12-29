@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { BellLink } from '../../components/bell-link.tsx';
 import { ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager } from '../../components/rows.tsx';
@@ -50,7 +51,12 @@ function Passes({ group }: { readonly group: PassGroup }) {
           ? undefined
           : `${String(passes.data.activeCount)} of ${String(passes.data.activeLimit)} active passes`
       }
-      action={<ButtonLink to="/passes/new">New pass</ButtonLink>}
+      action={
+        <>
+          <BellLink />
+          <ButtonLink to="/passes/new">New pass</ButtonLink>
+        </>
+      }
     >
       <IndexTabs label="Active passes and history" tabs={TABS} />
       <Loaded query={passes}>

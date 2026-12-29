@@ -135,6 +135,7 @@ describe('the gates of an estate', () => {
     expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Gates and guards',
       'Gate log',
+      'Notifications',
       'Audit trail',
     ]);
   });
