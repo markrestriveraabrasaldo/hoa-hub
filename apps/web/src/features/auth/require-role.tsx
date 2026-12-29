@@ -119,14 +119,24 @@ export function RequireRole({
   return <Navigate to="/" replace />;
 }
 
-/** The bottom tabs of a member or a guard, around the pages they lead to. Nobody else gets tabs. */
-export function MemberTabs() {
+/** The tabs or the side menu of a member or a guard, around the pages they lead to. Nobody else gets them. */
+export function MemberTabs({
+  isSubPage = false,
+}: {
+  /** For the pages reached by Back, which have no tabs on a phone. */
+  readonly isSubPage?: boolean;
+}) {
   const { data: me } = useQuery(meQuery);
   const tabs = me === undefined ? undefined : tabsOf(me);
   return tabs === undefined ? (
     <Outlet />
   ) : (
-    <WithTabs tabs={tabs}>
+    <WithTabs
+      kicker={me?.membership?.role === 'hoa_member' ? 'HOA Member' : 'Security'}
+      organisation={me?.membership?.hoaName ?? me?.estate?.estateName ?? ''}
+      tabs={tabs}
+      isSubPage={isSubPage}
+    >
       <Outlet />
     </WithTabs>
   );
@@ -151,7 +161,7 @@ export function RequireAdmin() {
 /** A page for whoever is told things: members, and the admins of an HOA and of an estate. */
 export function RequireNotified() {
   const { data: me } = useQuery(meQuery);
-  return me?.membership?.role === 'hoa_member' ? <Outlet /> : <RequireAdmin />;
+  return me?.membership?.role === 'hoa_member' ? <MemberTabs isSubPage /> : <RequireAdmin />;
 }
 
 /** A page for everyone in an HOA, in the frame of their role. */

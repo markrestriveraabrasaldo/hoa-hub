@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { PeopleField } from '../../components/people-field.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
-import { ActionArea } from '../../components/screen.tsx';
+import { ActionArea, Columns } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
@@ -62,74 +62,84 @@ export function NewPassForm({
         creating.mutate(new FormData(event.currentTarget));
       }}
     >
-      <TextField
-        label="Visitor’s name"
-        name="visitorName"
-        type="text"
-        autoComplete="off"
-        maxLength={100}
-        placeholder="As it appears on their ID"
-        error={fieldError(error, 'visitorName')}
-      />
-      <div className={styles.type}>
-        <RadioField
-          legend="Type"
-          name="type"
-          look="pills"
-          choices={TYPES}
-          initial="guest"
-          error={fieldError(error, 'type')}
+      <Columns
+        first={
+          <>
+            <TextField
+              label="Visitor’s name"
+              name="visitorName"
+              type="text"
+              autoComplete="off"
+              maxLength={100}
+              placeholder="As it appears on their ID"
+              error={fieldError(error, 'visitorName')}
+            />
+            <div className={styles.type}>
+              <RadioField
+                legend="Type"
+                name="type"
+                look="pills"
+                choices={TYPES}
+                initial="guest"
+                error={fieldError(error, 'type')}
+              />
+              <p className={styles.helper}>
+                {approvalText(
+                  needsApproval,
+                  detailsAt === '/passes' ? 'your admin’s' : 'an admin’s',
+                )}
+              </p>
+            </div>
+            <TextField
+              label="Note (optional)"
+              name="note"
+              type="text"
+              autoComplete="off"
+              maxLength={200}
+              placeholder="e.g. Birthday visit"
+              error={fieldError(error, 'note')}
+            />
+            <PeopleField
+              label="Number of people"
+              name="people"
+              hint="Guards check an ID for each one"
+              initial={1}
+              most={MAX_PEOPLE}
+              error={fieldError(error, 'people')}
+            />
+            <TextField
+              label="Plate number (optional)"
+              name="plateNumber"
+              type="text"
+              autoComplete="off"
+              placeholder="ABC 1234"
+              error={fieldError(error, 'plateNumber')}
+            />
+          </>
+        }
+      >
+        <RadioField legend="Visit" name="visit" look="tabs" choices={VISITS} initial="one" />
+        <TextField
+          label="Starts"
+          name="startsAt"
+          type="datetime-local"
+          autoComplete="off"
+          defaultValue={nextQuarter(openedAt, timeZone)}
+          error={fieldError(error, 'startsAt')}
         />
-        <p className={styles.helper}>
-          {approvalText(needsApproval, detailsAt === '/passes' ? 'your admin’s' : 'an admin’s')}
-        </p>
-      </div>
-      <TextField
-        label="Note (optional)"
-        name="note"
-        type="text"
-        autoComplete="off"
-        maxLength={200}
-        placeholder="e.g. Birthday visit"
-        error={fieldError(error, 'note')}
-      />
-      <PeopleField
-        label="Number of people"
-        name="people"
-        hint="Guards check an ID for each one"
-        initial={1}
-        most={MAX_PEOPLE}
-        error={fieldError(error, 'people')}
-      />
-      <TextField
-        label="Plate number (optional)"
-        name="plateNumber"
-        type="text"
-        autoComplete="off"
-        placeholder="ABC 1234"
-        error={fieldError(error, 'plateNumber')}
-      />
-      <RadioField legend="Visit" name="visit" look="tabs" choices={VISITS} initial="one" />
-      <TextField
-        label="Starts"
-        name="startsAt"
-        type="datetime-local"
-        autoComplete="off"
-        defaultValue={nextQuarter(openedAt, timeZone)}
-        error={fieldError(error, 'startsAt')}
-      />
-      <TextField
-        label="Ends"
-        name="endsAt"
-        type="datetime-local"
-        autoComplete="off"
-        error={fieldError(error, 'endsAt')}
-      />
-      {zone === undefined ? null : <p className={styles.helper}>{`Times are in ${zone}.`}</p>}
-      <ActionArea>
-        {warning === null ? null : <Warning>{warning}</Warning>}
-        <Button busy={creating.isPending}>Create pass</Button>
-      </ActionArea>
+        <TextField
+          label="Ends"
+          name="endsAt"
+          type="datetime-local"
+          autoComplete="off"
+          error={fieldError(error, 'endsAt')}
+        />
+        {zone === undefined ? null : <p className={styles.helper}>{`Times are in ${zone}.`}</p>}
+        <ActionArea>
+          {warning === null ? null : <Warning>{warning}</Warning>}
+          <Button busy={creating.isPending}>Create pass</Button>
+        </ActionArea>
+      </Columns>
     </form>
   );
 }

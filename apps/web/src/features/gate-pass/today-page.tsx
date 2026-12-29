@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager } from '../../components/rows.tsx';
-import { Screen } from '../../components/screen.tsx';
+import { Paper, Screen } from '../../components/screen.tsx';
 import { Note } from '../../components/slip.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
@@ -38,8 +38,12 @@ export function TodayPage() {
                 {`Checked in ${String(log.checkedIn)} · Checked out ${String(log.checkedOut)}`}
               </p>
               {log.total === 0 ? <Note>No visitors at this gate yet today.</Note> : null}
-              <GateLogRows log={log} withHoa withGate={false} />
-              <Pager page={page} pageSize={PAGE_SIZE} total={log.total} onPage={setPage} />
+              {log.total === 0 ? null : (
+                <Paper isWide>
+                  <GateLogRows log={log} withHoa withGate={false} />
+                  <Pager page={page} pageSize={PAGE_SIZE} total={log.total} onPage={setPage} />
+                </Paper>
+              )}
             </>
           )}
         </Loaded>

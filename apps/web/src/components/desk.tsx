@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { matchPath, NavLink, useLocation } from 'react-router';
 import styles from './desk.module.css';
 
 export interface MenuItem {
@@ -24,6 +24,19 @@ interface DeskProps {
  * it. Under 760px the menu becomes a row above the page.
  */
 export function Desk({ kicker, organisation, menu, note, foot, children }: DeskProps) {
+  const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the menu is one row, longer than the screen: the page it is at has to be in view.
+  useLayoutEffect(() => {
+    const row = nav.current;
+    const at = menu.findIndex(({ to }) => matchPath({ path: to, end: false }, pathname) !== null);
+    const item = row?.children[at];
+    if (row && item) {
+      const { left, width } = item.getBoundingClientRect();
+      row.scrollLeft += left - row.getBoundingClientRect().left - (row.clientWidth - width) / 2;
+    }
+  }, [menu, pathname]);
+
   return (
     <div className={styles.desk}>
       <header className={styles.side}>
@@ -31,7 +44,7 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
           <p className={styles.kicker}>{kicker}</p>
           <p className={styles.organisation}>{organisation}</p>
         </div>
-        <nav aria-label="Main" className={styles.menu}>
+        <nav ref={nav} aria-label="Main" className={styles.menu}>
           {menu.map((item) => (
             <NavLink key={item.to} to={item.to} className={styles.item}>
               {item.label}

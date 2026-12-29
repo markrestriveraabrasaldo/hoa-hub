@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Screen } from '../../components/screen.tsx';
+import { Columns, Paper, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { PaymentForm } from './payment-form.tsx';
 import styles from './payments.module.css';
@@ -35,10 +35,13 @@ export function PayPage() {
           loaded.paymentDetails === null ? (
             <Warning>Your HOA hasn’t set up payments yet. Ask your HOA Admin.</Warning>
           ) : (
-            <>
-              <WhereToPay hoaName={loaded.hoaName} details={loaded.paymentDetails} />
-              <NewPayment about={loaded} />
-            </>
+            <Columns
+              first={<WhereToPay hoaName={loaded.hoaName} details={loaded.paymentDetails} />}
+            >
+              <Paper>
+                <NewPayment about={loaded} />
+              </Paper>
+            </Columns>
           )
         }
       </Loaded>
@@ -83,7 +86,13 @@ export function EditPaymentPage() {
     <Screen title="Edit payment" kicker={about.data?.lot.name} backTo={`/bills/payments/${id}`}>
       <Loaded query={payment}>
         {(old) => (
-          <Loaded query={about}>{(loaded) => <OldPayment about={loaded} payment={old} />}</Loaded>
+          <Loaded query={about}>
+            {(loaded) => (
+              <Paper>
+                <OldPayment about={loaded} payment={old} />
+              </Paper>
+            )}
+          </Loaded>
         )}
       </Loaded>
     </Screen>

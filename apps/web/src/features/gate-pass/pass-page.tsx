@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { DeskPage } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { ActionArea, Screen } from '../../components/screen.tsx';
+import { ActionArea, Columns, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { visitorLink } from '../../lib/link-token.ts';
 import { typeName, visitedStatusOf } from './pass-words.ts';
@@ -35,21 +35,26 @@ export function PassPage() {
     >
       <Loaded query={pass}>
         {(loaded) => (
-          <>
-            {loaded.status === 'waiting_approval' ? (
-              <Note>Your HOA Admin has to approve this pass before it starts.</Note>
-            ) : null}
-            {loaded.rejectionReason === null ? null : (
-              <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
-            )}
-            <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
+          <Columns
+            first={
+              <>
+                {loaded.status === 'waiting_approval' ? (
+                  <Note>Your HOA Admin has to approve this pass before it starts.</Note>
+                ) : null}
+                {loaded.rejectionReason === null ? null : (
+                  <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
+                )}
+                <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
+              </>
+            }
+          >
             <VisitSheet pass={loaded} />
             {loaded.linkToken === null ? null : (
               <ActionArea>
                 <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
               </ActionArea>
             )}
-          </>
+          </Columns>
         )}
       </Loaded>
     </Screen>
@@ -75,20 +80,27 @@ export function LotPassPage() {
       <Loaded query={pass}>
         {(loaded) => (
           <div className={styles.column}>
-            {loaded.status === 'waiting_approval' ? (
-              <Note>
-                This pass has to be approved before it starts. It is in the list on{' '}
-                <Link to="/gate-passes">Gate passes</Link>.
-              </Note>
-            ) : null}
-            {loaded.rejectionReason === null ? null : (
-              <Warning>{`An admin said: ${loaded.rejectionReason}`}</Warning>
-            )}
-            <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
-            {loaded.linkToken === null ? null : (
-              <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
-            )}
-            <VisitSheet pass={loaded} />
+            <Columns
+              first={
+                <>
+                  {loaded.status === 'waiting_approval' ? (
+                    <Note>
+                      This pass has to be approved before it starts. It is in the list on{' '}
+                      <Link to="/gate-passes">Gate passes</Link>.
+                    </Note>
+                  ) : null}
+                  {loaded.rejectionReason === null ? null : (
+                    <Warning>{`An admin said: ${loaded.rejectionReason}`}</Warning>
+                  )}
+                  <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
+                  {loaded.linkToken === null ? null : (
+                    <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
+                  )}
+                </>
+              }
+            >
+              <VisitSheet pass={loaded} />
+            </Columns>
           </div>
         )}
       </Loaded>

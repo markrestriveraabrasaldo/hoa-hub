@@ -101,13 +101,18 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        element: <RequireRole only="hoa_member" />,
+        element: <MemberTabs isSubPage />,
         children: [
-          { path: '/passes/new', element: <NewPassPage /> },
-          { path: '/passes/:id', element: <PassPage /> },
-          { path: '/bills/pay', element: <PayPage /> },
-          { path: '/bills/payments/:id', element: <PaymentPage /> },
-          { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
+          {
+            element: <RequireRole only="hoa_member" />,
+            children: [
+              { path: '/passes/new', element: <NewPassPage /> },
+              { path: '/passes/:id', element: <PassPage /> },
+              { path: '/bills/pay', element: <PayPage /> },
+              { path: '/bills/payments/:id', element: <PaymentPage /> },
+              { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
+            ],
+          },
         ],
       },
       {

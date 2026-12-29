@@ -3,7 +3,7 @@ import { type ComponentType, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
-import { ActionArea, Screen } from '../../components/screen.tsx';
+import { ActionArea, Paper, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { fieldError, generalError } from '../../lib/form.ts';
 import styles from './gate-pass.module.css';
@@ -39,13 +39,15 @@ export function GatePage({
           gates.length === 0 ? (
             <Note>Your admin has not put you at a gate yet. Ask them to.</Note>
           ) : (
-            <ChooseGate
-              gates={gates}
-              gateId={gateId}
-              onDone={() => {
-                setIsChanging(false);
-              }}
-            />
+            <Paper>
+              <ChooseGate
+                gates={gates}
+                gateId={gateId}
+                onDone={() => {
+                  setIsChanging(false);
+                }}
+              />
+            </Paper>
           )
         }
       </Loaded>

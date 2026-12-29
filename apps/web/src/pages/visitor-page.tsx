@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 import { Sheet } from '../components/desk.tsx';
 import { Loaded } from '../components/loaded.tsx';
-import { Screen } from '../components/screen.tsx';
+import { Columns, Screen } from '../components/screen.tsx';
 import { Note } from '../components/slip.tsx';
 import { StateMessage } from '../components/state-message.tsx';
 import { openVisitorPass, type VisitorPass } from '../features/gate-pass/passes-api.ts';
@@ -35,21 +35,27 @@ function OpenedLink({ token }: { readonly token: string }) {
   const isWaiting = pass.data?.status === 'waiting_approval';
   return (
     <Screen
+      isOpen
       title={isWaiting ? 'Waiting for approval' : 'Show this at the gate'}
       kicker={pass.data === undefined ? undefined : `${pass.data.hoaName} · No sign-in needed`}
     >
       <Loaded query={pass}>
         {(loaded) => (
-          <>
-            {isWaiting ? (
-              <Note>
-                An admin has to approve this pass first. Open this link again before you go.
-              </Note>
-            ) : null}
-            <Ticket pass={loaded} link={visitorLink(token)} />
-            <Note>Bring a valid ID for every person. The guard checks each one.</Note>
+          <Columns
+            first={
+              <>
+                {isWaiting ? (
+                  <Note>
+                    An admin has to approve this pass first. Open this link again before you go.
+                  </Note>
+                ) : null}
+                <Ticket pass={loaded} link={visitorLink(token)} />
+                <Note>Bring a valid ID for every person. The guard checks each one.</Note>
+              </>
+            }
+          >
             {isWaiting ? null : <HowToGetThere token={token} gates={loaded.gates} />}
-          </>
+          </Columns>
         )}
       </Loaded>
     </Screen>

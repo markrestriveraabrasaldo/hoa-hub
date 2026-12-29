@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { InFrame } from './in-frame.ts';
 import styles from './tabs.module.css';
 
 export interface Tab {
@@ -43,27 +44,45 @@ const ICONS = {
   ),
 } as const;
 
-/** A phone page with tabs under it. On a wide screen the tabs sit above the page. */
-export function WithTabs({
-  tabs,
-  children,
-}: {
+interface WithTabsProps {
+  /** The line above the name in the side menu, such as `HOA Member`. */
+  readonly kicker: string;
+  readonly organisation: string;
   readonly tabs: readonly Tab[];
+  /** For a page reached by Back, such as a form: a phone leaves the tabs out there. */
+  readonly isSubPage?: boolean;
   readonly children: ReactNode;
-}) {
+}
+
+/** The frame of members and guards: tabs under the page on a phone, a side menu on a wide screen. */
+export function WithTabs({
+  kicker,
+  organisation,
+  tabs,
+  isSubPage = false,
+  children,
+}: WithTabsProps) {
   return (
-    <div className={styles.frame}>
-      {children}
-      <nav aria-label="Main" className={styles.tabs}>
-        {tabs.map(({ to, label, icon }) => (
-          <NavLink key={to} to={to} className={styles.tab}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
-              {ICONS[icon]}
-            </svg>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+    <div className={isSubPage ? `${styles.frame} ${styles.subPage}` : styles.frame}>
+      <div className={styles.side}>
+        <div className={styles.name}>
+          <p className={styles.kicker}>{kicker}</p>
+          <p className={styles.organisation}>{organisation}</p>
+        </div>
+        <nav aria-label="Main" className={styles.tabs}>
+          {tabs.map(({ to, label, icon }) => (
+            <NavLink key={to} to={to} className={styles.tab}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+                {ICONS[icon]}
+              </svg>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      <div className={styles.page}>
+        <InFrame value>{children}</InFrame>
+      </div>
     </div>
   );
 }

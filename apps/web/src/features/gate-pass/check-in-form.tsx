@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
-import { ActionArea } from '../../components/screen.tsx';
+import { ActionArea, Columns } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { LeavingNote, useCheckOut } from './check-out.tsx';
 import { notSavedText } from './gate-problems.ts';
@@ -72,9 +72,14 @@ export function CheckInForm({
     );
   }
   return (
-    <>
-      <ScanResult scan={scan} />
-      <LeavingNote scan={scan} error={checkOut.error} />
+    <Columns
+      first={
+        <>
+          <ScanResult scan={scan} />
+          <LeavingNote scan={scan} error={checkOut.error} />
+        </>
+      }
+    >
       <section aria-label="ID check" className={styles.ids}>
         <div className={styles.idsHead}>
           <h2 className={styles.idsTitle}>ID check</h2>
@@ -147,6 +152,6 @@ export function CheckInForm({
           Scan next
         </Button>
       </ActionArea>
-    </>
+    </Columns>
   );
 }

@@ -481,7 +481,7 @@ describe('the account page', () => {
 
     expect(await screen.findByText('Pedro Cruz')).toBeVisible();
     for (const detail of [EMAIL, '09170000000', 'Greenfield Village', 'Lot 14', 'Owner']) {
-      expect(screen.getByText(detail)).toBeVisible();
+      expect(within(screen.getByRole('main')).getByText(detail)).toBeVisible();
     }
   });
 

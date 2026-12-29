@@ -203,12 +203,22 @@
 
 @media (min-width: 760px) {
   .workspace {
-    grid-template-columns: minmax(0, 1fr) 260px;
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   .tools {
-    grid-column: 1 / -1;
+    flex: 1 0 100%;
+  }
+
+  .middle,
+  .workspace > .map {
+    flex: 999 1 380px;
+  }
+
+  .sheets {
+    flex: 1 1 260px;
   }
 
   .map {
@@ -218,6 +228,7 @@
 
 @media (min-width: 1200px) {
   .workspace {
+    display: grid;
     grid-template-columns: 150px minmax(0, 1fr) 280px;
   }
 
