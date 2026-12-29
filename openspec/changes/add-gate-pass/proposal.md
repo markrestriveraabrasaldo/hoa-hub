@@ -88,7 +88,7 @@ Each item says how the change handles it, or marks it as an accepted risk. The d
 
 - **Screenshot shared around**: a single-entry pass checks in once; after that every scan shows "Already used". Multi-day passes allow one entry per day. Handled.
 - **More people than the pass allows**: one ID check per person, and check-in needs the count to match. Extra people wait until the member raises the count. Handled.
-- **Guessing codes**: codes are long and random. More than 10 "not found" results in 5 minutes pause scanning on that phone for 5 minutes and alert the gate's admin. Handled.
+- **Guessing codes**: codes are long and random. More than 10 "not found" results in 5 minutes pause scanning for that guard for 5 minutes, on any phone and at any gate, and alert the gate's admin. Handled.
 - **A stolen account or a member selling passes** (for example, to people using the village as a shortcut or parking): at most 20 active passes per member, every pass shows its lot and creator to admins, and admins can cancel passes. Accepted risk: a member can still invite people they shouldn't; the HOA's own rules handle that.
 - **A guard checking in a friend without a pass**: check-in only works on a valid pass with ID checks recorded under the guard's account. Walk-ins go in the paper logbook, entered later by an admin. Accepted risk: guards can still wave people through physically.
 - **A guard looking up residents**: guards see only "Village, Lot" and never names or phone numbers. Handled.
@@ -156,7 +156,7 @@ The `/grill` session was run with Mark on 2026-12-10.
 - The guard's on-duty gate is chosen when they sign in on a gate phone, from the gates they are assigned to. A guard can be assigned to several gates.
 - The member can raise the number of people and change the times of a pass until check-in. After check-in only the number of people can be raised.
 - The backup code is 8 characters from an alphabet without look-alike letters (no 0/O or 1/I).
-- Scan guessing limit: more than 10 "not found" results in 5 minutes pauses scanning on that phone for 5 minutes and alerts the admin of that gate.
+- Scan guessing limit: more than 10 "not found" results in 5 minutes pauses scanning for that guard for 5 minutes, on any phone and at any gate, and alerts the admin of that gate (Mark, December 29, 2026; it was "on that phone", which signing out and in again would get around).
 - Number of people per pass: 1 to 20.
 - The pass link works from the time the pass is created until it ends, so the visitor can check the map beforehand.
 - Logbook entries by admins have the visitor name, lot, gate, date and times, and are marked "from logbook". They can be entered up to 7 days after the visit.
