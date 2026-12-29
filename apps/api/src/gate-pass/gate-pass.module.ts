@@ -31,6 +31,7 @@ import { ScansController } from './scans.controller.js';
 import { ScansService } from './scans.service.js';
 import { VisitorPassesController } from './visitor-passes.controller.js';
 import { VisitorPassesService } from './visitor-passes.service.js';
+import { VisitorPrivacyService } from './visitor-privacy.service.js';
 
 /** The add-gate-pass module: gates, guards on duty and visitor passes. */
 @Module({
@@ -61,6 +62,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     PassLimitsService,
     RemovedMembersService,
     VisitorPassesService,
+    VisitorPrivacyService,
     ScansService,
     LotWayService,
     LogbookService,

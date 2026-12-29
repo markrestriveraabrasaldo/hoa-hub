@@ -16,6 +16,7 @@ import { MapVisitorAccess } from '../src/map/map-visitor-access.js';
 import { GatePassModule } from '../src/gate-pass/gate-pass.module.js';
 import { ForgottenCheckOutsService } from '../src/gate-pass/forgotten-check-outs.service.js';
 import { LateApprovalsService } from '../src/gate-pass/late-approvals.service.js';
+import { VisitorPrivacyService } from '../src/gate-pass/visitor-privacy.service.js';
 import { NotificationsService } from '../src/gate-pass/notifications.service.js';
 import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
@@ -84,6 +85,8 @@ export interface TestApp {
   closeVisits(now: Date): Promise<void>;
   /** Tells who made a pass that nobody approved in time, as if it were this moment. */
   closeLateApprovals(now: Date): Promise<void>;
+  /** Erases and deletes what is old about visitors, as if it were this moment. */
+  forgetVisitors(now: Date): Promise<void>;
   /** Deletes the receipts that are due as if it were this moment. */
   cleanUpReceipts(now: Date): Promise<void>;
   /** Deletes the map pictures that are due as if it were this moment. */
@@ -154,6 +157,7 @@ export async function startTestApp({
     retryGateEmails: (now) => moduleRef.get(NotificationsService, { strict: false }).retry(now),
     closeVisits: (now) => moduleRef.get(ForgottenCheckOutsService, { strict: false }).close(now),
     closeLateApprovals: (now) => moduleRef.get(LateApprovalsService, { strict: false }).close(now),
+    forgetVisitors: (now) => moduleRef.get(VisitorPrivacyService, { strict: false }).forget(now),
     cleanUpReceipts: (now) => moduleRef.get(ReceiptsService, { strict: false }).cleanUp(now),
     cleanUpMapPictures: (now) => moduleRef.get(MapPicturesService, { strict: false }).cleanUp(now),
     logged: logger.lines,

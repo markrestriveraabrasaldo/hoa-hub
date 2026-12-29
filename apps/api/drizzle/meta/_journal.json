@@ -253,6 +253,13 @@
       "when": 1798521975909,
       "tag": "0035_gate_log_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798525542907,
+      "tag": "0036_visitor_retention",
+      "breakpoints": true
     }
   ]
 }
