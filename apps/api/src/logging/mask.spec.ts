@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { DrizzleQueryError } from 'drizzle-orm';
+import { DatabaseError } from 'pg';
 import { hashPassword } from '../auth/password-hashing.js';
 import { maskForLog } from './mask.js';
 
@@ -34,6 +36,41 @@ describe('maskForLog', () => {
       passIdentity: '[hidden]',
       userPass: '[hidden]',
     });
+  });
+
+  it('hides who a visitor is and the codes of their pass', () => {
+    expect(
+      maskForLog({
+        visitorName: 'Ana Cruz',
+        plateNumber: 'NAB5521',
+        backupCode: 'K7MP',
+        codeSeed: 'x',
+      }),
+    ).toEqual({
+      visitorName: '[hidden]',
+      plateNumber: '[hidden]',
+      backupCode: '[hidden]',
+      codeSeed: '[hidden]',
+    });
+  });
+
+  it('hides the values of a query that failed, and says what went wrong', () => {
+    const cause = new DatabaseError('invalid input "Ana Cruz"', 0, 'error');
+    cause.code = '23514';
+    cause.constraint = 'passes_people_valid';
+    const query = 'insert into "passes" ("visitor_name") values ($1)';
+
+    expect(maskForLog({ error: new DrizzleQueryError(query, ['Ana Cruz'], cause) })).toEqual({
+      error: {
+        name: 'Error',
+        message: `Failed query: ${query}`,
+        code: '23514',
+        constraint: 'passes_people_valid',
+      },
+    });
+    expect(
+      JSON.stringify(maskForLog(new DrizzleQueryError(query, ['Ana Cruz'], new Error('Ana Cruz')))),
+    ).not.toContain('Ana');
   });
 
   it('hides email addresses wherever they appear', () => {

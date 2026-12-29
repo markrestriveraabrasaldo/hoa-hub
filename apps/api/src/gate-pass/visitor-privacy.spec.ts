@@ -183,6 +183,10 @@ describe('what is kept of visitors', () => {
   });
 
   it('has no reason for a rejection after 90 days', async () => {
+    // Until then the database asks for one.
+    await expect(
+      testDatabase.across((tx) => tx.update(passes).set({ status: 'rejected' })),
+    ).rejects.toMatchObject({ cause: { constraint: 'passes_rejection_reason_valid' } });
     await testDatabase.across((tx) =>
       tx.update(passes).set({ status: 'rejected', rejectionReason: 'Ana Cruz has no permit' }),
     );

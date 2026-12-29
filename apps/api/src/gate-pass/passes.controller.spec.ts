@@ -360,6 +360,23 @@ describe('visitor passes', () => {
     });
   });
 
+  it('stays out of the logs when saving it goes wrong', async () => {
+    const { db } = testDatabase;
+    await db.execute(
+      sql`ALTER TABLE passes ADD CONSTRAINT made_up_failure CHECK (visitor_name <> 'Ana Cruz')`,
+    );
+    try {
+      expect(
+        (await create(guest({ note: 'Birthday visit', plateNumber: 'NAB 5521' }))).status,
+      ).toBe(500);
+    } finally {
+      await db.execute(sql`ALTER TABLE passes DROP CONSTRAINT made_up_failure`);
+    }
+    const logs = testApp.logged.join('\n');
+    expect(logs).toContain('made_up_failure');
+    expect(logs).not.toMatch(/Ana Cruz|Birthday|5521/);
+  });
+
   describe('the lists', () => {
     it('splits the passes of the lot by whether they can still be used', async () => {
       const later = guest({ visitorName: 'Later', startsAt: inManila(3 * HOUR) });
