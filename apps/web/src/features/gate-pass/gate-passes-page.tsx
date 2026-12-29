@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { CheckList } from '../../components/check-list.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
@@ -8,6 +7,7 @@ import { Loaded } from '../../components/loaded.tsx';
 import { ReasonForm } from '../../components/reason-form.tsx';
 import { Pager, Row, Rows } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
+import { IndexTabs } from '../../components/tabs.tsx';
 import { generalError } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { timesText } from './pass-times.ts';
@@ -27,6 +27,11 @@ import styles from './passes.module.css';
 const WAITING_KEY = ['passes', 'waiting'];
 const SETTINGS_KEY = ['pass-settings'];
 
+export const PASS_TABS = [
+  { to: '/gate-passes', label: 'Approvals' },
+  { to: '/gate-passes/log', label: 'Gate log' },
+];
+
 /** The passes that wait for an HOA Admin, and which types have to. */
 export function GatePassesPage() {
   const settings = useQuery({
@@ -37,12 +42,8 @@ export function GatePassesPage() {
     <DeskPage
       title="Gate passes"
       summary="Approve a pass before it starts. One that nobody approved in time can’t be used."
-      action={
-        <Link to="/logbook" className={styles.link}>
-          Add logbook visit
-        </Link>
-      }
     >
+      <IndexTabs label="Gate passes" tabs={PASS_TABS} />
       <Sheets>
         <Waiting />
         <div className={styles.form}>

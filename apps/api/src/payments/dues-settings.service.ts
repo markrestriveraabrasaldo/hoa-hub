@@ -97,6 +97,9 @@ export async function lockSettings(data: HoaData): Promise<SettingsRow> {
   return { ...settings, billedThrough };
 }
 
+/** Of an HOA that has not saved any settings, and of an estate, which has none. */
+export const USUAL_TIME_ZONE = 'Asia/Manila';
+
 /** The currency of the HOA's amounts, and its time zone, without changing anything. */
 export async function billingBasics(
   data: HoaData,
@@ -105,7 +108,7 @@ export async function billingBasics(
     .select({ currency: duesSettings.currency, timeZone: duesSettings.timeZone })
     .from(duesSettings)
     .where(data.owns(duesSettings));
-  return settings ?? { currency: 'PHP', timeZone: 'Asia/Manila' };
+  return settings ?? { currency: 'PHP', timeZone: USUAL_TIME_ZONE };
 }
 
 function viewOf(row: SettingsRow): DuesSettingsView {

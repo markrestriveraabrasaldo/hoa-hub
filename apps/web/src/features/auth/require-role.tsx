@@ -32,7 +32,7 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
 ];
 const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
   { to: GATES_PAGE, label: 'Gates and guards' },
-  { to: '/logbook', label: 'Logbook' },
+  { to: '/gate-log', label: 'Gate log' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [
@@ -43,6 +43,7 @@ const MEMBER_TABS: readonly Tab[] = [
 ];
 const GUARD_TABS: readonly Tab[] = [
   { to: '/gate', label: 'Gate', icon: 'gate' },
+  { to: '/today', label: 'Today', icon: 'list' },
   { to: '/map', label: 'Map', icon: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];

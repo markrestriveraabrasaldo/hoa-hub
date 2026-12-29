@@ -382,8 +382,8 @@ export const gateEvents = pgTable(
     unique('gate_events_request_key_unique').on(table.guardAccountId, table.requestKey),
     index('gate_events_visit_id_index').on(table.visitId),
     index('gate_events_pass_id_index').on(table.passId),
-    index('gate_events_hoa_id_index').on(table.hoaId),
-    index('gate_events_gate_id_index').on(table.gateId),
+    index('gate_events_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
+    index('gate_events_gate_id_created_at_index').on(table.gateId, table.createdAt),
     check('gate_events_kind_valid', sql`${table.kind} IN ('check_in', 'check_out', 'refused')`),
     check('gate_events_visit_valid', sql`(${table.kind} = 'refused') = (${table.visitId} IS NULL)`),
     check(

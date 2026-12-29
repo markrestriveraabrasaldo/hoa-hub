@@ -176,6 +176,9 @@ function passSentence(who: string, entry: PassEntry): string {
     const { gate, lot, day } = entry.details;
     return `${who} added a logbook visit to ${lot} at ${gate} on ${formatDay(day)}`;
   }
+  if (entry.action === 'support_gate_log_viewed') {
+    return `${who} opened the gate log of ${formatDay(entry.details.day)}`;
+  }
   if (entry.action === 'pass_refused') {
     const { type, gate, reason } = entry.details;
     return `${who} refused entry on a ${type} pass at ${gate}: ${REFUSED_BECAUSE[reason]}`;
@@ -196,7 +199,11 @@ function passSentence(who: string, entry: PassEntry): string {
 }
 
 function isAboutPasses(entry: AuditEntry): entry is PassEntry {
-  return entry.action.startsWith('pass_') || entry.action === 'logbook_visit_added';
+  return (
+    entry.action.startsWith('pass_') ||
+    entry.action === 'logbook_visit_added' ||
+    entry.action === 'support_gate_log_viewed'
+  );
 }
 
 function isAboutGates(entry: AuditEntry): entry is GateEntry {

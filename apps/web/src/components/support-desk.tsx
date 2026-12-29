@@ -38,6 +38,7 @@ export function SupportDesk({ hoaId, hoaName = '', children }: SupportDeskProps)
         tabs={[
           { to: home, label: 'Members' },
           { to: `${home}/payments`, label: 'Payments' },
+          { to: `${home}/gate-log`, label: 'Gate log' },
         ]}
       />
       {children}

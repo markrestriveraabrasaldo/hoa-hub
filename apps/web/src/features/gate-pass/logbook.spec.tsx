@@ -116,10 +116,10 @@ describe('adding a visit from the paper logbook', () => {
     expect(await screen.findByLabelText('Phase 6, Lot 14 · Maple Grove')).not.toBeChecked();
   });
 
-  it('opens from the menu of an estate too', async () => {
+  it('opens from the gate log of an estate too', async () => {
     stubBackend({ ...asAdmin, 'GET auth/me': signedInToEstate('estate_admin') });
-    openApp('/logbook');
-    expect(await screen.findByRole('link', { name: 'Logbook' })).toBeVisible();
+    const { user } = openApp('/gate-log');
+    await user.click(await screen.findByRole('link', { name: 'Add logbook visit' }));
     expect(await screen.findByRole('heading', { name: 'Add logbook visit' })).toBeVisible();
   });
 

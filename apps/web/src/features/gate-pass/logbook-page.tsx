@@ -78,7 +78,11 @@ function LogbookForm({
     mutationFn: addLogbookVisit,
     gcTime: 0,
     onSuccess: async (visit) => {
-      await queryClient.invalidateQueries({ queryKey: ['audit-trail'] });
+      await Promise.all(
+        [['audit-trail'], ['gate-log']].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
       onDone(visit);
     },
   });

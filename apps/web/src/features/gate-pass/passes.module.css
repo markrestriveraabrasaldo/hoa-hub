@@ -310,5 +310,13 @@
 /* Stands by itself on a sheet, with room to turn. */
 .fromLogbook {
   display: inline-block;
-  margin: 8px 0;
+  margin: var(--size-stack-gap) 0;
+}
+
+/* Fields and their button on one line where there is room. */
+.filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: var(--size-stack-gap);
 }

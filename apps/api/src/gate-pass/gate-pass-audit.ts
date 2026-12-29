@@ -98,6 +98,22 @@ export async function recordLogbookVisit(
   });
 }
 
+/** Records that a Product Owner looked at one page of the HOA's gate log. */
+export async function recordGateLogViewed(
+  { tx, hoaId }: HoaData,
+  caller: Caller,
+  details: { readonly day: string; readonly page: number },
+): Promise<void> {
+  await tx.insert(auditEntries).values({
+    hoaId,
+    actorAccountId: caller.accountId,
+    action: 'support_gate_log_viewed',
+    targetType: 'hoa',
+    targetId: hoaId,
+    details,
+  });
+}
+
 /** Records what the caller decided about a pass, or about all of them, in the transaction that does it. */
 export async function recordPassEvent(
   { tx, hoaId }: HoaData,
