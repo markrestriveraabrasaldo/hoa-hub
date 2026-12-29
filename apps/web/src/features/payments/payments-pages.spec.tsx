@@ -362,6 +362,7 @@ describe('what an HOA Admin records for a lot', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Amount sent back')).toHaveValue('');
     });
+    expect(screen.getByText(/The refund to .+ is recorded\./)).toBeVisible();
   });
 
   it('can be undone, for a refund, with a reason', async () => {
@@ -385,5 +386,6 @@ describe('what an HOA Admin records for a lot', () => {
 
     expect(await screen.findByText('Reversed')).toBeVisible();
     expect(sent['POST refunds/3/reverse']).toEqual([{ reason: 'It never arrived' }]);
+    expect(screen.getByText(/The refund is reversed\. The credit is back\./)).toBeVisible();
   });
 });

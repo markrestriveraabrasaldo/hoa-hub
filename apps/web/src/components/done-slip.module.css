@@ -1,0 +1,22 @@
+/* On top of the page, where a scrolled list or a closed form cannot hide it. */
+.place {
+  position: fixed;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  display: grid;
+  grid-template-columns: 1fr max-content;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 760px) {
+  .place {
+    top: auto;
+    bottom: 24px;
+    right: 24px;
+    left: auto;
+    max-width: 480px;
+  }
+}

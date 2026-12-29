@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet } from 'react-router';
 import { Button } from '../../components/button.tsx';
+import { DoneSlips } from '../../components/done-slip.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { ApiError } from '../../lib/api-client.ts';
@@ -35,5 +36,9 @@ export function RequireSignIn() {
       </Screen>
     );
   }
-  return <Outlet />;
+  return (
+    <DoneSlips>
+      <Outlet />
+    </DoneSlips>
+  );
 }

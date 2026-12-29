@@ -32,7 +32,11 @@ export function ChoiceField({ label, name, choices, initial, onPick, error }: Ch
         className={styles.input}
       >
         {choices.map((choice) => (
-          <option key={choice.value} value={choice.value}>
+          <option
+            key={choice.value}
+            value={choice.value}
+            className={choice.value === '' ? `${styles.choice} ${styles.none}` : styles.choice}
+          >
             {choice.label}
           </option>
         ))}

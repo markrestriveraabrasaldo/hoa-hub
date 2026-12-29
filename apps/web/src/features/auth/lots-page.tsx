@@ -8,6 +8,7 @@ import {
 import { useState } from 'react';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { FormRow, Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
@@ -165,13 +166,21 @@ function AddLot() {
 
 function EditLot({ lot, onDone }: { readonly lot: AdminLot; readonly onDone: () => void }) {
   const queryClient = useQueryClient();
-  const onSuccess = async (): Promise<void> => {
+  const sayDone = useSayDone();
+  const finish = async (text: string): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: LOTS_KEY });
+    sayDone(text);
     onDone();
   };
   const [areaId, setAreaId] = useState(lot.area?.id);
-  const change = useMutation({ mutationFn: changeLot, onSuccess });
-  const remove = useMutation({ mutationFn: removeLot, onSuccess });
+  const change = useMutation({
+    mutationFn: changeLot,
+    onSuccess: (_, { name }) => finish(`${name.trim()} is saved.`),
+  });
+  const remove = useMutation({
+    mutationFn: removeLot,
+    onSuccess: () => finish(`${lot.name} is off the list.`),
+  });
   const busy = change.isPending || remove.isPending;
   const warning = generalError(change.error, ['name', 'areaId']) ?? generalError(remove.error, []);
 

@@ -41,6 +41,14 @@ Only a Product Owner SHALL create an HOA and invite its first HOA Admin. Product
 - **WHEN** a Product Owner creates "Greenfield Homes" and invites an admin by email
 - **THEN** the HOA exists with its own join link and the invite email is sent
 
+#### Scenario: No village yet
+- **WHEN** a Product Owner opens the page to create an HOA and every village and phase belongs to one, or there are none
+- **THEN** the page says that a village has to be created first and links to where that is done
+
+#### Scenario: List of HOAs
+- **WHEN** a Product Owner opens the list of HOAs
+- **THEN** they are in the order of their names, with "HOA 2" before "HOA 10"
+
 #### Scenario: Non-Product Owner tries to create an HOA
 - **WHEN** an HOA Admin or member tries to create an HOA
 - **THEN** the action is refused
@@ -220,6 +228,10 @@ A member's personal details SHALL be visible only to that member and their HOA's
 #### Scenario: Product Owner support access is recorded
 - **WHEN** a Product Owner opens a member's details for support
 - **THEN** the access is recorded in that HOA's audit trail
+
+#### Scenario: Product Owner looks for who runs an HOA
+- **WHEN** a Product Owner opens an HOA's support view from "See who they are"
+- **THEN** its HOA Admins are listed first, and the access is recorded in that HOA's audit trail
 
 ### Requirement: Account audit trail
 The system SHALL record approvals, rejections, removals, role changes, owner or tenant changes, invites, lockouts, password resets, erasures and Product Owner support access, with who did it and when. HOA Admins SHALL see only their own HOA's trail.

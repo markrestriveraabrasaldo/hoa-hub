@@ -161,7 +161,11 @@ function Decide({ payment }: { readonly payment: PaymentReview }) {
     );
   }
 
-  const warning = generalError(approve.error, ['amountReceived', 'referenceNumber', 'note']);
+  const warning = generalError(approve.error, [
+    'amountReceived',
+    'note',
+    ...(needsReference ? ['referenceNumber'] : []),
+  ]);
   return (
     <Sheet title="Your decision">
       <form

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { NotFoundError } from '../errors/app-errors.js';
 import { AUDIT_ACTIONS } from './audit.js';
 import type { Page, PageInput } from './auth-input.js';
@@ -21,7 +21,7 @@ export type PersonInSupportList = Omit<PersonView, 'email' | 'phone'>;
 export class SupportService {
   constructor(private readonly scope: HoaScope) {}
 
-  /** Everyone who belongs to the HOA, lot by lot, then everyone it removed. */
+  /** Its HOA Admins, everyone else lot by lot, then everyone it removed. */
   list(
     caller: Caller,
     hoaId: number,
@@ -42,6 +42,7 @@ export class SupportService {
       const people = await selectPeople(data)
         .orderBy(
           asc(memberships.status),
+          desc(eq(memberships.role, 'hoa_admin')),
           sql`${lots.name} COLLATE natural_order NULLS FIRST`,
           asc(accounts.name),
           asc(memberships.id),

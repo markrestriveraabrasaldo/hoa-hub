@@ -8,6 +8,7 @@ import '@fontsource/archivo/500.css';
 import '@fontsource/archivo/600.css';
 import '@fontsource/archivo/700.css';
 import '@fontsource/archivo/800.css';
+import '@fontsource/dm-mono/300.css';
 import '@fontsource/dm-mono/400.css';
 import '@fontsource/dm-mono/500.css';
 // The design tokens have one home, in docs/design. Do not copy them here.

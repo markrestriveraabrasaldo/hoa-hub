@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { CheckList } from '../../components/check-list.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
@@ -122,10 +123,12 @@ function EditGate({
     queryKey: [...GATES_KEY, 'choices'],
     queryFn: ({ signal }) => fetchGateChoices(signal),
   });
+  const sayDone = useSayDone();
   const save = useMutation({
     mutationFn: saveGate,
-    onSuccess: async () => {
+    onSuccess: async (_, { name }) => {
       await queryClient.invalidateQueries({ queryKey: GATES_KEY });
+      sayDone(`${name.trim()} is saved.`);
       onDone();
     },
   });

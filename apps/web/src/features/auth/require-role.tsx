@@ -16,8 +16,9 @@ const FIRST_PAGES = {
   estate_admin: GATES_PAGE,
 } as const;
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
-  { to: '/hoas', label: 'HOAs' },
+  // In the order they are set up: an HOA needs an area to look after.
   { to: '/estates', label: 'Estates and areas' },
+  { to: '/hoas', label: 'HOAs' },
 ];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/requests', label: 'Join requests' },
@@ -56,7 +57,7 @@ const ESTATE_GUARD_TABS = GUARD_TABS.filter(({ to }) => to !== '/map');
 /** The first page of someone's role. There is none for a person nobody has let in. */
 export function firstPage(me: Me): string | null {
   if (me.isProductOwner) {
-    return '/hoas';
+    return '/estates';
   }
   const role = me.membership?.role ?? me.estate?.role;
   return role === undefined ? null : FIRST_PAGES[role];

@@ -25,7 +25,7 @@ test('a Product Owner sets up an estate and invites its first Estate Admin', asy
   await page.getByRole('button', { name: 'Send invite' }).click();
 
   await expect(page.getByLabel('Email')).toBeHidden();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
 });
 
 async function signIn(page: Page, email: string): Promise<void> {
