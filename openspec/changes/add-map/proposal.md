@@ -153,7 +153,7 @@ The `/grill` session was run with Mark on 2026-12-10.
 - Lining up the plan image is done by dragging, resizing and rotating it over the street map. A PDF plan uses its first page only.
 - Place types: gate, guardhouse, clubhouse, pool, park, court, chapel, playground, parking, other. Each has its own icon.
 - The "far from the rest" warning triggers for anything more than 2 km from the middle of the HOA's other shapes.
-- Lot labels appear from about street-level zoom (zoom 17 and closer).
+- Labels appear from about street-level zoom: block names from zoom 17, and all lot numbers together a little closer (zoom 17.75), once they fit.
 - The visitor view is built and tested in this change with a test-only pass, and switched on when Gate Pass ships.
 - Visitor links are limited to 30 requests a minute per link and per IP address.
 - Members see places' opening hours as plain text typed by the admin, not a structured schedule.

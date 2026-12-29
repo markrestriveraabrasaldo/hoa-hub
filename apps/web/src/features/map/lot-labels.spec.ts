@@ -97,6 +97,20 @@ describe('labelLots', () => {
       expect(ends).toContainEqual(expect.objectContaining({ anchor: 'top', y: 0 }));
     });
 
+    it('names a block that runs east to west beside its lots', () => {
+      const lots = Array.from({ length: 12 }, (_, index) =>
+        column('Block 1', 1, index * 10, 0).map((one) => ({ ...one, id: index })),
+      ).flat();
+      const ends = labelLots(lots).blockEndLabels.map(({ anchor, shape }) => ({
+        anchor,
+        x: Math.round(shape.coordinates[0] / METER),
+      }));
+
+      expect(ends).toHaveLength(2);
+      expect(ends).toContainEqual({ anchor: 'left', x: 120 });
+      expect(ends).toContainEqual({ anchor: 'right', x: 0 });
+    });
+
     it('names a short block once', () => {
       expect(endsOf(column('Block 1', 4, 0, 0), 'Block 1')).toHaveLength(1);
     });

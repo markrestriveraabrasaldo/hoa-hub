@@ -64,7 +64,7 @@ The system SHALL still show the HOA's lots, places, roads and labels when the st
 - **AND** a "map details unavailable" note is shown
 
 ### Requirement: Readable at any size
-The system SHALL keep the map smooth with up to 2,000 lots, and SHALL show lot numbers only from street-level zoom.
+The system SHALL keep the map smooth with up to 2,000 lots, and SHALL show lot numbers only from street-level zoom, all together once they fit. A block's name SHALL NOT cover a lot number.
 
 #### Scenario: Large HOA
 - **WHEN** an active member opens the map of an HOA with 2,000 lots on a phone
@@ -73,6 +73,14 @@ The system SHALL keep the map smooth with up to 2,000 lots, and SHALL show lot n
 #### Scenario: Zoomed out
 - **WHEN** a member zooms out below street level
 - **THEN** lot shapes still show but lot number labels are hidden
+
+#### Scenario: Numbers do not fit yet
+- **WHEN** a member is at street level, but too far for the numbers of narrow lots to fit
+- **THEN** the map shows the names of the blocks and no lot numbers
+
+#### Scenario: Close enough for the numbers
+- **WHEN** a member zooms in until the numbers fit
+- **THEN** all lot numbers show, and each block's name is at an end of its block or hidden, never over a number
 
 ### Requirement: Admin dues view
 The system SHALL let an HOA Admin switch the map to a dues view that colors each lot as paid up, due, partly paid, overdue or no bills, from the lot's bills and payments. Each color SHALL also have a pattern or label. The colors SHALL be worked out when the map is opened or reloaded. Tapping a lot in the dues view SHALL show its active members (name, owner or tenant), its balance and a link to its bills. Only HOA Admins of that HOA SHALL see the dues view.
