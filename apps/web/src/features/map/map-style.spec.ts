@@ -120,6 +120,14 @@ describe('hoaMapStyle', () => {
     );
   });
 
+  it('tries a street name often along its street once lots have labels, so that both show', () => {
+    const { layers } = hoaMapStyle(COLORS, SHAPES, { streets: TILES });
+
+    expect(layers.find(({ id }) => id === 'street-names')).toMatchObject({
+      layout: { 'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 60] },
+    });
+  });
+
   it('shows names and numbers from street level only, and moves block names off the numbers', () => {
     const { layers } = hoaMapStyle(COLORS, SHAPES);
     const zooms = (id: string) => {
