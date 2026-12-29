@@ -15,7 +15,8 @@ export function ForgotPasswordPage() {
   const [isChanged, setIsChanged] = useState(false);
   // The emailed link opens in a tab of its own, and the password is set there.
   useNewsFromOtherTabs('password-changed', () => {
-    setIsChanged(true);
+    // A tab that asked for nothing keeps its form.
+    setIsChanged(request.isSuccess);
   });
 
   if (isChanged) {

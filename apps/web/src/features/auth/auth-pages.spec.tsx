@@ -216,6 +216,18 @@ describe('signing in with Google', () => {
   });
 });
 
+/** Tells the page, and waits until a tab has heard it. */
+async function hearFromAnotherTab(news: 'password-changed'): Promise<void> {
+  const listener = new BroadcastChannel('hoa-hub');
+  const heard = vi.fn<() => void>();
+  listener.addEventListener('message', heard);
+  tellOtherTabs(news);
+  await waitFor(() => {
+    expect(heard).toHaveBeenCalled();
+  });
+  listener.close();
+}
+
 describe('the forgot password page', () => {
   it('says the same for every email', async () => {
     const { sent } = stubBackend({ 'POST auth/password-reset/request': done });
@@ -241,6 +253,9 @@ describe('the forgot password page', () => {
     stubBackend({ 'POST auth/password-reset/request': done });
     const { user } = openApp('/forgot-password');
     await user.type(await screen.findByLabelText('Email'), EMAIL);
+    // Someone else's change, before this tab asked for anything.
+    await hearFromAnotherTab('password-changed');
+    expect(screen.getByLabelText('Email')).toHaveValue(EMAIL);
     await user.click(button('Send reset link'));
     expect(await heading('Check your email')).toBeVisible();
 
