@@ -42,6 +42,13 @@ const PASS = {
 const found = (result: string, otherGates: string[] = []) =>
   answer({ result, gate: 'South Gate', otherGates, pass: PASS });
 
+const NOT_FOUND = answer({
+  result: 'not_found',
+  gate: 'South Gate',
+  otherGates: [],
+  pass: null,
+});
+
 function open(reply: ReturnType<typeof answer>) {
   const backend = stubBackend({
     'GET auth/me': signedInAsGuard,
@@ -126,7 +133,7 @@ describe('checking a pass at the gate', () => {
   });
 
   it('shows no visitor for a code of no pass', async () => {
-    open(answer({ result: 'not_found', gate: 'South Gate', otherGates: [], pass: null }));
+    open(NOT_FOUND);
     await showCode();
 
     expect(await screen.findByText('Pass not found')).toBeVisible();
@@ -134,13 +141,14 @@ describe('checking a pass at the gate', () => {
   });
 
   it.each(['a menu', 'https://example.com/menu', 'https://example.com/#table=4'])(
-    'keeps a QR code of something else on the phone: %s',
+    'does not send what a QR code of something else holds: %s',
     async (text) => {
-      const { sent } = open(found('valid'));
+      const { sent } = open(NOT_FOUND);
       await showCode(text);
 
       expect(await screen.findByText('Pass not found')).toBeVisible();
-      expect(sent[SCAN]).toBeUndefined();
+      // Only that it was one: it counts as a wrong code.
+      expect(sent[SCAN]).toEqual([{ code: null }]);
     },
   );
 
@@ -167,6 +175,17 @@ describe('checking a pass at the gate', () => {
     expect(await screen.findByText('Something broke.')).toBeVisible();
     expect(camera.isOn).toBe(false);
     expect(sent[SCAN]).toHaveLength(1);
+    await user.click(await button('Scan next'));
+    expect(camera.isOn).toBe(true);
+  });
+
+  it('says how long scanning is paused after too many wrong codes', async () => {
+    const { user } = open(refused(429, 'scans_paused', 'You can scan again in 5 minutes.'));
+    await showCode();
+
+    expect(await screen.findByRole('heading', { name: 'Scanning is paused' })).toBeVisible();
+    expect(screen.getByText('You can scan again in 5 minutes.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     await user.click(await button('Scan next'));
     expect(camera.isOn).toBe(true);
   });

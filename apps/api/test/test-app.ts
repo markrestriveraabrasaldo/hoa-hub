@@ -14,6 +14,7 @@ import { LoggingModule } from '../src/logging/logging.module.js';
 import { MapPicturesService } from '../src/map/map-pictures.service.js';
 import { MapVisitorAccess } from '../src/map/map-visitor-access.js';
 import { GatePassModule } from '../src/gate-pass/gate-pass.module.js';
+import { NotificationsService } from '../src/gate-pass/notifications.service.js';
 import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
@@ -75,6 +76,8 @@ export interface TestApp {
   runBilling(now: Date): Promise<void>;
   /** Sends the payment emails that failed before as if it were this moment. */
   retryPaymentEmails(now: Date): Promise<void>;
+  /** Sends the emails about gates that failed before as if it were this moment. */
+  retryGateEmails(now: Date): Promise<void>;
   /** Deletes the receipts that are due as if it were this moment. */
   cleanUpReceipts(now: Date): Promise<void>;
   /** Deletes the map pictures that are due as if it were this moment. */
@@ -142,6 +145,7 @@ export async function startTestApp({
     hourlyJobs: moduleRef.get(FakeScheduledJobs).hourly,
     runBilling: (now) => moduleRef.get(BillingJobService, { strict: false }).run(now),
     retryPaymentEmails: (now) => moduleRef.get(PaymentMailerService, { strict: false }).retry(now),
+    retryGateEmails: (now) => moduleRef.get(NotificationsService, { strict: false }).retry(now),
     cleanUpReceipts: (now) => moduleRef.get(ReceiptsService, { strict: false }).cleanUp(now),
     cleanUpMapPictures: (now) => moduleRef.get(MapPicturesService, { strict: false }).cleanUp(now),
     logged: logger.lines,

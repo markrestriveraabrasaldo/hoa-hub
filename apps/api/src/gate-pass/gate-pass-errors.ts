@@ -22,6 +22,20 @@ export class NotOnDutyError extends AppError {
   }
 }
 
+/** More than 10 codes of no pass in 5 minutes (gate-check spec, "Guessing protection"). */
+export class ScansPausedError extends AppError {
+  override readonly name = 'ScansPausedError';
+  readonly status = 429;
+  readonly code = 'scans_paused';
+
+  constructor(minutesLeft: number) {
+    super(
+      'There were too many wrong codes, so your admin has been told. ' +
+        `You can scan again in ${String(minutesLeft)} ${minutesLeft === 1 ? 'minute' : 'minutes'}.`,
+    );
+  }
+}
+
 /** Another admin decided first, or the pass started before anyone did. */
 export class PassNotWaitingError extends AppError {
   override readonly name = 'PassNotWaitingError';

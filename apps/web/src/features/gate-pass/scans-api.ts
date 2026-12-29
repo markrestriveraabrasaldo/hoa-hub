@@ -35,15 +35,15 @@ const scan = z.object({
 });
 export type Scan = z.infer<typeof scan>;
 
-/** Checks a pass at the gate where the guard is on duty. The code is in the body, never in the address. */
-export async function checkCode(code: string): Promise<Scan> {
+/**
+ * Checks a pass at the gate where the guard is on duty. The code is in the body, never in
+ * the address. It is empty for a QR code of something else, which counts as a wrong code.
+ */
+export async function checkCode(code: string | null): Promise<Scan> {
   return scan.parse(await readJson(await apiPost('scans', { code })));
 }
 
-/** The same for what a camera read. A QR code that is no visitor's link is of no pass, and is sent nowhere. */
+/** The same for what a camera read. What a QR code of something else holds is sent nowhere. */
 export function checkQrCode(text: string): Promise<Scan> {
-  const token = URL.canParse(text) ? tokenFromHash(new URL(text).hash) : null;
-  return token === null
-    ? Promise.resolve({ result: 'not_found', otherGates: [], pass: null })
-    : checkCode(token);
+  return checkCode(URL.canParse(text) ? tokenFromHash(new URL(text).hash) : null);
 }

@@ -70,7 +70,7 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 
 ### 6. The gate app
 
-A page in the same web app, made for phones, used by Security after choosing an on-duty gate. The free library `qr` reads the camera's picture on the phone (Mark, December 29, 2026), and there is a text box for the backup code. A QR code that is no visitor's link is "Pass not found" and is sent nowhere. Every other scan is a server call; the result screen shows only the fields in the spec. If the call fails for lack of connection, the page shows "No connection, call the resident" and nothing else. The page uses no offline storage for passes.
+A page in the same web app, made for phones, used by Security after choosing an on-duty gate. The free library `qr` reads the camera's picture on the phone (Mark, December 29, 2026), and there is a text box for the backup code. A QR code that is no visitor's link is "Pass not found", and what it holds is not sent (Decision 8). Every scan is a server call; the result screen shows only the fields in the spec. If the call fails for lack of connection, the page shows "No connection, call the resident" and nothing else. The page uses no offline storage for passes.
 
 - **Which passes a scan finds:** at an HOA's gate those of that HOA, and at an estate's gate those of every HOA in the estate. Any other pass is "Pass not found", so a guard learns nothing about the visitors of an HOA they don't work for.
 - **Which answer comes first** when several fit: cancelled, expired or not approved, then wrong gate, not yet valid, already used, checked in elsewhere, valid. A visitor isn't sent to another gate with a pass that is no good there either.
@@ -83,11 +83,15 @@ The QR URL opens a public page that shows the pass from its token. It implements
 
 ### 8. Guessing protection
 
-The server counts "Pass not found" results per guard device and gate in a 5-minute window. Over 10, scanning on that device pauses for 5 minutes and the gate's admin gets an in-app and email alert. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
+The server counts "Pass not found" results per guard in a 5-minute window, at whichever gate they are on duty. The 11th pauses scanning for that guard for 5 minutes, also for good passes, and the gate's admins get one in-app and one email alert. It counts by guard and not by sign-in, so signing out and in again or changing gates does not start afresh; a guard signed in on two phones is paused on both. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
+
+A QR code that is no visitor's link counts too. The app sends only that it read one, not what it holds.
 
 ### 9. Notifications
 
 A `Notification` table for in-app messages, plus `add-auth`'s email service. Notifications are written in the same transaction as the event and emailed by a background job with retries, so a slow or failed email never delays a check-in.
+
+A notification holds what happened and the ids of people, not their names, because a person's details can be erased later. The first try to email it starts right after the transaction, the hourly job tries again whatever failed, and it gives up after 3 days.
 
 ### 10. Gate log queries
 
