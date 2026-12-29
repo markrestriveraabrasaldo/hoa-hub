@@ -10,6 +10,7 @@ import { Ticket } from '../features/gate-pass/ticket.tsx';
 import { ApiError } from '../lib/api-client.ts';
 import { tokenFromHash, visitorLink } from '../lib/link-token.ts';
 import styles from './visitor-page.module.css';
+import { WayToLot } from './way-to-lot.tsx';
 
 /** What the backend says of a token that is no good, or that no link of ours could hold. */
 const NOT_A_LINK = ['visitor_link_expired', 'invalid_input'];
@@ -56,17 +57,10 @@ function OpenedLink({ token }: { readonly token: string }) {
 }
 
 function HowToGetThere({ token, gates }: { readonly token: string } & Pick<VisitorPass, 'gates'>) {
-  // The map engine is large, and at the gate the ticket matters more: it shows first, and stays when the map can't load.
-  const way = useQuery({
-    queryKey: ['visitor-way'],
-    queryFn: () => import('../features/map/visitor-way.tsx'),
-    structuralSharing: false,
-    staleTime: Infinity,
-  });
   return (
     <Sheet title="How to get there">
       {gates.length === 0 ? null : <p className={styles.gates}>Use {EITHER.format(gates)}.</p>}
-      <Loaded query={way}>{({ VisitorWay }) => <VisitorWay token={token} />}</Loaded>
+      <WayToLot>{({ VisitorWay }) => <VisitorWay token={token} />}</WayToLot>
     </Sheet>
   );
 }

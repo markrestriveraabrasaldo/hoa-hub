@@ -42,7 +42,7 @@ New entities:
 
 A pass is **valid at a gate** when the lot's area, or any area above it, is in the gate's coverage. The check walks at most two levels (phase, village), so it is a cheap lookup. When the gate doesn't cover the lot, the server finds the gates of the same kind that do and returns "Wrong gate, use the South Gate".
 
-The visitor link and the guard's map route pick the starting gate the same way: the village gate that covers the lot (or the main gate place on the map if several do).
+The visitor link starts at the village gate that covers the lot (or the main gate place on the map if several do). The guard's map after a check-in starts at the gate where the guard is on duty. It shows only that gate, the lot and the route, like the visitor's map, because an estate's guard has no HOA map. It loads on its own after the check-in is saved, so it can't undo or delay it.
 
 ### 3. Estate Admin role
 

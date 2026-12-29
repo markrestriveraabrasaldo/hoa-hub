@@ -116,3 +116,11 @@ export async function openVisitorMap(token: string): Promise<z.infer<typeof visi
   const response = await apiPost('visitor-map', { token });
   return visitorMap.parse(await response.json());
 }
+
+/** The same for a guard, after a check-in at their gate. The key is the one the phone made up for it. */
+export function fetchGuardWay(
+  checkInKey: string,
+  signal: AbortSignal,
+): Promise<z.infer<typeof visitorMap>> {
+  return apiGet(`check-ins/${checkInKey}/way`, visitorMap, signal);
+}

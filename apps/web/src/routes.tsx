@@ -22,7 +22,6 @@ import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
-import { GatePage } from './features/gate-pass/gate-page.tsx';
 import { GatePassesPage } from './features/gate-pass/gate-passes-page.tsx';
 import { LotPassesPage } from './features/gate-pass/lot-passes-page.tsx';
 import { NewLotPassPage, NewPassPage } from './features/gate-pass/new-pass-page.tsx';
@@ -36,6 +35,7 @@ import { SupportPaymentsPage } from './features/payments/support-payments-page.t
 import { PaymentPage } from './features/payments/payment-page.tsx';
 import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
 import { ReviewPage } from './features/payments/review-page.tsx';
+import { GateWithMapPage } from './pages/gate-page.tsx';
 import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
@@ -77,7 +77,7 @@ export const routes: RouteObject[] = [
           },
           {
             element: <RequireRole only="security" />,
-            children: [{ path: '/gate', element: <GatePage /> }],
+            children: [{ path: '/gate', element: <GateWithMapPage /> }],
           },
         ],
       },

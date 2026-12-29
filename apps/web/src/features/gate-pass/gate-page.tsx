@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ComponentType, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
@@ -11,7 +11,12 @@ import { coverageOf, DUTY_KEY, fetchDuty, type Gate, goOnDuty } from './gates-ap
 import { ScanPage } from './scan-page.tsx';
 
 /** Where a guard scans passes, after saying which gate they work at now. They do this on every phone they sign in on. */
-export function GatePage() {
+export function GatePage({
+  WayIn,
+}: {
+  /** The way to the lot after this check-in. The map is another feature, so the page puts it in. */
+  readonly WayIn: ComponentType<{ readonly requestKey: string }>;
+}) {
   const [isChanging, setIsChanging] = useState(false);
   const duty = useQuery({ queryKey: DUTY_KEY, queryFn: ({ signal }) => fetchDuty(signal) });
   const current = duty.data?.gates.find(({ id }) => id === duty.data.gateId);
@@ -20,6 +25,7 @@ export function GatePage() {
     return (
       <ScanPage
         gate={current}
+        WayIn={WayIn}
         onChangeGate={() => {
           setIsChanging(true);
         }}

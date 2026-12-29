@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { Leaders } from '../../components/rows.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
@@ -21,9 +21,11 @@ import { checkCode, type CheckIn, codeInQr, type Scan } from './scans-api.ts';
 /** Where a guard on duty checks passes: by camera, or by the backup code. */
 export function ScanPage({
   gate,
+  WayIn,
   onChangeGate,
 }: {
   readonly gate: Gate;
+  readonly WayIn: ComponentType<{ readonly requestKey: string }>;
   readonly onChangeGate: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -56,7 +58,8 @@ export function ScanPage({
         <Outcome
           code={scan.variables}
           scan={checkIn ?? scan.data}
-          checkedInAt={checkIn?.checkedInAt ?? null}
+          checkIn={checkIn}
+          WayIn={WayIn}
           onCheckIn={setCheckIn}
           onNext={next}
         />
@@ -120,18 +123,21 @@ export function ScanPage({
 function Outcome({
   code,
   scan,
-  checkedInAt,
+  checkIn,
+  WayIn,
   onCheckIn,
   onNext,
 }: {
   readonly code: string | null;
   readonly scan: Scan;
-  readonly checkedInAt: string | null;
+  readonly checkIn: CheckIn | null;
+  readonly WayIn: ComponentType<{ readonly requestKey: string }>;
   readonly onCheckIn: (checkIn: CheckIn) => void;
   readonly onNext: () => void;
 }) {
   const { pass, result } = scan;
-  if (pass !== null && checkedInAt !== null) {
+  const checkedInAt = checkIn?.checkedInAt ?? null;
+  if (pass !== null && checkIn !== null && checkedInAt !== null) {
     return (
       <>
         <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
@@ -141,6 +147,7 @@ function Outcome({
         <section aria-label="Going to" className={scanStyles.details}>
           <Leaders items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]} />
         </section>
+        <WayIn requestKey={checkIn.requestKey} />
         <NextButton onNext={onNext} />
       </>
     );

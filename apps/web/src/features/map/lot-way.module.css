@@ -7,6 +7,8 @@
 
 .map {
   position: relative;
+  /* The buttons of the map stay under the tab bar when the page scrolls. */
+  isolation: isolate;
   height: min(60dvh, 480px);
   border: 1px solid var(--color-line);
 }

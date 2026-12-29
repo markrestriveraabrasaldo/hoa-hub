@@ -1,7 +1,22 @@
 import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answer, openApp, refused, signedInAsGuard, stubBackend } from '../../test/open-app.tsx';
+import type { HoaMap } from '../map/hoa-map.tsx';
 import type { CameraProblem } from './qr-camera.ts';
+
+// The real map needs a graphics chip. The end-to-end tests open it.
+const map = vi.hoisted((): { isBroken: boolean; props?: Parameters<typeof HoaMap>[0] } => ({
+  isBroken: false,
+}));
+vi.mock('../map/hoa-map.tsx', () => ({
+  HoaMap: (props: Parameters<typeof HoaMap>[0]) => {
+    if (map.isBroken) {
+      throw new Error('No graphics here.');
+    }
+    map.props = props;
+    return <section aria-label={props.label} />;
+  },
+}));
 
 // No test browser has a camera. The end-to-end tests read a real code with one.
 const camera = vi.hoisted(
@@ -50,6 +65,11 @@ const CHECKED_IN = answer({
   pass: PASS,
   checkedInAt: '2026-12-11T06:14:00.000Z',
 });
+const GATE = { name: 'South Gate', shape: { type: 'Point', coordinates: [120.735, 15.205] } };
+const LOT = { name: 'Phase 6, Lot 14', shape: { type: 'Point', coordinates: [120.737, 15.205] } };
+const LINE = { type: 'LineString', coordinates: [GATE.shape.coordinates, LOT.shape.coordinates] };
+const way = (more: object = {}) =>
+  answer({ map: { gate: GATE, lot: LOT, route: { kind: 'along_roads', line: LINE }, ...more } });
 const NOT_FOUND = answer({
   result: 'not_found',
   gate: 'South Gate',
@@ -75,10 +95,17 @@ async function showCode(text = LINK): Promise<void> {
     camera.read(text);
   });
 }
+const expectStillIn = () => {
+  expect(screen.getByText('Checked in 2:14 PM')).toBeVisible();
+  expect(screen.getByText('Maple Grove · Phase 6, Lot 14')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Scan next' })).toBeVisible();
+};
 const button = (name: string) => screen.findByRole('button', { name });
 
 beforeEach(() => {
   camera.isOn = false;
+  map.isBroken = false;
+  delete map.props;
 });
 
 afterEach(() => {
@@ -332,6 +359,79 @@ describe('checking a pass at the gate', () => {
       expect(await screen.findByText('Already checked in')).toBeVisible();
       expect(screen.getByText('At North Gate.')).toBeVisible();
       expect(screen.queryByRole('combobox')).toBeNull();
+    });
+  });
+
+  describe('and showing the way once the visitor is in', () => {
+    const KEY = '7a6f4e0e-0f0c-4c55-9d0a-5f1f3b0c8a11';
+    const WAY = `GET check-ins/${KEY}/way`;
+    /** Lets one visitor in, and then the map has this to show. */
+    const letIn = async (reply: ReturnType<typeof answer>) => {
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue(KEY);
+      const opened = open(
+        answer({
+          result: 'valid',
+          gate: 'South Gate',
+          otherGates: [],
+          pass: { ...PASS, people: 1 },
+        }),
+      );
+      Object.assign(opened.replies, { [CHECK_IN]: CHECKED_IN, [WAY]: reply });
+      const { user } = opened;
+      await showCode();
+      await user.selectOptions(await screen.findByLabelText('Person 1: ID type'), 'Passport');
+      await user.click(screen.getByLabelText('The name on the ID is Ana Cruz'));
+      await user.click(await button('Check in'));
+      expect(await screen.findByText('Checked in 2:14 PM')).toBeVisible();
+      return opened;
+    };
+    it('opens the map with the route from this gate, until the next scan', async () => {
+      const { user } = await letIn(way());
+
+      expect(await screen.findByRole('region', { name: 'Map of the way' })).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'How to get there' })).toBeVisible();
+      expect(map.props?.shapes).toMatchObject({ lots: [LOT], places: [GATE], roads: [] });
+      expect(map.props?.route).toMatchObject({ line: LINE, isAlongRoads: true });
+      expectStillIn();
+      await user.click(await button('Scan next'));
+      expect(screen.queryByRole('region', { name: 'Map of the way' })).toBeNull();
+    });
+
+    it('says so when this gate, or the lot, is not on the map', async () => {
+      const { user, replies } = await letIn(
+        way({ gate: null, route: { kind: 'no_gate', line: null } }),
+      );
+      expect(
+        await screen.findByText('Route not available. The map shows where the lot is.'),
+      ).toBeVisible();
+
+      replies[WAY] = answer({ map: null });
+      await user.click(await button('Scan next'));
+      await showCode();
+      await user.selectOptions(await screen.findByLabelText('Person 1: ID type'), 'Passport');
+      await user.click(screen.getByLabelText('The name on the ID is Ana Cruz'));
+      await user.click(await button('Check in'));
+      expect(await screen.findByText('This lot is not on the map yet.')).toBeVisible();
+      expectStillIn();
+    });
+
+    it('keeps the check-in and the lot when the map can’t load, and tries again', async () => {
+      const { user, replies } = await letIn(refused(500, 'unexpected', 'Something broke.'));
+      expect(await screen.findByText('Something broke.')).toBeVisible();
+      expectStillIn();
+
+      replies[WAY] = way();
+      await user.click(await button('Try again'));
+      expect(await screen.findByRole('region', { name: 'Map of the way' })).toBeVisible();
+    });
+
+    it('keeps them too on a phone that can’t draw a map', async () => {
+      vi.spyOn(console, 'error').mockReturnValue();
+      map.isBroken = true;
+      await letIn(way());
+
+      expect(await screen.findByText('The map can’t open on this phone.')).toBeVisible();
+      expectStillIn();
     });
   });
 
