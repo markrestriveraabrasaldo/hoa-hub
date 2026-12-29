@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createHoa, signedInAs } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { areas, estates, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
+import { areas, auditEntries, estates, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
 import type { PointShape } from '../map/geometry.js';
 import { mapLots, mapPlaces, mapRoads, mapVersions } from '../map/map.schema.js';
 import {
@@ -63,6 +63,11 @@ const savedCheckIns = () =>
     events: await tx.select().from(gateEvents).orderBy(gateEvents.id),
     ids: await tx.select().from(idChecks).orderBy(idChecks.id),
   }));
+const savedEvents = async () => (await savedCheckIns()).events;
+const trail = () =>
+  testDatabase.across((tx) =>
+    tx.select().from(auditEntries).where(eq(auditEntries.action, 'pass_refused')),
+  );
 
 /**
  * The gate-check spec, "Scan a pass". Maple Grove is in Greenwoods Estate. Its
@@ -203,6 +208,7 @@ describe('scanning a pass', () => {
       await tx.insert(gateEvents).values(
         where.map((at) => ({
           hoaId,
+          passId,
           visitId,
           ...at,
           guardAccountId: rico.accountId,
@@ -252,6 +258,12 @@ describe('scanning a pass', () => {
   };
   const way = (requestKey: string, { cookie }: Person = rico) =>
     testApp.send('GET', `check-ins/${requestKey}/way`, { cookie });
+
+  const refuse = (code: string, guard: Person = rico, more: object = {}) =>
+    testApp.send('POST', 'refusals', {
+      cookie: guard.cookie,
+      body: { code, reason: 'name_mismatch', requestKey: randomUUID(), ...more },
+    });
 
   it('shows what the guard needs, and nothing about the people who live there', async () => {
     await goOnDuty(rico, south);
@@ -703,6 +715,180 @@ describe('scanning a pass', () => {
       const cameIn = (await savedCheckIns()).events.length === 1;
       expect(cancelled.status).toBe(cameIn ? 409 : 204);
       expect(checked.body).toMatchObject({ result: cameIn ? 'valid' : 'cancelled' });
+    });
+  });
+
+  describe('refusing entry', () => {
+    it('saves the gate, the guard and the reason, and tells the member who made the pass', async () => {
+      await signedInAs(testDatabase, testApp.auth, {
+        name: 'Elena Cruz',
+        role: 'hoa_member',
+        hoaId,
+        lotId: lot14,
+      });
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass();
+
+      expect(await refuse(linkToken)).toMatchObject({
+        status: 200,
+        body: { result: 'valid', refusedAt: expect.any(String) as unknown },
+      });
+      const refused = await savedEvents();
+      expect(refused).toMatchObject([
+        {
+          hoaId,
+          passId: id,
+          visitId: null,
+          gateId: south,
+          gateName: 'South Gate',
+          guardAccountId: rico.accountId,
+          kind: 'refused',
+          reason: 'name_mismatch',
+          note: null,
+        },
+      ]);
+      expect(await saved()).toMatchObject([
+        {
+          hoaId,
+          accountId: juan.accountId,
+          news: { kind: 'entry_refused', gateEventId: refused[0]?.id },
+        },
+      ]);
+      // Juan made the pass. Elena lives at the same lot and gets nothing.
+      await expect.poll(emailsTo).toEqual([juan.email]);
+      const [email] = testApp.emails.sent;
+      expect(email?.subject).toBe('Your visitor was refused entry at South Gate');
+      expect(email?.text).toContain('did not let Ana Cruz in for Phase 6, Lot 14, Maple Grove');
+      expect(email?.text).toContain('The name on the ID did not match');
+      expect(email?.text).toContain(`/passes/${String(id)}`);
+      expect(email?.text).not.toContain('Rico');
+    });
+
+    it('leaves the pass as it is, so that it can be fixed and scanned again', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass();
+      await refuse(linkToken, rico, { reason: 'too_many_people' });
+      const { cookie } = juan;
+      const pass = await testApp.send('GET', `passes/${String(id)}`, { cookie });
+      expect(pass.body).toMatchObject({ status: 'active', changes: 'all', visits: [] });
+
+      await change(id, { people: 4 });
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'valid', pass: { people: 4 } });
+      const { body } = await testApp.send('POST', 'check-ins', {
+        cookie: rico.cookie,
+        body: {
+          code: linkToken,
+          idTypes: Array.from({ length: 4 }, () => 'passport'),
+          requestKey: randomUUID(),
+        },
+      });
+      expect(body).toMatchObject({ checkedInAt: expect.any(String) as unknown });
+      expect((await savedEvents()).map(({ kind }) => kind)).toEqual(['refused', 'check_in']);
+    });
+
+    it('needs a note for another reason, and takes none for the rest', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      for (const more of [
+        { reason: 'other' },
+        { reason: 'other', note: '  ' },
+        { reason: 'other', note: 'a'.repeat(201) },
+        { reason: 'no_id', note: 'They left it at home.' },
+        { reason: 'looks_odd' },
+        { requestKey: 'again' },
+      ]) {
+        expect((await refuse(linkToken, rico, more)).status).toBe(400);
+      }
+      expect(await savedEvents()).toEqual([]);
+
+      const note = 'They brought a dog that was not announced.';
+      expect((await refuse(linkToken, rico, { reason: 'other', note })).status).toBe(200);
+      expect(await savedEvents()).toMatchObject([{ reason: 'other', note }]);
+      await expect.poll(emailsTo).toEqual([juan.email]);
+      expect(testApp.emails.sent[0]?.text).toContain(`The guard wrote: ${note}`);
+      // What a guard wrote can be about the visitor, and the trail is kept longer.
+      expect(JSON.stringify(await trail())).not.toContain('dog');
+      expect(testApp.logged.join('\n')).toContain('entry_refused');
+      expect(testApp.logged.join('\n')).not.toMatch(/dog|Ana Cruz/);
+    });
+
+    it('is saved once when the phone sends it again', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      const requestKey = randomUUID();
+      const answers = await Promise.all(
+        Array.from({ length: 3 }, () => refuse(linkToken, rico, { requestKey })),
+      );
+      for (const { body } of answers) {
+        expect(body).toEqual(answers[0]?.body);
+      }
+      expect(await savedEvents()).toHaveLength(1);
+      expect(await saved()).toHaveLength(1);
+      expect(await trail()).toHaveLength(1);
+    });
+
+    it('is in the audit trail of the gate’s owner: the HOA, or the estate', async () => {
+      const [estate] = await testDatabase.across((tx) => tx.select().from(estates));
+      await goOnDuty(rico, south);
+      await goOnDuty(nilo, outer);
+      const { id, linkToken } = await newPass();
+      await refuse(linkToken, nilo, { reason: 'no_id' });
+      await refuse(linkToken, rico, { reason: 'refused_id_check' });
+
+      const about = (gateName: string, reason: string) => ({
+        passId: id,
+        type: 'guest',
+        gate: gateName,
+        reason,
+      });
+      expect(await trail()).toEqual([
+        expect.objectContaining({
+          hoaId: null,
+          estateId: estate?.id,
+          actorAccountId: nilo.accountId,
+          details: about('East Outer Gate', 'no_id'),
+        }),
+        expect.objectContaining({
+          hoaId,
+          estateId: null,
+          actorAccountId: rico.accountId,
+          details: about('South Gate', 'refused_id_check'),
+        }),
+      ]);
+      // The member hears about both.
+      expect(await saved()).toHaveLength(2);
+    });
+
+    it('is not for a pass that is no good here, and says why', async () => {
+      await goOnDuty(rico, north);
+      const { id, linkToken } = await newPass();
+      const nothing = { refusedAt: null };
+      expect((await refuse(linkToken)).body).toMatchObject({ result: 'wrong_gate', ...nothing });
+      await goOnDuty(rico, south);
+      await change(id, { status: 'cancelled' });
+      expect((await refuse(linkToken)).body).toMatchObject({ result: 'cancelled', ...nothing });
+      expect((await refuse('WRNG 2222')).body).toMatchObject({ result: 'not_found', ...nothing });
+      expect(await savedEvents()).toEqual([]);
+      expect(await saved()).toEqual([]);
+    });
+
+    it('is only for a guard on duty', async () => {
+      const { linkToken } = await newPass();
+      expect((await refuse(linkToken)).status).toBe(403);
+      expect((await refuse(linkToken, juan)).status).toBe(403);
+      expect((await refuse(linkToken, { ...rico, cookie: '' })).status).toBe(401);
+      expect(await savedEvents()).toEqual([]);
+    });
+
+    it('is saved when the email service is down, and the email follows', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      testApp.emails.goDown();
+      expect((await refuse(linkToken)).status).toBe(200);
+      await expect.poll(() => testApp.logged.join('\n')).toContain('gate_email_not_sent');
+      testApp.emails.comeBack();
+      await testApp.retryGateEmails(inMinutes(60));
+      expect(emailsTo()).toEqual([juan.email]);
     });
   });
 

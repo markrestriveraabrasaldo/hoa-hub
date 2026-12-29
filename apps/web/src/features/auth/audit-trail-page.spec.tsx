@@ -206,6 +206,16 @@ describe('the audit trail page', () => {
     [
       {
         ...NOBODY,
+        action: 'pass_refused',
+        details: { passId: 7, type: 'guest', gate: 'South Gate', reason: 'no_id' },
+        actorName: 'Rico Santos',
+      },
+      'Rico Santos refused entry on a guest pass at South Gate: no ID',
+      'Gate passes · ',
+    ],
+    [
+      {
+        ...NOBODY,
         action: 'pass_limit_changed',
         details: { from: 20, to: 60 },
         actorName: 'Maria Lim',

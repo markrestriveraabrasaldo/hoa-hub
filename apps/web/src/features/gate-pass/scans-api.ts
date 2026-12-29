@@ -64,3 +64,33 @@ export async function sendCheckIn(input: {
   const answer = checkIn.parse(await readJson(await apiPost('check-ins', input)));
   return { ...answer, requestKey: input.requestKey };
 }
+
+/** Why a guard sends a visitor away, in the order they are asked. */
+export const REFUSAL_REASONS = [
+  { value: 'name_mismatch', label: 'Name doesn’t match the ID' },
+  { value: 'no_id', label: 'No ID' },
+  { value: 'too_many_people', label: 'Too many people' },
+  { value: 'refused_id_check', label: 'Refused the ID check' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+/** `refusedAt` is empty when the pass was no good any more, for the reason in `result`. */
+const refusal = scan.extend({ refusedAt: z.iso.datetime().nullable() });
+export type Refusal = z.infer<typeof refusal> & {
+  readonly reason: (typeof REFUSAL_REASONS)[number]['value'];
+};
+
+/** Sends the visitor away. Only `other` has a note. `requestKey` is as with a check-in. */
+export async function sendRefusal({
+  note,
+  ...input
+}: {
+  readonly code: string;
+  readonly reason: Refusal['reason'];
+  readonly note: string;
+  readonly requestKey: string;
+}): Promise<Refusal> {
+  const { reason } = input;
+  const answer = await apiPost('refusals', reason === 'other' ? { ...input, note } : input);
+  return { ...refusal.parse(await readJson(answer)), reason };
+}

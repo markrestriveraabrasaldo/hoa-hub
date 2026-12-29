@@ -73,6 +73,7 @@ export async function seedPasses(tx: Transaction, now: Date): Promise<number> {
       }
       await tx.insert(gateEvents).values({
         hoaId,
+        passId: pass?.id ?? 0,
         visitId: visit?.id ?? 0,
         ...place,
         gateName: gate,

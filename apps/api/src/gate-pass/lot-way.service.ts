@@ -5,7 +5,7 @@ import { HoaScope } from '../auth/hoa-scope.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { PublishedMapService, type VisitorMap } from '../map/published-map.service.js';
 import { GateDutyService } from './gate-duty.service.js';
-import { gateEvents, passes, visits } from './gate-pass.schema.js';
+import { gateEvents, passes } from './gate-pass.schema.js';
 
 /**
  * The map after a check-in (gate-check spec, "Check in"), for the guard to
@@ -33,8 +33,7 @@ export class LotWayService {
       tx
         .select({ hoaId: passes.hoaId, lotId: passes.lotId })
         .from(gateEvents)
-        .innerJoin(visits, eq(visits.id, gateEvents.visitId))
-        .innerJoin(passes, eq(passes.id, visits.passId))
+        .innerJoin(passes, eq(passes.id, gateEvents.passId))
         .where(
           and(
             eq(gateEvents.guardAccountId, caller.accountId),

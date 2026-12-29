@@ -42,6 +42,7 @@ vi.mock('./qr-camera.ts', () => ({
 const DUTY = 'GET gate-duty';
 const SCAN = 'POST scans';
 const CHECK_IN = 'POST check-ins';
+const REFUSE = 'POST refusals';
 const LINK = 'https://hoa-hub.test/visit#token=made-up-token';
 const PASS = {
   visitorName: 'Ana Cruz',
@@ -70,6 +71,15 @@ const LOT = { name: 'Phase 6, Lot 14', shape: { type: 'Point', coordinates: [120
 const LINE = { type: 'LineString', coordinates: [GATE.shape.coordinates, LOT.shape.coordinates] };
 const way = (more: object = {}) =>
   answer({ map: { gate: GATE, lot: LOT, route: { kind: 'along_roads', line: LINE }, ...more } });
+const refusal = (more: object = {}) =>
+  answer({
+    result: 'valid',
+    gate: 'South Gate',
+    otherGates: [],
+    pass: PASS,
+    refusedAt: '2026-12-11T06:14:00.000Z',
+    ...more,
+  });
 const NOT_FOUND = answer({
   result: 'not_found',
   gate: 'South Gate',
@@ -359,6 +369,94 @@ describe('checking a pass at the gate', () => {
       expect(await screen.findByText('Already checked in')).toBeVisible();
       expect(screen.getByText('At North Gate.')).toBeVisible();
       expect(screen.queryByRole('combobox')).toBeNull();
+    });
+  });
+
+  describe('and refusing entry', () => {
+    it('asks for the reason, and says what happens next', async () => {
+      const { user, sent, replies } = open(found('valid'));
+      replies[REFUSE] = refusal();
+      await showCode();
+      await user.click(await button('Refuse entry'));
+
+      expect(screen.getByText('Ana Cruz')).toBeVisible();
+      expect(screen.getAllByRole('radio')).toHaveLength(5);
+      expect(screen.queryByRole('textbox')).toBeNull();
+      await user.click(await button('Refuse entry · pick a reason first'));
+      expect(sent[REFUSE]).toBeUndefined();
+
+      await user.click(screen.getByLabelText('Name doesn’t match the ID'));
+      await user.click(await button('Refuse entry'));
+      expect(await screen.findByText('Entry refused')).toBeVisible();
+      expect(screen.getByText('Ana Cruz · Name doesn’t match the ID')).toBeVisible();
+      expect(screen.getByText(/gets an email with the reason/)).toBeVisible();
+      expect(sent[REFUSE]).toEqual([
+        {
+          code: 'made-up-token',
+          reason: 'name_mismatch',
+          requestKey: expect.any(String) as unknown,
+        },
+      ]);
+      expect(sent[CHECK_IN]).toBeUndefined();
+      await user.click(await button('Scan next'));
+      expect(await screen.findByLabelText('Camera')).toBeVisible();
+    });
+
+    it('asks what happened for another reason', async () => {
+      const { user, sent, replies } = open(found('valid'));
+      replies[REFUSE] = refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'note', message: 'Say what the reason is.' },
+      ]);
+      await showCode();
+      await user.click(await button('Refuse entry'));
+      await user.click(screen.getByLabelText('Other'));
+      await user.click(await button('Refuse entry'));
+      expect(await screen.findByText('Say what the reason is.')).toBeVisible();
+
+      replies[REFUSE] = refusal();
+      await user.type(screen.getByLabelText('What happened?'), 'They brought a dog.');
+      await user.click(await button('Refuse entry'));
+      expect(await screen.findByText('Ana Cruz · Other')).toBeVisible();
+      expect(sent[REFUSE]?.at(-1)).toMatchObject({ reason: 'other', note: 'They brought a dog.' });
+    });
+
+    it('goes back to the ID check, with the IDs that were picked', async () => {
+      const { user } = open(found('valid'));
+      await showCode();
+      await user.selectOptions(await screen.findByLabelText('Person 1: ID type'), 'Passport');
+      await user.click(await button('Refuse entry'));
+      await user.click(await button('Go back'));
+
+      expect(screen.getByLabelText('Person 1: ID type')).toHaveValue('passport');
+      expect(screen.getByText('1 of 3 done')).toBeVisible();
+    });
+
+    it('says that it was not saved, and tries again as the same refusal', async () => {
+      const { user, sent, replies } = open(found('valid'));
+      replies[REFUSE] = refused(500, 'unexpected', 'Something went wrong.');
+      await showCode();
+      await user.click(await button('Refuse entry'));
+      await user.click(screen.getByLabelText('No ID'));
+      await user.click(await button('Refuse entry'));
+      expect(await screen.findByText(/^Not saved/)).toBeVisible();
+
+      replies[REFUSE] = refusal();
+      await user.click(await button('Refuse entry'));
+      expect(await screen.findByText('Entry refused')).toBeVisible();
+      const [first, second] = sent[REFUSE] ?? [];
+      expect(second).toEqual(first);
+    });
+
+    it('says so when the pass was cancelled in the meantime', async () => {
+      const { user, replies } = open(found('valid'));
+      replies[REFUSE] = refusal({ result: 'cancelled', refusedAt: null });
+      await showCode();
+      await user.click(await button('Refuse entry'));
+      await user.click(screen.getByLabelText('No ID'));
+      await user.click(await button('Refuse entry'));
+
+      expect(await screen.findByText('Cancelled')).toBeVisible();
+      expect(screen.queryByText('Entry refused')).toBeNull();
     });
   });
 

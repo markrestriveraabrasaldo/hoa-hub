@@ -327,10 +327,20 @@ export const visits = pgTable(
   ],
 );
 
-export const GATE_EVENT_KINDS = ['check_in', 'check_out'] as const;
+export const GATE_EVENT_KINDS = ['check_in', 'check_out', 'refused'] as const;
 export type GateEventKind = (typeof GATE_EVENT_KINDS)[number];
 
-/** What a guard recorded of a visit at one gate (add-gate-pass, Decision 5). `createdAt` is when. */
+export const REFUSAL_REASONS = [
+  'name_mismatch',
+  'no_id',
+  'too_many_people',
+  'refused_id_check',
+  'other',
+] as const;
+export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+export const MAX_REFUSAL_NOTE = 200;
+
+/** What a guard recorded of a pass at one gate (add-gate-pass, Decision 5). `createdAt` is when. */
 export const gateEvents = pgTable(
   'gate_events',
   {
@@ -339,9 +349,11 @@ export const gateEvents = pgTable(
     hoaId: bigint({ mode: 'number' })
       .notNull()
       .references(() => hoas.id),
-    visitId: bigint({ mode: 'number' })
+    passId: bigint({ mode: 'number' })
       .notNull()
-      .references(() => visits.id),
+      .references(() => passes.id),
+    // Empty for a refusal, which is no visit.
+    visitId: bigint({ mode: 'number' }).references(() => visits.id),
     gateId: bigint({ mode: 'number' })
       .notNull()
       .references(() => gates.id),
@@ -351,6 +363,9 @@ export const gateEvents = pgTable(
       .notNull()
       .references(() => accounts.id),
     kind: text({ enum: GATE_EVENT_KINDS }).notNull(),
+    // Why entry was refused. The note says what `other` was.
+    reason: text({ enum: REFUSAL_REASONS }),
+    note: text(),
     // Made up by the guard's phone, so that sending the same thing twice does it once.
     requestKey: uuid(),
     createdAt: createdAt(),
@@ -362,9 +377,19 @@ export const gateEvents = pgTable(
       .where(sql`${table.kind} = 'check_in'`),
     unique('gate_events_request_key_unique').on(table.guardAccountId, table.requestKey),
     index('gate_events_visit_id_index').on(table.visitId),
+    index('gate_events_pass_id_index').on(table.passId),
     index('gate_events_hoa_id_index').on(table.hoaId),
     index('gate_events_gate_id_index').on(table.gateId),
-    check('gate_events_kind_valid', sql`${table.kind} IN ('check_in', 'check_out')`),
+    check('gate_events_kind_valid', sql`${table.kind} IN ('check_in', 'check_out', 'refused')`),
+    check('gate_events_visit_valid', sql`(${table.kind} = 'refused') = (${table.visitId} IS NULL)`),
+    check(
+      'gate_events_reason_valid',
+      sql`(${table.kind} = 'refused') = (${table.reason} IS NOT NULL) AND ${table.reason} IN ('name_mismatch', 'no_id', 'too_many_people', 'refused_id_check', 'other')`,
+    ),
+    check(
+      'gate_events_note_valid',
+      sql`(${table.reason} IS NOT DISTINCT FROM 'other') = (${table.note} IS NOT NULL) AND char_length(${table.note}) BETWEEN 1 AND ${sql.raw(String(MAX_REFUSAL_NOTE))}`,
+    ),
     check('gate_events_gate_name_length', sql`char_length(${table.gateName}) BETWEEN 1 AND 100`),
     hoaRowSecurity('gate_events_hoa_scope', table.hoaId),
   ],
@@ -425,11 +450,9 @@ export const wrongScans = pgTable(
 );
 
 /** What a notification is about. Ids and no names of people, whose details can be erased later. */
-export interface GateNews {
-  readonly kind: 'scans_paused';
-  readonly gateName: string;
-  readonly guardAccountId: number;
-}
+export type GateNews =
+  | { readonly kind: 'scans_paused'; readonly gateName: string; readonly guardAccountId: number }
+  | { readonly kind: 'entry_refused'; readonly gateEventId: number };
 
 /**
  * A message in the app for one person (Decision 9), saved in the transaction

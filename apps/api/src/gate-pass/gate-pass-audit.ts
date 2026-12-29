@@ -1,6 +1,7 @@
 import { auditEntries } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import type { HoaData, OwnerData } from '../auth/hoa-scope.js';
+import type { PassType, RefusalReason } from './gate-pass.schema.js';
 
 /** The actions add-gate-pass writes to the audit trail (design Decision 13). `details` has the `gate` by name. */
 export const GATE_AUDIT_ACTIONS = {
@@ -49,6 +50,31 @@ export const PASS_AUDIT_ACTIONS = {
   approvalChanged: 'pass_approval_changed',
 } as const;
 export type PassAuditAction = (typeof PASS_AUDIT_ACTIONS)[keyof typeof PASS_AUDIT_ACTIONS];
+
+/**
+ * Records that a guard refused entry, in the trail of whoever owns the gate.
+ * Not what the guard wrote: that can say something about the visitor.
+ */
+export async function recordRefusal(
+  { tx, owner }: OwnerData,
+  caller: Caller,
+  gateId: number,
+  details: {
+    readonly passId: number;
+    readonly type: PassType;
+    readonly gate: string;
+    readonly reason: RefusalReason;
+  },
+): Promise<void> {
+  await tx.insert(auditEntries).values({
+    ...owner,
+    actorAccountId: caller.accountId,
+    action: 'pass_refused',
+    targetType: 'gate',
+    targetId: gateId,
+    details,
+  });
+}
 
 /** Records what the caller decided about a pass, or about all of them, in the transaction that does it. */
 export async function recordPassEvent(
