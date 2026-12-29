@@ -127,6 +127,11 @@ The system SHALL let a user reset a forgotten password through an emailed link t
 #### Scenario: Expired, used or altered reset link
 - **WHEN** a reset link is opened after 1 hour, a second time, or with its token changed
 - **THEN** it is rejected and the password does not change
+- **AND** the page says so as soon as it opens, with the same answer for an unknown, used, expired or altered link, before anyone types a password
+
+#### Scenario: The tab that asked for the link
+- **WHEN** a user sets a new password in the tab their reset link opened, or opens their verification link, while the tab that asked for it is still open in the same browser
+- **THEN** that tab says that it is done and that it can be closed, instead of still waiting
 
 #### Scenario: Another user's reset link
 - **WHEN** user A tries to use a reset link that was sent to user B
