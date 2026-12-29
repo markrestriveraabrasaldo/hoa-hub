@@ -1,4 +1,5 @@
-import type { Pass, PassType } from './passes-api.ts';
+import { visitTime } from './pass-times.ts';
+import type { Pass, PassType, VisitedPass } from './passes-api.ts';
 
 export const MAX_PEOPLE = 20;
 
@@ -29,6 +30,40 @@ const STATUSES: Record<
 
 export function statusOf({ status }: Pick<Pass, 'status'>) {
   return STATUSES[status];
+}
+
+/** The same, and where the visitor of a pass is. */
+export function visitedStatusOf(pass: VisitedPass) {
+  const status = statusOf(pass);
+  const last = pass.visits.at(-1);
+  if (pass.status !== 'active' || last === undefined) {
+    return status;
+  }
+  if (last.status === 'in') {
+    return { ...status, word: 'Checked in', title: 'Checked in' };
+  }
+  // On a multi-day pass they can come again tomorrow.
+  return pass.multiDay
+    ? status
+    : { look: 'closed' as const, word: 'Checked out', title: 'Checked out' };
+}
+
+/** `In 2:05 PM · Out 5:10 PM`, of the last time they came. Empty when they never did. */
+export function lastVisitText(pass: VisitedPass, timeZone: string): string | null {
+  const last = pass.visits.at(-1);
+  const cameIn = last?.events.find(({ kind }) => kind === 'check_in');
+  if (last === undefined || cameIn === undefined) {
+    return null;
+  }
+  const time = (at: string) => visitTime(at, pass.multiDay, timeZone);
+  const left = last.events.findLast(({ kind }) => kind === 'check_out');
+  const end =
+    last.status === 'closed_no_checkout'
+      ? 'No check-out recorded'
+      : last.status === 'out' && left !== undefined
+        ? `Out ${time(left.at)}`
+        : null;
+  return [`In ${time(cameIn.at)}`, ...(end === null ? [] : [end])].join(' · ');
 }
 
 export function typeName({ type }: Pick<Pass, 'type'>): string {

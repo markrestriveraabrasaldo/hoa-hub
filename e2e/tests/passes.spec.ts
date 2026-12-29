@@ -155,3 +155,17 @@ test('a made-up link opens nothing', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'This pass has ended' })).toBeVisible();
 });
+
+test('a member finds in the history when a visitor came in and left', async ({ page }) => {
+  await signIn(page, 'juan.cruz@hoa-hub.test');
+  await page.getByRole('link', { name: 'Passes', exact: true }).click();
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(
+    page.getByRole('link', { name: /Aircon cleaner.*No check-out recorded/ }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: /Lola Remy.*In .*Out / }).click();
+
+  await expect(page.getByText('In at East Outer Gate')).toBeVisible();
+  await expect(page.getByText('In at North Gate')).toBeVisible();
+  await expect(page.getByText('Out at North Gate')).toBeVisible();
+});

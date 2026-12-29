@@ -16,6 +16,7 @@ import { PassCodes } from './pass-codes.js';
 import { activeLimitOf, activePassesOf, holdPlace, keepToLimit } from './pass-limits.service.js';
 import { typesToApprove } from './pass-settings.service.js';
 import { checkedTimes, instantOf } from './pass-times.js';
+import { type PassVisit, visitsOf } from './pass-visits.js';
 
 export interface PassInput {
   readonly visitorName: string;
@@ -51,7 +52,12 @@ export interface PassView {
   readonly status: PassStatus;
 }
 
-export interface PassDetails extends PassView {
+/** With the visits on it, oldest first. */
+export interface VisitedPass extends PassView {
+  readonly visits: readonly PassVisit[];
+}
+
+export interface PassDetails extends VisitedPass {
   readonly lotId: number;
   readonly hoaName: string;
   readonly lotName: string;
@@ -72,12 +78,12 @@ export interface PassDetails extends PassView {
 }
 
 /** A member's passes. The limit is on those they made themselves, and the list also has those of the others in their lot. */
-export interface PassList extends Page<PassView>, PassForm {
+export interface PassList extends Page<VisitedPass>, PassForm {
   readonly activeCount: number;
   readonly activeLimit: number;
 }
 
-export interface LotPass extends PassView {
+export interface LotPass extends VisitedPass {
   /** Empty when the person's details were erased. */
   readonly createdBy: string | null;
 }
@@ -238,6 +244,7 @@ export class PassesService {
       return {
         ...pass,
         status,
+        visits: (await visitsOf(data, [passId]))(passId),
         timeZone: (await billingBasics(data)).timeZone,
         isApproved: status === 'active' && reviewedAt !== null,
         createdBy: isAdmin ? { name: creatorName } : null,
@@ -296,8 +303,16 @@ async function listed(
     )
     .limit(pageSize)
     .offset((page - 1) * pageSize);
+  const visitsOn = await visitsOf(
+    data,
+    found.map(({ id }) => id),
+  );
   return {
-    items: found.map((pass) => ({ ...pass, status: statusAt(pass, now) })),
+    items: found.map((pass) => ({
+      ...pass,
+      status: statusAt(pass, now),
+      visits: visitsOn(pass.id),
+    })),
     total: await data.tx.$count(passes, shown),
   };
 }

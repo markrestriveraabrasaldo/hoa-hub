@@ -15,7 +15,7 @@ try {
   const added = await seedDatabase(db, new S3FileStorage(config));
   process.stdout.write(
     `Seeded ${added.estates} estate, ${added.hoas} HOAs, ${added.lots} lots, ` +
-      `${added.accounts} accounts, ${added.gates} gates, ${added.charges} bills, ${added.payments} payments and ${added.maps} maps. ` +
+      `${added.accounts} accounts, ${added.gates} gates, ${added.charges} bills, ${added.payments} payments, ${added.maps} maps and ${added.passes} passes. ` +
       'The README lists the sign-in details.\n',
   );
 } catch (error) {

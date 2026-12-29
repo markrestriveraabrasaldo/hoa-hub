@@ -19,13 +19,15 @@ const NO_CODES: Record<VisitorPass['status'], string> = {
 export function Ticket({
   pass,
   link,
+  stamp: { look, word } = statusOf(pass),
 }: {
   readonly pass: Omit<VisitorPass, 'gates'>;
   /** What the QR code opens. Empty for someone who can't have it. */
   readonly link: string | null;
+  /** What the pass is now. A visitor's own page does not say where they are. */
+  readonly stamp?: Pick<ReturnType<typeof statusOf>, 'look' | 'word'>;
 }) {
   const { backupCode, people } = pass;
-  const { look, word } = statusOf(pass);
   return (
     <section aria-label="Gate pass" className={styles.ticket}>
       <div className={styles.front}>

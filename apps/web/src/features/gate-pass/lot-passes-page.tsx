@@ -10,7 +10,7 @@ import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { timesText } from './pass-times.ts';
-import { peopleText, statusOf, typeName } from './pass-words.ts';
+import { lastVisitText, peopleText, typeName, visitedStatusOf } from './pass-words.ts';
 import { changePassLimit, fetchLotPasses, type PassGroup } from './passes-api.ts';
 import styles from './passes.module.css';
 
@@ -70,7 +70,8 @@ function PassSheet({ lotId, group }: { readonly lotId: string; readonly group: P
             {total === 0 ? <p className={styles.intro}>{empty}</p> : null}
             <Rows label={title}>
               {items.map((pass) => {
-                const { look, word } = statusOf(pass);
+                const { look, word } = visitedStatusOf(pass);
+                const visited = lastVisitText(pass, timeZone);
                 return (
                   <Row
                     key={pass.id}
@@ -81,6 +82,9 @@ function PassSheet({ lotId, group }: { readonly lotId: string; readonly group: P
                       peopleText(pass),
                       `by ${pass.createdBy ?? 'a former resident'}`,
                     ].join(' · ')}
+                    {...(visited === null
+                      ? {}
+                      : { children: <p className={styles.helper}>{visited}</p> })}
                     end={
                       <>
                         <Stamp kind={look}>{word}</Stamp>

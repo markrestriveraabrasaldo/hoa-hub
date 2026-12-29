@@ -29,7 +29,23 @@ const pass = z.object({
 });
 export type Pass = z.infer<typeof pass>;
 
-const passDetails = pass.extend({
+/** One time the visitor came in. The events are in the order they happened. */
+const visit = z.object({
+  status: z.enum(['in', 'out', 'closed_no_checkout']),
+  events: z.array(
+    z.object({
+      kind: z.enum(['check_in', 'check_out']),
+      gate: z.string(),
+      at: z.iso.datetime(),
+    }),
+  ),
+});
+export type Visit = z.infer<typeof visit>;
+/** Oldest first. A multi-day pass can have one a day. */
+const visitedPass = pass.extend({ visits: z.array(visit) });
+export type VisitedPass = z.infer<typeof visitedPass>;
+
+const passDetails = visitedPass.extend({
   lotId: z.number(),
   hoaName: z.string(),
   lotName: z.string(),
@@ -63,12 +79,12 @@ const visitorPass = pass
   });
 export type VisitorPass = z.infer<typeof visitorPass>;
 
-const passList = passForm.extend(pageOf(pass).shape).extend({
+const passList = passForm.extend(pageOf(visitedPass).shape).extend({
   /** How many the member made themselves, and how many they can have at once. */
   activeCount: z.number(),
   activeLimit: z.number(),
 });
-const lotPass = pass.extend({
+const lotPass = visitedPass.extend({
   /** Empty when the person's details were erased. */
   createdBy: z.string().nullable(),
 });

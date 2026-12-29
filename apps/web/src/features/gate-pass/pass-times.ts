@@ -47,6 +47,11 @@ export function dayAndTime(at: string, timeZone: string): string {
   return `${shortDay(moment, timeZone)}, ${shortTime(moment, timeZone)}`;
 }
 
+/** The time alone for a pass of one entry, whose day shows beside it, and with the day for a multi-day pass. */
+export function visitTime(at: string, multiDay: boolean, timeZone: string): string {
+  return multiDay ? dayAndTime(at, timeZone) : shortTime(new Date(at), timeZone);
+}
+
 /** The two short lines at the start of a stub: a day and its hours, or the first and the last day. */
 export function stubTimes(times: PassTimes, now: Date): readonly [string, string] {
   const { timeZone } = times;

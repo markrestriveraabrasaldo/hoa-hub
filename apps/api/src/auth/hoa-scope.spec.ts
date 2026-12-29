@@ -321,6 +321,7 @@ describe('HoaScope', () => {
       { name: 'dues_settings', enabled: true, forced: true },
       { name: 'gate_coverages', enabled: true, forced: true },
       { name: 'gate_duties', enabled: true, forced: true },
+      { name: 'gate_events', enabled: true, forced: true },
       { name: 'gates', enabled: true, forced: true },
       { name: 'guard_assignments', enabled: true, forced: true },
       { name: 'hoa_areas', enabled: true, forced: true },

@@ -5,7 +5,7 @@ import { Loaded } from '../../components/loaded.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { visitorLink } from '../../lib/link-token.ts';
-import { statusOf, typeName } from './pass-words.ts';
+import { typeName, visitedStatusOf } from './pass-words.ts';
 import { fetchPass, type PassDetails } from './passes-api.ts';
 import styles from './passes.module.css';
 import { ShareLink } from './share-link.tsx';
@@ -29,7 +29,7 @@ export function PassPage() {
   const pass = usePass(id);
   return (
     <Screen
-      title={pass.data === undefined ? 'Gate pass' : statusOf(pass.data).title}
+      title={pass.data === undefined ? 'Gate pass' : visitedStatusOf(pass.data).title}
       kicker={pass.data === undefined ? undefined : `${typeName(pass.data)} · ${pass.data.lotName}`}
       backTo="/passes"
     >
@@ -42,7 +42,7 @@ export function PassPage() {
             {loaded.rejectionReason === null ? null : (
               <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
             )}
-            <Ticket pass={loaded} link={linkOf(loaded)} />
+            <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
             <VisitSheet pass={loaded} />
             {loaded.linkToken === null ? null : (
               <ActionArea>
@@ -62,7 +62,7 @@ export function LotPassPage() {
   const pass = usePass(id);
   return (
     <DeskPage
-      title={pass.data === undefined ? 'Gate pass' : statusOf(pass.data).title}
+      title={pass.data === undefined ? 'Gate pass' : visitedStatusOf(pass.data).title}
       summary={pass.data === undefined ? '' : `${typeName(pass.data)} · ${pass.data.lotName}`}
       action={
         pass.data === undefined ? null : (
@@ -84,7 +84,7 @@ export function LotPassPage() {
             {loaded.rejectionReason === null ? null : (
               <Warning>{`An admin said: ${loaded.rejectionReason}`}</Warning>
             )}
-            <Ticket pass={loaded} link={linkOf(loaded)} />
+            <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
             {loaded.linkToken === null ? null : (
               <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
             )}
