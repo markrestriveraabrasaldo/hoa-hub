@@ -3,7 +3,7 @@ import { type ComponentType, useEffect, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { Leaders } from '../../components/rows.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
-import { Warning } from '../../components/slip.tsx';
+import { Note, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
@@ -16,7 +16,14 @@ import { QrScanner } from './qr-scanner.tsx';
 import { timeOfDay } from './pass-times.ts';
 import scanStyles from './scan.module.css';
 import { BigStamp, ScanResult } from './scan-result.tsx';
-import { checkCode, type CheckIn, codeInQr, type Scan } from './scans-api.ts';
+import {
+  checkCode,
+  type CheckIn,
+  codeInQr,
+  type Refusal,
+  REFUSAL_REASONS,
+  type Scan,
+} from './scans-api.ts';
 
 /** Where a guard on duty checks passes: by camera, or by the backup code. */
 export function ScanPage({
@@ -36,7 +43,7 @@ export function ScanPage({
     // Nothing about a visitor stays on the phone longer than it shows.
     gcTime: 0,
   });
-  const [checkIn, setCheckIn] = useState<CheckIn | null>(null);
+  const [decision, setDecision] = useState<Decision | null>(null);
   const reason = scan.error instanceof ApiError ? scan.error.code : null;
   useEffect(() => {
     // An admin took the guard off this gate, so they have to choose again.
@@ -47,7 +54,7 @@ export function ScanPage({
 
   const next = () => {
     scan.reset();
-    setCheckIn(null);
+    setDecision(null);
   };
   const codeError = fieldError(scan.error, 'code');
 
@@ -57,10 +64,10 @@ export function ScanPage({
       {scan.isSuccess ? (
         <Outcome
           code={scan.variables}
-          scan={checkIn ?? scan.data}
-          checkIn={checkIn}
+          scan={decision ?? scan.data}
+          decision={decision}
           WayIn={WayIn}
-          onCheckIn={setCheckIn}
+          onDecide={setDecision}
           onNext={next}
         />
       ) : null}
@@ -119,47 +126,71 @@ export function ScanPage({
   );
 }
 
-/** What came of a scan: the visitor may come in, is in, or may not. */
+type Decision = CheckIn | Refusal;
+
+/** What came of a scan: the visitor may come in, is in, was sent away, or may not. */
 function Outcome({
   code,
   scan,
-  checkIn,
+  decision,
   WayIn,
-  onCheckIn,
+  onDecide,
   onNext,
 }: {
   readonly code: string | null;
   readonly scan: Scan;
-  readonly checkIn: CheckIn | null;
+  readonly decision: Decision | null;
   readonly WayIn: ComponentType<{ readonly requestKey: string }>;
-  readonly onCheckIn: (checkIn: CheckIn) => void;
+  readonly onDecide: (decision: Decision) => void;
   readonly onNext: () => void;
 }) {
   const { pass, result } = scan;
-  const checkedInAt = checkIn?.checkedInAt ?? null;
-  if (pass !== null && checkIn !== null && checkedInAt !== null) {
+  if (
+    pass !== null &&
+    decision !== null &&
+    'refusedAt' in decision &&
+    decision.refusedAt !== null
+  ) {
+    const reason = REFUSAL_REASONS.find(({ value }) => value === decision.reason)?.label ?? '';
     return (
       <>
-        <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
-          {/* The time stays in one piece when it takes a second line. */}
-          {`Checked in ${timeOfDay(checkedInAt, pass.timeZone).replace(' ', '\u00A0')}`}
+        <BigStamp isGood={false} line={`${pass.visitorName} · ${reason}`}>
+          Entry refused
         </BigStamp>
-        <section aria-label="Going to" className={scanStyles.details}>
-          <Leaders items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]} />
-        </section>
-        <WayIn requestKey={checkIn.requestKey} />
+        <Note>
+          The resident who made the pass gets an email with the reason. Once it is solved, you can
+          scan the pass again.
+        </Note>
         <NextButton onNext={onNext} />
       </>
     );
   }
-  return (
+  if (
+    pass !== null &&
+    decision !== null &&
+    'checkedInAt' in decision &&
+    decision.checkedInAt !== null
+  ) {
+    return (
+      <>
+        <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
+          {/* The time stays in one piece when it takes a second line. */}
+          {`Checked in ${timeOfDay(decision.checkedInAt, pass.timeZone).replace(' ', '\u00A0')}`}
+        </BigStamp>
+        <section aria-label="Going to" className={scanStyles.details}>
+          <Leaders items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]} />
+        </section>
+        <WayIn requestKey={decision.requestKey} />
+        <NextButton onNext={onNext} />
+      </>
+    );
+  }
+  return result === 'valid' && pass !== null && code !== null ? (
+    <CheckInForm code={code} scan={scan} pass={pass} onDone={onDecide} onNext={onNext} />
+  ) : (
     <>
       <ScanResult scan={scan} />
-      {result === 'valid' && pass !== null && code !== null ? (
-        <CheckInForm code={code} pass={pass} onDone={onCheckIn} onNext={onNext} />
-      ) : (
-        <NextButton onNext={onNext} />
-      )}
+      <NextButton onNext={onNext} />
     </>
   );
 }

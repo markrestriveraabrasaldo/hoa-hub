@@ -109,6 +109,7 @@ describe('the visits on a pass', () => {
       await tx.insert(gateEvents).values(
         events.map(([kind, gate, at]) => ({
           hoaId,
+          passId,
           visitId: made?.id ?? 0,
           gateId: gate === 'outer' ? outerGate : northGate,
           gateName: gate === 'outer' ? 'East Outer Gate' : 'North Gate',

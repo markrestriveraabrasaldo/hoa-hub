@@ -3,7 +3,13 @@ import type { Caller } from '../auth/caller.js';
 import type { HoaData } from '../auth/hoa-scope.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import type { DutyGate } from './gate-duty.service.js';
-import { gateEvents, idChecks, type IdType, visits } from './gate-pass.schema.js';
+import {
+  type GateEventKind,
+  gateEvents,
+  idChecks,
+  type IdType,
+  visits,
+} from './gate-pass.schema.js';
 
 interface Request {
   readonly passId: number;
@@ -11,20 +17,20 @@ interface Request {
   readonly requestKey: string;
 }
 
-/** When this same check-in was saved, if the phone sends it again because the answer got lost. */
-export async function savedCheckIn(
+/** When this same event was saved, if the phone sends it again because the answer got lost. */
+export async function savedEvent(
   data: HoaData,
+  kind: GateEventKind,
   { passId, caller, requestKey }: Request,
 ): Promise<Date | undefined> {
   // By the guard and the key alone, like the table keeps it unique. An estate's guard can be at another HOA's pass.
   const [saved] = await data.tx
-    .select({ at: gateEvents.createdAt, kind: gateEvents.kind, passId: visits.passId })
+    .select({ at: gateEvents.createdAt, kind: gateEvents.kind, passId: gateEvents.passId })
     .from(gateEvents)
-    .innerJoin(visits, eq(visits.id, gateEvents.visitId))
     .where(
       and(eq(gateEvents.guardAccountId, caller.accountId), eq(gateEvents.requestKey, requestKey)),
     );
-  if (saved !== undefined && (saved.passId !== passId || saved.kind !== 'check_in')) {
+  if (saved !== undefined && (saved.passId !== passId || saved.kind !== kind)) {
     // The key belongs to something else, so this is not that request again.
     throw new NotFoundError();
   }
@@ -72,6 +78,7 @@ export async function saveCheckIn(
     .insert(gateEvents)
     .values({
       hoaId,
+      passId,
       visitId: visit?.id ?? 0,
       gateId: gate.id,
       gateName: gate.name,

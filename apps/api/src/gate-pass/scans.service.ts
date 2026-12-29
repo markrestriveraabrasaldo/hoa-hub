@@ -14,7 +14,7 @@ import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
 import { dayIn } from '../payments/hoa-calendar.js';
-import { savedCheckIn, saveCheckIn } from './check-ins.js';
+import { saveCheckIn, savedEvent } from './check-ins.js';
 import { IdChecksIncompleteError, ScansPausedError } from './gate-pass-errors.js';
 import { checkGate } from './gate-coverage.js';
 import { type DutyGate, GateDutyService } from './gate-duty.service.js';
@@ -27,9 +27,14 @@ import {
   visits,
 } from './gate-pass.schema.js';
 import { countWrongScan, minutesPaused } from './guessing-limit.js';
-import { NotificationsService, notifyAdmins } from './notifications.service.js';
+import {
+  NotificationsService,
+  notifyAdmins,
+  type SavedNotifications,
+} from './notifications.service.js';
 import { PassCodes } from './pass-codes.js';
 import { statusAt } from './pass-status.js';
+import { type Refusal, saveRefusal } from './refusals.js';
 
 export type ScanResult =
   | 'valid'
@@ -73,6 +78,18 @@ export interface CheckInView extends ScanView {
   readonly checkedInAt: Date | null;
 }
 
+/** What came of refusing entry. */
+export interface RefusalView extends ScanView {
+  /** Empty when the pass was no good any more, for the reason in `result`. */
+  readonly refusedAt: Date | null;
+}
+
+export interface RefusalInput {
+  readonly code: string;
+  readonly refusal: Refusal;
+  readonly requestKey: string;
+}
+
 export interface CheckInInput {
   readonly code: string;
   /** One for each person. */
@@ -90,6 +107,11 @@ interface Found {
 interface Answer {
   readonly result: ScanResult;
   readonly otherGates: readonly string[];
+}
+/** What was saved, if anything, and whom to email about it. */
+interface Saved {
+  readonly at: Date;
+  readonly alerts?: SavedNotifications;
 }
 
 const BACKUP_CODE = /^[0-9A-Z]{8}$/;
@@ -112,64 +134,106 @@ export class ScansService {
     code: string | null,
     now = new Date(),
   ): Promise<ScanView> {
-    const { checkedInAt: _, ...view } = await this.atGate(
-      caller,
-      sessionId,
-      code,
-      async (found) => ({
-        ...(await answerFor(found, now)),
-        checkedInAt: null,
-      }),
-    );
+    const { view } = await this.atGate(caller, sessionId, code, (found) => answerFor(found, now));
     return view;
   }
 
-  /**
-   * Lets the visitor in (gate-check spec, "Check in"), or says why not: since
-   * the scan the pass can have been cancelled, or used at another gate.
-   */
-  checkIn(
+  /** Lets the visitor in (gate-check spec, "Check in"), or says why not. */
+  async checkIn(
     caller: Caller,
     sessionId: number,
     { code, idTypes, requestKey }: CheckInInput,
     now = new Date(),
   ): Promise<CheckInView> {
-    return this.atGate(caller, sessionId, code, async ({ data, pass: { id: passId }, gate }) => {
-      // Check-ins of one pass, and a member who changes it, wait here for each other.
-      const [locked] = await data.tx
-        .select()
-        .from(passes)
-        .where(data.owns(passes, eq(passes.id, passId)))
-        .for('update');
-      if (locked === undefined) {
-        throw new NotFoundError();
-      }
-      const saved = await savedCheckIn(data, { passId, caller, requestKey });
-      if (saved !== undefined) {
-        return { ...only('valid'), checkedInAt: saved };
-      }
-      const { timeZone } = await billingBasics(data);
-      const pass = { ...locked, timeZone };
-      const answer = await answerFor({ data, pass, gate }, now);
-      if (answer.result !== 'valid') {
-        return { ...answer, checkedInAt: null };
-      }
-      if (idTypes.length !== pass.people) {
-        throw new IdChecksIncompleteError(pass.people);
-      }
-      return {
-        ...answer,
-        checkedInAt: await saveCheckIn(data, {
-          passId,
+    const { view, savedAt } = await this.decide(
+      { caller, sessionId, code, requestKey, kind: 'check_in', now },
+      async ({ data, pass, gate }) => {
+        if (idTypes.length !== pass.people) {
+          throw new IdChecksIncompleteError(pass.people);
+        }
+        const at = await saveCheckIn(data, {
+          passId: pass.id,
           multiDay: pass.multiDay,
-          today: dayIn(timeZone, now),
+          today: dayIn(pass.timeZone, now),
           gate,
           caller,
           idTypes,
           requestKey,
+        });
+        return { at };
+      },
+    );
+    return { ...view, checkedInAt: savedAt };
+  }
+
+  /** Sends the visitor away (gate-check spec, "Refuse entry"). The pass stays as it is. */
+  async refuse(
+    caller: Caller,
+    sessionId: number,
+    { code, refusal, requestKey }: RefusalInput,
+    now = new Date(),
+  ): Promise<RefusalView> {
+    const { view, savedAt } = await this.decide(
+      { caller, sessionId, code, requestKey, kind: 'refused', now },
+      ({ data, pass, gate }) =>
+        saveRefusal(data, {
+          pass,
+          gate,
+          gateOwner: ownerDataOf(data.tx, gate),
+          caller,
+          refusal,
+          requestKey,
         }),
-      };
-    });
+    );
+    return { ...view, refusedAt: savedAt };
+  }
+
+  /**
+   * Does `save` for a pass that is still valid at this gate, once for each
+   * request key. Since the scan it can have been cancelled, or used elsewhere.
+   */
+  private decide(
+    {
+      caller,
+      sessionId,
+      code,
+      requestKey,
+      kind,
+      now,
+    }: {
+      readonly caller: Caller;
+      readonly sessionId: number;
+      readonly code: string;
+      readonly requestKey: string;
+      readonly kind: 'check_in' | 'refused';
+      readonly now: Date;
+    },
+    save: (found: Found) => Promise<Saved>,
+  ): Promise<{ view: ScanView; savedAt: Date | null }> {
+    return this.atGate(
+      caller,
+      sessionId,
+      code,
+      async ({ data, pass: { id: passId, timeZone }, gate }) => {
+        // Decisions about one pass, and a member who changes it, wait here for each other.
+        const [locked] = await data.tx
+          .select()
+          .from(passes)
+          .where(data.owns(passes, eq(passes.id, passId)))
+          .for('update');
+        if (locked === undefined) {
+          throw new NotFoundError();
+        }
+        const savedAt = await savedEvent(data, kind, { passId, caller, requestKey });
+        if (savedAt !== undefined) {
+          return { ...only('valid'), saved: { at: savedAt } };
+        }
+        const found = { data, pass: { ...locked, timeZone }, gate };
+        const answer = await answerFor(found, now);
+        return answer.result === 'valid' ? { ...answer, saved: await save(found) } : answer;
+      },
+      kind === 'check_in' ? 'visitor_checked_in' : 'entry_refused',
+    );
   }
 
   /** Finds the pass of a code for the guard on duty, and does `work` with it in the same transaction. */
@@ -177,65 +241,73 @@ export class ScansService {
     caller: Caller,
     sessionId: number,
     code: string | null,
-    work: (found: Found) => Promise<Answer & { readonly checkedInAt: Date | null }>,
-  ): Promise<CheckInView> {
+    work: (found: Found) => Promise<Answer & { readonly saved?: Saved }>,
+    savedAs?: string,
+  ): Promise<{ view: ScanView; savedAt: Date | null }> {
     const gate = await this.duty.gateOf(caller, sessionId);
     // It looks in every HOA, because a gate of an estate lets visitors in for many of them.
-    const { passId, minutes, alerts, ...answer } = await this.scope.runAcrossHoas(async (tx) => {
-      const none = {
-        passId: null,
-        result: 'not_found' as const,
-        otherGates: [],
-        pass: null,
-        checkedInAt: null,
-      };
-      const paused = await minutesPaused(tx, caller.accountId);
-      if (paused > 0) {
-        return { ...none, minutes: paused, alerts: null };
-      }
-      const [pass] = code === null ? [] : await tx.select().from(passes).where(this.has(code));
-      // A pass from elsewhere gives the same answer as none, so a guard learns nothing about it (SEC-2).
-      if (pass === undefined || !(await isServedAt(tx, gate, pass.hoaId))) {
-        const pausedNow = await countWrongScan(tx, caller.accountId);
-        return {
-          ...none,
-          minutes: pausedNow,
-          alerts:
-            pausedNow === 0
-              ? null
-              : await notifyAdmins(ownerDataOf(tx, gate), {
-                  kind: 'scans_paused',
-                  gateName: gate.name,
-                  guardAccountId: caller.accountId,
-                }),
+    const { passId, minutes, alerts, saved, ...answer } = await this.scope.runAcrossHoas(
+      async (tx) => {
+        const none = {
+          passId: null,
+          result: 'not_found' as const,
+          otherGates: [],
+          pass: null,
+          saved: undefined,
         };
-      }
-      const data = new HoaData(tx, pass.hoaId);
-      const shown = await shownOf(data, pass);
-      return {
-        passId: pass.id,
-        ...(await work({ data, pass: { ...pass, timeZone: shown.timeZone }, gate })),
-        pass: shown,
-        minutes: 0,
-        alerts: null,
-      };
-    });
+        const paused = await minutesPaused(tx, caller.accountId);
+        if (paused > 0) {
+          return { ...none, minutes: paused, alerts: undefined };
+        }
+        const [pass] = code === null ? [] : await tx.select().from(passes).where(this.has(code));
+        // A pass from elsewhere gives the same answer as none, so a guard learns nothing about it (SEC-2).
+        if (pass === undefined || !(await isServedAt(tx, gate, pass.hoaId))) {
+          const pausedNow = await countWrongScan(tx, caller.accountId);
+          return {
+            ...none,
+            minutes: pausedNow,
+            alerts:
+              pausedNow === 0
+                ? undefined
+                : await notifyAdmins(ownerDataOf(tx, gate), {
+                    kind: 'scans_paused',
+                    gateName: gate.name,
+                    guardAccountId: caller.accountId,
+                  }),
+          };
+        }
+        const data = new HoaData(tx, pass.hoaId);
+        const shown = await shownOf(data, pass);
+        const done = await work({ data, pass: { ...pass, timeZone: shown.timeZone }, gate });
+        return {
+          passId: pass.id,
+          result: done.result,
+          otherGates: done.otherGates,
+          pass: shown,
+          minutes: 0,
+          saved: done.saved,
+          alerts: done.saved?.alerts,
+        };
+      },
+    );
     const who = { gateId: gate.id, accountId: caller.accountId };
-    if (alerts !== null) {
-      this.logger.warn('scans_paused', who);
+    if (alerts !== undefined) {
       this.notifications.sendSoon(alerts);
     }
     if (minutes > 0) {
+      if (alerts !== undefined) {
+        this.logger.warn('scans_paused', who);
+      }
       // Only now, because an error inside the transaction would undo the count.
       throw new ScansPausedError(minutes);
     }
     // Ids only: nothing about the visitor goes into a log.
-    this.logger.event(answer.checkedInAt === null ? 'pass_scanned' : 'visitor_checked_in', {
+    this.logger.event(saved === undefined ? 'pass_scanned' : (savedAs ?? 'pass_scanned'), {
       result: answer.result,
       ...who,
       ...(passId === null ? {} : { passId }),
     });
-    return { gate: gate.name, ...answer };
+    return { view: { gate: gate.name, ...answer }, savedAt: saved?.at ?? null };
   }
 
   /** Typed by hand, a backup code can have spaces, dashes and small letters. */

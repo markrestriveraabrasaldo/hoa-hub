@@ -4,9 +4,11 @@ import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { ActionArea } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
-import { ApiError } from '../../lib/api-client.ts';
+import { notSavedText } from './gate-problems.ts';
+import { RefuseForm } from './refuse-form.tsx';
+import { ScanResult } from './scan-result.tsx';
 import styles from './scan.module.css';
-import { type CheckIn, type IdType, type Scan, sendCheckIn } from './scans-api.ts';
+import { type CheckIn, type IdType, type Refusal, type Scan, sendCheckIn } from './scans-api.ts';
 
 const ID_TYPES: readonly { readonly value: IdType; readonly label: string }[] = [
   { value: 'drivers_license', label: 'Driver’s license' },
@@ -16,19 +18,23 @@ const ID_TYPES: readonly { readonly value: IdType; readonly label: string }[] = 
   { value: 'other', label: 'Other' },
 ];
 
-/** The guard looks at an ID of every person, and then lets them in. */
+/** A valid pass: the guard looks at an ID of every person, and then lets them in or sends them away. */
 export function CheckInForm({
   code,
-  pass: { visitorName, people },
+  scan,
+  pass,
   onDone,
   onNext,
 }: {
   /** What was scanned or typed. */
   readonly code: string;
+  readonly scan: Scan;
   readonly pass: NonNullable<Scan['pass']>;
-  readonly onDone: (checkIn: CheckIn) => void;
+  readonly onDone: (decision: CheckIn | Refusal) => void;
   readonly onNext: () => void;
 }) {
+  const { visitorName, people } = pass;
+  const [isRefusing, setIsRefusing] = useState(false);
   const [requestKey] = useState(() => crypto.randomUUID());
   const [chosen, setChosen] = useState<readonly (IdType | undefined)[]>(() =>
     Array.from({ length: people }, () => undefined),
@@ -43,8 +49,21 @@ export function CheckInForm({
   const idTypes = chosen.filter((type) => type !== undefined);
   const isReady = idTypes.length === people && isSameName;
 
+  if (isRefusing) {
+    return (
+      <RefuseForm
+        code={code}
+        pass={pass}
+        onDone={onDone}
+        onBack={() => {
+          setIsRefusing(false);
+        }}
+      />
+    );
+  }
   return (
     <>
+      <ScanResult scan={scan} />
       <section aria-label="ID check" className={styles.ids}>
         <div className={styles.idsHead}>
           <h2 className={styles.idsTitle}>ID check</h2>
@@ -52,7 +71,7 @@ export function CheckInForm({
             {idTypes.length} of {people} done
           </output>
         </div>
-        {chosen.map((_, index) => {
+        {chosen.map((type, index) => {
           const person = `Person ${String(index + 1)}`;
           return (
             // The people have no names here, only their place in the row.
@@ -61,9 +80,11 @@ export function CheckInForm({
                 label={`${person}: ID type`}
                 name={`id-${String(index)}`}
                 choices={[{ value: '', label: 'Choose ID type' }, ...ID_TYPES]}
+                // What was picked is still there after going back from refusing.
+                initial={type ?? ''}
                 onPick={(value) => {
                   setChosen(
-                    chosen.with(index, ID_TYPES.find((type) => type.value === value)?.value),
+                    chosen.with(index, ID_TYPES.find((idType) => idType.value === value)?.value),
                   );
                 }}
               />
@@ -87,7 +108,7 @@ export function CheckInForm({
           the resident to raise the number, then scan again.
         </p>
       </section>
-      {checkIn.isError ? <Warning>{problemOf(checkIn.error)}</Warning> : null}
+      {checkIn.isError ? <Warning>{notSavedText(checkIn.error)}</Warning> : null}
       <ActionArea>
         <Button
           isOff={!isReady}
@@ -98,20 +119,18 @@ export function CheckInForm({
         >
           {isReady ? 'Check in' : 'Check in · check every ID first'}
         </Button>
+        <Button
+          kind="destructive"
+          onPress={() => {
+            setIsRefusing(true);
+          }}
+        >
+          Refuse entry
+        </Button>
         <Button kind="secondary" onPress={onNext}>
           Scan next
         </Button>
       </ActionArea>
     </>
   );
-}
-
-/** Reasons that trying again does not change. Anything else is a failure on the way. */
-const FINAL = ['id_checks_incomplete', 'not_on_duty', 'scans_paused'];
-
-/** Without an answer it may have been saved or not. Trying again is safe either way. */
-function problemOf(error: Error): string {
-  return error instanceof ApiError && FINAL.includes(error.code)
-    ? error.message
-    : 'Not saved, try again.';
 }

@@ -1,13 +1,13 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { and, asc, eq, lte, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
-import { accounts, estates, hoas, memberships } from '../auth/auth.schema.js';
+import { and, asc, eq, lte } from 'drizzle-orm';
+import { accounts, estates, hoas, lots, memberships } from '../auth/auth.schema.js';
 import { HoaScope, type Owner, type OwnerData } from '../auth/hoa-scope.js';
-import { EmailSender } from '../email/email-sender.js';
+import { AppConfig } from '../config/app-config.js';
+import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
-import { scansPausedEmail } from './gate-emails.js';
-import { type GateNews, notifications } from './gate-pass.schema.js';
+import { entryRefusedEmail, scansPausedEmail } from './gate-emails.js';
+import { gateEvents, type GateNews, notifications, passes } from './gate-pass.schema.js';
 
 const MINUTE_MS = 60 * 1000;
 /** Long enough for the first try to end, and short enough for the next hourly run. */
@@ -28,6 +28,7 @@ export class NotificationsService implements OnModuleInit {
   constructor(
     private readonly scope: HoaScope,
     private readonly emailSender: EmailSender,
+    private readonly config: AppConfig,
     private readonly jobs: ScheduledJobs,
     private readonly logger: AppLogger,
   ) {}
@@ -88,15 +89,11 @@ export class NotificationsService implements OnModuleInit {
   /** It never fails: what happened is already saved. */
   private async sendOne(owner: Owner, id: number): Promise<void> {
     try {
-      const found = await this.scope.runAs(owner, (data) => findEmail(data, id));
+      const found = await this.scope.runAs(owner, (data) =>
+        findEmail(data, id, this.config.appUrl),
+      );
       if (found !== undefined) {
-        await this.emailSender.send(
-          scansPausedEmail(found.email, {
-            ownerName: found.hoaName ?? found.estateName ?? '',
-            gateName: found.news.gateName,
-            guardName: found.guardName ?? 'A guard',
-          }),
-        );
+        await this.emailSender.send(found);
       }
       await this.stopEmailing(owner, id);
     } catch (error) {
@@ -126,27 +123,50 @@ export async function notifyAdmins(data: OwnerData, news: GateNews): Promise<Sav
         eq(memberships.status, 'active'),
       ),
     );
-  if (admins.length === 0) {
+  return save(
+    data,
+    admins.map(({ accountId }) => accountId),
+    news,
+  );
+}
+
+/** The same for the person who made a pass: nobody else at the lot is told (passes spec, "Member notifications"). */
+export function notifyMaker(
+  data: OwnerData,
+  accountId: number,
+  news: GateNews,
+): Promise<SavedNotifications> {
+  return save(data, [accountId], news);
+}
+
+async function save(
+  data: OwnerData,
+  accountIds: readonly number[],
+  news: GateNews,
+): Promise<SavedNotifications> {
+  if (accountIds.length === 0) {
     return { owner: data.owner, ids: [] };
   }
   const emailAfter = new Date(Date.now() + RETRY_AFTER_MS);
   const saved = await data.tx
     .insert(notifications)
-    .values(admins.map(({ accountId }) => ({ ...data.owner, accountId, news, emailAfter })))
+    .values(accountIds.map((accountId) => ({ ...data.owner, accountId, news, emailAfter })))
     .returning({ id: notifications.id });
   return { owner: data.owner, ids: saved.map(({ id }) => id) };
 }
 
-const guards = alias(accounts, 'guards');
-
 /** What to send, or nothing when the person left the HOA or the estate in the meantime. */
-async function findEmail(data: OwnerData, id: number) {
+async function findEmail(
+  data: OwnerData,
+  id: number,
+  appUrl: string,
+): Promise<EmailMessage | undefined> {
   const [found] = await data.tx
     .select({
       email: accounts.email,
+      role: memberships.role,
       hoaName: hoas.name,
       estateName: estates.name,
-      guardName: guards.name,
       news: notifications.news,
     })
     .from(notifications)
@@ -160,9 +180,46 @@ async function findEmail(data: OwnerData, id: number) {
     )
     .leftJoin(hoas, eq(hoas.id, notifications.hoaId))
     .leftJoin(estates, eq(estates.id, notifications.estateId))
-    .leftJoin(guards, eq(guards.id, sql`(${notifications.news} ->> 'guardAccountId')::bigint`))
     .where(data.owns(notifications, eq(notifications.id, id)));
-  return found;
+  if (found === undefined) {
+    return undefined;
+  }
+  const { email, role, news } = found;
+  const ownerName = found.hoaName ?? found.estateName ?? '';
+  if (news.kind === 'scans_paused') {
+    const [guard] = await data.tx
+      .select({ name: accounts.name })
+      .from(accounts)
+      .where(eq(accounts.id, news.guardAccountId));
+    return scansPausedEmail(email, {
+      ownerName,
+      gateName: news.gateName,
+      guardName: guard?.name ?? 'A guard',
+    });
+  }
+  const [refused] = await data.tx
+    .select({
+      passId: passes.id,
+      visitorName: passes.visitorName,
+      lotName: lots.name,
+      gateName: gateEvents.gateName,
+      reason: gateEvents.reason,
+      note: gateEvents.note,
+    })
+    .from(gateEvents)
+    .innerJoin(passes, eq(passes.id, gateEvents.passId))
+    .innerJoin(lots, eq(lots.id, passes.lotId))
+    .where(and(eq(gateEvents.id, news.gateEventId), eq(gateEvents.hoaId, data.owner.hoaId ?? 0)));
+  if (refused === undefined) {
+    return undefined;
+  }
+  const { passId, ...about } = refused;
+  // An admin has their own page for a pass.
+  const page = role === 'hoa_admin' ? 'gate-passes' : 'passes';
+  return entryRefusedEmail(email, `${appUrl}/${page}/${String(passId)}`, {
+    ...about,
+    hoaName: ownerName,
+  });
 }
 
 function ownerOf(hoaId: number | null, estateId: number | null): Owner {

@@ -125,6 +125,14 @@ test('a guard checks the IDs and lets the visitor in, once', async ({
   await guard.getByLabel('Backup code').fill(code);
   await guard.getByRole('button', { name: 'Check code' }).click();
   await expect(guard.getByText('Valid', { exact: true })).toBeVisible();
+  // The guard sends them away first. That is no visit, so the pass still works.
+  await guard.getByRole('button', { name: 'Refuse entry' }).click();
+  await guard.getByLabel('No ID').check();
+  await guard.getByRole('button', { name: 'Refuse entry' }).click();
+  await expect(guard.getByText('Entry refused')).toBeVisible();
+  await guard.getByRole('button', { name: 'Scan next' }).click();
+  await guard.getByLabel('Backup code').fill(code);
+  await guard.getByRole('button', { name: 'Check code' }).click();
   await guard.getByLabel('Person 1: ID type').selectOption('Passport');
   await expect(guard.getByRole('button', { name: /check every ID first/ })).toBeVisible();
   await guard.getByLabel('Person 2: ID type').selectOption('Company ID');

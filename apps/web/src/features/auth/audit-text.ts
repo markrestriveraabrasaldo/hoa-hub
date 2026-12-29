@@ -163,7 +163,19 @@ const PASS_DEEDS = {
   pass_cancelled: 'cancelled',
 };
 
+const REFUSED_BECAUSE = {
+  name_mismatch: 'name doesn’t match the ID',
+  no_id: 'no ID',
+  too_many_people: 'too many people',
+  refused_id_check: 'refused the ID check',
+  other: 'another reason',
+};
+
 function passSentence(who: string, entry: PassEntry): string {
+  if (entry.action === 'pass_refused') {
+    const { type, gate, reason } = entry.details;
+    return `${who} refused entry on a ${type} pass at ${gate}: ${REFUSED_BECAUSE[reason]}`;
+  }
   if (entry.action === 'pass_approval_changed') {
     const { added, removed } = entry.details;
     const changes = [
