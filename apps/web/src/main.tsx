@@ -14,6 +14,7 @@ import '@fontsource/dm-mono/500.css';
 // The design tokens have one home, in docs/design. Do not copy them here.
 import '../../../docs/design/tokens/paper-pass.css';
 import './base.css';
+import { NewVersion } from './components/new-version.tsx';
 import { createQueryClient } from './lib/query-client.ts';
 import { routes } from './routes.tsx';
 
@@ -27,5 +28,7 @@ createRoot(root).render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={createBrowserRouter(routes)} />
     </QueryClientProvider>
+    {/* Outside the pages, so it shows on one that failed to draw too. */}
+    <NewVersion />
   </StrictMode>,
 );

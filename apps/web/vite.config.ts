@@ -11,8 +11,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // A new version waits until every open tab of the app is closed, so a
-      // form that is being filled in is never reloaded.
+      // A new version waits until every open tab of the app is closed, or until
+      // someone presses Update (`new-version.tsx`), so a form that is being
+      // filled in is never reloaded.
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {

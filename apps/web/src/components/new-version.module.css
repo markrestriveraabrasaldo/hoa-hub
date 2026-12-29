@@ -1,0 +1,29 @@
+/* Where the "Done." message lies too. That one is short, so it goes on top. */
+.place {
+  position: fixed;
+  z-index: 4;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 760px) {
+  .place {
+    top: auto;
+    bottom: 24px;
+    right: 24px;
+    left: auto;
+    max-width: 360px;
+  }
+}
