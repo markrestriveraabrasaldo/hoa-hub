@@ -127,9 +127,9 @@ function SupportRow({ hoaId, person, busy, onErase }: SupportRowProps) {
           </>
         )
       }
-    >
-      {state === 'open' ? <OpenedDetails hoaId={hoaId} id={person.id} /> : null}
-    </Row>
+      isOpen={state === 'open'}
+      below={state === 'open' ? <OpenedDetails hoaId={hoaId} id={person.id} /> : undefined}
+    />
   );
 }
 

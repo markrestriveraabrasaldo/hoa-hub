@@ -28,11 +28,13 @@ interface RowProps {
   readonly end?: ReactNode;
   /** What belongs to the row, across its whole width: a form, or rows inside it. */
   readonly below?: ReactNode;
+  /** Shades the whole row, to show that `below` belongs to it. For a row in a `Sheet`. */
+  readonly isOpen?: boolean;
 }
 
-export function Row({ title, amount, line, children, end, below }: RowProps) {
+export function Row({ title, amount, line, children, end, below, isOpen = false }: RowProps) {
   return (
-    <li className={styles.row}>
+    <li className={isOpen ? `${styles.row} ${styles.open}` : styles.row}>
       <div className={styles.text}>
         <p className={amount === undefined ? styles.title : `${styles.title} ${styles.withAmount}`}>
           <span>{title}</span>
