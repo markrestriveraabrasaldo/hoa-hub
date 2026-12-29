@@ -9,11 +9,6 @@
   min-height: 280px;
 }
 
-/* Over the map and the panel. */
-.over {
-  grid-column: 1 / -1;
-}
-
 /* A share of the space left over is no height the map could take a part of. */
 .fill {
   position: absolute;
@@ -134,17 +129,27 @@
 }
 
 @media (min-width: 760px) {
+  /* The panel goes under the map where there is no room for both, as on a tablet held upright. */
   .view,
   .full {
-    display: grid;
+    display: flex;
     flex: none;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    flex-flow: row wrap;
     gap: 16px;
-    align-items: start;
+    align-items: flex-start;
+  }
+
+  .over {
+    flex: 1 0 100%;
+  }
+
+  .panel {
+    flex: 1 1 300px;
   }
 
   .map,
   .full .map {
+    flex: 999 1 380px;
     height: 70dvh;
     border: 1px solid var(--color-line);
   }

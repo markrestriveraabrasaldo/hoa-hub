@@ -110,13 +110,26 @@ Side menu by role:
 | --- | --- | --- |
 | HOA Admin | Dashboard, Join requests, Payments, Gate passes, Map | Lots and members, Guards and gates, Settings and audit trail |
 | Estate Admin | Gates and guards, Gate log | A note on what the role can see |
+| Member | Passes, Bills, Map, Account, each with its icon | |
+| Security guard | Gate, Today, Map, Account, each with its icon | |
 | Product Owner | HOAs, Estates and areas | A note that these accounts are made by the hoa-hub team |
+
+### Phone screens on a wide screen
+
+The member, guard and visitor screens are drawn for a phone only. On a wide screen they follow these rules, and never show as a phone-wide column in the middle of an empty page:
+
+- **Members and guards get the side menu,** with the same places as their bottom tabs. It also stays on screens reached by Back, which have no bottom tabs on a phone.
+- **The content uses the room beside the menu,** up to 1100px. What a screen is about stands at the left (the ticket, the statement, the camera, the answer to a scan), and what to do with it at the right. The two parts wrap to one column where there is no room for both.
+- **Forms stand on a white sheet,** at most 640px wide when there is one column of fields.
+- **Main buttons are at most 360px wide,** right under what they are about.
+- **Signing in, joining and a short message are one white sheet,** 480px wide, in the middle. There is no menu, because nobody is signed in or let in yet.
+- **A visitor's page** has no menu either: the ticket at the left, the way to the lot at the right.
 
 ### One breakpoint: 760px
 
 Under 760px the wide layout folds to one column:
 
-- The side menu goes full width above the content, and its items become one row that scrolls sideways. The bottom links are hidden (on a phone the admin reaches them through More).
+- The side menu of an admin goes full width above the content, and its items become one row that scrolls sideways, with the current page in view. The side menu of a member or a guard becomes the bottom tabs. The bottom links are hidden (on a phone the admin reaches them through More).
 - Main padding drops to 20px top and bottom, 16px sides. The page title drops to 22px.
 - Multi-column content wraps to one column.
 - Tables keep a minimum width of 600px inside a container that scrolls sideways. The page itself never scrolls sideways.

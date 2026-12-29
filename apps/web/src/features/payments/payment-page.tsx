@@ -6,7 +6,7 @@ import { Button, ButtonLink } from '../../components/button.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders, Stamp } from '../../components/rows.tsx';
-import { ActionArea, Screen } from '../../components/screen.tsx';
+import { ActionArea, Columns, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { generalError } from '../../lib/form.ts';
@@ -34,16 +34,21 @@ export function PaymentPage() {
     <Screen title={titleOf(payment.data)} backTo="/bills/payments">
       <Loaded query={payment}>
         {(loaded) => (
-          <>
-            {loaded.status === 'pending' ? (
-              <p className={styles.intro}>
-                Your HOA Admin will check it against the HOA’s own records. We’ll email you when
-                that’s done.
-              </p>
-            ) : null}
-            <Details payment={loaded} />
+          <Columns
+            first={
+              <>
+                {loaded.status === 'pending' ? (
+                  <p className={styles.intro}>
+                    Your HOA Admin will check it against the HOA’s own records. We’ll email you when
+                    that’s done.
+                  </p>
+                ) : null}
+                <Details payment={loaded} />
+              </>
+            }
+          >
             {loaded.status === 'pending' ? <Changes payment={loaded} /> : null}
-          </>
+          </Columns>
         )}
       </Loaded>
       <ActionArea>

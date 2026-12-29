@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ComponentType, useEffect, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { Leaders } from '../../components/rows.tsx';
-import { ActionArea, Screen } from '../../components/screen.tsx';
+import { ActionArea, Columns, Paper, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { TextField } from '../../components/text-field.tsx';
@@ -74,7 +74,7 @@ export function ScanPage({
         />
       ) : null}
       {scan.isError && codeError === undefined ? (
-        <>
+        <Paper>
           {reason === 'no_connection' ? (
             <StateMessage kind="offline" title="No connection">
               Passes can’t be checked right now. Call the resident to confirm the visitor, then
@@ -102,27 +102,32 @@ export function ScanPage({
               Scan next
             </Button>
           </ActionArea>
-        </>
+        </Paper>
       ) : null}
       {scan.isIdle || codeError !== undefined ? (
-        <>
-          <QrScanner
-            onCode={(code) => {
-              scan.mutate(codeInQr(code));
-            }}
-          />
-          <CodeForm
-            error={codeError}
-            onCode={(code) => {
-              scan.mutate(code);
-            }}
-          />
+        <Columns
+          first={
+            <QrScanner
+              onCode={(code) => {
+                scan.mutate(codeInQr(code));
+              }}
+            />
+          }
+        >
+          <Paper>
+            <CodeForm
+              error={codeError}
+              onCode={(code) => {
+                scan.mutate(code);
+              }}
+            />
+          </Paper>
           <ActionArea>
             <Button kind="secondary" onPress={onChangeGate}>
               Change gate
             </Button>
           </ActionArea>
-        </>
+        </Columns>
       ) : null}
     </Screen>
   );
@@ -155,16 +160,19 @@ function Outcome({
   ) {
     const reason = REFUSAL_REASONS.find(({ value }) => value === decision.reason)?.label ?? '';
     return (
-      <>
-        <BigStamp isGood={false} line={`${pass.visitorName} · ${reason}`}>
-          Entry refused
-        </BigStamp>
+      <Columns
+        first={
+          <BigStamp isGood={false} line={`${pass.visitorName} · ${reason}`}>
+            Entry refused
+          </BigStamp>
+        }
+      >
         <Note>
           The resident who made the pass gets an email with the reason. Once it is solved, you can
           scan the pass again.
         </Note>
         <NextButton onNext={onNext} />
-      </>
+      </Columns>
     );
   }
   if (
@@ -174,17 +182,24 @@ function Outcome({
     decision.checkedInAt !== null
   ) {
     return (
-      <>
-        <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
-          {/* The time stays in one piece when it takes a second line. */}
-          {`Checked in ${timeOfDay(decision.checkedInAt, pass.timeZone).replace(' ', '\u00A0')}`}
-        </BigStamp>
-        <section aria-label="Going to" className={scanStyles.details}>
-          <Leaders items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]} />
-        </section>
+      <Columns
+        first={
+          <>
+            <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
+              {/* The time stays in one piece when it takes a second line. */}
+              {`Checked in ${timeOfDay(decision.checkedInAt, pass.timeZone).replace(' ', '\u00A0')}`}
+            </BigStamp>
+            <section aria-label="Going to" className={scanStyles.details}>
+              <Leaders
+                items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]}
+              />
+            </section>
+          </>
+        }
+      >
         <WayIn requestKey={decision.requestKey} />
         <NextButton onNext={onNext} />
-      </>
+      </Columns>
     );
   }
   if (
@@ -194,13 +209,16 @@ function Outcome({
     decision.checkedOutAt !== null
   ) {
     return (
-      <>
-        <BigStamp isGood line={`${pass.visitorName} · ${pass.hoaName}, ${pass.lotName}`}>
-          {`Checked out ${timeOfDay(decision.checkedOutAt, pass.timeZone).replace(' ', '\u00A0')}`}
-        </BigStamp>
+      <Columns
+        first={
+          <BigStamp isGood line={`${pass.visitorName} · ${pass.hoaName}, ${pass.lotName}`}>
+            {`Checked out ${timeOfDay(decision.checkedOutAt, pass.timeZone).replace(' ', '\u00A0')}`}
+          </BigStamp>
+        }
+      >
         <Note>The resident who made the pass gets an email.</Note>
         <NextButton onNext={onNext} />
-      </>
+      </Columns>
     );
   }
   if (result === 'valid' && pass !== null && code !== null) {
@@ -209,10 +227,9 @@ function Outcome({
   return scan.inside !== null && code !== null ? (
     <CheckOutForm code={code} scan={scan} onDone={onDecide} onNext={onNext} />
   ) : (
-    <>
-      <ScanResult scan={scan} />
+    <Columns first={<ScanResult scan={scan} />}>
       <NextButton onNext={onNext} />
-    </>
+    </Columns>
   );
 }
 

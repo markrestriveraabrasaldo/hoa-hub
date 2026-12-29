@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Screen } from '../../components/screen.tsx';
+import { Paper, Screen } from '../../components/screen.tsx';
 import { NewPassForm } from './new-pass-form.tsx';
 import { fetchLotPassForm, fetchPassForm } from './passes-api.ts';
 
@@ -19,7 +19,11 @@ export function NewPassPage() {
       backTo="/passes"
     >
       <Loaded query={about}>
-        {(loaded) => <NewPassForm about={loaded} detailsAt="/passes" />}
+        {(loaded) => (
+          <Paper isWide>
+            <NewPassForm about={loaded} detailsAt="/passes" />
+          </Paper>
+        )}
       </Loaded>
     </Screen>
   );

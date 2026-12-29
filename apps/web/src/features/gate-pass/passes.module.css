@@ -41,6 +41,14 @@
   text-decoration: none;
 }
 
+@media (min-width: 760px) {
+  .stubs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 16px;
+  }
+}
+
 /* The notches at both ends of the perforation. */
 .stub::before,
 .stub::after {
@@ -299,12 +307,10 @@
   gap: 8px;
 }
 
-/* The ticket keeps the width of a phone on a wide page. */
 .column {
   display: flex;
   flex-direction: column;
   gap: var(--size-stack-gap);
-  max-width: 480px;
 }
 
 /* Stands by itself on a sheet, with room to turn. */

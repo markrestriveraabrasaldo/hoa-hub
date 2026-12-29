@@ -1,17 +1,55 @@
+/* The menu is first for the keyboard and screen readers, and on a phone it is drawn under the page. */
 .frame {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
 
-.frame > div {
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page > div {
   flex: 1;
   min-height: 0;
 }
 
-.tabs {
+.side {
   position: sticky;
   bottom: 0;
+  order: 1;
+}
+
+.subPage .side,
+.name {
+  display: none;
+}
+
+.kicker,
+.organisation {
+  margin: 0;
+}
+
+.kicker {
+  color: var(--color-brand);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
+}
+
+.organisation {
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
+  overflow-wrap: anywhere;
+}
+
+.tabs {
   display: flex;
   height: var(--size-tabs-height);
   border-top: 1px solid var(--color-line);
@@ -71,18 +109,52 @@
   color: var(--color-on-brand);
 }
 
+/* As the side menu in `desk.module.css`, with icons. */
 @media (min-width: 760px) {
-  .frame > div {
-    flex: none;
+  .frame {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .side,
+  .subPage .side {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    order: 0;
+    gap: 16px;
+    padding: 20px 16px;
+    background: var(--color-side);
+  }
+
+  .name {
+    display: block;
   }
 
   .tabs {
-    position: static;
-    order: -1;
-    width: 100%;
-    max-width: 480px;
-    margin: 24px auto 0;
+    flex-direction: column;
+    gap: 4px;
+    height: auto;
     border: 0;
+    background: none;
+  }
+
+  .tab {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: var(--size-tap-min);
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 0;
+    font-size: var(--text-menu-item-size);
+    font-weight: var(--text-menu-item-weight);
+  }
+
+  .tab[aria-current='page'] {
+    background: var(--color-surface);
     box-shadow: var(--shadow-sheet);
+    color: var(--color-ink);
   }
 }

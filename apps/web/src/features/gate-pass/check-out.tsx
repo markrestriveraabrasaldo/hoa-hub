@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
-import { ActionArea } from '../../components/screen.tsx';
+import { ActionArea, Columns } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { notSavedText } from './gate-problems.ts';
 import { dayAndTime } from './pass-times.ts';
@@ -62,8 +62,7 @@ export function CheckOutForm({
 }) {
   const checkOut = useCheckOut(code, onDone);
   return (
-    <>
-      <ScanResult scan={scan} />
+    <Columns first={<ScanResult scan={scan} />}>
       <LeavingNote scan={scan} error={checkOut.error} />
       <ActionArea>
         <Button busy={checkOut.isPending} onPress={checkOut.send}>
@@ -73,6 +72,6 @@ export function CheckOutForm({
           Scan next
         </Button>
       </ActionArea>
-    </>
+    </Columns>
   );
 }

@@ -300,6 +300,6 @@ describe("a guard's gate", () => {
     expect(screen.queryByRole('link', { name: 'Map' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Account' }));
     expect(await screen.findByText('Nilo Garcia')).toBeVisible();
-    expect(screen.getByText('Greenwoods Estate')).toBeVisible();
+    expect(within(screen.getByRole('main')).getByText('Greenwoods Estate')).toBeVisible();
   });
 });

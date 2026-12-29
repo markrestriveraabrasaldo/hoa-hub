@@ -78,7 +78,8 @@ function PaymentRow({
       line={line.filter((part) => part !== null).join(' · ')}
       end={
         <>
-          <Stamp kind={kind}>{word}</Stamp>
+          {/* As in `PaymentList`: the full words leave no room for the rest on a phone. */}
+          <Stamp kind={kind}>{payment.status === 'pending' ? 'Waiting' : word}</Stamp>
           {payment.hasReceipt ? (
             <ReceiptButton
               load={() => fetchSupportReceiptUrl(hoaId, id)}

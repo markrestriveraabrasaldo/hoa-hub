@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, use } from 'react';
 import { Link } from 'react-router';
+import { InFrame } from './in-frame.ts';
 import styles from './screen.module.css';
 
 interface ScreenProps {
@@ -12,13 +13,29 @@ interface ScreenProps {
   readonly action?: ReactNode;
   /** What is on it fills the screen to its edges, over the tabs, such as a map. */
   readonly isFull?: boolean;
+  /** Without a side menu, and still too much for one sheet of paper on a wide screen. */
+  readonly isOpen?: boolean;
   readonly children: ReactNode;
 }
 
-/** A phone screen from the design: top bar, then one column. On a wide screen the column is centered. */
-export function Screen({ title, kicker, backTo, action, isFull = false, children }: ScreenProps) {
+/**
+ * A phone screen from the design: top bar, then one column. On a wide screen
+ * it fills the room beside the side menu, or is a sheet of paper where there
+ * is no menu.
+ */
+export function Screen({
+  title,
+  kicker,
+  backTo,
+  action,
+  isFull = false,
+  isOpen = false,
+  children,
+}: ScreenProps) {
+  const isInFrame = use(InFrame);
+  const look = isInFrame ? styles.framed : isOpen ? styles.open : styles.paper;
   return (
-    <div className={isFull ? `${styles.screen} ${styles.full}` : styles.screen}>
+    <div className={[styles.screen, look, isFull ? styles.full : ''].join(' ')}>
       {/* React puts this in the page's head. */}
       <title>{`${title} · HOA Hub`}</title>
       <header className={styles.topBar}>
@@ -43,4 +60,37 @@ export function Screen({ title, kicker, backTo, action, isFull = false, children
 /** The main button and at most one line under it, at the bottom of the screen within thumb reach. */
 export function ActionArea({ children }: { readonly children: ReactNode }) {
   return <div className={styles.actions}>{children}</div>;
+}
+
+/** Two parts of a screen side by side where there is room. On a phone they are one column. */
+export function Columns({
+  first,
+  children,
+}: {
+  readonly first: ReactNode;
+  /** Left out, the first part keeps its width. */
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div className={styles.columns}>
+      <div className={styles.first}>{first}</div>
+      {children === undefined || children === null ? null : (
+        <div className={styles.second}>{children}</div>
+      )}
+    </div>
+  );
+}
+
+/** A white sheet around a form or a list on a wide screen. A phone shows it on the page itself. */
+export function Paper({
+  isWide = false,
+  children,
+}: {
+  /** As wide as the page, for a list. */
+  readonly isWide?: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={isWide ? styles.sheet : `${styles.sheet} ${styles.narrow}`}>{children}</div>
+  );
 }

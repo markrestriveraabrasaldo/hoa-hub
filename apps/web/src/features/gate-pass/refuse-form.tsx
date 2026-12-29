@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { Leaders } from '../../components/rows.tsx';
-import { ActionArea } from '../../components/screen.tsx';
+import { ActionArea, Columns, Paper } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextArea } from '../../components/text-area.tsx';
 import { fieldError, textOf } from '../../lib/form.ts';
@@ -47,44 +47,51 @@ export function RefuseForm({
         }
       }}
     >
-      <section aria-label="Pass" className={scanStyles.details}>
-        <Leaders
-          items={[
-            { label: 'Visitor', value: pass.visitorName },
-            { label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` },
-          ]}
-        />
-      </section>
-      <RadioField
-        legend="Why can’t they come in?"
-        name="reason"
-        look="list"
-        choices={REFUSAL_REASONS}
-        picked={picked}
-        onPick={(value) => {
-          setPicked(REFUSAL_REASONS.find((reason) => reason.value === value)?.value);
-        }}
-      />
-      {picked === 'other' ? (
-        <TextArea
-          label="What happened?"
-          name="note"
-          maxLength={200}
-          hint="The resident reads this. Leave out ID numbers."
-          error={noteError}
-        />
-      ) : null}
-      {refuse.isError && noteError === undefined ? (
-        <Warning>{notSavedText(refuse.error)}</Warning>
-      ) : null}
-      <ActionArea>
-        <Button kind="destructive" isOff={picked === undefined} busy={refuse.isPending}>
-          {picked === undefined ? 'Refuse entry · pick a reason first' : 'Refuse entry'}
-        </Button>
-        <Button kind="secondary" onPress={onBack}>
-          Go back
-        </Button>
-      </ActionArea>
+      <Columns
+        first={
+          <section aria-label="Pass" className={scanStyles.details}>
+            <Leaders
+              items={[
+                { label: 'Visitor', value: pass.visitorName },
+                { label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` },
+              ]}
+            />
+          </section>
+        }
+      >
+        <Paper>
+          <RadioField
+            legend="Why can’t they come in?"
+            name="reason"
+            look="list"
+            choices={REFUSAL_REASONS}
+            picked={picked}
+            onPick={(value) => {
+              setPicked(REFUSAL_REASONS.find((reason) => reason.value === value)?.value);
+            }}
+          />
+          {picked === 'other' ? (
+            <TextArea
+              label="What happened?"
+              name="note"
+              maxLength={200}
+              hint="The resident reads this. Leave out ID numbers."
+              error={noteError}
+            />
+          ) : null}
+          {refuse.isError && noteError === undefined ? (
+            <Warning>{notSavedText(refuse.error)}</Warning>
+          ) : null}
+          <ActionArea>
+            <Button kind="destructive" isOff={picked === undefined} busy={refuse.isPending}>
+              {picked === undefined ? 'Refuse entry · pick a reason first' : 'Refuse entry'}
+            </Button>
+            <Button kind="secondary" onPress={onBack}>
+              Go back
+            </Button>
+          </ActionArea>
+        </Paper>
+      </Columns>
     </form>
   );
 }
