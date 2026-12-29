@@ -83,7 +83,7 @@ The QR URL opens a public page that shows the pass from its token. It implements
 
 ### 8. Guessing protection
 
-The server counts "Pass not found" results per guard in a 5-minute window, at whichever gate they are on duty. The 11th pauses scanning for that guard for 5 minutes, also for good passes, and the gate's admins get one in-app and one email alert. It counts by guard and not by sign-in, so signing out and in again or changing gates does not start afresh; a guard signed in on two phones is paused on both. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
+The server counts "Pass not found" results per guard in a 5-minute window, at whichever gate they are on duty (Mark, December 29, 2026). The 11th pauses scanning for that guard for 5 minutes, also for good passes, and the gate's admins get one in-app and one email alert. It counts by guard and not by sign-in, so signing out and in again or changing gates does not start afresh; a guard signed in on two phones is paused on both. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
 
 A QR code that is no visitor's link counts too. The app sends only that it read one, not what it holds.
 

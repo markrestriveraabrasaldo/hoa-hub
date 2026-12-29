@@ -42,11 +42,11 @@ The system SHALL let an on-duty guard scan a pass's QR code, or type its backup 
 - **THEN** it is refused
 
 ### Requirement: Guessing protection
-The system SHALL pause scanning on a guard's phone for 5 minutes after more than 10 "Pass not found" results within 5 minutes, and alert the gate's admin.
+The system SHALL pause scanning for a guard for 5 minutes after they get more than 10 "Pass not found" results within 5 minutes, on any phone and at any gate, and alert the gate's admin.
 
 #### Scenario: Too many wrong codes
-- **WHEN** a phone gets an 11th "Pass not found" within 5 minutes
-- **THEN** scanning on that phone pauses for 5 minutes and the gate's admin is alerted
+- **WHEN** a guard gets an 11th "Pass not found" within 5 minutes
+- **THEN** scanning pauses for that guard for 5 minutes, also after signing in again and the gate's admin is alerted
 
 ### Requirement: ID check for every person
 Before check-in the guard SHALL record one ID check for each person on the pass, choosing the ID type (driver's license, national ID, passport, company ID or other). Check-in SHALL only be possible when the number of ID checks equals the number of people on the pass. The system SHALL record the ID types, the count and the guard, and SHALL NOT store ID numbers or photos.
