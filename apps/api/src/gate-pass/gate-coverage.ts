@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Named } from '../auth/areas.service.js';
 import { areas, hoaAreas, lots } from '../auth/auth.schema.js';
@@ -69,4 +69,20 @@ export function gatesForLot(tx: Transaction, lotId: number, kind: GateKind): Pro
     .from(gates)
     .where(and(eq(gates.kind, kind), exists(coversLot)))
     .orderBy(sql`${gates.name} COLLATE natural_order`, asc(gates.id));
+}
+
+/** The lots that a gate of an estate covers, as a condition on `lots`. `tx` must see all HOAs. */
+export function gateCoversLot(tx: Transaction, gateId: number): SQL {
+  return exists(
+    tx
+      .select({ id: gateCoverages.id })
+      .from(gateCoverages)
+      .innerJoin(lotAreas, eq(lotAreas.id, lots.areaId))
+      .where(
+        and(
+          eq(gateCoverages.gateId, gateId),
+          or(eq(gateCoverages.areaId, lotAreas.id), eq(gateCoverages.areaId, lotAreas.parentId)),
+        ),
+      ),
+  );
 }

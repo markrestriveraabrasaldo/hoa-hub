@@ -143,6 +143,10 @@ const passEntry = z.discriminatedUnion('action', [
     }),
   }),
   common.extend({
+    action: z.literal('logbook_visit_added'),
+    details: z.object({ gate: z.string(), lot: z.string(), day: z.string() }),
+  }),
+  common.extend({
     action: z.literal('pass_limit_changed'),
     details: z.object({ from: z.number(), to: z.number() }),
   }),
@@ -151,7 +155,7 @@ const passEntry = z.discriminatedUnion('action', [
     details: z.object({ added: z.array(z.string()), removed: z.array(z.string()) }),
   }),
 ]);
-/** What an admin or a guard decided about a gate pass, or about which ones need approval and how many a lot can have. */
+/** What an admin or a guard decided about a gate pass, a visit from the paper logbook, or about which ones need approval and how many a lot can have. */
 export type PassEntry = z.infer<typeof passEntry>;
 
 const auditEntry = z.discriminatedUnion('action', [

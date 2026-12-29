@@ -12,7 +12,7 @@ import styles from './auth.module.css';
 import { googleSignUpMessage } from './google-message.ts';
 import type { Lot } from './hoa-api.ts';
 import { LotPicker } from './lot-picker.tsx';
-import { isSearching } from './search-picker.tsx';
+import { isSearching } from '../../components/search-picker.tsx';
 import {
   fetchJoinPage,
   type Home,

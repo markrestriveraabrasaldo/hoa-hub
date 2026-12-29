@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Loaded } from '../../components/loaded.tsx';
-import { RadioField } from '../../components/radio-field.tsx';
-import { TextField } from '../../components/text-field.tsx';
-import { useSettled } from '../../hooks/use-settled.ts';
-import styles from './auth.module.css';
+import { Loaded } from './loaded.tsx';
+import { RadioField } from './radio-field.tsx';
+import { TextField } from './text-field.tsx';
+import { useSettled } from '../hooks/use-settled.ts';
+import styles from './search-picker.module.css';
 
 const SEARCH_FIELD = 'pickerSearch';
 

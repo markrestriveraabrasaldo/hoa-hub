@@ -32,6 +32,7 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
 ];
 const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
   { to: GATES_PAGE, label: 'Gates and guards' },
+  { to: '/logbook', label: 'Logbook' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [

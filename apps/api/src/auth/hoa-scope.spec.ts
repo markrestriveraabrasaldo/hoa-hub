@@ -328,6 +328,7 @@ describe('HoaScope', () => {
       { name: 'hoas', enabled: true, forced: true },
       { name: 'id_checks', enabled: true, forced: true },
       { name: 'invites', enabled: true, forced: true },
+      { name: 'logbook_entries', enabled: true, forced: true },
       { name: 'lot_dues_overrides', enabled: true, forced: true },
       { name: 'lot_pass_limits', enabled: true, forced: true },
       { name: 'lots', enabled: true, forced: true },

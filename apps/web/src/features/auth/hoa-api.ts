@@ -3,7 +3,7 @@ import { apiDelete, apiGet, apiPatch, apiPost, readJson } from '../../lib/api-cl
 import { listPath, pageOf } from '../../lib/paging.ts';
 import { area } from './area-api.ts';
 import { openInvite } from './invite-api.ts';
-import { CHOICES_SHOWN } from './search-picker.tsx';
+import { CHOICES_SHOWN } from '../../components/search-picker.tsx';
 
 const hoaSummary = z.object({ id: z.number(), name: z.string(), adminCount: z.number() });
 export type HoaChoice = Pick<z.infer<typeof hoaSummary>, 'id' | 'name'>;

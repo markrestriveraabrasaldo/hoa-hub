@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { CheckList } from '../../components/check-list.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
@@ -36,6 +37,11 @@ export function GatePassesPage() {
     <DeskPage
       title="Gate passes"
       summary="Approve a pass before it starts. One that nobody approved in time can’t be used."
+      action={
+        <Link to="/logbook" className={styles.link}>
+          Add logbook visit
+        </Link>
+      }
     >
       <Sheets>
         <Waiting />

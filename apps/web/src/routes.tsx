@@ -23,6 +23,7 @@ import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
 import { GatePassesPage } from './features/gate-pass/gate-passes-page.tsx';
+import { LogbookPage } from './features/gate-pass/logbook-page.tsx';
 import { LotPassesPage } from './features/gate-pass/lot-passes-page.tsx';
 import { NewLotPassPage, NewPassPage } from './features/gate-pass/new-pass-page.tsx';
 import { LotPassPage, PassPage } from './features/gate-pass/pass-page.tsx';
@@ -137,6 +138,7 @@ export const routes: RouteObject[] = [
         element: <RequireAdmin />,
         children: [
           { path: '/guards-and-admins', element: <GuardsAndGatesPage /> },
+          { path: '/logbook', element: <LogbookPage /> },
           { path: '/audit-trail', element: <AuditTrailPage /> },
         ],
       },

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 import { lot } from './hoa-api.ts';
-import { CHOICES_SHOWN } from './search-picker.tsx';
+import { CHOICES_SHOWN } from '../../components/search-picker.tsx';
 
 const residency = z.enum(['owner', 'tenant']);
 export type Residency = z.infer<typeof residency>;

@@ -72,6 +72,8 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 - **Which pass:** the guard's phone sends the scanned code again with the check-in, and the server checks the whole pass again. A wrong code here counts toward the guessing limit too.
 - **The name on the ID:** a pass has one visitor name, so the guard confirms the name for the first person only. That tick is not saved.
 
+- `LogbookEntry`: a visit that an admin copied from the paper logbook. It has the lot, the gate and its name at that moment, visitor name, when they came in, when they left if the logbook says so, and who entered it. It is a table of its own because there is no pass, guard or ID check behind it, so it always shows as "from logbook". The 7 days count from the day the visitor came in. An HOA Admin picks from their HOA's own gates and any of its lots, and an Estate Admin from the estate's gates and the lots each one covers. A lot in that list is a name only, with nothing about who lives there.
+
 ### 6. The gate app
 
 A page in the same web app, made for phones, used by Security after choosing an on-duty gate. The free library `qr` reads the camera's picture on the phone (Mark, December 29, 2026), and there is a text box for the backup code. A QR code that is no visitor's link is "Pass not found", and what it holds is not sent (Decision 8). Every scan is a server call; the result screen shows only the fields in the spec. If the call fails for lack of connection, the page shows "No connection, call the resident" and nothing else. The page uses no offline storage for passes.

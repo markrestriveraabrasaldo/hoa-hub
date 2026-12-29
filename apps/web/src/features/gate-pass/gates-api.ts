@@ -30,6 +30,11 @@ export function fetchGates(page: number, signal: AbortSignal) {
   return apiGet(listPath('gates', page), pageOf(adminGate), signal);
 }
 
+/** Every gate by name, to pick one. */
+export async function fetchGateNames(signal: AbortSignal) {
+  return (await apiGet('gates?pageSize=100', pageOf(named), signal)).items;
+}
+
 /** What a gate can cover, and who can work at it. */
 export async function fetchGateChoices(signal: AbortSignal) {
   const [areas, guards] = await Promise.all([

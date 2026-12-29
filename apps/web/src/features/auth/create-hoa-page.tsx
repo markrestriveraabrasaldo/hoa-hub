@@ -9,7 +9,7 @@ import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { type Area, AREAS_KEY, areaLabel, searchFreeAreas } from './area-api.ts';
 import styles from './auth.module.css';
 import { createHoa } from './hoa-api.ts';
-import { isSearching, SearchPicker } from './search-picker.tsx';
+import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 
 export function CreateHoaPage() {
   const navigate = useNavigate();

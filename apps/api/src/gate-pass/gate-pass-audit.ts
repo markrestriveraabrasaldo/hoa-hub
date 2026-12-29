@@ -76,6 +76,28 @@ export async function recordRefusal(
   });
 }
 
+/** Records that an admin entered a visit from the paper logbook, in the trail of whoever owns the gate. Not who came. */
+export async function recordLogbookVisit(
+  { tx, owner }: OwnerData,
+  caller: Caller,
+  gateId: number,
+  details: {
+    readonly entryId: number;
+    readonly gate: string;
+    readonly lot: string;
+    readonly day: string;
+  },
+): Promise<void> {
+  await tx.insert(auditEntries).values({
+    ...owner,
+    actorAccountId: caller.accountId,
+    action: 'logbook_visit_added',
+    targetType: 'gate',
+    targetId: gateId,
+    details,
+  });
+}
+
 /** Records what the caller decided about a pass, or about all of them, in the transaction that does it. */
 export async function recordPassEvent(
   { tx, hoaId }: HoaData,

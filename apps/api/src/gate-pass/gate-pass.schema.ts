@@ -433,6 +433,54 @@ export const idChecks = pgTable(
 );
 
 /**
+ * A visit from the paper logbook that an admin entered later, such as after
+ * the gate had no connection. It has no pass, and it always shows as "from
+ * logbook". `createdAt` is when it was entered.
+ */
+export const logbookEntries = pgTable(
+  'logbook_entries',
+  {
+    id: id(),
+    // The HOA of the lot that was visited. The gate can be the estate's.
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    lotId: bigint({ mode: 'number' }).notNull(),
+    gateId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => gates.id),
+    // As in `gate_events`.
+    gateName: text().notNull(),
+    visitorName: text().notNull(),
+    cameInAt: timestamp({ withTimezone: true }).notNull(),
+    // Empty when the logbook does not say.
+    leftAt: timestamp({ withTimezone: true }),
+    enteredByAccountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    requestKey: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'logbook_entries_lot_id_hoa_id_fk',
+      columns: [table.lotId, table.hoaId],
+      foreignColumns: [lots.id, lots.hoaId],
+    }),
+    unique('logbook_entries_request_key_unique').on(table.enteredByAccountId, table.requestKey),
+    index('logbook_entries_hoa_id_came_in_at_index').on(table.hoaId, table.cameInAt),
+    index('logbook_entries_gate_id_came_in_at_index').on(table.gateId, table.cameInAt),
+    index('logbook_entries_lot_id_index').on(table.lotId),
+    check(
+      'logbook_entries_visitor_name_length',
+      sql`char_length(${table.visitorName}) BETWEEN 1 AND 100`,
+    ),
+    check('logbook_entries_times_valid', sql`${table.leftAt} > ${table.cameInAt}`),
+    hoaRowSecurity('logbook_entries_hoa_scope', table.hoaId),
+  ],
+);
+
+/**
  * Scans of a guard that found no pass, for the guessing limit (Decision 8).
  * Rows count for 5 minutes and are deleted by the next scan of anyone.
  */
