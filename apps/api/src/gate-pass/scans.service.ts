@@ -15,17 +15,10 @@ import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
 import { dayIn } from '../payments/hoa-calendar.js';
 import { saveCheckIn, savedEvent } from './check-ins.js';
+import { saveCheckOut } from './check-outs.js';
 import { IdChecksIncompleteError, ScansPausedError } from './gate-pass-errors.js';
-import { checkGate } from './gate-coverage.js';
 import { type DutyGate, GateDutyService } from './gate-duty.service.js';
-import {
-  gateEvents,
-  gates,
-  type IdType,
-  passes,
-  type PassType,
-  visits,
-} from './gate-pass.schema.js';
+import { type GateEventKind, type IdType, passes, type PassType } from './gate-pass.schema.js';
 import { countWrongScan, minutesPaused } from './guessing-limit.js';
 import {
   NotificationsService,
@@ -33,19 +26,8 @@ import {
   type SavedNotifications,
 } from './notifications.service.js';
 import { PassCodes } from './pass-codes.js';
-import { statusAt } from './pass-status.js';
 import { type Refusal, saveRefusal } from './refusals.js';
-
-export type ScanResult =
-  | 'valid'
-  | 'not_yet_valid'
-  | 'expired'
-  | 'cancelled'
-  | 'not_approved'
-  | 'already_used'
-  | 'checked_in_elsewhere'
-  | 'wrong_gate'
-  | 'not_found';
+import { type Answer, answerFor, type Found, only, type ScanResult } from './scan-answer.js';
 
 /** What a guard sees of a pass. Nothing about the people who live at the lot. */
 export interface ScannedPass {
@@ -68,6 +50,8 @@ export interface ScanView {
   readonly gate: string;
   /** `wrong_gate`: where the pass can be used. `checked_in_elsewhere`: where the visitor came in. */
   readonly otherGates: readonly string[];
+  /** Where and when the visitor came in, if they can be checked out here. */
+  readonly inside: { readonly gate: string; readonly at: Date } | null;
   /** Empty for `not_found`. */
   readonly pass: ScannedPass | null;
 }
@@ -76,6 +60,12 @@ export interface ScanView {
 export interface CheckInView extends ScanView {
   /** Empty when the visitor may not come in, for the reason in `result`. */
   readonly checkedInAt: Date | null;
+}
+
+/** What came of a check-out. */
+export interface CheckOutView extends ScanView {
+  /** Empty when there was nobody to check out here. */
+  readonly checkedOutAt: Date | null;
 }
 
 /** What came of refusing entry. */
@@ -98,21 +88,18 @@ export interface CheckInInput {
 }
 
 type Pass = typeof passes.$inferSelect;
-/** The pass that a guard holds, and the gate where they are. */
-interface Found {
-  readonly data: HoaData;
-  readonly pass: Pass & { readonly timeZone: string };
-  readonly gate: DutyGate;
-}
-interface Answer {
-  readonly result: ScanResult;
-  readonly otherGates: readonly string[];
-}
 /** What was saved, if anything, and whom to email about it. */
 interface Saved {
   readonly at: Date;
   readonly alerts?: SavedNotifications;
 }
+
+/** What the log calls it. */
+const SAVED_AS: Record<GateEventKind, string> = {
+  check_in: 'visitor_checked_in',
+  check_out: 'visitor_checked_out',
+  refused: 'entry_refused',
+};
 
 const BACKUP_CODE = /^[0-9A-Z]{8}$/;
 
@@ -147,23 +134,41 @@ export class ScansService {
   ): Promise<CheckInView> {
     const { view, savedAt } = await this.decide(
       { caller, sessionId, code, requestKey, kind: 'check_in', now },
-      async ({ data, pass, gate }) => {
+      async ({ data, pass, gate }, { result }) => {
+        if (result !== 'valid') {
+          return undefined;
+        }
         if (idTypes.length !== pass.people) {
           throw new IdChecksIncompleteError(pass.people);
         }
-        const at = await saveCheckIn(data, {
-          passId: pass.id,
-          multiDay: pass.multiDay,
+        return saveCheckIn(data, {
+          pass,
           today: dayIn(pass.timeZone, now),
           gate,
           caller,
           idTypes,
           requestKey,
         });
-        return { at };
       },
     );
     return { ...view, checkedInAt: savedAt };
+  }
+
+  /** The visitor leaves (gate-check spec, "Check out"). */
+  async checkOut(
+    caller: Caller,
+    sessionId: number,
+    { code, requestKey }: { readonly code: string; readonly requestKey: string },
+    now = new Date(),
+  ): Promise<CheckOutView> {
+    const { view, savedAt } = await this.decide(
+      { caller, sessionId, code, requestKey, kind: 'check_out', now },
+      async ({ data, pass, gate }, { inside }) =>
+        inside === null
+          ? undefined
+          : saveCheckOut(data, { pass, visitId: inside.visitId, gate, caller, requestKey, now }),
+    );
+    return { ...view, checkedOutAt: savedAt };
   }
 
   /** Sends the visitor away (gate-check spec, "Refuse entry"). The pass stays as it is. */
@@ -175,22 +180,24 @@ export class ScansService {
   ): Promise<RefusalView> {
     const { view, savedAt } = await this.decide(
       { caller, sessionId, code, requestKey, kind: 'refused', now },
-      ({ data, pass, gate }) =>
-        saveRefusal(data, {
-          pass,
-          gate,
-          gateOwner: ownerDataOf(data.tx, gate),
-          caller,
-          refusal,
-          requestKey,
-        }),
+      async ({ data, pass, gate }, { result }) =>
+        result === 'valid'
+          ? saveRefusal(data, {
+              pass,
+              gate,
+              gateOwner: ownerDataOf(data.tx, gate),
+              caller,
+              refusal,
+              requestKey,
+            })
+          : undefined,
     );
     return { ...view, refusedAt: savedAt };
   }
 
   /**
-   * Does `save` for a pass that is still valid at this gate, once for each
-   * request key. Since the scan it can have been cancelled, or used elsewhere.
+   * Checks the pass again and does `save`, once for each request key. Since the
+   * scan it can have been cancelled, or used elsewhere: then `save` does nothing.
    */
   private decide(
     {
@@ -205,10 +212,10 @@ export class ScansService {
       readonly sessionId: number;
       readonly code: string;
       readonly requestKey: string;
-      readonly kind: 'check_in' | 'refused';
+      readonly kind: GateEventKind;
       readonly now: Date;
     },
-    save: (found: Found) => Promise<Saved>,
+    save: (found: Found, answer: Answer) => Promise<Saved | undefined>,
   ): Promise<{ view: ScanView; savedAt: Date | null }> {
     return this.atGate(
       caller,
@@ -230,9 +237,11 @@ export class ScansService {
         }
         const found = { data, pass: { ...locked, timeZone }, gate };
         const answer = await answerFor(found, now);
-        return answer.result === 'valid' ? { ...answer, saved: await save(found) } : answer;
+        const saved = await save(found, answer);
+        // The same answer as when the phone sends it again.
+        return saved === undefined ? answer : { ...only('valid'), saved };
       },
-      kind === 'check_in' ? 'visitor_checked_in' : 'entry_refused',
+      SAVED_AS[kind],
     );
   }
 
@@ -241,7 +250,7 @@ export class ScansService {
     caller: Caller,
     sessionId: number,
     code: string | null,
-    work: (found: Found) => Promise<Answer & { readonly saved?: Saved }>,
+    work: (found: Found) => Promise<Answer & { readonly saved?: Saved | undefined }>,
     savedAs?: string,
   ): Promise<{ view: ScanView; savedAt: Date | null }> {
     const gate = await this.duty.gateOf(caller, sessionId);
@@ -252,6 +261,7 @@ export class ScansService {
           passId: null,
           result: 'not_found' as const,
           otherGates: [],
+          inside: null,
           pass: null,
           saved: undefined,
         };
@@ -283,6 +293,7 @@ export class ScansService {
           passId: pass.id,
           result: done.result,
           otherGates: done.otherGates,
+          inside: done.inside === null ? null : { gate: done.inside.gate, at: done.inside.at },
           pass: shown,
           minutes: 0,
           saved: done.saved,
@@ -363,65 +374,4 @@ async function shownOf(data: HoaData, pass: Pass): Promise<ScannedPass> {
     lotName,
     timeZone: (await billingBasics(data)).timeZone,
   };
-}
-
-/** The first thing that keeps the visitor out. A pass that is over comes first, because no other gate would help. */
-async function answerFor({ data, pass, gate }: Found, now: Date): Promise<Answer> {
-  const status = statusAt(pass, now);
-  if (status !== 'active') {
-    return only(CLOSED[status]);
-  }
-  const place = await checkGate(data.tx, { gateId: gate.id, lotId: pass.lotId });
-  if (!place.valid) {
-    return { result: 'wrong_gate', otherGates: place.rightGates.map(({ name }) => name) };
-  }
-  if (pass.startsAt > now) {
-    return only('not_yet_valid');
-  }
-  const checkIns = await checkInsOf(data, pass, now);
-  // The outer gate and the gate of the village are two steps of one visit. Two gates of one kind are not.
-  const sameKind = checkIns.filter(({ kind }) => kind === gate.kind);
-  if (
-    checkIns.some(({ status: visit }) => visit !== 'in') ||
-    sameKind.some(({ gateId }) => gateId === gate.id)
-  ) {
-    return only('already_used');
-  }
-  const [elsewhere] = sameKind;
-  return elsewhere === undefined
-    ? only('valid')
-    : { result: 'checked_in_elsewhere', otherGates: [elsewhere.gateName] };
-}
-
-const CLOSED = {
-  cancelled: 'cancelled',
-  ended: 'expired',
-  waiting_approval: 'not_approved',
-  rejected: 'not_approved',
-  not_approved: 'not_approved',
-} as const;
-
-function only(result: ScanResult): Answer {
-  return { result, otherGates: [] };
-}
-
-/** Where the visitor came in on this pass: today on a multi-day pass, which has one entry a day, and ever on any other. */
-function checkInsOf(data: HoaData, { id, multiDay, timeZone }: Found['pass'], now: Date) {
-  return data.tx
-    .select({
-      status: visits.status,
-      gateId: gateEvents.gateId,
-      gateName: gateEvents.gateName,
-      kind: gates.kind,
-    })
-    .from(visits)
-    .innerJoin(gateEvents, and(eq(gateEvents.visitId, visits.id), eq(gateEvents.kind, 'check_in')))
-    .innerJoin(gates, eq(gates.id, gateEvents.gateId))
-    .where(
-      data.owns(
-        visits,
-        eq(visits.passId, id),
-        multiDay ? eq(visits.day, dayIn(timeZone, now)) : undefined,
-      ),
-    );
 }

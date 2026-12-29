@@ -375,6 +375,10 @@ export const gateEvents = pgTable(
     uniqueIndex('gate_events_one_check_in')
       .on(table.visitId, table.gateId)
       .where(sql`${table.kind} = 'check_in'`),
+    // And one check-out.
+    uniqueIndex('gate_events_one_check_out')
+      .on(table.visitId, table.gateId)
+      .where(sql`${table.kind} = 'check_out'`),
     unique('gate_events_request_key_unique').on(table.guardAccountId, table.requestKey),
     index('gate_events_visit_id_index').on(table.visitId),
     index('gate_events_pass_id_index').on(table.passId),
@@ -452,7 +456,10 @@ export const wrongScans = pgTable(
 /** What a notification is about. Ids and no names of people, whose details can be erased later. */
 export type GateNews =
   | { readonly kind: 'scans_paused'; readonly gateName: string; readonly guardAccountId: number }
-  | { readonly kind: 'entry_refused'; readonly gateEventId: number };
+  | {
+      readonly kind: 'checked_in' | 'checked_out' | 'entry_refused';
+      readonly gateEventId: number;
+    };
 
 /**
  * A message in the app for one person (Decision 9), saved in the transaction

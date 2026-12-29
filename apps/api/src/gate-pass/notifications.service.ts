@@ -1,12 +1,13 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, eq, lte } from 'drizzle-orm';
 import { accounts, estates, hoas, lots, memberships } from '../auth/auth.schema.js';
-import { HoaScope, type Owner, type OwnerData } from '../auth/hoa-scope.js';
+import { HoaData, HoaScope, type Owner, type OwnerData } from '../auth/hoa-scope.js';
 import { AppConfig } from '../config/app-config.js';
 import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
-import { entryRefusedEmail, scansPausedEmail } from './gate-emails.js';
+import { billingBasics } from '../payments/dues-settings.service.js';
+import { gateEventEmail, scansPausedEmail } from './gate-emails.js';
 import { gateEvents, type GateNews, notifications, passes } from './gate-pass.schema.js';
 
 const MINUTE_MS = 60 * 1000;
@@ -132,7 +133,7 @@ export async function notifyAdmins(data: OwnerData, news: GateNews): Promise<Sav
 
 /** The same for the person who made a pass: nobody else at the lot is told (passes spec, "Member notifications"). */
 export function notifyMaker(
-  data: OwnerData,
+  data: HoaData,
   accountId: number,
   news: GateNews,
 ): Promise<SavedNotifications> {
@@ -197,11 +198,17 @@ async function findEmail(
       guardName: guard?.name ?? 'A guard',
     });
   }
-  const [refused] = await data.tx
+  if (data.owner.hoaId === null) {
+    throw new Error('Only an HOA has passes, so an estate has no news about one.');
+  }
+  const hoa = new HoaData(data.tx, data.owner.hoaId);
+  const [event] = await hoa.tx
     .select({
       passId: passes.id,
       visitorName: passes.visitorName,
       lotName: lots.name,
+      kind: gateEvents.kind,
+      at: gateEvents.createdAt,
       gateName: gateEvents.gateName,
       reason: gateEvents.reason,
       note: gateEvents.note,
@@ -209,15 +216,17 @@ async function findEmail(
     .from(gateEvents)
     .innerJoin(passes, eq(passes.id, gateEvents.passId))
     .innerJoin(lots, eq(lots.id, passes.lotId))
-    .where(and(eq(gateEvents.id, news.gateEventId), eq(gateEvents.hoaId, data.owner.hoaId ?? 0)));
-  if (refused === undefined) {
+    .where(hoa.owns(gateEvents, eq(gateEvents.id, news.gateEventId)));
+  if (event === undefined) {
     return undefined;
   }
-  const { passId, ...about } = refused;
+  const { passId, ...about } = event;
+  const { timeZone } = await billingBasics(hoa);
   // An admin has their own page for a pass.
   const page = role === 'hoa_admin' ? 'gate-passes' : 'passes';
-  return entryRefusedEmail(email, `${appUrl}/${page}/${String(passId)}`, {
+  return gateEventEmail(email, `${appUrl}/${page}/${String(passId)}`, {
     ...about,
+    timeZone,
     hoaName: ownerName,
   });
 }

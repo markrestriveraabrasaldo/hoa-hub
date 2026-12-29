@@ -4,11 +4,19 @@ import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { ActionArea } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
+import { LeavingNote, useCheckOut } from './check-out.tsx';
 import { notSavedText } from './gate-problems.ts';
 import { RefuseForm } from './refuse-form.tsx';
 import { ScanResult } from './scan-result.tsx';
 import styles from './scan.module.css';
-import { type CheckIn, type IdType, type Refusal, type Scan, sendCheckIn } from './scans-api.ts';
+import {
+  type CheckIn,
+  type CheckOut,
+  type IdType,
+  type Refusal,
+  type Scan,
+  sendCheckIn,
+} from './scans-api.ts';
 
 const ID_TYPES: readonly { readonly value: IdType; readonly label: string }[] = [
   { value: 'drivers_license', label: 'Driver’s license' },
@@ -30,7 +38,7 @@ export function CheckInForm({
   readonly code: string;
   readonly scan: Scan;
   readonly pass: NonNullable<Scan['pass']>;
-  readonly onDone: (decision: CheckIn | Refusal) => void;
+  readonly onDone: (decision: CheckIn | CheckOut | Refusal) => void;
   readonly onNext: () => void;
 }) {
   const { visitorName, people } = pass;
@@ -46,6 +54,8 @@ export function CheckInForm({
     gcTime: 0,
     onSuccess: onDone,
   });
+  // They came on an earlier day of the pass, and nobody checked them out.
+  const checkOut = useCheckOut(code, onDone);
   const idTypes = chosen.filter((type) => type !== undefined);
   const isReady = idTypes.length === people && isSameName;
 
@@ -64,6 +74,7 @@ export function CheckInForm({
   return (
     <>
       <ScanResult scan={scan} />
+      <LeavingNote scan={scan} error={checkOut.error} />
       <section aria-label="ID check" className={styles.ids}>
         <div className={styles.idsHead}>
           <h2 className={styles.idsTitle}>ID check</h2>
@@ -127,6 +138,11 @@ export function CheckInForm({
         >
           Refuse entry
         </Button>
+        {scan.inside === null ? null : (
+          <Button kind="secondary" busy={checkOut.isPending} onPress={checkOut.send}>
+            Check out
+          </Button>
+        )}
         <Button kind="secondary" onPress={onNext}>
           Scan next
         </Button>

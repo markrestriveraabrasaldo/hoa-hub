@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "gate_events_one_check_out" ON "gate_events" USING btree ("visit_id","gate_id") WHERE "gate_events"."kind" = 'check_out';
