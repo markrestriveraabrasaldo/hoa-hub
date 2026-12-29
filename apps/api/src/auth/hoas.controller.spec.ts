@@ -185,6 +185,16 @@ describe('setting up HOAs', () => {
     expect(found.body).toMatchObject({ items: [{ name: 'Greenfield Village' }], total: 1 });
   });
 
+  it('puts HOA 2 before HOA 10', async () => {
+    for (const name of ['HOA 10', 'HOA 2']) {
+      await createHoa(testDatabase, name);
+    }
+
+    expect((await testApp.send('GET', 'hoas', { cookie: owner })).body).toMatchObject({
+      items: [{ name: 'HOA 2' }, { name: 'HOA 10' }],
+    });
+  });
+
   it("does not show a Product Owner the invites an HOA's own admin sent", async () => {
     const { hoaId } = await createHoa(testDatabase, 'WC Village 3');
     const admin = await signedInAs(testDatabase, testApp.auth, {

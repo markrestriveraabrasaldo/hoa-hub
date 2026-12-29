@@ -41,6 +41,14 @@ Only a Product Owner SHALL create an HOA and invite its first HOA Admin. Product
 - **WHEN** a Product Owner creates "Greenfield Homes" and invites an admin by email
 - **THEN** the HOA exists with its own join link and the invite email is sent
 
+#### Scenario: No village yet
+- **WHEN** a Product Owner opens the page to create an HOA and every village and phase belongs to one, or there are none
+- **THEN** the page says that a village has to be created first and links to where that is done
+
+#### Scenario: List of HOAs
+- **WHEN** a Product Owner opens the list of HOAs
+- **THEN** they are in the order of their names, with "HOA 2" before "HOA 10"
+
 #### Scenario: Non-Product Owner tries to create an HOA
 - **WHEN** an HOA Admin or member tries to create an HOA
 - **THEN** the action is refused
