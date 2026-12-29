@@ -140,8 +140,8 @@ export class HoaScope {
    * One transaction that can see every HOA. Only for work that is not about
    * one HOA: finding which HOA a signed-in account belongs to, a join or
    * invite link that arrives before anyone is signed in, Product Owner work,
-   * scheduled jobs picking the HOAs to visit, and a guard's scan, where the
-   * code says which pass it is and a gate of an estate serves many HOAs. Never
+   * scheduled jobs picking the HOAs to visit, and a guard's scan, where a
+   * gate of an estate serves many HOAs. Never
    * for any other request made by an HOA Admin, a member or a guard.
    */
   runAcrossHoas<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {

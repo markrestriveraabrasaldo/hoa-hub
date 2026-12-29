@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import { hoas, lots } from '../auth/auth.schema.js';
+import { and, eq, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { areas, hoaAreas, hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
-import { HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { HoaData, HoaScope, type Transaction } from '../auth/hoa-scope.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
 import { checkGate } from './gate-coverage.js';
@@ -67,10 +68,11 @@ export class ScansService {
 
   async scan(caller: Caller, sessionId: number, code: string, now = new Date()): Promise<ScanView> {
     const gate = await this.duty.gateOf(caller, sessionId);
-    // Of any HOA: the code says which pass it is, and a gate of an estate lets visitors in for many HOAs.
+    // It looks in every HOA, because a gate of an estate lets visitors in for many of them.
     const { passId, ...answer } = await this.scope.runAcrossHoas(async (tx) => {
       const [pass] = await tx.select().from(passes).where(this.has(code));
-      if (pass === undefined) {
+      // A pass from elsewhere gives the same answer as none, so a guard learns nothing about it (SEC-2).
+      if (pass === undefined || !(await isServedAt(tx, gate, pass.hoaId))) {
         return { passId: null, result: 'not_found' as const, otherGates: [], pass: null };
       }
       const data = new HoaData(tx, pass.hoaId);
@@ -98,6 +100,23 @@ export class ScansService {
       ? eq(passes.backupCodeHash, this.codes.hash(typed))
       : eq(passes.linkTokenHash, this.codes.hash(code));
   }
+}
+
+const villages = alias(areas, 'villages');
+
+/** Whether the gate is of this HOA, or of the estate that this HOA has its village or phase in. */
+async function isServedAt(tx: Transaction, gate: DutyGate, hoaId: number): Promise<boolean> {
+  if (gate.estateId === null) {
+    return gate.hoaId === hoaId;
+  }
+  const [inEstate] = await tx
+    .select({ id: hoaAreas.id })
+    .from(hoaAreas)
+    .innerJoin(areas, eq(areas.id, hoaAreas.areaId))
+    .innerJoin(villages, or(eq(villages.id, areas.id), eq(villages.id, areas.parentId)))
+    .where(and(eq(hoaAreas.hoaId, hoaId), eq(villages.estateId, gate.estateId)))
+    .limit(1);
+  return inEstate !== undefined;
 }
 
 async function shownOf(data: HoaData, pass: Pass): Promise<ScannedPass> {

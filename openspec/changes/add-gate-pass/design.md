@@ -72,7 +72,7 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 
 A page in the same web app, made for phones, used by Security after choosing an on-duty gate. The free library `qr` reads the camera's picture on the phone (Mark, December 29, 2026), and there is a text box for the backup code. A QR code that is no visitor's link is "Pass not found" and is sent nowhere. Every other scan is a server call; the result screen shows only the fields in the spec. If the call fails for lack of connection, the page shows "No connection, call the resident" and nothing else. The page uses no offline storage for passes.
 
-- **Which passes a scan finds:** those of any HOA, because the code says which pass it is and an estate gate serves several HOAs. A guard of another village who holds a visitor's code sees "Wrong gate" with the visit's details, never a member's.
+- **Which passes a scan finds:** at an HOA's gate those of that HOA, and at an estate's gate those of every HOA in the estate. Any other pass is "Pass not found", so a guard learns nothing about the visitors of an HOA they don't work for.
 - **Which answer comes first** when several fit: cancelled, expired or not approved, then wrong gate, not yet valid, already used, checked in elsewhere, valid. A visitor isn't sent to another gate with a pass that is no good there either.
 
 **Why:** Mark chose calling the resident over an offline pass list, which also means no visitor data sits on gate phones.

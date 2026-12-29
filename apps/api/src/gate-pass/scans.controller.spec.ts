@@ -128,9 +128,12 @@ describe('scanning a pass', () => {
     });
 
   /** Makes a pass and gives back its codes. It starts in an hour, unless it runs already. */
-  const newPass = async (more: object = {}, isRunning = true) => {
-    const { cookie } = juan;
-    const made = await testApp.send('POST', `lots/${String(lot14)}/passes`, {
+  const newPass = async (
+    more: object = {},
+    isRunning = true,
+    { cookie, lotId }: { cookie: string; lotId: number } = { ...juan, lotId: lot14 },
+  ) => {
+    const made = await testApp.send('POST', `lots/${String(lotId)}/passes`, {
       cookie,
       body: {
         visitorName: 'Ana Cruz',
@@ -316,6 +319,75 @@ describe('scanning a pass', () => {
       );
     }
     expect((await scan('  ')).status).toBe(400);
+  });
+
+  describe('with a second HOA', () => {
+    let aspenPass: Awaited<ReturnType<typeof newPass>>;
+    let sam: Person;
+    let aspenGate: number;
+    let aspenVillage: number;
+
+    beforeEach(async () => {
+      const aspen = await createHoa(testDatabase, 'Aspen Court', ['Lot 9']);
+      const [lotId = 0] = aspen.lotIds;
+      aspenVillage = await testDatabase.across(async (tx) => {
+        const villageId = idOf(
+          await tx.insert(areas).values({ kind: 'village', name: 'Aspen' }).returning(),
+        );
+        await tx.insert(hoaAreas).values({ hoaId: aspen.hoaId, areaId: villageId });
+        await tx.update(lots).set({ areaId: villageId }).where(eq(lots.id, lotId));
+        return villageId;
+      });
+      const elena = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Elena Ramos',
+        role: 'hoa_member',
+        hoaId: aspen.hoaId,
+        lotId,
+      });
+      sam = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Sam Reyes',
+        role: 'security',
+        hoaId: aspen.hoaId,
+      });
+      aspenGate = await gate('Aspen Gate', 'village', { hoaId: aspen.hoaId }, aspenVillage, sam);
+      aspenPass = await newPass({ visitorName: 'Lito Diaz' }, true, { ...elena, lotId });
+    });
+
+    const notFound = { result: 'not_found', otherGates: [], pass: null };
+
+    it('tells a guard of one HOA nothing about a pass of another', async () => {
+      await goOnDuty(sam, aspenGate);
+      const { id, linkToken, backupCode } = await newPass();
+
+      expect((await scan(linkToken, sam)).body).toEqual({ gate: 'Aspen Gate', ...notFound });
+      expect((await scan(backupCode, sam)).body).toEqual({ gate: 'Aspen Gate', ...notFound });
+      await change(id, { status: 'cancelled' });
+      expect((await scan(linkToken, sam)).body).toEqual({ gate: 'Aspen Gate', ...notFound });
+      expect((await scan(aspenPass.linkToken, sam)).body).toMatchObject({ result: 'valid' });
+    });
+
+    it('finds the passes of every HOA in the estate at its gate, and of no other HOA', async () => {
+      await goOnDuty(nilo, outer);
+      const { linkToken } = await newPass();
+      expect((await scan(linkToken, nilo)).body).toMatchObject({ result: 'valid' });
+      expect((await scan(aspenPass.linkToken, nilo)).body).toEqual({
+        gate: 'East Outer Gate',
+        ...notFound,
+      });
+
+      // Aspen joins the estate. The outer gate does not cover it yet.
+      await testDatabase.across(async (tx) => {
+        const [estate] = await tx.select().from(estates);
+        await tx
+          .update(areas)
+          .set({ estateId: estate?.id ?? 0 })
+          .where(eq(areas.id, aspenVillage));
+      });
+      expect((await scan(aspenPass.linkToken, nilo)).body).toMatchObject({
+        result: 'wrong_gate',
+        pass: { visitorName: 'Lito Diaz', hoaName: 'Aspen Court' },
+      });
+    });
   });
 
   it('is only for a guard on duty', async () => {

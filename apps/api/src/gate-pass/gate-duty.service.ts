@@ -18,6 +18,9 @@ export interface DutyGate {
   readonly id: number;
   readonly name: string;
   readonly kind: GateKind;
+  /** Whose gate it is: an HOA's or an estate's. */
+  readonly hoaId: number | null;
+  readonly estateId: number | null;
 }
 
 /** Which gate a guard is on duty at (estates spec, "Guard assignments"). Each phone they sign in on has its own. */
@@ -54,7 +57,13 @@ export class GateDutyService {
   gateOf(caller: Caller, sessionId: number): Promise<DutyGate> {
     return this.scope.runForOwner(caller, async (data) => {
       const [gate] = await data.tx
-        .select({ id: gates.id, name: gates.name, kind: gates.kind })
+        .select({
+          id: gates.id,
+          name: gates.name,
+          kind: gates.kind,
+          hoaId: gates.hoaId,
+          estateId: gates.estateId,
+        })
         .from(gateDuties)
         .innerJoin(guardAssignments, eq(guardAssignments.id, gateDuties.assignmentId))
         .innerJoin(gates, eq(gates.id, guardAssignments.gateId))
