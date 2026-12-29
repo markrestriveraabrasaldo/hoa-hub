@@ -12,7 +12,15 @@ import { Note } from './slip.tsx';
 export function NewVersion() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
-  useEffect(() => watchForNewVersion(setWaiting), []);
+  useEffect(
+    () =>
+      watchForNewVersion((worker) => {
+        setWaiting(worker);
+        // An even newer version takes the place of one that was about to start.
+        setIsUpdating(false);
+      }),
+    [],
+  );
 
   if (waiting === null) {
     return null;
