@@ -59,6 +59,7 @@ describe('the passes that wait for an admin', () => {
 
     expect(await screen.findByText('No passes are waiting.')).toBeVisible();
     expect(sent['POST passes/8/approve']).toHaveLength(1);
+    expect(screen.getByText(/The pass of BuildRight crew is approved\./)).toBeVisible();
   });
 
   it('asks why before it rejects', async () => {
@@ -72,6 +73,7 @@ describe('the passes that wait for an admin', () => {
 
     expect(await screen.findByText('No passes are waiting.')).toBeVisible();
     expect(sent['POST passes/8/reject']).toEqual([{ reason: 'No work permit yet' }]);
+    expect(screen.getByText(/The pass of BuildRight crew is rejected\./)).toBeVisible();
   });
 
   it('says so when it can’t be approved any more', async () => {

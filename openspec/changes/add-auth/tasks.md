@@ -27,6 +27,7 @@ Before any of these start, the team must pick the tech stack and fill in the Sta
 ## 4. HOA setup and invitations
 
 - [x] 4.1 Implement Product Owner HOA creation and first-admin invite; verify tests that only Product Owners can create an HOA and that extra role fields in sign-up or invite forms are ignored
+- [x] 4.1a Lead a Product Owner through the setup (Mark, December 30, 2026): estates and villages first in the menu, a note when no village is free, HOAs in name order, a way to see who the HOA Admins are, and a "Done." message when a form closes; verify tests for each
 - [x] 4.2 Implement admin invites for HOA Admins and Security; verify tests for accepting within 7 days, expired and used invites, members and guards being refused, and email failure with resend
 - [x] 4.3 Implement the lot list for HOA Admins and the searchable lot picker; verify tests that residents only see their HOA's lots, an empty list blocks sign-up, and a lot from another HOA is rejected
 

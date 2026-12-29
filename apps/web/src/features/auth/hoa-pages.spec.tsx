@@ -455,7 +455,7 @@ describe('the lots page', () => {
   });
 
   it('says why a lot with people cannot be removed', async () => {
-    stubBackend({
+    const { replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: TWO_LOTS,
       [PLACES]: NONE,
@@ -473,6 +473,11 @@ describe('the lots page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'People or bills belong to this lot',
     );
+
+    replies['DELETE lots/2'] = done;
+    await user.click(button('Remove lot'));
+
+    expect(await screen.findByText(/Lot 14 is off the list\./)).toBeVisible();
   });
 });
 
