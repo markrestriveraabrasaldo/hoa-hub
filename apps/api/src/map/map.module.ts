@@ -34,8 +34,8 @@ import { VisitorRequestsService } from './visitor-requests.service.js';
     VisitorRequestsService,
     MapVisitorAccess,
   ],
-  // For Gate Pass, whose visitors use both.
-  exports: [MapVisitorAccess, VisitorRequestsService],
+  // For Gate Pass: the first two for its visitors, and the map for its guards.
+  exports: [MapVisitorAccess, VisitorRequestsService, PublishedMapService],
 })
 export class MapModule implements NestModule {
   /** The map of 2,000 lots is half a megabyte of text, and a sixth of that when compressed (design Decision 13). */

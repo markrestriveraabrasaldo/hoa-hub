@@ -131,6 +131,9 @@ test('a guard checks the IDs and lets the visitor in, once', async ({
   await guard.getByLabel(`The name on the ID is ${visitor}`).check();
   await guard.getByRole('button', { name: 'Check in', exact: true }).click();
   await expect(guard.getByText(/^Checked in \d/)).toBeVisible();
+  // The way starts at the gate where the visitor stands.
+  await expect(guard.getByText('North Gate to Phase 2, Lot 14')).toBeVisible();
+  await expect(guard.getByRole('region', { name: 'Map of the way' })).toBeVisible();
 
   // The same code again, such as a screenshot that someone passed on.
   await guard.getByRole('button', { name: 'Scan next' }).click();

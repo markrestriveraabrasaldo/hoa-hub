@@ -52,7 +52,8 @@ export type IdType = 'drivers_license' | 'national_id' | 'passport' | 'company_i
 
 /** `checkedInAt` is empty when the visitor may not come in after all, for the reason in `result`. */
 const checkIn = scan.extend({ checkedInAt: z.iso.datetime().nullable() });
-export type CheckIn = z.infer<typeof checkIn>;
+/** With the key it was sent with, which finds the way to the lot. */
+export type CheckIn = z.infer<typeof checkIn> & { readonly requestKey: string };
 
 /** Lets the visitor in. `requestKey` is the same for every try, so that it happens once. */
 export async function sendCheckIn(input: {
@@ -60,5 +61,6 @@ export async function sendCheckIn(input: {
   readonly idTypes: readonly IdType[];
   readonly requestKey: string;
 }): Promise<CheckIn> {
-  return checkIn.parse(await readJson(await apiPost('check-ins', input)));
+  const answer = checkIn.parse(await readJson(await apiPost('check-ins', input)));
+  return { ...answer, requestKey: input.requestKey };
 }

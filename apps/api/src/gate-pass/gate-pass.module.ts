@@ -4,6 +4,7 @@ import { MapModule } from '../map/map.module.js';
 import { CheckInsController } from './check-ins.controller.js';
 import { GateDutyController } from './gate-duty.controller.js';
 import { GateDutyService } from './gate-duty.service.js';
+import { LotWayService } from './lot-way.service.js';
 import { LotPassesController } from './lot-passes.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { PassApprovalsController } from './pass-approvals.controller.js';
@@ -46,6 +47,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     RemovedMembersService,
     VisitorPassesService,
     ScansService,
+    LotWayService,
     NotificationsService,
     PassSettingsService,
   ],

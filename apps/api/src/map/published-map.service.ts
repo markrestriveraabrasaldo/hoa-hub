@@ -161,7 +161,11 @@ export class PublishedMapService {
   }
 
   /** What the visitor of this pass may see, or nothing when the lot is not on the published map. */
-  viewForVisitor({ hoaId, lotId, gateNames }: VisitorPass): Promise<VisitorMap | null> {
+  viewForVisitor({
+    hoaId,
+    lotId,
+    gateNames,
+  }: Omit<VisitorPass, 'expiresAt'>): Promise<VisitorMap | null> {
     return this.scope.run(hoaId, async (data) => {
       const version = await findPublished(data);
       const drawing = version === undefined ? undefined : await this.drawingOf(data, version);

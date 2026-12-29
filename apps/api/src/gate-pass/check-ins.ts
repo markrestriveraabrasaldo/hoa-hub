@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Caller } from '../auth/caller.js';
 import type { HoaData } from '../auth/hoa-scope.js';
+import { NotFoundError } from '../errors/app-errors.js';
 import type { DutyGate } from './gate-duty.service.js';
 import { gateEvents, idChecks, type IdType, visits } from './gate-pass.schema.js';
 
@@ -15,19 +16,18 @@ export async function savedCheckIn(
   data: HoaData,
   { passId, caller, requestKey }: Request,
 ): Promise<Date | undefined> {
+  // By the guard and the key alone, like the table keeps it unique. An estate's guard can be at another HOA's pass.
   const [saved] = await data.tx
-    .select({ at: gateEvents.createdAt })
+    .select({ at: gateEvents.createdAt, kind: gateEvents.kind, passId: visits.passId })
     .from(gateEvents)
     .innerJoin(visits, eq(visits.id, gateEvents.visitId))
     .where(
-      data.owns(
-        gateEvents,
-        eq(visits.passId, passId),
-        eq(gateEvents.kind, 'check_in'),
-        eq(gateEvents.guardAccountId, caller.accountId),
-        eq(gateEvents.requestKey, requestKey),
-      ),
+      and(eq(gateEvents.guardAccountId, caller.accountId), eq(gateEvents.requestKey, requestKey)),
     );
+  if (saved !== undefined && (saved.passId !== passId || saved.kind !== 'check_in')) {
+    // The key belongs to something else, so this is not that request again.
+    throw new NotFoundError();
+  }
   return saved?.at;
 }
 

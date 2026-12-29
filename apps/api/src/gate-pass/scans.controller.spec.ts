@@ -6,6 +6,8 @@ import { createHoa, signedInAs } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { areas, estates, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
+import type { PointShape } from '../map/geometry.js';
+import { mapLots, mapPlaces, mapRoads, mapVersions } from '../map/map.schema.js';
 import {
   gateCoverages,
   gateEvents,
@@ -24,6 +26,9 @@ type Owner = { readonly hoaId: number } | { readonly estateId: number };
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
+const NORTH: PointShape = { type: 'Point', coordinates: [120.739, 15.205] };
+const SOUTH: PointShape = { type: 'Point', coordinates: [120.735, 15.205] };
+const HOME: PointShape = { type: 'Point', coordinates: [120.737, 15.205] };
 const testDatabase = openTestDatabase();
 
 /** This long from now, as a clock in Manila shows it. */
@@ -205,6 +210,48 @@ describe('scanning a pass', () => {
         })),
       );
     });
+
+  /** Publishes a map with a road from the South Gate, past the lot, to the North Gate, the main one. */
+  const publishMap = (lotId: number | null = lot14) =>
+    testDatabase.across(async (tx) => {
+      const versionId = idOf(
+        await tx
+          .insert(mapVersions)
+          .values({
+            hoaId,
+            status: 'published',
+            number: 1,
+            publishedByAccountId: rico.accountId,
+            publishedAt: new Date(),
+          })
+          .returning(),
+      );
+      const inVersion = { hoaId, versionId };
+      await tx
+        .insert(mapLots)
+        .values({ ...inVersion, lotId, lotName: 'Phase 6, Lot 14', shape: HOME });
+      await tx.insert(mapPlaces).values([
+        { ...inVersion, type: 'gate', name: 'North Gate', isMainGate: true, shape: NORTH },
+        { ...inVersion, type: 'gate', name: 'South Gate', shape: SOUTH },
+      ]);
+      await tx.insert(mapRoads).values({
+        ...inVersion,
+        shape: { type: 'LineString', coordinates: [SOUTH.coordinates, NORTH.coordinates] },
+      });
+    });
+  /** Lets a visitor in, and gives back the key of that. */
+  const letIn = async (guard: Person = rico) => {
+    const { linkToken } = await newPass({ people: 1 });
+    const requestKey = randomUUID();
+    const { body } = await testApp.send('POST', 'check-ins', {
+      cookie: guard.cookie,
+      body: { code: linkToken, idTypes: ['passport'], requestKey },
+    });
+    expect(body).toMatchObject({ result: 'valid', checkedInAt: expect.any(String) as unknown });
+    return requestKey;
+  };
+  const way = (requestKey: string, { cookie }: Person = rico) =>
+    testApp.send('GET', `check-ins/${requestKey}/way`, { cookie });
 
   it('shows what the guard needs, and nothing about the people who live there', async () => {
     await goOnDuty(rico, south);
@@ -540,6 +587,16 @@ describe('scanning a pass', () => {
       expect((await savedCheckIns()).ids).toHaveLength(3);
     });
 
+    it('takes a key only for the pass it was used for', async () => {
+      await goOnDuty(rico, south);
+      const requestKey = randomUUID();
+      const first = await newPass();
+      const second = await newPass();
+      expect((await send(first.linkToken, rico, { requestKey })).status).toBe(200);
+      expect((await send(second.linkToken, rico, { requestKey })).status).toBe(404);
+      expect((await savedCheckIns()).events).toHaveLength(1);
+    });
+
     it('leaves nothing half saved when saving fails, and a new try works', async () => {
       await goOnDuty(rico, south);
       const { linkToken } = await newPass();
@@ -646,6 +703,65 @@ describe('scanning a pass', () => {
       const cameIn = (await savedCheckIns()).events.length === 1;
       expect(cancelled.status).toBe(cameIn ? 409 : 204);
       expect(checked.body).toMatchObject({ result: cameIn ? 'valid' : 'cancelled' });
+    });
+  });
+
+  describe('the way to the lot after a check-in', () => {
+    const NOT_FOUND = { status: 404, body: { code: 'not_found' } };
+
+    it('starts at the gate where the visitor came in, not at the main one', async () => {
+      await publishMap();
+      await goOnDuty(rico, south);
+
+      // Everything there is: no street, no other lot or gate, and nobody's name.
+      expect(await way(await letIn())).toMatchObject({ status: 200 });
+      expect((await way(await letIn())).body).toEqual({
+        map: {
+          gate: { name: 'South Gate', shape: SOUTH },
+          lot: { name: 'Phase 6, Lot 14', shape: HOME },
+          route: {
+            kind: 'along_roads',
+            line: { type: 'LineString', coordinates: [SOUTH.coordinates, HOME.coordinates] },
+          },
+        },
+      });
+    });
+
+    it('shows an estate’s guard only the lot when their gate is not on the map', async () => {
+      await publishMap();
+      await goOnDuty(nilo, outer);
+
+      expect((await way(await letIn(nilo), nilo)).body).toEqual({
+        map: {
+          gate: null,
+          lot: { name: 'Phase 6, Lot 14', shape: HOME },
+          route: { kind: 'no_gate', line: null },
+        },
+      });
+    });
+
+    it('has no map when none is published, or the lot is not on it, and the visitor is in', async () => {
+      await goOnDuty(rico, south);
+      const key = await letIn();
+      expect(await way(key)).toMatchObject({ status: 200, body: { map: null } });
+      await publishMap(null);
+      expect(await way(key)).toMatchObject({ status: 200, body: { map: null } });
+      expect((await savedCheckIns()).events).toHaveLength(1);
+    });
+
+    it('is only for the guard who let them in, at that gate', async () => {
+      await publishMap();
+      await goOnDuty(rico, south);
+      await goOnDuty(nilo, outer);
+      const key = await letIn();
+
+      expect(await way(key, nilo)).toMatchObject(NOT_FOUND);
+      expect(await way(randomUUID())).toMatchObject(NOT_FOUND);
+      expect((await way('1')).status).toBe(400);
+      expect((await way(key, juan)).status).toBe(403);
+      expect((await way(key, { ...rico, cookie: '' })).status).toBe(401);
+      await goOnDuty(rico, east);
+      expect(await way(key)).toMatchObject(NOT_FOUND);
     });
   });
 
