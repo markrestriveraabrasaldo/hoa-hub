@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Loaded } from './loaded.tsx';
 import { RadioField } from './radio-field.tsx';
+import { Warning } from './slip.tsx';
 import { TextField } from './text-field.tsx';
 import { useSettled } from '../hooks/use-settled.ts';
 import styles from './search-picker.module.css';
@@ -40,6 +41,8 @@ interface SearchPickerProps<T extends Choice> {
   ) => Promise<{ readonly items: readonly T[]; readonly total: number }>;
   /** What to call a choice. Left out, it is the name. */
   readonly labelOf?: (choice: T) => string;
+  /** What to do when there is nothing to pick at all. Left out, it only says so. */
+  readonly whenNone?: ReactNode;
   readonly picked: T | null;
   readonly onPick: (choice: T) => void;
   readonly error: string | undefined;
@@ -56,6 +59,7 @@ export function SearchPicker<T extends Choice>({
   queryKey,
   find,
   labelOf = nameOf,
+  whenNone,
   picked,
   onPick,
   error,
@@ -107,13 +111,16 @@ export function SearchPicker<T extends Choice>({
                   error={error}
                 />
               )}
-              {total === 0 ? (
+              {total === 0 && search === '' && whenNone !== undefined ? whenNone : null}
+              {total === 0 && (search !== '' || whenNone === undefined) ? (
                 <p className={styles.helper}>
                   {search === ''
                     ? `There is no ${one} to pick yet.`
                     : `No ${one} matches your search.`}
                 </p>
               ) : null}
+              {/* With no choices to put it beside, it still has to be seen. */}
+              {shown.length === 0 && error !== undefined ? <Warning>{error}</Warning> : null}
               {total > items.length ? (
                 <p className={styles.helper}>
                   Showing {items.length} of {total} {many}. Type more to narrow them down.

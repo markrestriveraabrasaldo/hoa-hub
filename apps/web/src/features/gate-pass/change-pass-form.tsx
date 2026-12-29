@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { PeopleField } from '../../components/people-field.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
@@ -30,6 +31,7 @@ export function ChangePassForm({ pass, onDone }: ChangePassFormProps) {
     people: pass.people,
     note: pass.note ?? '',
   }));
+  const sayDone = useSayDone();
   const save = useMutation({
     mutationFn: async (change: PassChange) => {
       if (Object.keys(change).length > 0) {
@@ -37,7 +39,10 @@ export function ChangePassForm({ pass, onDone }: ChangePassFormProps) {
       }
       await queryClient.invalidateQueries({ queryKey: ['passes'] });
     },
-    onSuccess: onDone,
+    onSuccess: () => {
+      sayDone('Your changes are saved.');
+      onDone();
+    },
   });
   const { error } = save;
   const warning = generalError(error, FIELDS);

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Row, Rows } from '../../components/rows.tsx';
@@ -36,6 +36,17 @@ export function HoaPage() {
           <Sheets>
             <Sheet title="HOA Admins">
               <p className={styles.intro}>{adminsOf(adminCount)}</p>
+              {adminCount === 0 ? null : (
+                <>
+                  <ButtonLink kind="secondary" to={`/hoas/${id}/support`}>
+                    See who they are
+                  </ButtonLink>
+                  <p className={styles.helper}>
+                    Opens the support view, with the HOA Admins first. This is recorded in the HOA’s
+                    audit trail.
+                  </p>
+                </>
+              )}
               {adminInvites.length === 0 ? null : (
                 <InviteRows
                   invites={adminInvites}
@@ -59,22 +70,22 @@ export function HoaPage() {
                 Edit in Estates and areas
               </Link>
             </Sheet>
-            <Sheet title="Support">
+            <Sheet title="People, payments and gate log">
               <p className={styles.intro}>
-                Read-only access to the people of this HOA. Every look is recorded in its audit
-                trail.
+                See who is in this HOA, what they paid and who came through its gates. You can only
+                look, and every look is recorded in its audit trail.
               </p>
-              <Link to={`/hoas/${id}/support`} className={styles.link}>
+              <ButtonLink kind="secondary" to={`/hoas/${id}/support`}>
                 Open support view
-              </Link>
+              </ButtonLink>
             </Sheet>
             <Sheet title="Map">
               <p className={styles.intro}>
                 Set up this HOA’s map. Every edit is recorded in its audit trail.
               </p>
-              <Link to={`/hoas/${id}/map/edit`} className={styles.link}>
+              <ButtonLink kind="secondary" to={`/hoas/${id}/map/edit`}>
                 Edit map
-              </Link>
+              </ButtonLink>
             </Sheet>
             <Sheet title="Join link">
               <p className={styles.code}>{joinLink}</p>

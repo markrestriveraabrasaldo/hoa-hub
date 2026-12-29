@@ -43,7 +43,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 
 describe('the first page after signing in', () => {
   it.each([
-    ['a Product Owner', signedInAsProductOwner, '/hoas'],
+    ['a Product Owner', signedInAsProductOwner, '/estates'],
     ['an HOA Admin', signedInAsAdmin, '/requests'],
     ['a member', signedIn, '/bills'],
     ['a guard', signedInAsGuard, '/gate'],
@@ -123,7 +123,7 @@ describe('the pages of a Product Owner', () => {
       }),
     });
     const { user } = openApp('/hoas');
-    expect(await screen.findByText('There are no HOAs yet.')).toBeVisible();
+    expect(await screen.findByText(/^There are no HOAs yet\./)).toBeVisible();
 
     await user.click(screen.getByRole('link', { name: 'Create HOA' }));
     await user.type(await screen.findByLabelText('HOA name'), 'Greenfield Homes');
@@ -132,6 +132,11 @@ describe('the pages of a Product Owner', () => {
     await user.click(button('Create HOA and send invite'));
 
     expect(await heading('Greenfield Homes')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `Greenfield Homes is created. We sent an invite to ${EMAIL}.`,
+    );
+    await user.click(button('Close this message'));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(sent['POST hoas']).toEqual([{ name: 'Greenfield Homes', adminEmail: EMAIL, areaId: 5 }]);
     expect(screen.getByText('https://hoa-hub.test/join/abc123')).toBeVisible();
     expect(screen.getByRole('list', { name: 'Areas it owns' })).toHaveTextContent(
@@ -139,6 +144,62 @@ describe('the pages of a Product Owner', () => {
     );
     const invites = within(screen.getByRole('list', { name: 'Open invites' }));
     expect(invites.getByText('Invited')).toBeVisible();
+  });
+
+  it('says that a village comes first when there is none to pick', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET areas/free?pageSize=6&search=': NONE,
+      'POST hoas': refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'areaId', message: 'Pick a village or a phase.' },
+      ]),
+    });
+    const { user } = openApp('/hoas/new');
+    expect(await screen.findByText(/Create a village first/)).toBeVisible();
+
+    await user.type(screen.getByLabelText('HOA name'), 'Greenfield Homes');
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.click(button('Create HOA and send invite'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick a village or a phase.');
+  });
+
+  it('goes to the first field with an error', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET areas/free?pageSize=6&search=': NONE,
+      'POST hoas': refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'adminEmail', message: 'Enter an email address.' },
+        { field: 'name', message: 'Enter the name of the HOA.' },
+      ]),
+    });
+    const { user } = openApp('/hoas/new');
+
+    await user.click(await screen.findByRole('button', { name: 'Create HOA and send invite' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('HOA name')).toHaveFocus();
+    });
+  });
+
+  it('has a button to see who the HOA Admins are', async () => {
+    const details = {
+      id: 3,
+      name: 'Greenfield Homes',
+      createdAt: '2026-12-28T00:00:00.000Z',
+      adminCount: 1,
+      joinLink: 'https://hoa-hub.test/join/abc123',
+      areas: [],
+      adminInvites: [],
+    };
+    stubBackend({ 'GET auth/me': signedInAsProductOwner, 'GET hoas/3': answer(details) });
+    openApp('/hoas/3');
+
+    expect(await screen.findByText('1 HOA Admin')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See who they are' })).toHaveAttribute(
+      'href',
+      '/hoas/3/support',
+    );
   });
 
   it('shows an invite whose email failed, and sends it again', async () => {

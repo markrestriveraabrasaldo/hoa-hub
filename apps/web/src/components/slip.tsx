@@ -19,11 +19,11 @@ export function Warning({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** A note that appears after an action, so screen readers say it too. */
+/** A green-edged slip for something that worked. Screen readers say it when it appears. */
 export function Confirmation({ children }: { readonly children: ReactNode }) {
   return (
-    <output className={`${styles.slip} ${styles.note}`}>
-      <b>Note.</b> {children}
+    <output className={`${styles.slip} ${styles.done}`}>
+      <b>Done.</b> {children}
     </output>
   );
 }

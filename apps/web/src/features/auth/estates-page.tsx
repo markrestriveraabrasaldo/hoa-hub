@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
@@ -29,6 +30,8 @@ import { type HoaChoice, searchHoas } from './hoa-api.ts';
 import { InviteRows } from './invite-rows.tsx';
 import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 
+const AFTER_VILLAGE = 'Add its phases if it has any, then create its HOA under HOAs.';
+
 /** The one form that is open. */
 type Open =
   | { readonly form: 'estate' }
@@ -46,13 +49,16 @@ interface OpenProps {
 export function EstatesPage() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<Open>(null);
-  const estates = useQuery({
-    queryKey: [...AREAS_KEY, 'estates'],
-    queryFn: ({ signal }) => fetchEstates(signal),
-  });
-  const villages = useQuery({
-    queryKey: [...AREAS_KEY, 'villages', page],
-    queryFn: ({ signal }) => fetchVillages(page, signal),
+  // Together, so that a card never shows one without the other.
+  const areas = useQuery({
+    queryKey: [...AREAS_KEY, 'tree', page],
+    queryFn: async ({ signal }) => {
+      const [estates, villages] = await Promise.all([
+        fetchEstates(signal),
+        fetchVillages(page, signal),
+      ]);
+      return { estates: estates.items, villages: villages.items, total: villages.total };
+    },
     placeholderData: keepPreviousData,
   });
   const close = (): void => {
@@ -88,6 +94,7 @@ export function EstatesPage() {
           <NewArea
             label="Estate name"
             placeholder="e.g. Greenwoods Estate"
+            next="Next, add its villages."
             yes="Create estate"
             save={({ name }) => createEstate(name)}
             onDone={close}
@@ -99,63 +106,58 @@ export function EstatesPage() {
           <NewArea
             label="Village name"
             placeholder="e.g. Maple Grove"
+            next={AFTER_VILLAGE}
             yes="Create village"
             save={createVillage}
             onDone={close}
-            estates={estates.data?.items ?? []}
+            estates={areas.data?.estates ?? []}
           />
         </Sheet>
       ) : null}
-      <Loaded query={estates}>
-        {(allEstates) => (
-          <Loaded query={villages}>
-            {({ items, total }) => (
-              <>
-                {total === 0 && allEstates.total === 0 ? (
-                  <p className={styles.intro}>There are no estates or villages yet.</p>
-                ) : null}
-                {groupByEstate(items).map(({ estate, inside }) => (
-                  <Sheet key={estate?.id ?? 0} title={estate?.name ?? 'No estate'}>
-                    <Rows label={`Villages, ${estate?.name ?? 'no estate'}`}>
-                      {inside.map((village) => (
-                        <VillageRow
-                          key={village.id}
-                          village={village}
+      <Loaded query={areas}>
+        {({ estates, villages, total }) => (
+          <>
+            {total === 0 && estates.length === 0 ? (
+              <p className={styles.intro}>
+                There are no estates or villages yet. Start with a village. Make an estate first
+                only if several villages share outer gates.
+              </p>
+            ) : null}
+            {cardsOf(estates, villages, page * PAGE_SIZE >= total).map(({ estate, inside }) => (
+              <Sheet key={estate?.id ?? 0} title={estate?.name ?? 'No estate'}>
+                {inside.length === 0 ? (
+                  <p className={styles.intro}>No villages yet.</p>
+                ) : (
+                  <Rows label={`Villages, ${estate?.name ?? 'no estate'}`}>
+                    {inside.map((village) => (
+                      <VillageRow
+                        key={village.id}
+                        village={village}
+                        open={open}
+                        setOpen={setOpen}
+                      />
+                    ))}
+                  </Rows>
+                )}
+                {estate === null ? null : (
+                  <>
+                    <AddVillage estate={estate} open={open} setOpen={setOpen} />
+                    {estates
+                      .filter(({ id }) => id === estate.id)
+                      .map((details) => (
+                        <EstateAdmins
+                          key={details.id}
+                          estate={details}
                           open={open}
                           setOpen={setOpen}
                         />
                       ))}
-                    </Rows>
-                    {estate === null ? null : (
-                      <>
-                        <AddVillage estate={estate} open={open} setOpen={setOpen} />
-                        {allEstates.items
-                          .filter(({ id }) => id === estate.id)
-                          .map((details) => (
-                            <EstateAdmins
-                              key={details.id}
-                              estate={details}
-                              open={open}
-                              setOpen={setOpen}
-                            />
-                          ))}
-                      </>
-                    )}
-                  </Sheet>
-                ))}
-                {allEstates.items
-                  .filter(({ villageCount }) => villageCount === 0)
-                  .map((estate) => (
-                    <Sheet key={estate.id} title={estate.name}>
-                      <p className={styles.intro}>No villages yet.</p>
-                      <AddVillage estate={estate} open={open} setOpen={setOpen} />
-                      <EstateAdmins estate={estate} open={open} setOpen={setOpen} />
-                    </Sheet>
-                  ))}
-                <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
-              </>
-            )}
-          </Loaded>
+                  </>
+                )}
+              </Sheet>
+            ))}
+            <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+          </>
         )}
       </Loaded>
     </DeskPage>
@@ -173,6 +175,7 @@ function AddVillage({
       <NewArea
         label="Village name"
         placeholder="e.g. Maple Grove"
+        next={AFTER_VILLAGE}
         yes="Create village"
         save={({ name }) => createVillage({ name, estateId: estate.id })}
         onDone={() => {
@@ -202,11 +205,15 @@ function EstateAdmins({ estate, open, setOpen }: { readonly estate: Estate } & O
   const close = (): void => {
     setOpen(null);
   };
+  const sayDone = useSayDone();
   const invite = useMutation({
     mutationFn: inviteEstateAdmin,
     // An invite whose email failed is in the list too, so load it either way.
     onSettled: () => queryClient.invalidateQueries({ queryKey: AREAS_KEY }),
-    onSuccess: close,
+    onSuccess: (_, { email }) => {
+      sayDone(`We sent an invite to ${email.trim()}.`);
+      close();
+    },
   });
   const { id, name, adminCount, adminInvites } = estate;
   const isOpen = open?.form === 'admin' && open.estateId === id;
@@ -368,14 +375,22 @@ function Owner({ area, setOpen }: { readonly area: Phase } & Pick<OpenProps, 'se
 
 function OwnerForm({ area, open, setOpen }: { readonly area: Phase } & OpenProps) {
   const queryClient = useQueryClient();
-  const onSuccess = async (): Promise<void> => {
+  const sayDone = useSayDone();
+  const finish = async (text: string): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: AREAS_KEY });
     await queryClient.invalidateQueries({ queryKey: ['hoas'] });
+    sayDone(text);
     setOpen(null);
   };
   const [picked, setPicked] = useState<HoaChoice | null>(null);
-  const link = useMutation({ mutationFn: linkHoa, onSuccess });
-  const unlink = useMutation({ mutationFn: unlinkHoa, onSuccess });
+  const link = useMutation({
+    mutationFn: linkHoa,
+    onSuccess: () => finish(`${area.name} belongs to ${picked?.name ?? 'the HOA'} now.`),
+  });
+  const unlink = useMutation({
+    mutationFn: unlinkHoa,
+    onSuccess: () => finish(`${area.name} belongs to no HOA now.`),
+  });
   if (open === null || !('areaId' in open) || open.areaId !== area.id) {
     return null;
   }
@@ -443,6 +458,8 @@ interface NewAreaProps {
   readonly label: string;
   readonly placeholder: string;
   readonly hint?: string | undefined;
+  /** What to do after this one, said when it is created. */
+  readonly next?: string;
   readonly yes: string;
   readonly save: (input: { name: string; estateId: number | null }) => Promise<void>;
   readonly onDone: () => void;
@@ -451,12 +468,14 @@ interface NewAreaProps {
 }
 
 /** Names a new estate, village or phase. */
-function NewArea({ label, placeholder, hint, yes, save, onDone, estates }: NewAreaProps) {
+function NewArea({ label, placeholder, hint, next, yes, save, onDone, estates }: NewAreaProps) {
   const queryClient = useQueryClient();
+  const sayDone = useSayDone();
   const create = useMutation({
     mutationFn: save,
-    onSuccess: async () => {
+    onSuccess: async (_, { name }) => {
       await queryClient.invalidateQueries({ queryKey: AREAS_KEY });
+      sayDone(`${name.trim()} is created.${next === undefined ? '' : ` ${next}`}`);
       onDone();
     },
   });
@@ -518,6 +537,40 @@ function FormButtons({
       </Button>
     </div>
   );
+}
+
+interface Card {
+  /** Empty for the villages with no estate. */
+  readonly estate: Village['estate'];
+  readonly inside: readonly Village[];
+}
+
+/**
+ * One card for each estate, by name, and then one for the villages with no
+ * estate. An estate has its place from the start: its first village does not
+ * move it. `villages` is one page of a list in the same order, and an estate
+ * without any comes on the page of the estate after it.
+ */
+function cardsOf(
+  estates: readonly Estate[],
+  villages: readonly Village[],
+  isLastPage: boolean,
+): readonly Card[] {
+  const cards: Card[] = [];
+  const addEmptyBefore = (end: number): void => {
+    const before = estates.slice(0, end);
+    const start = before.findLastIndex(({ villageCount }) => villageCount > 0) + 1;
+    cards.push(...before.slice(start).map((estate) => ({ estate, inside: [] })));
+  };
+  for (const { estate, inside } of groupByEstate(villages)) {
+    const index = estates.findIndex(({ id }) => id === estate?.id);
+    addEmptyBefore(estate === null ? estates.length : Math.max(index, 0));
+    cards.push({ estate, inside });
+  }
+  if (isLastPage && villages.at(-1)?.estate !== null) {
+    addEmptyBefore(estates.length);
+  }
+  return cards;
 }
 
 /** The backend lists villages estate by estate, so each estate is one run of the list. */

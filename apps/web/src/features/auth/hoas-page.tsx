@@ -30,7 +30,17 @@ export function HoasPage() {
         <Loaded query={hoas}>
           {({ items, total }) => (
             <>
-              {total === 0 ? <p className={styles.intro}>There are no HOAs yet.</p> : null}
+              {total === 0 ? (
+                <>
+                  <p className={styles.intro}>
+                    There are no HOAs yet. An HOA looks after a village or a phase, so set that up
+                    first. Then create the HOA.
+                  </p>
+                  <Link to="/estates" className={styles.link}>
+                    Set up estates, villages and phases
+                  </Link>
+                </>
+              ) : null}
               <Rows label="HOAs">
                 {items.map((hoa) => (
                   <Row

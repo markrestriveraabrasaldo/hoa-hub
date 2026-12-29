@@ -6,6 +6,7 @@
   --color-brand: #173B2D; /* Pine. Links, kickers, the ticket, the active bottom tab, your lot on the map. */
   --color-ink: #1B211D; /* Body text, main buttons, rules, the active index tab, the guard top bar. */
   --color-muted: #5E5A4C; /* Helper text and small caps labels. */
+  --color-placeholder: #6B6757; /* Examples inside empty fields, always in the light weight. */
   --color-bg: #EDE6D3; /* Page background (manila). */
   --color-surface: #FFFFFF; /* Paper sheets, tickets, stubs, bottom tabs. */
   --color-leader: #B9B19C; /* Dotted leaders and dotted row rules. */

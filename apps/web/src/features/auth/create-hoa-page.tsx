@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
-import { Warning } from '../../components/slip.tsx';
+import { Note, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { type Area, AREAS_KEY, areaLabel, searchFreeAreas } from './area-api.ts';
@@ -14,10 +15,14 @@ import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 export function CreateHoaPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const sayDone = useSayDone();
   const [area, setArea] = useState<Area | null>(null);
   const create = useMutation({
     mutationFn: createHoa,
-    onSuccess: async ({ id }) => {
+    onSuccess: async ({ id, emailSent }, { name, adminEmail }) => {
+      if (emailSent) {
+        sayDone(`${name.trim()} is created. We sent an invite to ${adminEmail.trim()}.`);
+      }
       // Its page shows whether the invite went out.
       await navigate(`/hoas/${String(id)}`, { replace: true });
       await queryClient.invalidateQueries({ queryKey: ['hoas'] });
@@ -70,6 +75,12 @@ export function CreateHoaPage() {
             picked={area}
             onPick={setArea}
             error={areaProblem}
+            whenNone={
+              <Note>
+                An HOA needs a village or a phase to look after, and none is free yet. Create a
+                village first, then come back here.
+              </Note>
+            }
           />
           <Link to="/estates" className={styles.link}>
             Set up estates, villages and phases

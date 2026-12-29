@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { FormRow, Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
@@ -102,10 +103,12 @@ function RefundRow({
 
 function ReverseForm({ refund, onDone }: { readonly refund: Refund; readonly onDone: () => void }) {
   const refresh = useMoneyRefresh();
+  const sayDone = useSayDone();
   const reverse = useMutation({
     mutationFn: reverseRefund,
     onSuccess: async () => {
       await refresh();
+      sayDone('The refund is reversed. The credit is back.');
       onDone();
     },
   });

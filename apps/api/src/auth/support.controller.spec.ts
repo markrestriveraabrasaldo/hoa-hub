@@ -55,6 +55,25 @@ describe('the support view of a Product Owner', () => {
   const see = (hoaId: number, rest = '', cookie = sam.cookie) =>
     testApp.send('GET', `hoas/${String(hoaId)}/members${rest}`, { cookie });
 
+  it('lists the HOA Admins first', async () => {
+    await signedInAs(testDatabase, testApp.auth, {
+      name: 'Ana Santos',
+      role: 'security',
+      hoaId: greenfield.hoaId,
+    });
+    await signedInAs(testDatabase, testApp.auth, {
+      name: 'Zeny Lim',
+      role: 'hoa_admin',
+      hoaId: greenfield.hoaId,
+    });
+
+    const { body } = await see(greenfield.hoaId);
+
+    expect(body).toMatchObject({
+      items: [{ name: 'Zeny Lim' }, { name: 'Ana Santos' }, { name: 'Pedro Cruz' }],
+    });
+  });
+
   it("lists an HOA's people without their email or phone, and records it", async () => {
     await requestedBy(testDatabase, testApp.auth, {
       name: 'Tess Garcia',

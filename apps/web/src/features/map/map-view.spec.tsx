@@ -432,7 +432,9 @@ describe('the map of someone without a lot', () => {
     });
     openApp('/map');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'HOAs' })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Estates and areas' }),
+    ).toBeVisible();
     expect(sent[MAP]).toBeUndefined();
   });
 });

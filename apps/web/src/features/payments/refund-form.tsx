@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
@@ -21,9 +22,11 @@ export function RefundForm({ bills }: { readonly bills: LotBills }) {
   // A new one after each refund, so a second tap or a retry records nothing twice.
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
   const refresh = useMoneyRefresh();
+  const sayDone = useSayDone();
   const record = useMutation({
     mutationFn: recordRefund,
     onSuccess: async () => {
+      sayDone(`The refund to ${lot.name} is recorded.`);
       form.current?.reset();
       setSubmissionKey(crypto.randomUUID());
       await refresh();

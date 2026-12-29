@@ -15,6 +15,13 @@ export function createQueryClient(): QueryClient {
       void client.invalidateQueries({ queryKey: ME_KEY });
     }
   };
+  const onMutationError = (error: Error): void => {
+    noticeSessionEnd(error);
+    if (error instanceof ApiError && error.fields.length > 0) {
+      // Once the page has drawn what is wrong.
+      setTimeout(focusFirstProblem);
+    }
+  };
   const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
@@ -23,7 +30,7 @@ export function createQueryClient(): QueryClient {
         }
       },
     }),
-    mutationCache: new MutationCache({ onError: noticeSessionEnd }),
+    mutationCache: new MutationCache({ onError: onMutationError }),
     defaultOptions: {
       queries: {
         // Asking again helps when the connection dropped, not when the backend said no.
@@ -33,4 +40,12 @@ export function createQueryClient(): QueryClient {
     },
   });
   return client;
+}
+
+/** Brings the first field with an error into view. In a long form it is often above the button. */
+function focusFirstProblem(): void {
+  const field = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+  // Choices are wrong as a group. The keyboard goes to the first of them.
+  const control = field?.matches('fieldset') === true ? field.querySelector('input') : field;
+  control?.focus();
 }

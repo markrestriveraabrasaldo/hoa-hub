@@ -68,6 +68,7 @@ Headlines use weight 800 with tight letter spacing. Labels use weight 800 with w
 | `--color-brand` | `#173B2D` | Pine. Links, kickers, the ticket, the active bottom tab, your lot on the map. |
 | `--color-ink` | `#1B211D` | Body text, main buttons, rules, the active index tab, the guard top bar. |
 | `--color-muted` | `#5E5A4C` | Helper text and small caps labels. |
+| `--color-placeholder` | `#6B6757` | Examples inside empty fields, always in weight 300. 4.6 : 1 on manila, 5.7 : 1 on white. |
 | `--color-bg` | `#EDE6D3` | Page background (manila). |
 | `--color-surface` | `#FFFFFF` | Paper sheets, tickets, stubs, bottom tabs. |
 | `--color-leader` | `#B9B19C` | Dotted leaders and dotted row rules. |
@@ -157,6 +158,7 @@ Statement rows are the larger version: 16 / 500 with the amount in DM Mono 16. T
 
 - Label: 10.5 / 800, uppercase, .14em, muted, 3 above the control.
 - Control: 40 tall, no box, 2px ink line underneath, padding 0 2, DM Mono 16, transparent background. Text area 64 tall.
+- Example inside an empty field: DM Mono 16 in weight 300, `#6B6757`. The same for a list with nothing picked and an empty date.
 - Hint: 12.5, muted.
 
 It reads as a line to write on.
@@ -184,10 +186,11 @@ A sheet with 16 16 14 padding. Count at 42 / 800, -.02em. Label 14 muted under i
 
 A sheet with 24 16 18 padding, centered. A large stamp with the result, then one line at 14.5 muted.
 
-### Note and warning
+### Note, warning and done
 
 - Note: a yellow slip. Background `#FFF4BF`, padding 12 14, 14 / 1.45, `rotate(-.6deg)`, slip shadow. Starts with the word "Note." in bold.
 - Warning: background `#FBE3DA`, 4px `#A33A1E` left edge, `rotate(.4deg)`. Starts with "Check." in bold red.
+- Done: something worked. Background `#E2E8DC`, 4px `#1F6B3A` left edge, `rotate(.4deg)`. Starts with "Done." in bold green. It sits beside the button. When its form closes or the page changes, it lies on top of the page for 8 seconds with a Close button: at the top on a phone, at the bottom right from 760px.
 
 ### Full-screen state
 

@@ -34,9 +34,18 @@
   resize: vertical;
 }
 
-.input::placeholder {
-  color: var(--color-muted);
+/* An example, or a list with nothing picked. Lighter than an answer, in color and in weight. */
+.input::placeholder,
+.empty,
+.input:has(> .none:checked) {
+  color: var(--color-placeholder);
+  font-weight: 300;
   opacity: 1;
+}
+
+.choice {
+  color: var(--color-ink);
+  font-weight: 400;
 }
 
 .input[aria-invalid='true'] {

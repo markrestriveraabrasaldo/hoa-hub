@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { useSayDone } from '../../components/done-slip.tsx';
 import { CheckList } from '../../components/check-list.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
@@ -92,8 +93,21 @@ function WaitingRow({ pass, timeZone }: { readonly pass: WaitingPass; readonly t
     Promise.all(
       [WAITING_KEY, ['audit-trail']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
-  const approve = useMutation({ mutationFn: approvePass, onSettled });
-  const reject = useMutation({ mutationFn: rejectPass, onSettled });
+  const sayDone = useSayDone();
+  const approve = useMutation({
+    mutationFn: approvePass,
+    onSettled,
+    onSuccess: () => {
+      sayDone(`The pass of ${pass.visitorName} is approved.`);
+    },
+  });
+  const reject = useMutation({
+    mutationFn: rejectPass,
+    onSettled,
+    onSuccess: () => {
+      sayDone(`The pass of ${pass.visitorName} is rejected. The members of the lot can see why.`);
+    },
+  });
   const warning = generalError(approve.error, []);
   const about = [
     typeName(pass),

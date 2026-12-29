@@ -117,7 +117,7 @@ export class HoasService {
         .leftJoin(memberships, ACTIVE_ADMIN)
         .where(matching)
         .groupBy(hoas.id)
-        .orderBy(asc(hoas.name), asc(hoas.id))
+        .orderBy(sql`${hoas.name} COLLATE natural_order`, asc(hoas.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
       return { items, total: await tx.$count(hoas, matching) };

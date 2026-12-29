@@ -49,6 +49,18 @@ const TREE = {
   }),
 };
 
+/** The names of the cards, from the top. */
+const cards = () =>
+  screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent);
+const village = (id: number, name: string, estate: object | null) => ({
+  id,
+  name,
+  estate,
+  hoa: null,
+  phases: [],
+});
+const oneOfMany = (id: number, estate: object) =>
+  answer({ items: [village(id, 'Aspen', estate)], total: 51 });
 const button = (name: string) => screen.getByRole('button', { name });
 
 describe('the estates and areas page', () => {
@@ -78,7 +90,9 @@ describe('the estates and areas page', () => {
       'POST estates': done,
     });
     const { user } = openApp('/estates');
-    expect(await screen.findByText('There are no estates or villages yet.')).toBeVisible();
+    expect(
+      await screen.findByText(/^There are no estates or villages yet\. Start with a village\./),
+    ).toBeVisible();
 
     await user.click(button('New estate'));
     replies[ESTATES] = TREE[ESTATES];
@@ -88,6 +102,66 @@ describe('the estates and areas page', () => {
     expect(await screen.findByRole('heading', { name: 'Pinewoods Estate' })).toBeVisible();
     expect(screen.queryByLabelText('Estate name')).not.toBeInTheDocument();
     expect(sent['POST estates']).toEqual([{ name: 'Pinewoods Estate' }]);
+    expect(screen.getByRole('status')).toHaveTextContent('Pinewoods Estate is created.');
+  });
+
+  it('keeps every card in its place when an estate gets its first village', async () => {
+    const aspen = { id: 3, name: 'Aspen Estate' };
+    const empty = { villageCount: 0, adminCount: 0, adminInvites: [] };
+    const [greenwoods, pinewoods] = [
+      { ...GREENWOODS, ...empty, villageCount: 1 },
+      { id: 2, name: 'Pinewoods Estate', ...empty },
+    ];
+    const before = [village(10, 'WC Village 3', GREENWOODS), village(20, 'Maple Grove', null)];
+    const { replies } = stubBackend({
+      ...TREE,
+      [ESTATES]: answer({ items: [{ ...aspen, ...empty }, greenwoods, pinewoods], total: 3 }),
+      [VILLAGES]: answer({ items: before, total: 2 }),
+      'POST villages': done,
+    });
+    const { user } = openApp('/estates');
+    const order = ['Aspen Estate', 'Greenwoods Estate', 'Pinewoods Estate', 'No estate'];
+    await screen.findByRole('heading', { name: 'No estate' });
+    expect(cards()).toEqual(order);
+
+    await user.click(button('Add village to Aspen Estate'));
+    await user.type(screen.getByLabelText('Village name'), 'Riverside');
+    replies[ESTATES] = answer({
+      items: [{ ...aspen, ...empty, villageCount: 1 }, greenwoods, pinewoods],
+      total: 3,
+    });
+    replies[VILLAGES] = answer({ items: [village(30, 'Riverside', aspen), ...before], total: 3 });
+    await user.click(button('Create village'));
+
+    expect(await screen.findByRole('list', { name: 'Villages, Aspen Estate' })).toBeVisible();
+    expect(cards()).toEqual(order);
+  });
+
+  it('shows an estate without villages once when the list has two pages', async () => {
+    const empty = { villageCount: 0, adminCount: 0, adminInvites: [] };
+    const birch = { id: 5, name: 'Birch Estate' };
+    stubBackend({
+      ...TREE,
+      [ESTATES]: answer({
+        items: [
+          { ...birch, ...empty, villageCount: 50 },
+          { id: 6, name: 'Cedar Estate', ...empty },
+          { ...GREENWOODS, ...empty, villageCount: 1 },
+          { id: 7, name: 'Pinewoods Estate', ...empty },
+        ],
+        total: 4,
+      }),
+      [VILLAGES]: oneOfMany(10, birch),
+      'GET villages?page=2&pageSize=50': oneOfMany(11, GREENWOODS),
+    });
+    const { user } = openApp('/estates');
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+    expect(cards()).toEqual(['Birch Estate']);
+
+    await user.click(button('Next'));
+
+    await screen.findByRole('heading', { name: 'Greenwoods Estate' });
+    expect(cards()).toEqual(['Cedar Estate', 'Greenwoods Estate', 'Pinewoods Estate']);
   });
 
   it('creates villages with and without an estate, and a phase', async () => {

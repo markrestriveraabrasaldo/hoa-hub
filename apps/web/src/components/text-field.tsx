@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import styles from './text-field.module.css';
 
 interface TextFieldProps {
@@ -43,6 +43,9 @@ export function TextField({
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  // The browser draws `mm/dd/yyyy` in an empty date, which is an example too.
+  const isDate = type === 'date' || type === 'datetime-local';
+  const [isEmpty, setIsEmpty] = useState((defaultValue ?? '') === '');
   const describedBy = [error === undefined ? '' : errorId, hint === undefined ? '' : hintId]
     .join(' ')
     .trim();
@@ -59,12 +62,15 @@ export function TextField({
         inputMode={type === 'amount' ? 'decimal' : type === 'count' ? 'numeric' : undefined}
         autoComplete={autoComplete}
         defaultValue={defaultValue}
-        onChange={(event) => onType?.(event.target.value)}
+        onChange={(event) => {
+          setIsEmpty(event.target.value === '');
+          onType?.(event.target.value);
+        }}
         maxLength={maxLength}
         placeholder={placeholder}
         aria-invalid={error !== undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
-        className={styles.input}
+        className={isDate && isEmpty ? `${styles.input} ${styles.empty}` : styles.input}
       />
       {error === undefined ? null : (
         <p id={errorId} className={styles.error}>
