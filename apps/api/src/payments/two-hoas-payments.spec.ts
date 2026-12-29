@@ -42,7 +42,7 @@ async function lotNamed(name: string): Promise<{ id: number; hoaId: number }> {
   return lot ?? { id: 0, hoaId: 0 };
 }
 
-/** Every row about the money of one HOA. */
+/** Every row about the money of one HOA, always in the same order. */
 function moneyIn(hoaId: number): Promise<unknown[]> {
   return testDatabase.across(async (tx) => {
     const tables = [
@@ -60,7 +60,7 @@ function moneyIn(hoaId: number): Promise<unknown[]> {
     ];
     const rows: unknown[] = [];
     for (const table of tables) {
-      rows.push(await tx.select().from(table).where(eq(table.hoaId, hoaId)));
+      rows.push(await tx.select().from(table).where(eq(table.hoaId, hoaId)).orderBy(asc(table.id)));
     }
     return rows;
   });
