@@ -18,7 +18,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Email: sent over SMTP with nodemailer, behind the `EmailSender` class in `apps/api/src/email/`, so the provider can be swapped. Locally it goes to a test inbox at http://localhost:8025.
   - Receipt photos, plan images and place photos: private storage over the S3 standard (`@aws-sdk/client-s3`), behind the `FileStorage` class in `apps/api/src/files/`, so the provider can be swapped. Locally it is SeaweedFS, from `compose.yaml`.
   - Password hashing: `@node-rs/argon2` with Argon2id, at the settings in `apps/api/src/auth/password-hashing.ts`.
-  - Hosting: the online test version runs at Render on its free plan, with Cloudflare R2 for files and Resend for email. `render.yaml` sets it up and [docs/HOSTING.md](docs/HOSTING.md) has the steps. _Still to decide: hosting for the real launch._
+  - Hosting: the online test version (`openspec/changes/add-test-hosting/`) runs at Render on its free plan, with Cloudflare R2 for files and Resend for email. `render.yaml` sets it up and [docs/HOSTING.md](docs/HOSTING.md) has the steps. _Still to decide: hosting for the real launch._
 - **Commands** (run from the repo root; Node.js 22.12 or newer, Docker, and `corepack enable` once per machine for the pinned pnpm):
   - `install`: `pnpm install`
   - `database`: `docker compose up -d`, then `cp apps/api/.env.example apps/api/.env` once, then `pnpm db:migrate`. `pnpm db:seed` adds made-up HOAs and accounts to an empty local database
