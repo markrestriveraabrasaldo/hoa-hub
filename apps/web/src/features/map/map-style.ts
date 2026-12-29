@@ -275,7 +275,7 @@ function streetLayers(colors: MapColors): LayerSpecification[] {
  * Street names go over the HOA's roads, which often lie on the same streets.
  * They go under the lot numbers: where there is no room for both, a name on a
  * higher layer stays. A street name has more places to go, so close by it is
- * tried often along its street, and both show.
+ * tried more often along its street, but not so often that it is seen twice in a row.
  */
 function streetNameLayers(colors: MapColors): LayerSpecification[] {
   return [
@@ -291,7 +291,7 @@ function streetNameLayers(colors: MapColors): LayerSpecification[] {
         'text-font': REGULAR,
         'text-size': 11,
         'text-padding': 0,
-        'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 60],
+        'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 180],
       },
       paint: {
         'text-color': colors.muted,
