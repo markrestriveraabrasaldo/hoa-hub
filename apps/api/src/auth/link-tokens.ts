@@ -103,6 +103,13 @@ export class LinkTokens {
     return this.db.transaction(async (tx) => work(tx, await this.redeemIn(tx, purpose, token)));
   }
 
+  /** Throws `LinkNotValidError` if `redeem` would. It does not use the token up. */
+  async check(purpose: LinkPurpose, token: string): Promise<void> {
+    if ((await this.db.$count(linkTokens, working(purpose, token))) === 0) {
+      throw new LinkNotValidError();
+    }
+  }
+
   /**
    * `redeem` inside a transaction the caller already has. Gives the id of the
    * account the link was sent to. Whatever follows in that transaction stands
@@ -112,12 +119,7 @@ export class LinkTokens {
     // Deleting is what makes it single-use: of two opens at once, one finds no row.
     const [used] = await tx
       .delete(linkTokens)
-      .where(
-        and(
-          eq(linkTokens.identifier, identifierOf(purpose, token)),
-          gt(linkTokens.expiresAt, sql`now()`),
-        ),
-      )
+      .where(working(purpose, token))
       .returning({ accountId: linkTokens.value });
     if (used === undefined) {
       throw new LinkNotValidError();
@@ -128,6 +130,14 @@ export class LinkTokens {
 
 function identifierOf(purpose: LinkPurpose | NoticePurpose, token: string): string {
   return `${purpose}:${hashLinkToken(token)}`;
+}
+
+/** The link of this token, unless it has expired. */
+function working(purpose: LinkPurpose, token: string) {
+  return and(
+    eq(linkTokens.identifier, identifierOf(purpose, token)),
+    gt(linkTokens.expiresAt, sql`now()`),
+  );
 }
 
 /** The links of one purpose that were sent to one account. */

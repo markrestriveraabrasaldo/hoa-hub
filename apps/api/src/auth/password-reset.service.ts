@@ -69,6 +69,11 @@ export class PasswordResetService {
     }
   }
 
+  /** Throws `LinkNotValidError` for a link that can no longer set a password. */
+  checkLink(token: string): Promise<void> {
+    return this.linkTokens.check('reset-password', token);
+  }
+
   /**
    * Sets a new password for the account the link was sent to, and for no
    * other. In one transaction the link is used up, the password changes,

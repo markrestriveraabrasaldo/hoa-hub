@@ -8,6 +8,7 @@ import {
   signedIn,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { tellOtherTabs } from '../../lib/other-tabs.ts';
 
 const EMAIL = 'ana.reyes@hoa-hub.test';
 const PASSWORD = 'made-up-test-password';
@@ -224,18 +225,39 @@ describe('the forgot password page', () => {
     await user.type(await screen.findByLabelText('Email'), EMAIL);
     await user.click(button('Send reset link'));
 
+    expect(await heading('Check your email')).toBeVisible();
+    expect(screen.getByText(/^If ana\.reyes@hoa-hub\.test has an account, we sent/)).toBeVisible();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+
+    await user.click(button('Resend email'));
+
     expect(await screen.findByRole('status')).toHaveTextContent(
       'If this email has an account, we sent a link.',
     );
-    expect(sent['POST auth/password-reset/request']).toEqual([{ email: EMAIL }]);
+    expect(sent['POST auth/password-reset/request']).toEqual([{ email: EMAIL }, { email: EMAIL }]);
+  });
+
+  it('says that the password is changed once another tab has changed it', async () => {
+    stubBackend({ 'POST auth/password-reset/request': done });
+    const { user } = openApp('/forgot-password');
+    await user.type(await screen.findByLabelText('Email'), EMAIL);
+    await user.click(button('Send reset link'));
+    expect(await heading('Check your email')).toBeVisible();
+
+    tellOtherTabs('password-changed');
+
+    expect(await screen.findByRole('heading', { name: 'Password changed' })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Sign in' }));
+    expect(await heading('Sign in')).toBeVisible();
   });
 });
 
 describe('the new password page', () => {
   const ADDRESS = '/reset-password#token=made-up-token';
+  const CHECK = 'POST auth/password-reset/check';
 
   it('sets the password with the token from the link', async () => {
-    const { sent } = stubBackend({ 'POST auth/password-reset': done });
+    const { sent } = stubBackend({ [CHECK]: done, 'POST auth/password-reset': done });
     const { user } = openApp(ADDRESS);
 
     await fillInNewPassword(user, PASSWORD);
@@ -247,7 +269,7 @@ describe('the new password page', () => {
   });
 
   it('sends nothing when the two passwords differ', async () => {
-    const { sent } = stubBackend({ 'POST auth/password-reset': done });
+    const { sent } = stubBackend({ [CHECK]: done, 'POST auth/password-reset': done });
     const { user } = openApp(ADDRESS);
 
     await fillInNewPassword(user, PASSWORD, 'something-else');
@@ -260,6 +282,7 @@ describe('the new password page', () => {
 
   it('says beside the field why a password is refused', async () => {
     stubBackend({
+      [CHECK]: done,
       'POST auth/password-reset': refused(400, 'invalid_input', 'Check the details.', [
         { field: 'password', message: 'Use at least 10 characters.' },
       ]),
@@ -273,7 +296,7 @@ describe('the new password page', () => {
   });
 
   it('offers a new link when this one no longer works', async () => {
-    stubBackend({ 'POST auth/password-reset': LINK_NOT_VALID });
+    stubBackend({ [CHECK]: done, 'POST auth/password-reset': LINK_NOT_VALID });
     const { user } = openApp(ADDRESS);
 
     await fillInNewPassword(user, PASSWORD);
@@ -281,6 +304,31 @@ describe('the new password page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('expired or was already used');
     await user.click(screen.getByRole('link', { name: 'Send a new link' }));
     expect(await heading('Forgot password')).toBeVisible();
+  });
+
+  it('says at once that a used link no longer works, without a form', async () => {
+    const { sent } = stubBackend({ [CHECK]: LINK_NOT_VALID });
+
+    openApp(ADDRESS);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('expired or was already used');
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    expect(sent[CHECK]).toEqual([{ token: 'made-up-token' }]);
+  });
+
+  it('tells the other tabs that the password is changed', async () => {
+    const heard: unknown[] = [];
+    const otherTab = new BroadcastChannel('hoa-hub');
+    otherTab.addEventListener('message', ({ data }) => heard.push(data));
+    stubBackend({ [CHECK]: done, 'POST auth/password-reset': done });
+    const { user } = openApp(ADDRESS);
+
+    await fillInNewPassword(user, PASSWORD);
+
+    await waitFor(() => {
+      expect(heard).toEqual(['password-changed']);
+    });
+    otherTab.close();
   });
 
   it('offers a new link when the address has no token', async () => {
@@ -300,6 +348,17 @@ describe('the emailed verification link', () => {
 
     expect(await screen.findByRole('heading', { name: 'Email verified' })).toBeVisible();
     expect(sent['POST auth/verify-email']).toEqual([{ token: 'made-up-token' }]);
+  });
+
+  it('changes the page that waits for the link once another tab opened it', async () => {
+    stubBackend({});
+    openApp('/verify-email');
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+
+    tellOtherTabs('email-verified');
+
+    expect(await screen.findByRole('heading', { name: 'Email verified' })).toBeVisible();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
   });
 
   it('lets the person ask for a new link when it is used or expired', async () => {
