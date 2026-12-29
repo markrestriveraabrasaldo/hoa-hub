@@ -4,8 +4,11 @@ import { DUES_WORDS, type DuesOfLots } from './dues.ts';
 import { labelLots } from './lot-labels.ts';
 import type { PlaceType } from './shapes.ts';
 
-/** From here on, lots show their numbers and blocks their names (add-map, viewing). */
+/** From here on, blocks show their names (add-map, viewing). */
 export const LABELS_FROM_ZOOM = 17;
+
+/** From here on, the numbers of narrow lots fit, so that all of them appear together. */
+export const NUMBERS_FROM_ZOOM = 17.75;
 
 /** The source that draws the streets. An error that names it means the street map is unavailable. */
 export const STREETS = 'streets';
@@ -163,6 +166,7 @@ export function hoaMapStyle(
       ...lotLayers(colors, chosen, route?.to),
       ...(streets === undefined ? [] : streetNameLayers(colors)),
       ...blockLayers(colors),
+      ...lotNameLayers(colors, route?.to),
       ...routeLayers(colors),
       ...placeLayers(colors),
     ],
@@ -171,7 +175,7 @@ export function hoaMapStyle(
 
 /** What the HOA drew, as the data of the style's own sources. */
 export function shapeData({ lots, places, roads }: HoaShapes, dues?: DuesOfLots) {
-  const { lotLabels, blockLabels } = labelLots(lots);
+  const { lotLabels, blockLabels, blockEndLabels } = labelLots(lots);
   return {
     roads: collection(roads, () => ({})),
     lots: collection(lots, ({ id, name, mark = '' }) => {
@@ -183,7 +187,13 @@ export function shapeData({ lots, places, roads }: HoaShapes, dues?: DuesOfLots)
         duesWord: status === undefined ? '' : DUES_WORDS[status],
       };
     }),
-    blocks: collection(blockLabels, ({ name }) => ({ name })),
+    blocks: collection(
+      [
+        ...blockLabels.map((label) => ({ ...label, anchor: 'center', order: 0 })),
+        ...blockEndLabels,
+      ],
+      ({ name, anchor, order }) => ({ name, anchor, order }),
+    ),
     places: collection(places, ({ name, mark = '', type = '' }) => ({ name, mark, type })),
   };
 }
@@ -199,7 +209,7 @@ function routeData(route: ShownRoute | undefined) {
 
 function collection<T extends { readonly id: ShapeId; readonly shape: Shape }>(
   items: readonly T[],
-  properties: (item: T) => Record<string, string>,
+  properties: (item: T) => Record<string, string | number>,
 ) {
   return {
     type: 'FeatureCollection' as const,
@@ -263,8 +273,9 @@ function streetLayers(colors: MapColors): LayerSpecification[] {
 
 /**
  * Street names go over the HOA's roads, which often lie on the same streets.
- * They go over the lots too: where there is no room for both, a name on a
- * higher layer stays, and a street name helps more than one lot number.
+ * They go under the lot numbers: where there is no room for both, a name on a
+ * higher layer stays. A street name has more places to go, so close by it is
+ * tried more often along its street, but not so often that it is seen twice in a row.
  */
 function streetNameLayers(colors: MapColors): LayerSpecification[] {
   return [
@@ -279,6 +290,8 @@ function streetNameLayers(colors: MapColors): LayerSpecification[] {
         'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name'], ''],
         'text-font': REGULAR,
         'text-size': 11,
+        'text-padding': 0,
+        'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 180],
       },
       paint: {
         'text-color': colors.muted,
@@ -339,19 +352,18 @@ function byDues(
   ];
 }
 
+/** One's own home, or the lot that a route leads to. */
+function isHomeOr(goal: ShapeId | undefined): ExpressionSpecification {
+  return ['any', ['==', ['get', 'mark'], 'home'], onlyChosen(goal ?? null)];
+}
+
 function lotLayers(
   colors: MapColors,
   chosen: ShapeId | null,
   goal: ShapeId | undefined,
 ): LayerSpecification[] {
-  /** One's own home, or the lot that a route leads to. */
-  const isHome: ExpressionSpecification = [
-    'any',
-    ['==', ['get', 'mark'], 'home'],
-    onlyChosen(goal ?? null),
-  ];
+  const isHome = isHomeOr(goal);
   const fill = byDues(colors, ['case', isHome, colors.brand, colors.paper]);
-  const homeShape: ExpressionSpecification = ['all', isHome, IS_SHAPE];
   const outline: ExpressionSpecification = [
     'match',
     ['get', 'mark'],
@@ -428,18 +440,28 @@ function lotLayers(
       },
       paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1 },
     },
+  ];
+}
+
+/** Over the street and block names, so that no name hides a lot number. */
+function lotNameLayers(colors: MapColors, goal: ShapeId | undefined): LayerSpecification[] {
+  const isHome = isHomeOr(goal);
+  const homeShape: ExpressionSpecification = ['all', isHome, IS_SHAPE];
+  return [
     {
       id: 'lot-names',
       type: 'symbol',
       source: 'lots',
-      minzoom: LABELS_FROM_ZOOM,
+      minzoom: NUMBERS_FROM_ZOOM,
       layout: {
         'text-field': ['get', 'label'],
         // One's own number stays when there is no room for all.
         'symbol-sort-key': ['case', isHome, 0, 1],
         'text-font': REGULAR,
         // Small at first, so that the numbers of narrow lots fit.
-        'text-size': ['interpolate', ['linear'], ['zoom'], LABELS_FROM_ZOOM, 9, 20, 14],
+        'text-size': ['interpolate', ['linear'], ['zoom'], NUMBERS_FROM_ZOOM, 9, 20, 14],
+        'text-padding': 0,
+        'text-line-height': 1,
         'text-max-width': 6,
         // On the lot, or under its pin.
         'text-anchor': ['case', IS_PIN, 'top', 'center'],
@@ -466,21 +488,59 @@ function lotLayers(
   ];
 }
 
-/** Over the lot numbers and street names: where there is no room for both, the block's name stays. */
+/**
+ * From far a block's name is in the middle of the block. Once the lot numbers
+ * show, it moves to the ends, and hides where there is no room for it.
+ */
 function blockLayers(colors: MapColors): LayerSpecification[] {
+  const isMiddle: ExpressionSpecification = ['==', ['get', 'anchor'], 'center'];
+  const paint = {
+    'text-color': colors.brand,
+    'text-halo-color': colors.paper,
+    'text-halo-width': 2,
+  };
   return [
     {
       id: 'block-names',
       type: 'symbol',
       source: 'blocks',
       minzoom: LABELS_FROM_ZOOM,
+      maxzoom: NUMBERS_FROM_ZOOM,
+      filter: isMiddle,
       layout: {
         'text-field': ['get', 'name'],
         'text-font': BOLD,
         'text-size': 12,
         'text-padding': 0,
       },
-      paint: { 'text-color': colors.brand, 'text-halo-color': colors.paper, 'text-halo-width': 2 },
+      paint,
+    },
+    {
+      id: 'block-end-names',
+      type: 'symbol',
+      source: 'blocks',
+      minzoom: NUMBERS_FROM_ZOOM,
+      filter: ['!', isMiddle],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': BOLD,
+        'text-size': 11,
+        'text-padding': 1,
+        'symbol-sort-key': ['get', 'order'],
+        'text-anchor': ['get', 'anchor'],
+        'text-offset': [
+          'match',
+          ['get', 'anchor'],
+          'bottom',
+          ['literal', [0, -0.1]],
+          'top',
+          ['literal', [0, 0.1]],
+          'left',
+          ['literal', [0.3, 0]],
+          ['literal', [-0.3, 0]],
+        ],
+      },
+      paint,
     },
   ];
 }

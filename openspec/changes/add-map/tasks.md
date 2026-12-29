@@ -37,7 +37,7 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 
 ## 5. Quality
 
-- [x] 5.1 Check performance with the 2,000-lot seed on a throttled mobile profile (Decision 13); verify load and pan stay within the agreed budget and labels appear only from zoom 17
+- [x] 5.1 Check performance with the 2,000-lot seed on a throttled mobile profile (Decision 13); verify load and pan stay within the agreed budget and labels appear only from zoom 17 (lot numbers from 17.75)
 - [x] 5.2 Check logs for personal data and tokens; verify a test that map logs contain no lot owner names, visitor tokens or email addresses
 - [x] 5.3 Run an end-to-end check across two seeded HOAs: an admin traces lots over a plan, publishes, a member sees "Your home", Security finds a lot and gets a route, the admin opens the dues view, a Product Owner edit is audited, a version is restored, and every attempt from HOA A to reach HOA B's map fails; verify the full test suite and lint pass and report the real output
 

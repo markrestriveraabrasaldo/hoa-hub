@@ -34,7 +34,7 @@ See `proposal.md` for why, who it is for and what is out of scope. The behaviour
 
 ### 2. Styling for "beautiful and interactive"
 
-A custom MapLibre style on top of OpenFreeMap's base: muted base colors so HOA content stands out, lots as soft filled shapes with a clear outline, a highlighted "Your home" lot, rounded place icons, and labels that appear from zoom 17. Tapping a lot or place opens a bottom sheet on phones and a side panel on desktop, with a smooth camera move to it. The style supports light and dark mode. Colors in the dues view always come with a pattern or text label, so they don't rely on color alone.
+A custom MapLibre style on top of OpenFreeMap's base: muted base colors so HOA content stands out, lots as soft filled shapes with a clear outline, a highlighted "Your home" lot, rounded place icons, and labels that appear by zoom: block names from zoom 17, and all lot numbers together from zoom 17.75, where the numbers of narrow lots fit. The block names then move to the ends of their blocks, so they never cover a number, and hide where there is no room. Tapping a lot or place opens a bottom sheet on phones and a side panel on desktop, with a smooth camera move to it. The style supports light and dark mode. Colors in the dues view always come with a pattern or text label, so they don't rely on color alone.
 
 ### 3. Data model: versioned map snapshots
 
@@ -135,7 +135,7 @@ Publishing, restoring a version, taking over a stale lock, and any Product Owner
 
 ### 13. Performance
 
-The published map is sent as one compact GeoJSON response, cached per HOA and version, and only the small "Your home" or dues data is per user. MapLibre draws lots as one layer, which stays smooth with thousands of shapes. Labels only appear from zoom 17. A test checks a seeded HOA with 2,000 lots loads and pans within budget on a throttled mobile profile.
+The published map is sent as one compact GeoJSON response, cached per HOA and version, and only the small "Your home" or dues data is per user. MapLibre draws lots as one layer, which stays smooth with thousands of shapes. Labels only appear from zoom 17 (block names) and 17.75 (lot numbers). A test checks a seeded HOA with 2,000 lots loads and pans within budget on a throttled mobile profile.
 
 The budget: on a first visit over slow 4G (1.6 Mbit/s, 150 ms) with the processor slowed four times, the map of 2,000 lots shows within 6 seconds. Moving it takes no more than two and a half times as long per picture as moving a map of a few lots on the same device, because computers without a graphics chip draw every map slowly. The backend compresses the map, which makes 535 KB into about 80 KB.
 
