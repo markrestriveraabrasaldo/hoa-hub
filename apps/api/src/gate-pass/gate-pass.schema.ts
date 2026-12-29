@@ -163,6 +163,9 @@ export type PassStatus = (typeof PASS_STATUSES)[number];
 
 export const MAX_PEOPLE = 20;
 
+/** What stands for the name of a visitor whose details were erased (`visitor-privacy.service.ts`). */
+export const ERASED_VISITOR = 'Visitor';
+
 /**
  * A visitor's pass for one lot (add-gate-pass, Decision 4). Where it is valid
  * follows the area the lot is in now (`gate-coverage.ts`).
@@ -192,6 +195,7 @@ export const passes = pgTable(
     // The admin who approved or rejected it. Empty for a pass that needed nobody.
     reviewedByAccountId: bigint({ mode: 'number' }).references(() => accounts.id),
     reviewedAt: timestamp({ withTimezone: true }),
+    // Erased with the visitor's details, so a rejected pass can be without one.
     rejectionReason: text(),
     // The codes themselves are nowhere in the database (`pass-codes.ts`).
     codeSeed: text().notNull(),
@@ -210,6 +214,8 @@ export const passes = pgTable(
     unique('passes_backup_code_hash_unique').on(table.backupCodeHash),
     index('passes_hoa_id_lot_id_ends_at_index').on(table.hoaId, table.lotId, table.endsAt),
     index('passes_lot_id_index').on(table.lotId),
+    // For the job that erases and deletes across every HOA.
+    index('passes_ends_at_index').on(table.endsAt),
     index('passes_created_by_account_id_index').on(table.createdByAccountId),
     index('passes_reviewed_by_account_id_index').on(table.reviewedByAccountId),
     check('passes_visitor_name_length', sql`char_length(${table.visitorName}) BETWEEN 1 AND 100`),
@@ -217,7 +223,7 @@ export const passes = pgTable(
     check('passes_plate_number_valid', sql`${table.plateNumber} ~ '^[A-Z0-9]{1,10}$'`),
     check(
       'passes_rejection_reason_valid',
-      sql`(${table.status} = 'rejected') = (${table.rejectionReason} IS NOT NULL) AND char_length(${table.rejectionReason}) BETWEEN 1 AND 500`,
+      sql`(${table.status} = 'rejected' OR ${table.rejectionReason} IS NULL) AND char_length(${table.rejectionReason}) BETWEEN 1 AND 500`,
     ),
     check('passes_people_valid', sql`${table.people} BETWEEN 1 AND ${sql.raw(String(MAX_PEOPLE))}`),
     check(
@@ -363,7 +369,7 @@ export const gateEvents = pgTable(
       .notNull()
       .references(() => accounts.id),
     kind: text({ enum: GATE_EVENT_KINDS }).notNull(),
-    // Why entry was refused. The note says what `other` was.
+    // Why entry was refused. The note says what `other` was, until the visitor's details are erased.
     reason: text({ enum: REFUSAL_REASONS }),
     note: text(),
     // Made up by the guard's phone, so that sending the same thing twice does it once.
@@ -392,7 +398,7 @@ export const gateEvents = pgTable(
     ),
     check(
       'gate_events_note_valid',
-      sql`(${table.reason} IS NOT DISTINCT FROM 'other') = (${table.note} IS NOT NULL) AND char_length(${table.note}) BETWEEN 1 AND ${sql.raw(String(MAX_REFUSAL_NOTE))}`,
+      sql`(${table.reason} IS NOT DISTINCT FROM 'other' OR ${table.note} IS NULL) AND char_length(${table.note}) BETWEEN 1 AND ${sql.raw(String(MAX_REFUSAL_NOTE))}`,
     ),
     check('gate_events_gate_name_length', sql`char_length(${table.gateName}) BETWEEN 1 AND 100`),
     hoaRowSecurity('gate_events_hoa_scope', table.hoaId),
@@ -471,6 +477,7 @@ export const logbookEntries = pgTable(
     index('logbook_entries_hoa_id_came_in_at_index').on(table.hoaId, table.cameInAt),
     index('logbook_entries_gate_id_came_in_at_index').on(table.gateId, table.cameInAt),
     index('logbook_entries_lot_id_index').on(table.lotId),
+    index('logbook_entries_came_in_at_index').on(table.cameInAt),
     check(
       'logbook_entries_visitor_name_length',
       sql`char_length(${table.visitorName}) BETWEEN 1 AND 100`,
