@@ -5,6 +5,7 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 ## 1. Areas, gates and roles
 
 - [x] 1.1 Create `Estate`, `Area`, `HoaArea`, `Gate`, `GateCoverage` and `GuardAssignment`, and add `Lot.area_id` (design Decisions 1 and 2); verify tests that an area has at most one owning HOA, an HOA gate can't cover another HOA's area, a lot in a phased village needs a phase, and the migration gives existing HOAs one village with their lots in it
+- [x] 1.1a Let a Product Owner delete an estate, village or phase that is not used (Mark, December 30, 2026); verify tests for each, for one in use being refused, and for the audit entries
 - [x] 1.2 Build Product Owner screens to create estates, villages and phases and link HOAs to areas; verify tests that HOA Admins and Estate Admins are refused and every change is audited
 - [x] 1.3 Add the Estate Admin role with invites, removal, lockout and sessions, and the estate data scope (Decision 3); verify tests that an Estate Admin can't see any HOA's members, lot list, dues, map, village gates or other estates
 - [x] 1.3a Let an Estate Admin erase the name, email and phone of a guard or admin their estate removed; verify tests for someone not removed, someone of an HOA or another estate, and the audit trail showing "Former guard"
