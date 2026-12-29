@@ -1,13 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router';
+import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { z } from 'zod';
-import { Button } from '../../components/button.tsx';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
+import { tellOtherTabs, useNewsFromOtherTabs } from '../../lib/other-tabs.ts';
 import { resendVerification, verifyEmail } from './auth-api.ts';
 import styles from './auth.module.css';
 import { tokenFromHash } from '../../lib/link-token.ts';
@@ -26,7 +28,28 @@ export function VerifyEmailPage() {
     // A key, so a second link opened in the same tab starts fresh.
     return <OpenedLink key={token} token={token} />;
   }
-  const state = arrivedWith.safeParse(location.state);
+  return <WaitForLink state={location.state} />;
+}
+
+function Verified({ children }: { readonly children: string }) {
+  return (
+    <Screen title="Verify your email">
+      <StateMessage title="Email verified">{children}</StateMessage>
+      <ButtonLink to="/sign-in">Sign in</ButtonLink>
+    </Screen>
+  );
+}
+
+function WaitForLink({ state: given }: { readonly state: unknown }) {
+  const [isVerified, setIsVerified] = useState(false);
+  // The emailed link opens in a tab of its own.
+  useNewsFromOtherTabs('email-verified', () => {
+    setIsVerified(true);
+  });
+  if (isVerified) {
+    return <Verified>You opened the link in another tab. You can close this one.</Verified>;
+  }
+  const state = arrivedWith.safeParse(given);
   return state.success ? <CheckYourEmail email={state.data.email} /> : <AskForLink />;
 }
 
@@ -37,6 +60,7 @@ function OpenedLink({ token }: { readonly token: string }) {
     queryKey: ['auth', 'verify-email', token],
     queryFn: async () => {
       await verifyEmail(token);
+      tellOtherTabs('email-verified');
       return true;
     },
     retry: false,
@@ -55,14 +79,7 @@ function OpenedLink({ token }: { readonly token: string }) {
     );
   }
   if (verification.isSuccess) {
-    return (
-      <Screen title="Verify your email">
-        <StateMessage title="Email verified">You can sign in now.</StateMessage>
-        <Link to="/sign-in" className={`${styles.link} ${styles.linkCentered}`}>
-          Go to sign in
-        </Link>
-      </Screen>
-    );
+    return <Verified>You can sign in now.</Verified>;
   }
   const { error } = verification;
   if (error instanceof ApiError && error.code === 'link_not_valid') {

@@ -50,6 +50,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
   await apiPost('auth/password-reset/request', { email });
 }
 
+/** Fails with `link_not_valid` when the emailed link can no longer set a password. */
+export async function checkResetLink(token: string): Promise<void> {
+  await apiPost('auth/password-reset/check', { token });
+}
+
 export async function resetPassword(input: { token: string; password: string }): Promise<void> {
   await apiPost('auth/password-reset', input);
 }

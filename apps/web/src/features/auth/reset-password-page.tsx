@@ -1,54 +1,97 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { z } from 'zod';
+import { Button, ButtonLink } from '../../components/button.tsx';
+import { Loaded } from '../../components/loaded.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
-import { resetPassword } from './auth-api.ts';
+import { tellOtherTabs } from '../../lib/other-tabs.ts';
+import { checkResetLink, resetPassword } from './auth-api.ts';
 import styles from './auth.module.css';
 import { tokenFromHash } from '../../lib/link-token.ts';
 
-export function ResetPasswordPage() {
-  const token = tokenFromHash(useLocation().hash);
-  const queryClient = useQueryClient();
-  const [differs, setDiffers] = useState(false);
-  const reset = useMutation({
-    mutationFn: resetPassword,
-    // The reset ended every session, this browser's too.
-    onSuccess: () => {
-      queryClient.clear();
-    },
-  });
+/** Kept in the tab's history, so a refresh still says it. The token is gone from the address by then. */
+const finished = z.object({ isChanged: z.literal(true) });
 
-  if (reset.isSuccess) {
+export function ResetPasswordPage() {
+  const { hash, state } = useLocation();
+  const token = tokenFromHash(hash);
+
+  if (finished.safeParse(state).success) {
     return (
       <Screen title="Set a new password">
         <StateMessage title="Password changed">
           Sign in with your new password. Your other devices are signed out.
         </StateMessage>
-        <Link to="/sign-in" className={`${styles.link} ${styles.linkCentered}`}>
-          Go to sign in
-        </Link>
+        <ButtonLink to="/sign-in">Sign in</ButtonLink>
       </Screen>
     );
   }
+  return token === null ? <LinkNotValid /> : <OpenedLink key={token} token={token} />;
+}
 
-  const linkFailed = reset.error instanceof ApiError && reset.error.code === 'link_not_valid';
-  if (token === null || linkFailed) {
+function LinkNotValid() {
+  return (
+    <Screen title="Set a new password" backTo="/sign-in">
+      <Warning>This link has expired or was already used. Ask for a new one.</Warning>
+      <Link to="/forgot-password" className={`${styles.link} ${styles.linkCentered}`}>
+        Send a new link
+      </Link>
+    </Screen>
+  );
+}
+
+function OpenedLink({ token }: { readonly token: string }) {
+  // Asked first, so nobody types a password for a link that no longer works.
+  const link = useQuery({
+    queryKey: ['auth', 'reset-link', token],
+    queryFn: async () => {
+      await checkResetLink(token);
+      return true;
+    },
+    // Typing goes on undisturbed: saving checks the link again.
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  if (isLinkNotValid(link.error)) {
+    return <LinkNotValid />;
+  }
+  if (!link.isSuccess) {
     return (
       <Screen title="Set a new password" backTo="/sign-in">
-        <Warning>This link has expired or was already used. Ask for a new one.</Warning>
-        <Link to="/forgot-password" className={`${styles.link} ${styles.linkCentered}`}>
-          Send a new link
-        </Link>
+        <Loaded query={link}>{() => null}</Loaded>
       </Screen>
     );
   }
+  return <NewPasswordForm token={token} />;
+}
 
+function isLinkNotValid(error: Error | null): boolean {
+  return error instanceof ApiError && error.code === 'link_not_valid';
+}
+
+function NewPasswordForm({ token }: { readonly token: string }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [differs, setDiffers] = useState(false);
+  const reset = useMutation({
+    mutationFn: resetPassword,
+    onSuccess: async () => {
+      tellOtherTabs('password-changed');
+      await navigate('/reset-password', { replace: true, state: { isChanged: true } });
+      // The reset ended every session, this browser's too.
+      queryClient.clear();
+    },
+  });
+
+  if (isLinkNotValid(reset.error)) {
+    return <LinkNotValid />;
+  }
   const warning = generalError(reset.error, ['password']);
   return (
     <Screen title="Set a new password" backTo="/sign-in">

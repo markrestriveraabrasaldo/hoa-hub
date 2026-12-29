@@ -64,6 +64,8 @@ Sessions are stored on the server and referenced by a secure, HTTP-only, same-si
 
 Verification, reset and invite links carry a long random token. Only a hash of the token is stored, with its expiry and a used flag. Join links are a random HOA-specific code that an admin can regenerate, which invalidates the old one.
 
+A reset link is checked when it is opened, with the token in the request body, never in the address of a request. The check does not use the link up, and saving the password checks it again. The tab the link opened tells the browser's other tabs only that the password changed or the email is verified, never for whom.
+
 ### 8. Email sending
 
 Emails go through a transactional email service behind a small interface, so the service can be swapped and faked in tests. A send failure is reported to the user and never marks a step as done. The exceptions are resending the verification email and asking for a password reset: anyone can use these with any address, so they always give the same answer, and a failure is only logged. Resend is limited to once a minute per account and action.

@@ -81,6 +81,10 @@ describe('resetting a forgotten password', () => {
     });
   }
 
+  function check(token: string): Promise<Answer> {
+    return testApp.send('POST', 'auth/password-reset/check', { body: { token } });
+  }
+
   function signIn(email: string, password: string): Promise<Answer> {
     return testApp.send('POST', 'auth/sign-in', { body: { email, password } });
   }
@@ -181,6 +185,27 @@ describe('resetting a forgotten password', () => {
         status: 403,
         body: { code: 'email_not_verified' },
       });
+    });
+  });
+
+  describe('checking a link when it is opened', () => {
+    it('says that a working link works, and does not use it up', async () => {
+      const token = await linkFor(ana.email);
+
+      expect((await check(token)).status).toBe(204);
+      expect((await check(token)).status).toBe(204);
+      expect((await reset(token)).status).toBe(204);
+    });
+
+    it('refuses a link that was used, has expired or was changed', async () => {
+      const used = await linkFor(ana.email);
+      await reset(used);
+      expect(await check(used)).toMatchObject(LINK_NOT_VALID);
+
+      const expired = await linkFor(ana.email);
+      expect(await check(`${expired}x`)).toMatchObject(LINK_NOT_VALID);
+      await ageLinks('61 minutes');
+      expect(await check(expired)).toMatchObject(LINK_NOT_VALID);
     });
   });
 
