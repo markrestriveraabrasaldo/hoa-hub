@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { AppConfig } from './config/app-config.js';
+import { serveWebApp } from './web-app/serve-web-app.js';
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
@@ -15,4 +16,8 @@ app.set('trust proxy', app.get(AppConfig).trustedProxies);
 // Lets modules close what they opened, such as database connections, on stop.
 app.enableShutdownHooks();
 
-await app.listen(app.get(AppConfig).port);
+const { port, webAppFolder } = app.get(AppConfig);
+if (webAppFolder !== undefined) {
+  serveWebApp(app, webAppFolder);
+}
+await app.listen(port);

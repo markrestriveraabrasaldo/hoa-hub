@@ -134,4 +134,39 @@ describe('loadAppConfig', () => {
   it.each(['-1', '1.5', 'true', '11'])('refuses %s as a number of proxies', (value) => {
     expect(() => loadAppConfig({ ...VALID, TRUSTED_PROXIES: value })).toThrow(/TRUSTED_PROXIES/);
   });
+
+  it('serves no PWA unless told where it is', () => {
+    expect(loadAppConfig(VALID).webAppFolder).toBeUndefined();
+    expect(loadAppConfig({ ...VALID, WEB_APP_FOLDER: '' }).webAppFolder).toBeUndefined();
+    expect(loadAppConfig({ ...VALID, WEB_APP_FOLDER: '../web/dist' }).webAppFolder).toBe(
+      '../web/dist',
+    );
+  });
+
+  it('reads who the first Product Owner is, with the email in lower case', () => {
+    const name = { FIRST_PRODUCT_OWNER_NAME: ' Ana Reyes ' };
+    const email = { FIRST_PRODUCT_OWNER_EMAIL: ' Ana.Reyes@hoa-hub.test ' };
+
+    expect(loadAppConfig(VALID).firstProductOwner).toBeUndefined();
+    expect(loadAppConfig({ ...VALID, ...name, ...email }).firstProductOwner).toEqual({
+      name: 'Ana Reyes',
+      email: 'ana.reyes@hoa-hub.test',
+    });
+    expect(() => loadAppConfig({ ...VALID, ...name })).toThrow('or neither');
+    expect(() => loadAppConfig({ ...VALID, ...email })).toThrow('or neither');
+  });
+
+  it('refuses a first Product Owner whose email or name cannot be stored, without repeating it', () => {
+    const name = { FIRST_PRODUCT_OWNER_NAME: 'Ana Reyes' };
+    const wrong = { ...VALID, ...name, FIRST_PRODUCT_OWNER_EMAIL: 'ana.reyes' };
+    const long = {
+      ...VALID,
+      FIRST_PRODUCT_OWNER_NAME: 'a'.repeat(101),
+      FIRST_PRODUCT_OWNER_EMAIL: 'ana.reyes@hoa-hub.test',
+    };
+
+    expect(() => loadAppConfig(wrong)).toThrow('must be an email address');
+    expect(() => loadAppConfig(wrong)).not.toThrow(/ana\.reyes/);
+    expect(() => loadAppConfig(long)).toThrow('at most 100');
+  });
 });

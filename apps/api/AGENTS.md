@@ -12,6 +12,8 @@ NestJS 12 on Node.js, ESM, with Drizzle ORM on PostgreSQL and PostGIS. Read the 
 - `src/main.ts`: starts the app. Every route sits under `/api`.
 - `src/app.module.ts`: the root module. Add your feature's module to its imports.
 - `src/config/`: `AppConfig`, the only place that reads the environment (API-11). Add a setting there, to `.env.example`, and to the tests beside it.
+- `src/setup/`: what a hosted app runs before it starts: the migrations, then the first Product Owner if one is named and there is none. That account has no password; its owner sets one with "Forgot password".
+- `src/web-app/`: serves the built PWA from the backend when `WEB_APP_FOLDER` is set, as it is on the host.
 - `src/email/`: `EmailSender`. Inject it to send an email. Tests that only need to see what was sent use the fake sender.
 - `src/files/`: `FileStorage`, private files such as receipt photos and map pictures. `save` takes a key from `newFileKey()`, `linkTo` a download link that works for a minute, `delete` is safe to repeat. Check who is asking before calling `linkTo`, and never log or email the link. `S3FileStorage` works with any provider that speaks the S3 standard.
 - `src/files/file-upload.ts`, `file-type.ts`, `render-pdf.ts`: `uploadOf` takes one file from a form with a size limit, `fileTypeOf` tells what it is from its contents and never its name, and `firstPageOf` draws a PDF's first page in a worker thread with a time limit.
