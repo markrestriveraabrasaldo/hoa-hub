@@ -7,10 +7,10 @@ const HIDDEN_HASH = '[hash]';
 /**
  * Field names whose value is never logged, whatever it holds. Matched as part
  * of the name and without regard to case, so `newPassword`, `sessionToken`
- * and `Set-Cookie` are all covered.
+ * and `Set-Cookie` are all covered. `passId` is the number of a gate pass, and no secret.
  */
 const SECRET_FIELD =
-  /pass|token|secret|authorization|cookie|credential|otp|hash|signature|api[-_]?key/i;
+  /pass(?!Id$)|token|secret|authorization|cookie|credential|otp|hash|signature|api[-_]?key/i;
 
 const EMAIL = /[^\s@<>"',;:()]+@[^\s@<>"',;:()]+\.[^\s@<>"',;:()]+/g;
 const PASSWORD_HASH = /\$(?:argon2(?:id|i|d)|2[aby]|scrypt)\$[^\s"']+/g;

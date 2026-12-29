@@ -7,11 +7,10 @@ import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { fieldError, generalError } from '../../lib/form.ts';
 import styles from './gate-pass.module.css';
-import { coverageOf, fetchDuty, type Gate, goOnDuty } from './gates-api.ts';
+import { coverageOf, DUTY_KEY, fetchDuty, type Gate, goOnDuty } from './gates-api.ts';
+import { ScanPage } from './scan-page.tsx';
 
-const DUTY_KEY = ['gate-duty'];
-
-/** Where a guard says which gate they work at now. They do this on every phone they sign in on. */
+/** Where a guard scans passes, after saying which gate they work at now. They do this on every phone they sign in on. */
 export function GatePage() {
   const [isChanging, setIsChanging] = useState(false);
   const duty = useQuery({ queryKey: DUTY_KEY, queryFn: ({ signal }) => fetchDuty(signal) });
@@ -19,20 +18,12 @@ export function GatePage() {
 
   if (current !== undefined && !isChanging) {
     return (
-      <Screen title="Your gate" kicker="On duty">
-        <p className={styles.gate}>{current.name}</p>
-        <p className={styles.intro}>{coverageOf(current)}</p>
-        <ActionArea>
-          <Button
-            kind="secondary"
-            onPress={() => {
-              setIsChanging(true);
-            }}
-          >
-            Change gate
-          </Button>
-        </ActionArea>
-      </Screen>
+      <ScanPage
+        gate={current}
+        onChangeGate={() => {
+          setIsChanging(true);
+        }}
+      />
     );
   }
   return (

@@ -30,7 +30,8 @@
   color: var(--color-status-waiting);
 }
 
-.refused {
+.refused,
+.offline {
   color: var(--color-status-overdue);
 }
 

@@ -44,6 +44,8 @@ export async function saveGate({ id, ...input }: GateInput & { id: number | null
   await (id === null ? apiPost('gates', input) : apiPut(`gates/${String(id)}`, input));
 }
 
+export const DUTY_KEY = ['gate-duty'];
+
 export function fetchDuty(signal: AbortSignal) {
   return apiGet('gate-duty', duty, signal);
 }
