@@ -1,14 +1,10 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq, lte } from 'drizzle-orm';
-import { HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { HoaScope } from '../auth/hoa-scope.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { passes } from './gate-pass.schema.js';
-import {
-  NotificationsService,
-  notifyMaker,
-  type SavedNotifications,
-} from './notifications.service.js';
+import { NotificationsService, notifyLate } from './notifications.service.js';
 
 /** Tells whoever made a pass that nobody approved it before it started (passes spec, "Not approved in time"). */
 @Injectable()
@@ -36,16 +32,7 @@ export class LateApprovalsService implements OnModuleInit {
           hoaId: passes.hoaId,
           accountId: passes.createdByAccountId,
         });
-      const alerts: SavedNotifications[] = [];
-      for (const { passId, hoaId, accountId } of late) {
-        alerts.push(
-          await notifyMaker(new HoaData(tx, hoaId), accountId, {
-            kind: 'pass_not_approved',
-            passId,
-          }),
-        );
-      }
-      return alerts;
+      return notifyLate(tx, late);
     });
     for (const alerts of saved) {
       this.notifications.sendSoon(alerts);

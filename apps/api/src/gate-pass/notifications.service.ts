@@ -3,7 +3,13 @@ import { and, asc, eq, lte } from 'drizzle-orm';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, estates, hoas, memberships } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
-import { type HoaData, HoaScope, type Owner, type OwnerData } from '../auth/hoa-scope.js';
+import {
+  type HoaData,
+  HoaScope,
+  type Owner,
+  type OwnerData,
+  type Transaction,
+} from '../auth/hoa-scope.js';
 import { AppConfig } from '../config/app-config.js';
 import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
@@ -156,6 +162,29 @@ export function notifyMaker(
   news: GateNews,
 ): Promise<SavedNotifications> {
   return save(data, [accountId], news);
+}
+
+/** Tells the makers of these passes, of any HOA, that nobody approved them in time. */
+export async function notifyLate(
+  tx: Transaction,
+  late: readonly { readonly passId: number; readonly hoaId: number; readonly accountId: number }[],
+): Promise<SavedNotifications[]> {
+  if (late.length === 0) {
+    return [];
+  }
+  const emailAfter = new Date(Date.now() + RETRY_AFTER_MS);
+  const saved = await tx
+    .insert(notifications)
+    .values(
+      late.map(({ passId, hoaId, accountId }) => ({
+        hoaId,
+        accountId,
+        news: { kind: 'pass_not_approved' as const, passId },
+        emailAfter,
+      })),
+    )
+    .returning({ id: notifications.id, hoaId: notifications.hoaId });
+  return saved.map(({ id, hoaId }) => ({ owner: ownerOf(hoaId, null), ids: [id] }));
 }
 
 async function save(

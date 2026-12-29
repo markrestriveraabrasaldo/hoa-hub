@@ -159,6 +159,17 @@ describe('notifications', () => {
     expect(testApp.logged.join('\n')).not.toContain('BuildRight');
   });
 
+  it('tells them about each pass when several were late', async () => {
+    const late = [await create(), await create()];
+    for (const passId of late) {
+      await start(passId);
+    }
+    await testApp.closeLateApprovals(new Date());
+
+    expect(kindsIn(await list(juan))).toEqual(['pass_not_approved', 'pass_not_approved']);
+    await expect.poll(emailsTo).toEqual([juan.email, juan.email]);
+  });
+
   it('runs that check every hour', () => {
     expect(testApp.hourlyJobs.has('late_approvals')).toBe(true);
   });

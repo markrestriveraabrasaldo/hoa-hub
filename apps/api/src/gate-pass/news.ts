@@ -1,4 +1,4 @@
-import { desc, eq, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, or, type SQL, sql } from 'drizzle-orm';
 import { accounts, lots } from '../auth/auth.schema.js';
 import { HoaData, type OwnerData } from '../auth/hoa-scope.js';
 import { billingBasics, USUAL_TIME_ZONE } from '../payments/dues-settings.service.js';
@@ -55,9 +55,19 @@ export async function readNews(
       rejectionReason: passes.rejectionReason,
     })
     .from(notifications)
-    .leftJoin(gateEvents, eq(gateEvents.id, idIn('gateEventId')))
-    .leftJoin(passes, or(eq(passes.id, gateEvents.passId), eq(passes.id, idIn('passId'))))
-    .leftJoin(lots, eq(lots.id, passes.lotId))
+    // The ids come from the notification's own JSON, so each row must also be of its HOA.
+    .leftJoin(
+      gateEvents,
+      and(eq(gateEvents.id, idIn('gateEventId')), eq(gateEvents.hoaId, notifications.hoaId)),
+    )
+    .leftJoin(
+      passes,
+      and(
+        or(eq(passes.id, gateEvents.passId), eq(passes.id, idIn('passId'))),
+        eq(passes.hoaId, notifications.hoaId),
+      ),
+    )
+    .leftJoin(lots, and(eq(lots.id, passes.lotId), eq(lots.hoaId, notifications.hoaId)))
     .leftJoin(accounts, eq(accounts.id, idIn('guardAccountId')))
     .where(data.owns(notifications, which))
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
