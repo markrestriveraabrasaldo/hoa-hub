@@ -43,7 +43,7 @@ Entities, all carrying `hoa_id`:
 - `MapVersion`: one HOA's map at a point in time: a number, a status (`draft`, `published`, `superseded`), who published it and when, and whether a Product Owner made it.
 - `MapLot`: in one version, links one `Lot` from the lot list to a shape (polygon) or a pin (point), plus an optional street name.
 - `MapPlace`: in one version, a pin with a type (gate, guardhouse, clubhouse, pool, park, court, chapel, playground, parking, other), name, optional photo reference, opening hours text, note, and for gates a "main gate" flag.
-- `MapRoad`: in one version, a line for an internal road.
+- `MapRoad`: in one version, a line for an internal road, plus an optional name of up to 100 characters. The name is drawn along the road, and the same name from the street map is left out so that it doesn't show twice.
 - `PlanImage`: in one version, a file reference and its four corner positions on the map, plus an opacity.
 - `MapEditLock`: the HOA's current editor and when they were last active.
 

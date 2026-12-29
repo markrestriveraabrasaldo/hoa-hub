@@ -274,6 +274,24 @@ it('adds places with one main gate, and roads, and takes them off again', async 
   });
 });
 
+it('names a road, and empties its name again', async () => {
+  const { sent } = backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Draw road' }));
+  draw(ROAD);
+  await user.type(screen.getByLabelText('Street name (optional)'), 'Acacia Street');
+  await wait(2100);
+
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({
+    roads: [{ name: 'Acacia Street', shape: ROAD }],
+  });
+  expect(drawnOn().shapes.roads).toMatchObject([{ name: 'Acacia Street' }]);
+
+  await user.clear(screen.getByLabelText('Street name (optional)'));
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]?.at(-1)).toMatchObject({ roads: [{ name: null }] });
+});
+
 function placesOf(save: unknown): { name: string }[] {
   return save !== null && typeof save === 'object' && 'places' in save && Array.isArray(save.places)
     ? save.places

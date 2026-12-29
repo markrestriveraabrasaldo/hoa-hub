@@ -11,7 +11,8 @@ export function nameOf(key: string, { lots, places, roads }: Draft): string {
   if (place !== undefined) {
     return place.name.trim() || 'a place without a name';
   }
-  return roads.some((each) => each.key === key) ? 'a road' : 'a shape';
+  const road = roads.find((each) => each.key === key);
+  return road === undefined ? 'a shape' : road.name?.trim() || 'a road';
 }
 
 /** `Lot 9 overlaps Lot 10`. */

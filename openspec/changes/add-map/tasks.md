@@ -20,6 +20,7 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 - [x] 2.8 Implement undo (Decision 14); verify tests for a moved corner, a lot taken off, a lot taken off and drawn again, a split block undone in one step, nothing to undo after opening, an undone change being saved, typing in one field undone at once, no more than 50 steps kept, the published map unchanged, and no steps left once someone else's change is loaded
 - [x] 2.9 Implement picking a lot on the "not on map" list and drawing the lots one after another (Decision 14); verify tests that each shape is linked to its lot, the next lot is ready, pins can be dropped the same way, and the select tool and the end of the list stop it
 - [x] 2.10 Implement splitting a block into lots with a numbered preview (Decision 14); verify tests for the order and direction of the numbers, lots already on the map skipped, more shapes than lots, neighbours sharing exact corners, one lot of the block moved, relinked and taken off by itself, cancelling, an outline that crosses itself or doesn't have four corners, 0 and 11 rows, 0 and 101 lots in a row, numbers that are not whole, and more than 200 lots
+- [x] 2.11 Add an optional name to drawn roads and show it along the road (Decision 1); verify tests that the name is saved, changed, emptied, copied to the next draft and shown to members, that a name over 100 characters is refused, that a road without a name still draws, and that the same name from the street map is left out
 
 ## 3. Publishing and versions
 

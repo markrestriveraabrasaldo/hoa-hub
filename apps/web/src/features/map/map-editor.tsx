@@ -764,7 +764,7 @@ function useMapShapes(
         shape,
         mark: marked.has(key) ? 'problem' : undefined,
       })),
-      roads: roads.map(({ key, shape }) => ({ id: key, shape })),
+      roads: roads.map(({ key, name, shape }) => ({ id: key, name, shape })),
     }),
     [lots, places, roads, selected, marked],
   );
@@ -807,7 +807,7 @@ function newShape(
 ): OpenShape {
   const key = crypto.randomUUID();
   if (shape.type === 'LineString') {
-    return { kind: 'road', item: { key, shape } };
+    return { kind: 'road', item: { key, name: null, shape } };
   }
   if (tool === 'place' && shape.type === 'Point') {
     return {

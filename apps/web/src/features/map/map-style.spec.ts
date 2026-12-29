@@ -60,6 +60,7 @@ describe('hoaMapStyle', () => {
       'roads',
       'lot-shapes',
       'street-names',
+      'road-names',
       'block-names',
       'block-end-names',
       'lot-names',
@@ -125,6 +126,35 @@ describe('hoaMapStyle', () => {
 
     expect(layers.find(({ id }) => id === 'street-names')).toMatchObject({
       layout: { 'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 180] },
+    });
+  });
+
+  it('draws the names of the HOA roads, also without a street map', () => {
+    const line = { type: 'LineString' as const, coordinates: [[120.7, 15.2] as Position] };
+    const roads = [
+      { id: 'named', name: ' Acacia Street ', shape: line },
+      { id: 'unnamed', name: null, shape: line },
+    ];
+    const { sources, layers } = hoaMapStyle(COLORS, { ...SHAPES, roads });
+
+    expect(sources['roads']).toMatchObject({
+      data: {
+        features: [{ properties: { name: 'Acacia Street' } }, { properties: { name: '' } }],
+      },
+    });
+    expect(layers.some(({ id }) => id === 'road-names')).toBe(true);
+  });
+
+  it('leaves a street name of the street map out when the HOA has it too', () => {
+    const line = { type: 'LineString' as const, coordinates: [[120.7, 15.2] as Position] };
+    const roads = [
+      { id: 1, name: 'Acacia Street ', shape: line },
+      { id: 2, name: null, shape: line },
+    ];
+    const { layers } = hoaMapStyle(COLORS, { ...SHAPES, roads }, { streets: TILES });
+
+    expect(layers.find(({ id }) => id === 'street-names')).toMatchObject({
+      filter: ['!', ['in', ['downcase', expect.any(Array)], ['literal', ['acacia street', '']]]],
     });
   });
 

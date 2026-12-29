@@ -77,9 +77,10 @@ export async function seedMap(
     })),
   );
   await tx.insert(mapRoads).values(
-    map.roads.map((road) => ({
+    map.roads.map(({ name, line }) => ({
       ...owned,
-      shape: { type: 'LineString' as const, coordinates: road.map(place) },
+      name,
+      shape: { type: 'LineString' as const, coordinates: line.map(place) },
     })),
   );
 
@@ -128,8 +129,8 @@ function drawPlan(map: SeedMap): Promise<Buffer> {
       `<rect x="${x - LOT_WIDTH / 2}" y="${-y - LOT_DEPTH / 2}" width="${LOT_WIDTH}" height="${LOT_DEPTH}" fill="none" stroke="#333333" stroke-width="0.4"/>`,
   );
   const roads = map.roads.map(
-    (road) =>
-      `<polyline points="${road.map(([x, y]) => `${x},${-y}`).join(' ')}" fill="none" stroke="#bbbbbb" stroke-width="6"/>`,
+    ({ line }) =>
+      `<polyline points="${line.map(([x, y]) => `${x},${-y}`).join(' ')}" fill="none" stroke="#bbbbbb" stroke-width="6"/>`,
   );
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-east} ${-north} ${east * 2} ${north * 2}" width="${east * 2 * PIXELS_PER_METRE}" height="${north * 2 * PIXELS_PER_METRE}"><rect x="${-east}" y="${-north}" width="100%" height="100%" fill="#ffffff"/>${roads.join('')}${lots.join('')}</svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();

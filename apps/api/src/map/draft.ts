@@ -44,6 +44,7 @@ export interface DraftPlace {
 
 export interface DraftRoad {
   readonly key: string;
+  readonly name: string | null;
   readonly shape: LineShape;
 }
 
@@ -111,8 +112,8 @@ export async function copyShapes(
     SELECT hoa_id, ${toId}, key, type, name, shape, photo_key, opening_hours, note, is_main_gate
     FROM ${mapPlaces} WHERE hoa_id = ${hoaId} AND version_id = ${fromId}`);
   await tx.execute(sql`
-    INSERT INTO ${mapRoads} (hoa_id, version_id, key, shape)
-    SELECT hoa_id, ${toId}, key, shape
+    INSERT INTO ${mapRoads} (hoa_id, version_id, key, name, shape)
+    SELECT hoa_id, ${toId}, key, name, shape
     FROM ${mapRoads} WHERE hoa_id = ${hoaId} AND version_id = ${fromId}`);
   await tx.execute(sql`
     INSERT INTO ${planImages} (hoa_id, version_id, file_key, corners, opacity_percent)
@@ -173,7 +174,7 @@ export async function readShapes(data: HoaData, versionId: number): Promise<Draf
       .where(data.owns(mapPlaces, eq(mapPlaces.versionId, versionId)))
       .orderBy(asc(mapPlaces.id)),
     roads: await tx
-      .select({ key: mapRoads.key, shape: asGeoJson(mapRoads.shape) })
+      .select({ key: mapRoads.key, name: mapRoads.name, shape: asGeoJson(mapRoads.shape) })
       .from(mapRoads)
       .where(data.owns(mapRoads, eq(mapRoads.versionId, versionId)))
       .orderBy(asc(mapRoads.id)),
@@ -206,7 +207,7 @@ export async function applySave(
       .values(roads.map((road) => ({ ...road, hoaId: data.hoaId, versionId })))
       .onConflictDoUpdate({
         target: [mapRoads.versionId, mapRoads.key],
-        set: { shape: sql`excluded.shape` },
+        set: { name: sql`excluded.name`, shape: sql`excluded.shape` },
       });
   }
   if (plan !== undefined) {

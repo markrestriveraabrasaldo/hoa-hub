@@ -262,6 +262,6 @@ function toShapes(
       mark: key === homeKey ? 'home' : undefined,
     })),
     places: places.map(({ key, name, type, shape }) => ({ id: key, name, type, shape })),
-    roads: roads.map(({ key, shape }) => ({ id: key, shape })),
+    roads: roads.map(({ key, name, shape }) => ({ id: key, name, shape })),
   };
 }

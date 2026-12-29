@@ -89,7 +89,7 @@ const plan = z.strictObject({
 });
 export type PlanInput = z.infer<typeof plan>;
 
-const road = z.strictObject({ key, shape: line });
+const road = z.strictObject({ key, name: optionalText(MAX_STREET), shape: line });
 
 /** What changed on the draft since the save it builds on. */
 export const saveSchema = z

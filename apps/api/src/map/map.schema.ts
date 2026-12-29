@@ -227,10 +227,12 @@ export const mapRoads = pgTable(
     hoaId: hoaId(),
     versionId: rowId().notNull(),
     key: shapeKey(),
+    name: text(),
     shape: shape<LineShape>().notNull(),
   },
   (table) => [
     check('map_roads_shape_valid', isShape(table.shape, 'LineString')),
+    check('map_roads_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
     foreignKey({
       name: 'map_roads_version_in_same_hoa',
       columns: [table.versionId, table.hoaId],

@@ -257,7 +257,7 @@ describe('the draft', () => {
         { hoaId, key: photo, kind: 'photo' },
       ]);
       await tx.insert(mapPlaces).values({ ...inVersion, ...GATE, photoKey: photo });
-      await tx.insert(mapRoads).values({ ...inVersion, shape: LINE });
+      await tx.insert(mapRoads).values({ ...inVersion, name: 'Acacia Street', shape: LINE });
       await tx.insert(planImages).values({
         ...inVersion,
         fileKey: plan,
@@ -274,7 +274,7 @@ describe('the draft', () => {
       shapes: {
         lots: [{ lotId, lotName: 'Lot 1', street: 'Acacia Street', shape: SQUARE }],
         places: [{ ...GATE, photoKey: photo }],
-        roads: [{ shape: LINE }],
+        roads: [{ name: 'Acacia Street', shape: LINE }],
         plan: { fileKey: plan, corners: CORNERS, opacityPercent: 60 },
       },
     });
@@ -292,12 +292,13 @@ describe('the draft', () => {
     const traced = lotShape(first, { street: '  Acacia Street ' });
     const pinned = lotShape(second, { shape: PIN });
     const gate = { ...GATE, key: randomUUID(), openingHours: ' ', note: 'Open all day.' };
-    const road = { key: randomUUID(), shape: LINE };
+    const road = { key: randomUUID(), name: ' Acacia Street ', shape: LINE };
+    const unnamed = { key: randomUUID(), name: ' ', shape: LINE };
 
     const saved = await save(ana, revisionOf(await open(ana)), {
       lots: [traced, pinned],
       places: [gate],
-      roads: [road],
+      roads: [road, unnamed],
     });
     expect(saved.status).toBe(200);
     expect((await open(ana)).body).toMatchObject({
@@ -308,7 +309,10 @@ describe('the draft', () => {
           { ...pinned, lotName: 'Lot 2' },
         ],
         places: [{ ...gate, openingHours: null }],
-        roads: [road],
+        roads: [
+          { ...road, name: 'Acacia Street' },
+          { ...unnamed, name: null },
+        ],
       },
     });
 
@@ -316,13 +320,14 @@ describe('the draft', () => {
     await save(ana, revisionOf(saved), {
       lots: [{ ...pinned, shape: SQUARE }],
       places: [{ ...gate, name: '' }],
+      roads: [{ ...unnamed, name: 'Narra Street' }],
       removed: [traced.key, road.key],
     });
     expect((await open(ana)).body).toMatchObject({
       shapes: {
         lots: [{ key: pinned.key, lotName: 'Lot 2', shape: SQUARE }],
         places: [{ key: gate.key, name: '' }],
-        roads: [],
+        roads: [{ key: unnamed.key, name: 'Narra Street' }],
       },
     });
   });
@@ -419,7 +424,15 @@ describe('the draft', () => {
     ],
     [
       'a road of one point',
-      { roads: [{ key: randomUUID(), shape: { ...LINE, coordinates: [LINE.coordinates[0]] } }] },
+      {
+        roads: [
+          { key: randomUUID(), name: null, shape: { ...LINE, coordinates: [LINE.coordinates[0]] } },
+        ],
+      },
+    ],
+    [
+      'a road name over 100 characters',
+      { roads: [{ key: randomUUID(), name: 'a'.repeat(101), shape: LINE }] },
     ],
     [
       'a clubhouse as the main gate',
