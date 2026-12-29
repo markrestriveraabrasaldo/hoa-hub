@@ -30,6 +30,7 @@ export type Area = z.infer<typeof area>;
 /** Everything about estates and areas is loaded again after a change. */
 export const AREAS_KEY = ['areas'];
 
+/** The first 100 estates. An estate after those has a card only once it has a village. */
 export function fetchEstates(signal: AbortSignal) {
   const query = new URLSearchParams({ page: '1', pageSize: '100' });
   return apiGet(`estates?${query.toString()}`, pageOf(estate), signal);
