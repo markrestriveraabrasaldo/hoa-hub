@@ -1,3 +1,6 @@
+import { DrizzleQueryError } from 'drizzle-orm';
+import { brokenConstraint, postgresCode } from '../database/postgres-error.js';
+
 /** What a hidden value is replaced with, so a reader can tell what kind it was. */
 const HIDDEN = '[hidden]';
 const HIDDEN_EMAIL = '[email]';
@@ -8,9 +11,10 @@ const HIDDEN_HASH = '[hash]';
  * Field names whose value is never logged, whatever it holds. Matched as part
  * of the name and without regard to case, so `newPassword`, `sessionToken`
  * and `Set-Cookie` are all covered. `passId` is the number of a gate pass, and no secret.
+ * The last ones are a visitor's name and plate number, and the codes of their pass.
  */
 const SECRET_FIELD =
-  /pass(?!Id$)|token|secret|authorization|cookie|credential|otp|hash|signature|api[-_]?key/i;
+  /pass(?!Id$)|token|secret|authorization|cookie|credential|otp|hash|signature|api[-_]?key|visitor[-_]?name|plate[-_]?number|backup[-_]?code|seed/i;
 
 const EMAIL = /[^\s@<>"',;:()]+@[^\s@<>"',;:()]+\.[^\s@<>"',;:()]+/g;
 const PASSWORD_HASH = /\$(?:argon2(?:id|i|d)|2[aby]|scrypt)\$[^\s"']+/g;
@@ -53,6 +57,9 @@ function mask(value: unknown, depth: number): unknown {
   if (value instanceof Date) {
     return value.toISOString();
   }
+  if (value instanceof DrizzleQueryError) {
+    return failedQuery(value);
+  }
   if (value instanceof Error) {
     return { name: value.name, message: maskText(value.message) };
   }
@@ -60,6 +67,19 @@ function mask(value: unknown, depth: number): unknown {
     return value.map((item) => mask(item, depth + 1));
   }
   return maskFields(value, depth);
+}
+
+/**
+ * A query that failed, without its values: those can be a name, an address or
+ * an amount. The message of the error has them, and that of its cause can too.
+ */
+function failedQuery(error: DrizzleQueryError): Record<string, unknown> {
+  return {
+    name: error.name,
+    message: `Failed query: ${maskText(error.query)}`,
+    code: postgresCode(error),
+    constraint: brokenConstraint(error),
+  };
 }
 
 function maskFields(fields: object, depth: number): Record<string, unknown> {
