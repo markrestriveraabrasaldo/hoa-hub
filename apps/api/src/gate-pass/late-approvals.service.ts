@@ -20,7 +20,10 @@ export class LateApprovalsService implements OnModuleInit {
     this.jobs.everyHour('late_approvals', () => this.close(new Date()));
   }
 
-  /** Until this runs, `statusAt` already shows such a pass as not approved. Writing it down keeps it to one message. */
+  /**
+   * Until this runs, `statusAt` already shows such a pass as not approved. Writing it down keeps it to one message.
+   * It is not in the audit trail: nobody did it, and the list in Decision 13 leaves it out.
+   */
   async close(now: Date): Promise<void> {
     const saved = await this.scope.runAcrossHoas(async (tx) => {
       const late = await tx

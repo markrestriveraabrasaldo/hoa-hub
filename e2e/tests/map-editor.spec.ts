@@ -328,9 +328,14 @@ test('a map from its first new lot to the people who use it, and nothing of it f
   await expect(support.getByText('All changes are saved.')).toBeVisible();
   await support.getByRole('link', { name: 'Exit' }).click();
   await admin.goto('/audit-trail');
+  // Not always the newest line: other tests write to the same trail.
   await expect(
-    admin.getByRole('list', { name: 'Audit trail' }).getByRole('listitem').first(),
-  ).toContainText('edited the map');
+    admin
+      .getByRole('list', { name: 'Audit trail' })
+      .getByRole('listitem')
+      .filter({ hasText: 'edited the map' })
+      .first(),
+  ).toBeVisible();
 
   // The admin brings back the map from before the new lot.
   await admin.goto('/map/edit');
