@@ -191,6 +191,11 @@
     flex: 2 1 320px;
   }
 
+  /* Level with what is beside it. */
+  .framed .second > .actions:first-child {
+    padding-top: 0;
+  }
+
   .first:only-child {
     max-width: 480px;
   }
