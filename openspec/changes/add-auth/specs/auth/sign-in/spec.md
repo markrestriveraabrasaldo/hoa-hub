@@ -124,9 +124,18 @@ The system SHALL let a user reset a forgotten password through an emailed link t
 - **WHEN** someone requests a reset for an email that has no account
 - **THEN** they see the same "if this email has an account, we sent a link" message as for a real account
 
+#### Scenario: Reset email did not arrive
+- **WHEN** someone who asked for a reset link asks for it again from the same page
+- **THEN** an account that got a link less than a minute ago gets no second one, any other account gets a new link and the old one stops working, and the answer is the same in every case
+
 #### Scenario: Expired, used or altered reset link
 - **WHEN** a reset link is opened after 1 hour, a second time, or with its token changed
 - **THEN** it is rejected and the password does not change
+- **AND** the page says so as soon as it opens, with the same answer for an unknown, used, expired or altered link, before anyone types a password
+
+#### Scenario: The tab that asked for the link
+- **WHEN** a user sets a new password in the tab their reset link opened, or opens their verification link, while the tab that asked for it is still open in the same browser
+- **THEN** that tab says that it is done and that it can be closed, instead of still waiting
 
 #### Scenario: Another user's reset link
 - **WHEN** user A tries to use a reset link that was sent to user B

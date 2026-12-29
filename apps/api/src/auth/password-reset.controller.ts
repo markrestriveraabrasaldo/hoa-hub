@@ -7,10 +7,13 @@ import { PasswordResetService } from './password-reset.service.js';
 const requestSchema = z.strictObject({ email: emailSchema });
 type RequestInput = z.infer<typeof requestSchema>;
 
+const checkSchema = z.strictObject({ token: linkTokenSchema });
+type CheckInput = z.infer<typeof checkSchema>;
+
 const resetSchema = z.strictObject({ token: linkTokenSchema, password: newPasswordSchema });
 type ResetInput = z.infer<typeof resetSchema>;
 
-/** Both routes are for people who cannot sign in, so both are public. */
+/** These routes are for people who cannot sign in, so all are public. */
 @Controller('auth/password-reset')
 export class PasswordResetController {
   constructor(private readonly passwordReset: PasswordResetService) {}
@@ -24,6 +27,14 @@ export class PasswordResetController {
   @HttpCode(204)
   async request(@Body({ schema: requestSchema }) body: RequestInput): Promise<void> {
     await this.passwordReset.request(body.email);
+  }
+
+  /** Asked when the link is opened, before anyone types a password. In the body, so no log has the token. */
+  @Public()
+  @Post('check')
+  @HttpCode(204)
+  async check(@Body({ schema: checkSchema }) body: CheckInput): Promise<void> {
+    await this.passwordReset.checkLink(body.token);
   }
 
   /**
