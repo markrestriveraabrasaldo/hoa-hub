@@ -1,7 +1,6 @@
 import { GeolocateControl, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl';
 import {
   type GeoJSONStoreGeometries,
-  type HexColor,
   type SnapToCustom,
   TerraDraw,
   TerraDrawLineStringMode,
@@ -12,6 +11,7 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { loadStreetTiles } from './base-map.ts';
 import type { Corners } from './draft.ts';
+import { toHex } from './hex-color.ts';
 import {
   hoaMapStyle,
   notNamedByHoa,
@@ -491,15 +491,6 @@ function drawingModes(colors: MapColors, snap: SnapToCustom) {
     }),
     new TerraDrawPointMode({ styles: { pointColor: brand, pointOutlineColor: paper } }),
   ];
-}
-
-const isHex = (color: string): color is HexColor => /^#[\da-f]{6}$/i.test(color);
-
-function toHex(color: string): HexColor {
-  if (!isHex(color)) {
-    throw new TypeError(`The drawing tools need a color like #173B2D, not "${color}".`);
-  }
-  return color;
 }
 
 function round([longitude = 0, latitude = 0]: readonly number[]): Position {
