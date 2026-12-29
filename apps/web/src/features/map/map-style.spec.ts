@@ -6,6 +6,7 @@ import {
   hoaMapStyle,
   LABELS_FROM_ZOOM,
   type MapColors,
+  NUMBERS_FROM_ZOOM,
   type Position,
   shapeData,
   type ShapeId,
@@ -48,7 +49,7 @@ describe('hoaMapStyle', () => {
     expect(style).not.toHaveProperty('glyphs');
   });
 
-  it('puts the street map under what the HOA drew, with street names over its roads and lots', () => {
+  it('puts the street map under what the HOA drew, and lot numbers over the names of streets and blocks', () => {
     const { layers, sources } = hoaMapStyle(COLORS, SHAPES, { streets: TILES });
     const ids = layers.map((layer) => layer.id);
 
@@ -57,9 +58,11 @@ describe('hoaMapStyle', () => {
       'ground',
       'street-lines',
       'roads',
-      'lot-names',
+      'lot-shapes',
       'street-names',
       'block-names',
+      'block-end-names',
+      'lot-names',
       'place-pins',
     ];
     expect(ids.filter((id) => order.includes(id))).toEqual(order);
@@ -117,12 +120,17 @@ describe('hoaMapStyle', () => {
     );
   });
 
-  it('shows lot numbers and block names from street level only', () => {
-    const names = hoaMapStyle(COLORS, SHAPES).layers.filter(({ id }) =>
-      ['lot-names', 'block-names'].includes(id),
-    );
+  it('shows names and numbers from street level only, and moves block names off the numbers', () => {
+    const { layers } = hoaMapStyle(COLORS, SHAPES);
+    const zooms = (id: string) => {
+      const layer = layers.find((one) => one.id === id);
+      return [layer?.minzoom, layer?.maxzoom];
+    };
 
-    expect(names.map(({ minzoom }) => minzoom)).toEqual([LABELS_FROM_ZOOM, LABELS_FROM_ZOOM]);
     expect(LABELS_FROM_ZOOM).toBe(17);
+    expect(NUMBERS_FROM_ZOOM).toBeGreaterThan(LABELS_FROM_ZOOM);
+    expect(zooms('block-names')).toEqual([LABELS_FROM_ZOOM, NUMBERS_FROM_ZOOM]);
+    expect(zooms('block-end-names')).toEqual([NUMBERS_FROM_ZOOM, undefined]);
+    expect(zooms('lot-names')).toEqual([NUMBERS_FROM_ZOOM, undefined]);
   });
 });

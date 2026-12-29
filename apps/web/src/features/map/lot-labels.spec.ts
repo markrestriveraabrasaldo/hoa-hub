@@ -55,4 +55,67 @@ describe('labelLots', () => {
 
     expect([...corners, [10, 0], [10, 1]]).toContainEqual(blockLabels[0]?.shape.coordinates);
   });
+
+  describe('at the ends of a block', () => {
+    const METER = 1 / 111_320;
+    /** Lots of 10 by 5 meters, one above the other. */
+    const column = (block: string, count: number, x: number, y: number) =>
+      Array.from({ length: count }, (_, index): MapLot => {
+        const [west, south] = [x * METER, (y + index * 5) * METER];
+        const [east, north] = [west + 10 * METER, south + 5 * METER];
+        return {
+          id: `${block}-${index}`,
+          name: `${block}, Lot ${index + 1}`,
+          shape: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [west, south],
+                [east, south],
+                [east, north],
+                [west, north],
+                [west, south],
+              ],
+            ],
+          },
+        };
+      });
+    const endsOf = (lots: readonly MapLot[], block: string) =>
+      labelLots(lots)
+        .blockEndLabels.filter(({ name }) => name === block)
+        .map(({ anchor, order, shape }) => ({
+          anchor,
+          order,
+          y: Math.round(shape.coordinates[1] / METER),
+        }));
+
+    it('names a long block above and below its lots', () => {
+      const ends = endsOf(column('Block 1', 12, 0, 0), 'Block 1');
+
+      expect(ends).toHaveLength(2);
+      expect(ends).toContainEqual(expect.objectContaining({ anchor: 'bottom', y: 60 }));
+      expect(ends).toContainEqual(expect.objectContaining({ anchor: 'top', y: 0 }));
+    });
+
+    it('names a short block once', () => {
+      expect(endsOf(column('Block 1', 4, 0, 0), 'Block 1')).toHaveLength(1);
+    });
+
+    it('leaves out the end that is next to another block', () => {
+      const lots = [...column('Block 1', 12, 0, 0), ...column('Block 2', 12, 0, 66)];
+
+      expect(endsOf(lots, 'Block 1')).toEqual([{ anchor: 'top', order: 0, y: 0 }]);
+      expect(endsOf(lots, 'Block 2')).toEqual([{ anchor: 'bottom', order: 0, y: 126 }]);
+    });
+
+    it('gives every label its own id', () => {
+      const { blockLabels, blockEndLabels } = labelLots([
+        ...column('Block 1', 12, 0, 0),
+        ...column('Block 2', 3, 90, 0),
+      ]);
+      const ids = [...blockLabels, ...blockEndLabels].map(({ id }) => id);
+
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+  });
 });
