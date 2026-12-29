@@ -35,6 +35,11 @@ const scan = z.object({
 });
 export type Scan = z.infer<typeof scan>;
 
+/** The token of a visitor's link, from what a camera read, or `null` for a QR code of something else. */
+export function codeInQr(text: string): string | null {
+  return URL.canParse(text) ? tokenFromHash(new URL(text).hash) : null;
+}
+
 /**
  * Checks a pass at the gate where the guard is on duty. The code is in the body, never in
  * the address. It is empty for a QR code of something else, which counts as a wrong code.
@@ -43,7 +48,17 @@ export async function checkCode(code: string | null): Promise<Scan> {
   return scan.parse(await readJson(await apiPost('scans', { code })));
 }
 
-/** The same for what a camera read. What a QR code of something else holds is sent nowhere. */
-export function checkQrCode(text: string): Promise<Scan> {
-  return checkCode(URL.canParse(text) ? tokenFromHash(new URL(text).hash) : null);
+export type IdType = 'drivers_license' | 'national_id' | 'passport' | 'company_id' | 'other';
+
+/** `checkedInAt` is empty when the visitor may not come in after all, for the reason in `result`. */
+const checkIn = scan.extend({ checkedInAt: z.iso.datetime().nullable() });
+export type CheckIn = z.infer<typeof checkIn>;
+
+/** Lets the visitor in. `requestKey` is the same for every try, so that it happens once. */
+export async function sendCheckIn(input: {
+  readonly code: string;
+  readonly idTypes: readonly IdType[];
+  readonly requestKey: string;
+}): Promise<CheckIn> {
+  return checkIn.parse(await readJson(await apiPost('check-ins', input)));
 }

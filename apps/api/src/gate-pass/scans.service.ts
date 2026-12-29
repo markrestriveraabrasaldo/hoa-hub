@@ -10,12 +10,22 @@ import {
   type OwnerData,
   type Transaction,
 } from '../auth/hoa-scope.js';
+import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
-import { ScansPausedError } from './gate-pass-errors.js';
+import { dayIn } from '../payments/hoa-calendar.js';
+import { savedCheckIn, saveCheckIn } from './check-ins.js';
+import { IdChecksIncompleteError, ScansPausedError } from './gate-pass-errors.js';
 import { checkGate } from './gate-coverage.js';
 import { type DutyGate, GateDutyService } from './gate-duty.service.js';
-import { gateEvents, gates, passes, type PassType, visits } from './gate-pass.schema.js';
+import {
+  gateEvents,
+  gates,
+  type IdType,
+  passes,
+  type PassType,
+  visits,
+} from './gate-pass.schema.js';
 import { countWrongScan, minutesPaused } from './guessing-limit.js';
 import { NotificationsService, notifyAdmins } from './notifications.service.js';
 import { PassCodes } from './pass-codes.js';
@@ -57,7 +67,26 @@ export interface ScanView {
   readonly pass: ScannedPass | null;
 }
 
+/** What came of a check-in. */
+export interface CheckInView extends ScanView {
+  /** Empty when the visitor may not come in, for the reason in `result`. */
+  readonly checkedInAt: Date | null;
+}
+
+export interface CheckInInput {
+  readonly code: string;
+  /** One for each person. */
+  readonly idTypes: readonly IdType[];
+  readonly requestKey: string;
+}
+
 type Pass = typeof passes.$inferSelect;
+/** The pass that a guard holds, and the gate where they are. */
+interface Found {
+  readonly data: HoaData;
+  readonly pass: Pass & { readonly timeZone: string };
+  readonly gate: DutyGate;
+}
 interface Answer {
   readonly result: ScanResult;
   readonly otherGates: readonly string[];
@@ -83,10 +112,83 @@ export class ScansService {
     code: string | null,
     now = new Date(),
   ): Promise<ScanView> {
+    const { checkedInAt: _, ...view } = await this.atGate(
+      caller,
+      sessionId,
+      code,
+      async (found) => ({
+        ...(await answerFor(found, now)),
+        checkedInAt: null,
+      }),
+    );
+    return view;
+  }
+
+  /**
+   * Lets the visitor in (gate-check spec, "Check in"), or says why not: since
+   * the scan the pass can have been cancelled, or used at another gate.
+   */
+  checkIn(
+    caller: Caller,
+    sessionId: number,
+    { code, idTypes, requestKey }: CheckInInput,
+    now = new Date(),
+  ): Promise<CheckInView> {
+    return this.atGate(caller, sessionId, code, async ({ data, pass: { id: passId }, gate }) => {
+      // Check-ins of one pass, and a member who changes it, wait here for each other.
+      const [locked] = await data.tx
+        .select()
+        .from(passes)
+        .where(data.owns(passes, eq(passes.id, passId)))
+        .for('update');
+      if (locked === undefined) {
+        throw new NotFoundError();
+      }
+      const saved = await savedCheckIn(data, { passId, caller, requestKey });
+      if (saved !== undefined) {
+        return { ...only('valid'), checkedInAt: saved };
+      }
+      const { timeZone } = await billingBasics(data);
+      const pass = { ...locked, timeZone };
+      const answer = await answerFor({ data, pass, gate }, now);
+      if (answer.result !== 'valid') {
+        return { ...answer, checkedInAt: null };
+      }
+      if (idTypes.length !== pass.people) {
+        throw new IdChecksIncompleteError(pass.people);
+      }
+      return {
+        ...answer,
+        checkedInAt: await saveCheckIn(data, {
+          passId,
+          multiDay: pass.multiDay,
+          today: dayIn(timeZone, now),
+          gate,
+          caller,
+          idTypes,
+          requestKey,
+        }),
+      };
+    });
+  }
+
+  /** Finds the pass of a code for the guard on duty, and does `work` with it in the same transaction. */
+  private async atGate(
+    caller: Caller,
+    sessionId: number,
+    code: string | null,
+    work: (found: Found) => Promise<Answer & { readonly checkedInAt: Date | null }>,
+  ): Promise<CheckInView> {
     const gate = await this.duty.gateOf(caller, sessionId);
     // It looks in every HOA, because a gate of an estate lets visitors in for many of them.
     const { passId, minutes, alerts, ...answer } = await this.scope.runAcrossHoas(async (tx) => {
-      const none = { passId: null, result: 'not_found' as const, otherGates: [], pass: null };
+      const none = {
+        passId: null,
+        result: 'not_found' as const,
+        otherGates: [],
+        pass: null,
+        checkedInAt: null,
+      };
       const paused = await minutesPaused(tx, caller.accountId);
       if (paused > 0) {
         return { ...none, minutes: paused, alerts: null };
@@ -112,7 +214,7 @@ export class ScansService {
       const shown = await shownOf(data, pass);
       return {
         passId: pass.id,
-        ...(await answerFor(data, { ...pass, timeZone: shown.timeZone }, gate, now)),
+        ...(await work({ data, pass: { ...pass, timeZone: shown.timeZone }, gate })),
         pass: shown,
         minutes: 0,
         alerts: null,
@@ -128,7 +230,7 @@ export class ScansService {
       throw new ScansPausedError(minutes);
     }
     // Ids only: nothing about the visitor goes into a log.
-    this.logger.event('pass_scanned', {
+    this.logger.event(answer.checkedInAt === null ? 'pass_scanned' : 'visitor_checked_in', {
       result: answer.result,
       ...who,
       ...(passId === null ? {} : { passId }),
@@ -192,12 +294,7 @@ async function shownOf(data: HoaData, pass: Pass): Promise<ScannedPass> {
 }
 
 /** The first thing that keeps the visitor out. A pass that is over comes first, because no other gate would help. */
-async function answerFor(
-  data: HoaData,
-  pass: Pass & { readonly timeZone: string },
-  gate: DutyGate,
-  now: Date,
-): Promise<Answer> {
+async function answerFor({ data, pass, gate }: Found, now: Date): Promise<Answer> {
   const status = statusAt(pass, now);
   if (status !== 'active') {
     return only(CLOSED[status]);
@@ -237,13 +334,7 @@ function only(result: ScanResult): Answer {
 }
 
 /** Where the visitor came in on this pass: today on a multi-day pass, which has one entry a day, and ever on any other. */
-function checkInsOf(
-  data: HoaData,
-  { id, multiDay, timeZone }: Pass & { readonly timeZone: string },
-  now: Date,
-) {
-  // `2026-12-29`.
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+function checkInsOf(data: HoaData, { id, multiDay, timeZone }: Found['pass'], now: Date) {
   return data.tx
     .select({
       status: visits.status,
@@ -254,5 +345,11 @@ function checkInsOf(
     .from(visits)
     .innerJoin(gateEvents, and(eq(gateEvents.visitId, visits.id), eq(gateEvents.kind, 'check_in')))
     .innerJoin(gates, eq(gates.id, gateEvents.gateId))
-    .where(data.owns(visits, eq(visits.passId, id), multiDay ? eq(visits.day, today) : undefined));
+    .where(
+      data.owns(
+        visits,
+        eq(visits.passId, id),
+        multiDay ? eq(visits.day, dayIn(timeZone, now)) : undefined,
+      ),
+    );
 }

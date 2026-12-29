@@ -20,6 +20,13 @@
   cursor: progress;
 }
 
+.off {
+  border-color: var(--color-line);
+  background: var(--color-tab-idle);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
 .main {
   border-color: var(--color-ink);
   background: var(--color-ink);

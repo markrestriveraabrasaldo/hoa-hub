@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -11,6 +12,7 @@ import {
   type GateKind,
   gates,
   guardAssignments,
+  idChecks,
   notifications,
   passes,
   visits,
@@ -48,6 +50,14 @@ const wait = (minutes: number) =>
   );
 const saved = () => testDatabase.across((tx) => tx.select().from(notifications));
 const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60 * 1000);
+
+/** Everything there is about visitors who came in. */
+const savedCheckIns = () =>
+  testDatabase.across(async (tx) => ({
+    visits: await tx.select().from(visits).orderBy(visits.id),
+    events: await tx.select().from(gateEvents).orderBy(gateEvents.id),
+    ids: await tx.select().from(idChecks).orderBy(idChecks.id),
+  }));
 
 /**
  * The gate-check spec, "Scan a pass". Maple Grove is in Greenwoods Estate. Its
@@ -421,6 +431,222 @@ describe('scanning a pass', () => {
         .where(and(eq(guardAssignments.gateId, south), eq(guardAssignments.hoaId, hoaId))),
     );
     expect(await scan(linkToken)).toMatchObject(notOnDuty);
+  });
+
+  describe('checking in', () => {
+    const THREE = ['drivers_license', 'national_id', 'other'];
+    const send = (code: string, guard: Person = rico, more: object = {}) =>
+      testApp.send('POST', 'check-ins', {
+        cookie: guard.cookie,
+        body: { code, idTypes: THREE, requestKey: randomUUID(), ...more },
+      });
+    const NOTHING = { visits: [], events: [], ids: [] };
+
+    it('saves the gate, the time, the guard and the type of each ID, and then it is used', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken, backupCode } = await newPass();
+      const answer = await send(backupCode);
+
+      expect(answer).toMatchObject({
+        status: 200,
+        body: {
+          result: 'valid',
+          gate: 'South Gate',
+          checkedInAt: expect.any(String) as unknown,
+          pass: { visitorName: 'Ana Cruz', lotName: 'Phase 6, Lot 14' },
+        },
+      });
+      const { visits: made, events, ids } = await savedCheckIns();
+      expect(made).toMatchObject([{ hoaId, passId: id, status: 'in', day: dayInManila() }]);
+      expect(events).toMatchObject([
+        {
+          hoaId,
+          visitId: made[0]?.id,
+          gateId: south,
+          gateName: 'South Gate',
+          guardAccountId: rico.accountId,
+          kind: 'check_in',
+        },
+      ]);
+      expect(ids.map(({ idType }) => idType)).toEqual(THREE);
+      // Only the type: there is no place for more.
+      expect(Object.keys(ids[0] ?? {}).toSorted()).toEqual([
+        'gateEventId',
+        'hoaId',
+        'id',
+        'idType',
+      ]);
+
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'already_used' });
+      expect((await send(linkToken)).body).toMatchObject({
+        result: 'already_used',
+        checkedInAt: null,
+      });
+      expect((await savedCheckIns()).events).toHaveLength(1);
+      // The member sees it on the pass.
+      const pass = await testApp.send('GET', `passes/${String(id)}`, { cookie: juan.cookie });
+      expect(pass.body).toMatchObject({
+        visits: [{ status: 'in', events: [{ kind: 'check_in', gate: 'South Gate' }] }],
+      });
+      const log = testApp.logged.join('\n');
+      expect(log).toContain('visitor_checked_in');
+      expect(log).not.toMatch(/Ana Cruz|NAB|drivers_license/);
+    });
+
+    it('needs one ID for each person on the pass as it is now', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass();
+      const incomplete = { status: 409, body: { code: 'id_checks_incomplete' } };
+      expect(await send(linkToken, rico, { idTypes: THREE.slice(1) })).toMatchObject(incomplete);
+      expect(await send(linkToken, rico, { idTypes: [...THREE, 'other'] })).toMatchObject(
+        incomplete,
+      );
+      // The member raises the number after the scan.
+      await change(id, { people: 4 });
+      expect(await send(linkToken)).toMatchObject(incomplete);
+      expect(await savedCheckIns()).toEqual(NOTHING);
+      expect((await send(linkToken, rico, { idTypes: [...THREE, 'passport'] })).status).toBe(200);
+      expect((await savedCheckIns()).ids).toHaveLength(4);
+    });
+
+    it('takes no number, name or photo of an ID', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      for (const more of [
+        { idNumbers: ['N01-23'] },
+        { idTypes: [...THREE.slice(1), { type: 'passport', number: 'P1' }] },
+        { idTypes: [...THREE.slice(1), 'N01-23'] },
+        { idTypes: [] },
+        { requestKey: 'again' },
+      ]) {
+        expect((await send(linkToken, rico, more)).status).toBe(400);
+      }
+      expect(await savedCheckIns()).toEqual(NOTHING);
+    });
+
+    it('checks in once when the phone sends it again, also at the same moment', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      const requestKey = randomUUID();
+      const answers = await Promise.all(
+        Array.from({ length: 4 }, () => send(linkToken, rico, { requestKey })),
+      );
+      const [first] = answers;
+      expect(first?.body).toMatchObject({ result: 'valid', checkedInAt: expect.any(String) });
+      for (const { body } of answers) {
+        expect(body).toEqual(first?.body);
+      }
+      expect((await savedCheckIns()).events).toHaveLength(1);
+      expect((await savedCheckIns()).ids).toHaveLength(3);
+    });
+
+    it('leaves nothing half saved when saving fails, and a new try works', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      const requestKey = randomUUID();
+      // The last of the three things to save does not work.
+      await testDatabase.db.execute(
+        sql`ALTER TABLE id_checks ADD CONSTRAINT broken CHECK (id_type <> 'other')`,
+      );
+      try {
+        expect((await send(linkToken, rico, { requestKey })).status).toBe(500);
+      } finally {
+        await testDatabase.db.execute(sql`ALTER TABLE id_checks DROP CONSTRAINT broken`);
+      }
+      expect(await savedCheckIns()).toEqual(NOTHING);
+      expect((await send(linkToken, rico, { requestKey })).status).toBe(200);
+      expect((await savedCheckIns()).events).toHaveLength(1);
+    });
+
+    it('counts only the first of two village gates at the same moment', async () => {
+      const ben = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Ben Aquino',
+        role: 'security',
+        hoaId,
+      });
+      const [phase6] = await testDatabase.across((tx) =>
+        tx.select({ id: areas.id }).from(areas).where(eq(areas.name, 'Phase 6')),
+      );
+      const west = await gate('West Gate', 'village', { hoaId }, phase6?.id ?? 0, ben);
+      await goOnDuty(rico, south);
+      await goOnDuty(ben, west);
+      const { linkToken } = await newPass();
+
+      const answers = await Promise.all([send(linkToken), send(linkToken, ben)]);
+      const [event] = (await savedCheckIns()).events;
+      expect(answers.map(({ body }) => body)).toContainEqual(
+        expect.objectContaining({
+          result: 'checked_in_elsewhere',
+          otherGates: [event?.gateName],
+          checkedInAt: null,
+        }),
+      );
+      expect((await savedCheckIns()).events).toHaveLength(1);
+      expect((await savedCheckIns()).visits).toHaveLength(1);
+    });
+
+    it('puts the outer gate and the village gate on one visit, also over midnight', async () => {
+      await goOnDuty(nilo, outer);
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      expect((await send(linkToken, nilo)).body).toMatchObject({ result: 'valid' });
+      await testDatabase.across((tx) => tx.update(visits).set({ day: dayInManila(-DAY) }));
+      expect((await send(linkToken)).body).toMatchObject({ result: 'valid' });
+
+      const { visits: made, events, ids } = await savedCheckIns();
+      expect(made).toHaveLength(1);
+      expect(events.map(({ gateName }) => gateName)).toEqual(['East Outer Gate', 'South Gate']);
+      expect(ids).toHaveLength(6);
+    });
+
+    it('checks a multi-day pass in once a day', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass({ multiDay: true, endsAt: inManila(3 * DAY) });
+      expect((await send(linkToken)).body).toMatchObject({ result: 'valid' });
+      expect((await send(linkToken)).body).toMatchObject({ result: 'already_used' });
+      // That was yesterday, and the visitor left.
+      await testDatabase.across((tx) =>
+        tx.update(visits).set({ day: dayInManila(-DAY), status: 'out' }),
+      );
+      expect((await send(linkToken)).body).toMatchObject({ result: 'valid' });
+      expect((await savedCheckIns()).visits).toHaveLength(2);
+    });
+
+    it('is refused for a pass that is no good here, and for one of nobody', async () => {
+      await goOnDuty(rico, north);
+      const { id, linkToken } = await newPass();
+      expect((await send(linkToken)).body).toMatchObject({ result: 'wrong_gate' });
+      await goOnDuty(rico, south);
+      await change(id, { status: 'cancelled' });
+      expect((await send(linkToken)).body).toMatchObject({ result: 'cancelled' });
+
+      // Trying codes here counts like scanning them.
+      for (let tries = 0; tries < 10; tries += 1) {
+        expect((await send('WRNG 2222')).body).toMatchObject({ result: 'not_found', pass: null });
+      }
+      expect((await send('WRNG 2222')).status).toBe(429);
+      expect(await savedCheckIns()).toEqual(NOTHING);
+    });
+
+    it('is only for a guard on duty', async () => {
+      const { linkToken } = await newPass();
+      expect((await send(linkToken)).status).toBe(403);
+      expect((await send(linkToken, juan)).status).toBe(403);
+      expect((await send(linkToken, { ...rico, cookie: '' })).status).toBe(401);
+      expect(await savedCheckIns()).toEqual(NOTHING);
+    });
+
+    it('lets a member cancel or check in, never both', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass();
+      const [cancelled, checked] = await Promise.all([
+        testApp.send('POST', `passes/${String(id)}/cancel`, { cookie: juan.cookie }),
+        send(linkToken),
+      ]);
+      const cameIn = (await savedCheckIns()).events.length === 1;
+      expect(cancelled.status).toBe(cameIn ? 409 : 204);
+      expect(checked.body).toMatchObject({ result: cameIn ? 'valid' : 'cancelled' });
+    });
   });
 
   describe('after too many wrong codes', () => {

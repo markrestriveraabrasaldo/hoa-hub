@@ -36,6 +36,20 @@ export class ScansPausedError extends AppError {
   }
 }
 
+/** The guard checks an ID of every person (gate-check spec, "Fewer IDs than people"). The member may have changed the number. */
+export class IdChecksIncompleteError extends AppError {
+  override readonly name = 'IdChecksIncompleteError';
+  readonly status = 409;
+  readonly code = 'id_checks_incomplete';
+
+  constructor(people: number) {
+    super(
+      `This pass is for ${people === 1 ? '1 person' : `${String(people)} people`} now. ` +
+        'Scan it again, and check one ID for each person.',
+    );
+  }
+}
+
 /** Another admin decided first, or the pass started before anyone did. */
 export class PassNotWaitingError extends AppError {
   override readonly name = 'PassNotWaitingError';

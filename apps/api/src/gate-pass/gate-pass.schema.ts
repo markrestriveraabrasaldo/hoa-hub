@@ -14,6 +14,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  uuid,
 } from 'drizzle-orm/pg-core';
 import {
   accounts,
@@ -350,6 +351,8 @@ export const gateEvents = pgTable(
       .notNull()
       .references(() => accounts.id),
     kind: text({ enum: GATE_EVENT_KINDS }).notNull(),
+    // Made up by the guard's phone, so that sending the same thing twice does it once.
+    requestKey: uuid(),
     createdAt: createdAt(),
   },
   (table) => [
@@ -357,13 +360,46 @@ export const gateEvents = pgTable(
     uniqueIndex('gate_events_one_check_in')
       .on(table.visitId, table.gateId)
       .where(sql`${table.kind} = 'check_in'`),
+    unique('gate_events_request_key_unique').on(table.guardAccountId, table.requestKey),
     index('gate_events_visit_id_index').on(table.visitId),
     index('gate_events_hoa_id_index').on(table.hoaId),
     index('gate_events_gate_id_index').on(table.gateId),
-    index('gate_events_guard_account_id_index').on(table.guardAccountId),
     check('gate_events_kind_valid', sql`${table.kind} IN ('check_in', 'check_out')`),
     check('gate_events_gate_name_length', sql`char_length(${table.gateName}) BETWEEN 1 AND 100`),
     hoaRowSecurity('gate_events_hoa_scope', table.hoaId),
+  ],
+);
+
+export const ID_TYPES = [
+  'drivers_license',
+  'national_id',
+  'passport',
+  'company_id',
+  'other',
+] as const;
+export type IdType = (typeof ID_TYPES)[number];
+
+/** One ID that a guard looked at before a check-in. Its number, the name on it and a photo are never kept. */
+export const idChecks = pgTable(
+  'id_checks',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    gateEventId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => gateEvents.id),
+    idType: text({ enum: ID_TYPES }).notNull(),
+  },
+  (table) => [
+    index('id_checks_hoa_id_index').on(table.hoaId),
+    index('id_checks_gate_event_id_index').on(table.gateEventId),
+    check(
+      'id_checks_id_type_valid',
+      sql`${table.idType} IN ('drivers_license', 'national_id', 'passport', 'company_id', 'other')`,
+    ),
+    hoaRowSecurity('id_checks_hoa_scope', table.hoaId),
   ],
 );
 

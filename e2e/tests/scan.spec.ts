@@ -97,3 +97,47 @@ test('a guard scans the QR code of a visitor with the camera', async ({
   await guard.getByRole('button', { name: 'Check code' }).click();
   await expect(guard.getByText('Cancelled', { exact: true })).toBeVisible();
 });
+
+/** This many hours from now, on a clock in Manila. */
+const inManila = (hours: number): string =>
+  new Date(Date.now() + (8 + hours) * 60 * 60 * 1000).toISOString().slice(0, 16);
+
+test('a guard checks the IDs and lets the visitor in, once', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const visitor = `Came in ${testInfo.project.name} ${String(Date.now())}`;
+  await signIn(page, 'juan.cruz@hoa-hub.test');
+  await page.getByRole('link', { name: 'Passes', exact: true }).click();
+  await page.getByRole('link', { name: 'New pass' }).click();
+  await page.getByLabel('Visitor’s name').fill(visitor);
+  await page.getByRole('button', { name: 'One more' }).click();
+  await page.getByLabel('Starts').fill(inManila(0));
+  await page.getByLabel('Ends').fill(inManila(2));
+  await page.getByRole('button', { name: 'Create pass' }).click();
+  const code = await page.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
+
+  const { baseURL = '' } = testInfo.project.use;
+  const guard = await (await browser.newContext({ baseURL })).newPage();
+  await signIn(guard, 'rico.santos@hoa-hub.test');
+  await guard.getByLabel(/North Gate/).check();
+  await guard.getByRole('button', { name: 'Go on duty' }).click();
+  await guard.getByLabel('Backup code').fill(code);
+  await guard.getByRole('button', { name: 'Check code' }).click();
+  await expect(guard.getByText('Valid', { exact: true })).toBeVisible();
+  await guard.getByLabel('Person 1: ID type').selectOption('Passport');
+  await expect(guard.getByRole('button', { name: /check every ID first/ })).toBeVisible();
+  await guard.getByLabel('Person 2: ID type').selectOption('Company ID');
+  await guard.getByLabel(`The name on the ID is ${visitor}`).check();
+  await guard.getByRole('button', { name: 'Check in', exact: true }).click();
+  await expect(guard.getByText(/^Checked in \d/)).toBeVisible();
+
+  // The same code again, such as a screenshot that someone passed on.
+  await guard.getByRole('button', { name: 'Scan next' }).click();
+  await guard.getByLabel('Backup code').fill(code);
+  await guard.getByRole('button', { name: 'Check code' }).click();
+  await expect(guard.getByText('Already used')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Checked in', { exact: true }).first()).toBeVisible();
+});
