@@ -1,5 +1,5 @@
 import type { EmailMessage } from '../email/email-sender.js';
-import type { RefusalReason } from './gate-pass.schema.js';
+import type { GateEventKind, RefusalReason } from './gate-pass.schema.js';
 
 const REFUSED_BECAUSE: Record<Exclude<RefusalReason, 'other'>, string> = {
   name_mismatch: 'The name on the ID did not match the name on the pass.',
@@ -26,31 +26,55 @@ export function scansPausedEmail(
   };
 }
 
-/** Tells whoever made a pass that the guard sent their visitor away, and why. */
-export function entryRefusedEmail(
-  to: string,
-  passLink: string,
-  {
-    visitorName,
-    lotName,
-    hoaName,
-    gateName,
-    reason,
-    note,
-  }: {
-    visitorName: string;
-    lotName: string;
-    hoaName: string;
-    gateName: string;
-    reason: RefusalReason | null;
-    note: string | null;
-  },
-): EmailMessage {
+interface GateEventNews {
+  readonly kind: GateEventKind;
+  readonly at: Date;
+  readonly timeZone: string;
+  readonly visitorName: string;
+  readonly lotName: string;
+  readonly hoaName: string;
+  readonly gateName: string;
+  readonly reason: RefusalReason | null;
+  readonly note: string | null;
+}
+
+/** Tells whoever made a pass what happened to their visitor at a gate. */
+export function gateEventEmail(to: string, passLink: string, news: GateEventNews): EmailMessage {
+  const { subject, lines } = wordsFor(news);
+  return { to, subject, text: [...lines, '', 'See the pass:', passLink].join('\n') };
+}
+
+function wordsFor(news: GateEventNews): {
+  readonly subject: string;
+  readonly lines: readonly string[];
+} {
+  const { kind, visitorName, gateName, reason, note } = news;
+  const place = `${news.lotName}, ${news.hoaName}`;
+  const time = new Intl.DateTimeFormat('en', {
+    timeZone: news.timeZone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+    .format(news.at)
+    .replaceAll(/\s/g, ' ');
+  if (kind === 'check_in') {
+    return {
+      subject: `Your visitor checked in at ${gateName}`,
+      lines: [`${visitorName} checked in at ${gateName} for ${place}.`, '', time],
+    };
+  }
+  if (kind === 'check_out') {
+    return {
+      subject: `Your visitor checked out at ${gateName}`,
+      lines: [`${visitorName} checked out at ${gateName} after visiting ${place}.`, '', time],
+    };
+  }
   return {
-    to,
     subject: `Your visitor was refused entry at ${gateName}`,
-    text: [
-      `The guard at ${gateName} did not let ${visitorName} in for ${lotName}, ${hoaName}.`,
+    lines: [
+      `The guard at ${gateName} did not let ${visitorName} in for ${place}.`,
       '',
       reason === null || reason === 'other'
         ? `The guard wrote: ${note ?? 'no reason'}`
@@ -59,9 +83,6 @@ export function entryRefusedEmail(
       reason === 'too_many_people'
         ? 'You can raise the number of people on the pass. Then the guard can scan it again.'
         : 'The pass still works. The guard can scan it again when this is solved.',
-      '',
-      'See the pass:',
-      passLink,
-    ].join('\n'),
+    ],
   };
 }

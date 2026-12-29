@@ -8,8 +8,10 @@ import {
   gateEvents,
   idChecks,
   type IdType,
+  type passes,
   visits,
 } from './gate-pass.schema.js';
+import { notifyMaker, type SavedNotifications } from './notifications.service.js';
 
 interface Request {
   readonly passId: number;
@@ -45,21 +47,21 @@ export async function savedEvent(
 export async function saveCheckIn(
   data: HoaData,
   {
-    passId,
-    multiDay,
+    pass,
     today,
     gate,
     caller,
     idTypes,
     requestKey,
-  }: Request & {
-    readonly multiDay: boolean;
+  }: Omit<Request, 'passId'> & {
+    readonly pass: Pick<typeof passes.$inferSelect, 'id' | 'multiDay' | 'createdByAccountId'>;
     readonly today: string;
     readonly gate: DutyGate;
     readonly idTypes: readonly IdType[];
   },
-): Promise<Date> {
+): Promise<{ at: Date; alerts: SavedNotifications }> {
   const { tx, hoaId } = data;
+  const { id: passId, multiDay } = pass;
   // A pass of one entry has one visit, also when midnight passes between the outer gate and the village.
   const [open] = await tx
     .select({ id: visits.id })
@@ -93,5 +95,9 @@ export async function saveCheckIn(
   await tx
     .insert(idChecks)
     .values(idTypes.map((idType) => ({ hoaId, gateEventId: event.id, idType })));
-  return event.at;
+  const alerts = await notifyMaker(data, pass.createdByAccountId, {
+    kind: 'checked_in',
+    gateEventId: event.id,
+  });
+  return { at: event.at, alerts };
 }

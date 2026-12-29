@@ -64,6 +64,8 @@ const savedCheckIns = () =>
     ids: await tx.select().from(idChecks).orderBy(idChecks.id),
   }));
 const savedEvents = async () => (await savedCheckIns()).events;
+const kinds = async () => (await savedEvents()).map(({ kind, gateName }) => [kind, gateName]);
+const visitStatuses = async () => (await savedCheckIns()).visits.map(({ status }) => status);
 const trail = () =>
   testDatabase.across((tx) =>
     tx.select().from(auditEntries).where(eq(auditEntries.action, 'pass_refused')),
@@ -259,6 +261,9 @@ describe('scanning a pass', () => {
   const way = (requestKey: string, { cookie }: Person = rico) =>
     testApp.send('GET', `check-ins/${requestKey}/way`, { cookie });
 
+  const checkOut = (code: string, guard: Person = rico, requestKey: string = randomUUID()) =>
+    testApp.send('POST', 'check-outs', { cookie: guard.cookie, body: { code, requestKey } });
+
   const refuse = (code: string, guard: Person = rico, more: object = {}) =>
     testApp.send('POST', 'refusals', {
       cookie: guard.cookie,
@@ -275,6 +280,7 @@ describe('scanning a pass', () => {
       result: 'valid',
       gate: 'South Gate',
       otherGates: [],
+      inside: null,
       pass: {
         visitorName: 'Ana Cruz',
         type: 'guest',
@@ -329,6 +335,7 @@ describe('scanning a pass', () => {
     expect((await scan(cancelled.linkToken)).body).toMatchObject({
       result: 'cancelled',
       otherGates: [],
+      inside: null,
     });
   });
 
@@ -398,7 +405,13 @@ describe('scanning a pass', () => {
       expect(await scan(code)).toEqual(
         expect.objectContaining({
           status: 200,
-          body: { result: 'not_found', gate: 'South Gate', otherGates: [], pass: null },
+          body: {
+            result: 'not_found',
+            gate: 'South Gate',
+            otherGates: [],
+            inside: null,
+            pass: null,
+          },
         }),
       );
     }
@@ -437,7 +450,7 @@ describe('scanning a pass', () => {
       aspenPass = await newPass({ visitorName: 'Lito Diaz' }, true, { ...elena, lotId });
     });
 
-    const notFound = { result: 'not_found', otherGates: [], pass: null };
+    const notFound = { result: 'not_found', otherGates: [], inside: null, pass: null };
 
     it('tells a guard of one HOA nothing about a pass of another', async () => {
       await goOnDuty(sam, aspenGate);
@@ -535,6 +548,12 @@ describe('scanning a pass', () => {
         'id',
         'idType',
       ]);
+
+      expect(await saved()).toMatchObject([
+        { accountId: juan.accountId, news: { kind: 'checked_in', gateEventId: events[0]?.id } },
+      ]);
+      await expect.poll(emailsTo).toEqual([juan.email]);
+      expect(testApp.emails.sent[0]?.subject).toBe('Your visitor checked in at South Gate');
 
       expect((await scan(linkToken)).body).toMatchObject({ result: 'already_used' });
       expect((await send(linkToken)).body).toMatchObject({
@@ -715,6 +734,194 @@ describe('scanning a pass', () => {
       const cameIn = (await savedCheckIns()).events.length === 1;
       expect(cancelled.status).toBe(cameIn ? 409 : 204);
       expect(checked.body).toMatchObject({ result: cameIn ? 'valid' : 'cancelled' });
+    });
+  });
+
+  describe('checking out', () => {
+    const LEFT = { checkedOutAt: expect.any(String) as unknown };
+    const NOBODY = { checkedOutAt: null, inside: null };
+
+    it('saves the time and the gate, and tells the member who made the pass', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken, backupCode } = await newPass();
+      await checkIn(id, [{ gateId: south, gateName: 'South Gate' }]);
+      expect((await scan(linkToken)).body).toMatchObject({
+        result: 'already_used',
+        inside: { gate: 'South Gate', at: expect.any(String) as unknown },
+      });
+
+      expect(await checkOut(backupCode)).toMatchObject({ status: 200, body: LEFT });
+      const { visits: made, events } = await savedCheckIns();
+      expect(made).toMatchObject([{ status: 'out' }]);
+      expect(events[1]).toMatchObject({
+        hoaId,
+        passId: id,
+        visitId: made[0]?.id,
+        gateId: south,
+        gateName: 'South Gate',
+        guardAccountId: rico.accountId,
+        kind: 'check_out',
+      });
+      expect(await saved()).toMatchObject([
+        { accountId: juan.accountId, news: { kind: 'checked_out', gateEventId: events[1]?.id } },
+      ]);
+      await expect.poll(emailsTo).toEqual([juan.email]);
+      const [email] = testApp.emails.sent;
+      expect(email?.subject).toBe('Your visitor checked out at South Gate');
+      expect(email?.text).toContain('Ana Cruz checked out at South Gate');
+      expect(email?.text).toContain('Phase 6, Lot 14, Maple Grove');
+      expect(email?.text).toMatch(/\d:\d\d [AP]M/);
+      expect(email?.text).not.toContain('Rico');
+
+      // The pass is used, and there is nobody left to check out.
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'already_used', inside: null });
+      expect((await checkOut(linkToken)).body).toMatchObject({ result: 'already_used', ...NOBODY });
+      expect(await savedEvents()).toHaveLength(2);
+      const log = testApp.logged.join('\n');
+      expect(log).toContain('visitor_checked_out');
+      expect(log).not.toMatch(/Ana Cruz|NAB/);
+    });
+
+    it('is not there for a pass without a check-in', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'valid', inside: null });
+      expect((await checkOut(linkToken)).body).toMatchObject({ result: 'valid', ...NOBODY });
+      expect((await checkOut('WRNG 2222')).body).toMatchObject({ result: 'not_found', ...NOBODY });
+      expect(await savedCheckIns()).toEqual({ visits: [], events: [], ids: [] });
+      expect(await saved()).toEqual([]);
+    });
+
+    it('works at any gate of the lot, not only where the visitor came in', async () => {
+      const { id, linkToken } = await newPass();
+      await checkIn(id, [{ gateId: south, gateName: 'South Gate' }]);
+      await goOnDuty(rico, north);
+      expect((await checkOut(linkToken)).body).toMatchObject({ result: 'wrong_gate', ...NOBODY });
+      await goOnDuty(rico, east);
+      expect((await scan(linkToken)).body).toMatchObject({
+        result: 'checked_in_elsewhere',
+        inside: { gate: 'South Gate' },
+      });
+      expect((await checkOut(linkToken)).body).toMatchObject(LEFT);
+      expect(await kinds()).toEqual([
+        ['check_in', 'South Gate'],
+        ['check_out', 'East Gate'],
+      ]);
+      // Not a second time at the gate where they came in.
+      await goOnDuty(rico, south);
+      expect((await checkOut(linkToken)).body).toMatchObject(NOBODY);
+    });
+
+    it('is recorded at the village gate and then at the outer gate, on one visit', async () => {
+      await goOnDuty(rico, south);
+      await goOnDuty(nilo, outer);
+      const { id, linkToken } = await newPass();
+      await checkIn(id, [
+        { gateId: outer, gateName: 'East Outer Gate' },
+        { gateId: south, gateName: 'South Gate' },
+      ]);
+      expect((await checkOut(linkToken)).body).toMatchObject(LEFT);
+      expect((await checkOut(linkToken, nilo)).body).toMatchObject(LEFT);
+      expect(await kinds()).toEqual([
+        ['check_in', 'East Outer Gate'],
+        ['check_in', 'South Gate'],
+        ['check_out', 'South Gate'],
+        ['check_out', 'East Outer Gate'],
+      ]);
+      expect(await visitStatuses()).toEqual(['out']);
+      expect((await checkOut(linkToken, nilo)).body).toMatchObject(NOBODY);
+    });
+
+    it('does not check out at the village someone who only came past the outer gate', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass();
+      await checkIn(id, [{ gateId: outer, gateName: 'East Outer Gate' }]);
+      expect((await checkOut(linkToken)).body).toMatchObject({ result: 'valid', ...NOBODY });
+      expect(await visitStatuses()).toEqual(['in']);
+    });
+
+    it.each(['cancelled', 'waiting_approval'] as const)(
+      'lets a visitor leave when the pass is %s by then',
+      async (status) => {
+        await goOnDuty(rico, south);
+        const { id, linkToken } = await newPass();
+        await checkIn(id, [{ gateId: south, gateName: 'South Gate' }]);
+        await change(id, { status });
+        expect((await scan(linkToken)).body).toMatchObject({ inside: { gate: 'South Gate' } });
+        expect((await checkOut(linkToken)).body).toMatchObject(LEFT);
+        expect(await visitStatuses()).toEqual(['out']);
+      },
+    );
+
+    it('finds a visitor of a multi-day pass who stayed the night', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass({ multiDay: true, endsAt: inManila(3 * DAY) });
+      await checkIn(id, [{ gateId: south, gateName: 'South Gate' }], { day: dayInManila(-DAY) });
+      expect((await scan(linkToken)).body).toMatchObject({
+        result: 'valid',
+        inside: { gate: 'South Gate' },
+      });
+      expect((await checkOut(linkToken)).body).toMatchObject(LEFT);
+      // They can come again today.
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'valid', inside: null });
+    });
+
+    it('is saved once when the phone sends it again, also at the same moment', async () => {
+      await goOnDuty(rico, south);
+      const { id, linkToken } = await newPass();
+      await checkIn(id, [{ gateId: south, gateName: 'South Gate' }]);
+      const requestKey = randomUUID();
+      const answers = await Promise.all(
+        Array.from({ length: 3 }, () => checkOut(linkToken, rico, requestKey)),
+      );
+      expect(answers[0]?.body).toMatchObject(LEFT);
+      for (const { body } of answers) {
+        expect(body).toEqual(answers[0]?.body);
+      }
+      expect(await savedEvents()).toHaveLength(2);
+      expect(await saved()).toHaveLength(1);
+    });
+
+    it('is only for a guard on duty', async () => {
+      const { linkToken } = await newPass();
+      expect((await checkOut(linkToken)).status).toBe(403);
+      expect((await checkOut(linkToken, juan)).status).toBe(403);
+      expect((await checkOut(linkToken, { ...rico, cookie: '' })).status).toBe(401);
+      await goOnDuty(rico, south);
+      expect((await checkOut(linkToken, rico, 'again')).status).toBe(400);
+    });
+
+    it('closes a visit that nobody checked out when its pass ends, and no other', async () => {
+      await goOnDuty(rico, south);
+      const cameIn = async () => {
+        const made = await newPass();
+        await checkIn(made.id, [{ gateId: south, gateName: 'South Gate' }]);
+        return made;
+      };
+      const forgotten = await cameIn();
+      const left = await cameIn();
+      await cameIn();
+      expect((await checkOut(left.linkToken)).body).toMatchObject(LEFT);
+      const ended = { startsAt: inMinutes(-90), endsAt: inMinutes(-1) };
+      await change(forgotten.id, ended);
+      await change(left.id, ended);
+
+      const asJuan = () =>
+        testApp.send('GET', `passes/${String(forgotten.id)}`, { cookie: juan.cookie });
+      const closed = { visits: [{ status: 'closed_no_checkout' }] };
+      // Shown at once, and written down within the hour.
+      expect((await asJuan()).body).toMatchObject(closed);
+      expect((await checkOut(forgotten.linkToken)).body).toMatchObject({
+        result: 'expired',
+        ...NOBODY,
+      });
+      expect(await visitStatuses()).toEqual(['in', 'out', 'in']);
+
+      expect(testApp.hourlyJobs.has('forgotten_check_outs')).toBe(true);
+      await testApp.closeVisits(new Date());
+      await testApp.closeVisits(new Date());
+      expect(await visitStatuses()).toEqual(['closed_no_checkout', 'out', 'in']);
+      expect((await asJuan()).body).toMatchObject(closed);
     });
   });
 

@@ -10,6 +10,7 @@ import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './gate-pass.module.css';
 import { CheckInForm } from './check-in-form.tsx';
+import { CheckOutForm } from './check-out.tsx';
 import { DUTY_KEY, type Gate } from './gates-api.ts';
 import { peopleText } from './pass-words.ts';
 import { QrScanner } from './qr-scanner.tsx';
@@ -19,6 +20,7 @@ import { BigStamp, ScanResult } from './scan-result.tsx';
 import {
   checkCode,
   type CheckIn,
+  type CheckOut,
   codeInQr,
   type Refusal,
   REFUSAL_REASONS,
@@ -126,9 +128,9 @@ export function ScanPage({
   );
 }
 
-type Decision = CheckIn | Refusal;
+type Decision = CheckIn | CheckOut | Refusal;
 
-/** What came of a scan: the visitor may come in, is in, was sent away, or may not. */
+/** What came of a scan: the visitor may come in, is in, left, was sent away, or may not. */
 function Outcome({
   code,
   scan,
@@ -185,8 +187,27 @@ function Outcome({
       </>
     );
   }
-  return result === 'valid' && pass !== null && code !== null ? (
-    <CheckInForm code={code} scan={scan} pass={pass} onDone={onDecide} onNext={onNext} />
+  if (
+    pass !== null &&
+    decision !== null &&
+    'checkedOutAt' in decision &&
+    decision.checkedOutAt !== null
+  ) {
+    return (
+      <>
+        <BigStamp isGood line={`${pass.visitorName} · ${pass.hoaName}, ${pass.lotName}`}>
+          {`Checked out ${timeOfDay(decision.checkedOutAt, pass.timeZone).replace(' ', '\u00A0')}`}
+        </BigStamp>
+        <Note>The resident who made the pass gets an email.</Note>
+        <NextButton onNext={onNext} />
+      </>
+    );
+  }
+  if (result === 'valid' && pass !== null && code !== null) {
+    return <CheckInForm code={code} scan={scan} pass={pass} onDone={onDecide} onNext={onNext} />;
+  }
+  return scan.inside !== null && code !== null ? (
+    <CheckOutForm code={code} scan={scan} onDone={onDecide} onNext={onNext} />
   ) : (
     <>
       <ScanResult scan={scan} />

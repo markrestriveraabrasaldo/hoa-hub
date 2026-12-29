@@ -42,6 +42,7 @@ vi.mock('./qr-camera.ts', () => ({
 const DUTY = 'GET gate-duty';
 const SCAN = 'POST scans';
 const CHECK_IN = 'POST check-ins';
+const CHECK_OUT = 'POST check-outs';
 const REFUSE = 'POST refusals';
 const LINK = 'https://hoa-hub.test/visit#token=made-up-token';
 const PASS = {
@@ -57,12 +58,23 @@ const PASS = {
   timeZone: 'Asia/Manila',
 };
 const found = (result: string, otherGates: string[] = []) =>
-  answer({ result, gate: 'South Gate', otherGates, pass: PASS });
+  answer({ result, gate: 'South Gate', otherGates, inside: null, pass: PASS });
+const INSIDE = { gate: 'North Gate', at: '2026-12-11T06:14:00.000Z' };
+const leaving = (more: object = {}) =>
+  answer({
+    result: 'already_used',
+    gate: 'South Gate',
+    otherGates: [],
+    inside: INSIDE,
+    pass: PASS,
+    ...more,
+  });
 
 const CHECKED_IN = answer({
   result: 'valid',
   gate: 'South Gate',
   otherGates: [],
+  inside: null,
   pass: PASS,
   checkedInAt: '2026-12-11T06:14:00.000Z',
 });
@@ -76,6 +88,7 @@ const refusal = (more: object = {}) =>
     result: 'valid',
     gate: 'South Gate',
     otherGates: [],
+    inside: null,
     pass: PASS,
     refusedAt: '2026-12-11T06:14:00.000Z',
     ...more,
@@ -84,6 +97,7 @@ const NOT_FOUND = answer({
   result: 'not_found',
   gate: 'South Gate',
   otherGates: [],
+  inside: null,
   pass: null,
 });
 
@@ -362,6 +376,7 @@ describe('checking a pass at the gate', () => {
         result: 'checked_in_elsewhere',
         gate: 'South Gate',
         otherGates: ['North Gate'],
+        inside: null,
         pass: PASS,
         checkedInAt: null,
       });
@@ -369,6 +384,77 @@ describe('checking a pass at the gate', () => {
       expect(await screen.findByText('Already checked in')).toBeVisible();
       expect(screen.getByText('At North Gate.')).toBeVisible();
       expect(screen.queryByRole('combobox')).toBeNull();
+    });
+  });
+
+  describe('and checking out', () => {
+    const CHECKED_OUT = leaving({
+      result: 'valid',
+      inside: null,
+      checkedOutAt: '2026-12-11T09:10:00.000Z',
+    });
+
+    it('checks out a visitor who is inside, and says when', async () => {
+      const { user, sent, replies } = open(leaving());
+      replies[CHECK_OUT] = CHECKED_OUT;
+      await showCode();
+      // Someone else with the same code still has to see that it is used.
+      expect(await screen.findByText('Already used')).toBeVisible();
+      expect(screen.getByText(/^Checked in at North Gate, Dec 11, 2:14 PM/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Check in/ })).toBeNull();
+      await user.click(await button('Check out'));
+
+      expect(await screen.findByText('Checked out 5:10 PM')).toBeVisible();
+      expect(screen.getByText('Ana Cruz · Maple Grove, Phase 6, Lot 14')).toBeVisible();
+      expect(sent[CHECK_OUT]).toEqual([
+        { code: 'made-up-token', requestKey: expect.any(String) as unknown },
+      ]);
+      await user.click(await button('Scan next'));
+      expect(await screen.findByLabelText('Camera')).toBeVisible();
+    });
+
+    it.each(['valid', 'already_used', 'expired'])(
+      'is not there when nobody is inside: %s',
+      async (result) => {
+        open(found(result));
+        await showCode();
+        await button('Scan next');
+        expect(screen.queryByRole('button', { name: 'Check out' })).toBeNull();
+      },
+    );
+
+    it('is next to the ID check for someone who stayed the night', async () => {
+      const { user, replies } = open(leaving({ result: 'valid' }));
+      replies[CHECK_OUT] = CHECKED_OUT;
+      await showCode();
+      expect(await screen.findByRole('region', { name: 'ID check' })).toBeVisible();
+      await user.click(await button('Check out'));
+      expect(await screen.findByText('Checked out 5:10 PM')).toBeVisible();
+    });
+
+    it('says that it was not saved, and tries again as the same check-out', async () => {
+      const { user, sent, replies } = open(leaving());
+      replies[CHECK_OUT] = refused(500, 'unexpected', 'Something went wrong.');
+      await showCode();
+      await user.click(await button('Check out'));
+      expect(await screen.findByText(/^Not saved/)).toBeVisible();
+
+      replies[CHECK_OUT] = CHECKED_OUT;
+      await user.click(await button('Check out'));
+      expect(await screen.findByText('Checked out 5:10 PM')).toBeVisible();
+      const [first, second] = sent[CHECK_OUT] ?? [];
+      expect(second).toEqual(first);
+    });
+
+    it('says how the pass is when another guard was first', async () => {
+      const { user, replies } = open(leaving());
+      replies[CHECK_OUT] = leaving({ inside: null, checkedOutAt: null });
+      await showCode();
+      await user.click(await button('Check out'));
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Check out' })).toBeNull();
+      });
+      expect(screen.getByText('Already used')).toBeVisible();
     });
   });
 
@@ -471,6 +557,7 @@ describe('checking a pass at the gate', () => {
           result: 'valid',
           gate: 'South Gate',
           otherGates: [],
+          inside: null,
           pass: { ...PASS, people: 1 },
         }),
       );

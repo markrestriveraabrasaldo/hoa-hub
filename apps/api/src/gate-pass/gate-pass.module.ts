@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { MapModule } from '../map/map.module.js';
 import { CheckInsController } from './check-ins.controller.js';
+import { CheckOutsController } from './check-outs.controller.js';
+import { ForgottenCheckOutsService } from './forgotten-check-outs.service.js';
 import { GateDutyController } from './gate-duty.controller.js';
 import { GateDutyService } from './gate-duty.service.js';
 import { LotWayService } from './lot-way.service.js';
@@ -36,6 +38,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     VisitorPassesController,
     ScansController,
     CheckInsController,
+    CheckOutsController,
     RefusalsController,
   ],
   providers: [
@@ -50,6 +53,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     VisitorPassesService,
     ScansService,
     LotWayService,
+    ForgottenCheckOutsService,
     NotificationsService,
     PassSettingsService,
   ],

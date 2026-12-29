@@ -17,6 +17,8 @@ const scan = z.object({
   ]),
   /** The gates to send the visitor to, or the one where they came in. */
   otherGates: z.array(z.string()),
+  /** Where and when the visitor came in, when they can be checked out at this gate. */
+  inside: z.object({ gate: z.string(), at: z.iso.datetime() }).nullable(),
   /** Empty when no pass has this code. */
   pass: z
     .object({
@@ -63,6 +65,18 @@ export async function sendCheckIn(input: {
 }): Promise<CheckIn> {
   const answer = checkIn.parse(await readJson(await apiPost('check-ins', input)));
   return { ...answer, requestKey: input.requestKey };
+}
+
+/** `checkedOutAt` is empty when there is nobody to check out here any more. */
+const checkOut = scan.extend({ checkedOutAt: z.iso.datetime().nullable() });
+export type CheckOut = z.infer<typeof checkOut>;
+
+/** The visitor leaves. `requestKey` is as with a check-in. */
+export async function sendCheckOut(input: {
+  readonly code: string;
+  readonly requestKey: string;
+}): Promise<CheckOut> {
+  return checkOut.parse(await readJson(await apiPost('check-outs', input)));
 }
 
 /** Why a guard sends a visitor away, in the order they are asked. */

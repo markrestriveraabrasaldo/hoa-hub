@@ -102,7 +102,7 @@ test('a guard scans the QR code of a visitor with the camera', async ({
 const inManila = (hours: number): string =>
   new Date(Date.now() + (8 + hours) * 60 * 60 * 1000).toISOString().slice(0, 16);
 
-test('a guard checks the IDs and lets the visitor in, once', async ({
+test('a guard checks the IDs and lets the visitor in, once, and out again', async ({
   page,
   browser,
 }, testInfo) => {
@@ -151,4 +151,11 @@ test('a guard checks the IDs and lets the visitor in, once', async ({
 
   await page.reload();
   await expect(page.getByText('Checked in', { exact: true }).first()).toBeVisible();
+
+  // The visitor leaves.
+  await expect(guard.getByText(/Checked in at North Gate/)).toBeVisible();
+  await guard.getByRole('button', { name: 'Check out' }).click();
+  await expect(guard.getByText(/^Checked out \d/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Checked out', { exact: true }).first()).toBeVisible();
 });
