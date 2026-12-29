@@ -15,10 +15,10 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - Design: the Paper pass direction, brand color Pine `#173B2D`. Read `docs/design/foundations.md`, then `docs/design/paper-pass.md`, and use `docs/design/tokens/paper-pass.css`.
   - Package manager: pnpm, with one repo holding both the PWA and the backend.
   - Database library: Drizzle ORM, pinned to the stable 0.45 line until 1.0 is stable. Use the SQL-style query builder, not the relational query API (`db.query`), which 1.0 replaces. Change the schema with generated migrations, not `push`. Only points are built in, so lot shapes and roads use one custom PostGIS type in the map module.
-  - Email: sent over SMTP with nodemailer, behind the `EmailSender` class in `apps/api/src/email/`, so the provider can be swapped. Locally it goes to a test inbox at http://localhost:8025. SMTP was picked by default to keep work moving. The provider is not chosen.
-  - Receipt photos, plan images and place photos: private storage over the S3 standard (`@aws-sdk/client-s3`), behind the `FileStorage` class in `apps/api/src/files/`, so the provider can be swapped. Locally it is SeaweedFS, from `compose.yaml`. This was picked by default to keep work moving. The provider is not chosen.
+  - Email: sent over SMTP with nodemailer, behind the `EmailSender` class in `apps/api/src/email/`, so the provider can be swapped. Locally it goes to a test inbox at http://localhost:8025.
+  - Receipt photos, plan images and place photos: private storage over the S3 standard (`@aws-sdk/client-s3`), behind the `FileStorage` class in `apps/api/src/files/`, so the provider can be swapped. Locally it is SeaweedFS, from `compose.yaml`.
   - Password hashing: `@node-rs/argon2` with Argon2id, at the settings in `apps/api/src/auth/password-hashing.ts`.
-  - _Still to decide: hosting, email provider and file storage provider._
+  - Hosting: the online test version runs at Render on its free plan, with Cloudflare R2 for files and Resend for email. `render.yaml` sets it up and [docs/HOSTING.md](docs/HOSTING.md) has the steps. _Still to decide: hosting for the real launch._
 - **Commands** (run from the repo root; Node.js 22.12 or newer, Docker, and `corepack enable` once per machine for the pinned pnpm):
   - `install`: `pnpm install`
   - `database`: `docker compose up -d`, then `cp apps/api/.env.example apps/api/.env` once, then `pnpm db:migrate`. `pnpm db:seed` adds made-up HOAs and accounts to an empty local database
@@ -87,6 +87,7 @@ Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the f
 - `apps/web/`: the PWA (React and Vite). Has its own `AGENTS.md`.
 - `e2e/`: end-to-end tests that drive both apps in a real browser (Playwright).
 - `compose.yaml`: the local database, test inbox and file storage.
+- `render.yaml`: how the hosted test version is set up. The steps are in `docs/HOSTING.md`.
 - `docs/standards/`: code standards, one file per area.
 - `docs/design/`: app flow, screens and the chosen design direction.
 - `REVIEW.md`: what the pull request reviewer flags.

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "setup": "node --env-file-if-exists=.env dist/setup/run-setup.js",
     "db:seed": "nest build && node --env-file-if-exists=.env dist/seed/run-seed.js"
   },
   "dependencies": {

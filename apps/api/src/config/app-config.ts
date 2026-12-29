@@ -5,10 +5,17 @@ const SMTP_PROTOCOLS = ['smtp:', 'smtps:'];
 const WEB_PROTOCOLS = ['http:', 'https:'];
 const MIN_AUTH_SECRET_LENGTH = 32;
 const MAX_TRUSTED_PROXIES = 10;
+const MAX_NAME_LENGTH = 100;
 
 export interface GoogleCredentials {
   readonly clientId: string;
   readonly clientSecret: string;
+}
+
+/** Who gets the first Product Owner account. */
+export interface FirstProductOwner {
+  readonly name: string;
+  readonly email: string;
 }
 
 /** A private bucket at a provider that speaks the S3 standard. */
@@ -45,6 +52,10 @@ export class AppConfig {
    * high, and a visitor can make one up.
    */
   readonly trustedProxies: number;
+  /** The folder of the built PWA, when the backend serves it too. Missing in development. */
+  readonly webAppFolder: string | undefined;
+  /** Read by the setup step only (`src/setup/`). Missing means nobody is added. */
+  readonly firstProductOwner: FirstProductOwner | undefined;
 
   constructor(values: {
     port: number;
@@ -56,6 +67,8 @@ export class AppConfig {
     storage: StorageSettings;
     google?: GoogleCredentials | undefined;
     trustedProxies?: number;
+    webAppFolder?: string | undefined;
+    firstProductOwner?: FirstProductOwner | undefined;
   }) {
     this.port = values.port;
     this.databaseUrl = values.databaseUrl;
@@ -66,6 +79,8 @@ export class AppConfig {
     this.storage = values.storage;
     this.google = values.google;
     this.trustedProxies = values.trustedProxies ?? 0;
+    this.webAppFolder = values.webAppFolder;
+    this.firstProductOwner = values.firstProductOwner;
   }
 }
 
@@ -85,6 +100,12 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storage: readStorage(env),
     google: readGoogle(env['GOOGLE_CLIENT_ID'], env['GOOGLE_CLIENT_SECRET']),
     trustedProxies: readTrustedProxies(env['TRUSTED_PROXIES']),
+    // An empty value is the same as none.
+    webAppFolder: env['WEB_APP_FOLDER'] || undefined,
+    firstProductOwner: readFirstProductOwner(
+      env['FIRST_PRODUCT_OWNER_NAME'],
+      env['FIRST_PRODUCT_OWNER_EMAIL'],
+    ),
   });
 }
 
@@ -190,4 +211,23 @@ function readGoogle(
     throw new Error('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.');
   }
   return { clientId, clientSecret };
+}
+
+function readFirstProductOwner(rawName = '', rawEmail = ''): FirstProductOwner | undefined {
+  const name = rawName.trim();
+  // Accounts keep their email in lower case.
+  const email = rawEmail.trim().toLowerCase();
+  if (name === '' && email === '') {
+    return undefined;
+  }
+  if (name === '' || email === '') {
+    throw new Error('Set both FIRST_PRODUCT_OWNER_NAME and FIRST_PRODUCT_OWNER_EMAIL, or neither.');
+  }
+  if (name.length > MAX_NAME_LENGTH) {
+    throw new Error(`FIRST_PRODUCT_OWNER_NAME must be at most ${MAX_NAME_LENGTH} characters.`);
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('FIRST_PRODUCT_OWNER_EMAIL must be an email address.');
+  }
+  return { name, email };
 }
