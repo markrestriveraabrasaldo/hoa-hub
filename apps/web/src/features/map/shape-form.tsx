@@ -5,7 +5,7 @@ import { ChoiceField } from '../../components/choice-field.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { TextArea } from '../../components/text-area.tsx';
 import { TextField } from '../../components/text-field.tsx';
-import { type Change, type DraftLot, type DraftPlace, type Lot } from './draft.ts';
+import { type Change, type DraftLot, type DraftPlace, type DraftRoad, type Lot } from './draft.ts';
 import styles from './map-editor.module.css';
 import { PictureField } from './plan-form.tsx';
 import { PLACE_NAMES, PLACE_TYPES } from './shapes.ts';
@@ -46,13 +46,14 @@ export function ShapeForm({
       {kind === 'place' ? (
         <PlaceFields hoaId={hoaId} place={item} onChange={onChange} onPhotoAdded={onPhotoAdded} />
       ) : null}
+      {kind === 'road' ? <RoadFields road={item} onChange={onChange} /> : null}
       <TakeOff
         what={
           kind === 'lot'
             ? (item.lotName ?? 'this shape')
             : kind === 'place'
               ? item.name.trim() || 'this place'
-              : 'this road'
+              : item.name?.trim() || 'this road'
         }
         onYes={() => {
           onChange({ kind: 'removed', item: { key: item.key } });
@@ -116,6 +117,25 @@ function LotFields({
         </Button>
       ) : null}
     </>
+  );
+}
+
+function RoadFields({
+  road,
+  onChange,
+}: { readonly road: DraftRoad } & Pick<ShapeFormProps, 'onChange'>) {
+  return (
+    <TextField
+      label="Street name (optional)"
+      name="roadName"
+      type="text"
+      autoComplete="off"
+      maxLength={MAX_STREET}
+      defaultValue={road.name ?? ''}
+      onType={(name) => {
+        onChange({ kind: 'road', item: { ...road, name: name === '' ? null : name } });
+      }}
+    />
   );
 }
 

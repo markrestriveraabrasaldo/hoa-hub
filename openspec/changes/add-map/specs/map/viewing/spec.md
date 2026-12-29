@@ -78,6 +78,10 @@ The system SHALL keep the map smooth with up to 2,000 lots, and SHALL show lot n
 - **WHEN** a member is at street level, but too far for the numbers of narrow lots to fit
 - **THEN** the map shows the names of the blocks and no lot numbers
 
+#### Scenario: Road the street map names too
+- **WHEN** an HOA's road and the street map have the same street name
+- **THEN** only the name from the HOA's map shows
+
 #### Scenario: Close enough for the numbers
 - **WHEN** a member zooms in until the numbers fit
 - **THEN** all lot numbers show, and each block's name is at an end of its block or hidden, never over a number

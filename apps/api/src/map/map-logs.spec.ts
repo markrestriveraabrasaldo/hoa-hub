@@ -101,7 +101,7 @@ it('nothing done with a map writes a name, an email address or a visitor’s tok
         shape: GATE,
       },
     ],
-    roads: [{ key: randomUUID(), shape: ROAD }],
+    roads: [{ key: randomUUID(), name: 'Acacia Street', shape: ROAD }],
     removed: [],
   });
 

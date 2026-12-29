@@ -68,12 +68,24 @@ The system SHALL refuse to publish a draft in which a lot shape crosses itself, 
 - **THEN** the admin is warned and must confirm before it publishes
 
 ### Requirement: Tracing lots and adding places
-The system SHALL let editors trace a lot as a shape or drop a pin for it, link it to one lot from the HOA's lot list, and add an optional street name. Editors SHALL be able to add places (gate, guardhouse, clubhouse, pool, park, court, chapel, playground, parking or other) with a name, optional photo, opening hours and note, mark one gate as the main gate, and draw internal roads as lines. Lots not yet on the map SHALL be listed in the editor as "not on map".
+The system SHALL let editors trace a lot as a shape or drop a pin for it, link it to one lot from the HOA's lot list, and add an optional street name. Editors SHALL be able to add places (gate, guardhouse, clubhouse, pool, park, court, chapel, playground, parking or other) with a name, optional photo, opening hours and note, mark one gate as the main gate, and draw internal roads as lines with an optional name. Lots not on the map yet SHALL be listed as "not on map".
 
 #### Scenario: Pin first, shape later
 - **WHEN** an HOA Admin drops a pin for Lot 20 and publishes
 - **THEN** members see Lot 20 as a pin
 - **AND** the admin can later replace the pin with a traced shape
+
+#### Scenario: Naming a road
+- **WHEN** an HOA Admin draws a road, types "Acacia Street" as its name and publishes
+- **THEN** members see "Acacia Street" along that road, also when the street map has no name for it or can't be loaded
+
+#### Scenario: Road without a name
+- **WHEN** an editor leaves the name of a road empty
+- **THEN** the road is saved and drawn without a name
+
+#### Scenario: Road name too long
+- **WHEN** a road name of more than 100 characters is sent
+- **THEN** it is refused and the draft is unchanged
 
 #### Scenario: Untraced lots
 - **WHEN** an HOA Admin opens the editor and Lots 30 to 35 have no shape or pin

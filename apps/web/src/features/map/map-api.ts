@@ -27,7 +27,7 @@ const publishedMap = z.object({
     .object({
       lots: z.array(publishedLot),
       places: z.array(publishedPlace),
-      roads: z.array(z.object({ key: z.string(), shape: lineShape })),
+      roads: z.array(z.object({ key: z.string(), name: z.string().nullable(), shape: lineShape })),
     })
     .nullable(),
   homeKey: z.string().nullable(),

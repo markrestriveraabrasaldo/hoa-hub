@@ -86,11 +86,16 @@ export interface SeedPlace {
   readonly isMainGate?: boolean;
 }
 
+export interface SeedRoad {
+  readonly name: string;
+  readonly line: readonly Metres[];
+}
+
 export interface SeedMap {
   readonly middle: Position;
   readonly lots: readonly SeedMapLot[];
   readonly places: readonly SeedPlace[];
-  readonly roads: readonly (readonly Metres[])[];
+  readonly roads: readonly SeedRoad[];
   /** Draws a made-up plan of the map and puts it under the lots. */
   readonly hasPlan: boolean;
 }
@@ -202,17 +207,23 @@ const largeTop = (BLOCKS_UP * BLOCK_HEIGHT) / 2;
 const largeRoads: SeedMap['roads'] = [
   ...Array.from({ length: BLOCKS_UP + 1 }, (_, street) => {
     const north = street * BLOCK_HEIGHT - largeTop;
-    return [
-      [-largeEdge, north],
-      [largeEdge, north],
-    ] as const;
+    return {
+      name: `Test Street ${street + 1}`,
+      line: [
+        [-largeEdge, north],
+        [largeEdge, north],
+      ] as const,
+    };
   }),
   ...Array.from({ length: BLOCKS_ACROSS + 1 }, (_, avenue) => {
     const east = avenue * BLOCK_WIDTH - largeEdge;
-    return [
-      [east, -largeTop],
-      [east, largeTop],
-    ] as const;
+    return {
+      name: `Test Avenue ${avenue + 1}`,
+      line: [
+        [east, -largeTop],
+        [east, largeTop],
+      ] as const,
+    };
   }),
 ];
 
@@ -357,15 +368,21 @@ export const TWO_SEED_HOAS: readonly SeedHoa[] = [
         { type: 'playground', name: 'Playground', at: [30, -20] },
       ],
       roads: [
-        [
-          [-60, 0],
-          [0, 0],
-          [60, 0],
-        ],
-        [
-          [0, 0],
-          [0, 35],
-        ],
+        {
+          name: 'Acacia Street',
+          line: [
+            [-60, 0],
+            [0, 0],
+            [60, 0],
+          ],
+        },
+        {
+          name: 'Clubhouse Road',
+          line: [
+            [0, 0],
+            [0, 35],
+          ],
+        },
       ],
       hasPlan: true,
     },
@@ -406,10 +423,13 @@ export const TWO_SEED_HOAS: readonly SeedHoa[] = [
         { type: 'court', name: 'Basketball Court', at: [20, -20] },
       ],
       roads: [
-        [
-          [-40, 0],
-          [40, 0],
-        ],
+        {
+          name: 'Ipil Street',
+          line: [
+            [-40, 0],
+            [40, 0],
+          ],
+        },
       ],
       hasPlan: true,
     },
@@ -486,10 +506,13 @@ function neighbourOfWc3a(
       ],
       places: [{ type: 'gate', name: 'WC Shared Gate', at: [-40, 0], isMainGate: true }],
       roads: [
-        [
-          [-40, 0],
-          [40, 0],
-        ],
+        {
+          name: 'Molave Street',
+          line: [
+            [-40, 0],
+            [40, 0],
+          ],
+        },
       ],
       hasPlan: false,
     },

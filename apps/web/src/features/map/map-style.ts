@@ -1,4 +1,9 @@
-import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type {
+  ExpressionSpecification,
+  LayerSpecification,
+  StyleSpecification,
+  SymbolLayerSpecification,
+} from 'maplibre-gl';
 import type { StreetTiles } from './base-map.ts';
 import { DUES_WORDS, type DuesOfLots } from './dues.ts';
 import { labelLots } from './lot-labels.ts';
@@ -55,6 +60,8 @@ export interface MapPlace {
 
 export interface MapRoad {
   readonly id: ShapeId;
+  /** Drawn along the road. */
+  readonly name?: string | null;
   readonly shape: LineShape;
 }
 
@@ -164,7 +171,8 @@ export function hoaMapStyle(
       ...(streets === undefined ? [] : streetLayers(colors)),
       ...roadLayers(colors),
       ...lotLayers(colors, chosen, route?.to),
-      ...(streets === undefined ? [] : streetNameLayers(colors)),
+      ...(streets === undefined ? [] : streetNameLayers(colors, shapes.roads)),
+      ...roadNameLayers(colors),
       ...blockLayers(colors),
       ...lotNameLayers(colors, route?.to),
       ...routeLayers(colors),
@@ -177,7 +185,7 @@ export function hoaMapStyle(
 export function shapeData({ lots, places, roads }: HoaShapes, dues?: DuesOfLots) {
   const { lotLabels, blockLabels, blockEndLabels } = labelLots(lots);
   return {
-    roads: collection(roads, () => ({})),
+    roads: collection(roads, ({ name }) => ({ name: name?.trim() ?? '' })),
     lots: collection(lots, ({ id, name, mark = '' }) => {
       const status = dues?.get(id);
       return {
@@ -277,29 +285,65 @@ function streetLayers(colors: MapColors): LayerSpecification[] {
  * higher layer stays. A street name has more places to go, so close by it is
  * tried more often along its street, but not so often that it is seen twice in a row.
  */
-function streetNameLayers(colors: MapColors): LayerSpecification[] {
+function streetNameLayers(colors: MapColors, roads: readonly MapRoad[]): LayerSpecification[] {
   return [
     {
       id: 'street-names',
       type: 'symbol',
       source: STREETS,
       'source-layer': 'transportation_name',
-      minzoom: 14,
-      layout: {
-        'symbol-placement': 'line',
-        'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name'], ''],
-        'text-font': REGULAR,
-        'text-size': 11,
-        'text-padding': 0,
-        'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 180],
-      },
-      paint: {
-        'text-color': colors.muted,
-        'text-halo-color': colors.ground,
-        'text-halo-width': 1.5,
-      },
+      minzoom: STREET_NAMES_FROM_ZOOM,
+      filter: notNamedByHoa(roads),
+      layout: { ...ALONG_THE_STREET, 'text-field': STREET_NAME },
+      paint: streetNamePaint(colors),
     },
   ];
+}
+
+/** The names that the HOA gave its own roads, which look the same and come first. */
+function roadNameLayers(colors: MapColors): LayerSpecification[] {
+  return [
+    {
+      id: 'road-names',
+      type: 'symbol',
+      source: 'roads',
+      minzoom: STREET_NAMES_FROM_ZOOM,
+      layout: { ...ALONG_THE_STREET, 'text-field': ['get', 'name'] },
+      paint: streetNamePaint(colors),
+    },
+  ];
+}
+
+const STREET_NAMES_FROM_ZOOM = 14;
+
+/** The name of a street on the street map. */
+const STREET_NAME: ExpressionSpecification = [
+  'coalesce',
+  ['get', 'name:latin'],
+  ['get', 'name'],
+  '',
+];
+
+const ALONG_THE_STREET = {
+  'symbol-placement': 'line',
+  'text-font': REGULAR,
+  'text-size': 11,
+  'text-padding': 0,
+  'symbol-spacing': ['step', ['zoom'], 250, LABELS_FROM_ZOOM, 180],
+} satisfies SymbolLayerSpecification['layout'];
+
+function streetNamePaint(colors: MapColors) {
+  return {
+    'text-color': colors.muted,
+    'text-halo-color': colors.ground,
+    'text-halo-width': 1.5,
+  };
+}
+
+/** Leaves out the streets whose name is on one of the HOA's own roads, or it would show twice. */
+export function notNamedByHoa(roads: readonly MapRoad[]): ExpressionSpecification {
+  const names = new Set(roads.map(({ name }) => name?.trim().toLowerCase() ?? ''));
+  return ['!', ['in', ['downcase', STREET_NAME], ['literal', [...names]]]];
 }
 
 const IS_SHAPE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];

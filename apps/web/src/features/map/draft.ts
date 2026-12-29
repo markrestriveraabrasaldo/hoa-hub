@@ -24,7 +24,11 @@ export const draftPlace = z.object({
 });
 export type DraftPlace = z.infer<typeof draftPlace>;
 
-export const draftRoad = z.object({ key: z.uuid(), shape: lineShape });
+export const draftRoad = z.object({
+  key: z.uuid(),
+  name: z.string().nullable(),
+  shape: lineShape,
+});
 export type DraftRoad = z.infer<typeof draftRoad>;
 
 /** Top left, top right, bottom right and bottom left. */

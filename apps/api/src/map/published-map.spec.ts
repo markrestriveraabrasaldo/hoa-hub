@@ -121,7 +121,7 @@ async function drawVersion(
       photoKey,
       shape: PIN,
     });
-    await tx.insert(mapRoads).values({ ...inVersion, shape: ROAD });
+    await tx.insert(mapRoads).values({ ...inVersion, name: 'Narra Street', shape: ROAD });
     await tx
       .insert(planImages)
       .values({ ...inVersion, fileKey: planKey, corners: CORNERS, opacityPercent: 60 });
@@ -156,7 +156,7 @@ describe('the published map', () => {
             shape: PIN,
           },
         ],
-        roads: [{ key: expect.any(String), shape: ROAD }],
+        roads: [{ key: expect.any(String), name: 'Narra Street', shape: ROAD }],
       },
       homeKey: await keyOfLot(greenfield.lotIds[0]),
     });

@@ -20,7 +20,7 @@ This change builds on `add-auth` ([PR 5](https://github.com/markrestriveraabrasa
 
 - Each HOA gets one map, drawn on a free street map (MapLibre GL JS with OpenFreeMap tiles). No paid map service is needed.
 - HOA Admins can upload their subdivision plan (JPG, PNG or PDF) as a see-through layer and line it up with the street map. The plan image is optional: without one, admins trace on the street map directly.
-- In a simple editor, admins trace each lot as a shape, or drop a pin first and draw the shape later, and link it to a lot from the `add-auth` lot list. They add places (gate, guardhouse, clubhouse, pool, park and others) as pins with a name, icon, photo, opening hours and note, and can draw the subdivision's internal roads.
+- In a simple editor, admins trace each lot as a shape, or drop a pin first and draw the shape later, and link it to a lot from the `add-auth` lot list. They add places (gate, guardhouse, clubhouse, pool, park and others) as pins with a name, icon, photo, opening hours and note, and can draw the subdivision's internal roads and name them.
 - To make a whole subdivision quick to draw, the editor can **split a block into lots** at once, **undo** the last changes, and **draw the lots on the "not on map" list one after another**. A **"my location"** button takes an admin who is at the subdivision straight there.
 - Edits are saved as a **draft**. Members keep seeing the last published map until an admin presses **Publish**. Every published version is kept, and an admin can restore an earlier one.
 - Members see lot numbers and streets only, never who lives where. Their own lot is marked "Your home" with a link to their bills.
@@ -144,6 +144,7 @@ The `/grill` session was run with Mark on 2026-12-10.
 
 - Roads: admins can draw the subdivision's internal roads as lines, and the route is the shortest path along them, worked out inside hoa-hub with no outside service. Without roads, the view shows a straight dashed line and a direction arrow.
 - Gates: an HOA can have several gate places, one marked as main. Routes start at the gate the pass was scanned at, or the main gate.
+- Road names: each drawn road has an optional name typed by the admin, because free street maps miss many street names inside subdivisions. Where the street map has the same name, only the admin's is shown.
 - Street name: each map lot has an optional street name typed by the admin, since the `add-auth` lot list has only a lot label.
 - Dues view colors: **paid up** (nothing owed), **due** (owed but nothing overdue), **partly paid** (an overdue bill has some payment on it), **overdue** (an overdue bill with nothing paid), and **no bills** (gray). Each color also has a pattern or label, so it works for color-blind admins.
 - The admin lot panel shows the lot's active members (name, owner or tenant) and its balance, with a link to that lot's bills.

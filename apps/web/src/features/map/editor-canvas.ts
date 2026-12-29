@@ -14,6 +14,7 @@ import { loadStreetTiles } from './base-map.ts';
 import type { Corners } from './draft.ts';
 import {
   hoaMapStyle,
+  notNamedByHoa,
   type HoaShapes,
   type MapColors,
   type Position,
@@ -337,6 +338,9 @@ class DrawingDesk {
       if (source !== undefined && 'setData' in source && typeof source.setData === 'function') {
         source.setData(data[name]);
       }
+    }
+    if (this.map.getLayer('street-names') !== undefined) {
+      this.map.setFilter('street-names', notNamedByHoa(shapes.roads));
     }
   }
 
