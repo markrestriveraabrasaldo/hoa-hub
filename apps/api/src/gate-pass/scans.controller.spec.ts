@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createHoa, signedInAs } from '../../test/hoas.js';
@@ -11,8 +11,10 @@ import {
   type GateKind,
   gates,
   guardAssignments,
+  notifications,
   passes,
   visits,
+  wrongScans,
 } from './gate-pass.schema.js';
 
 type Person = Awaited<ReturnType<typeof signedInAs>>;
@@ -36,6 +38,16 @@ function idOf(rows: readonly { readonly id: number }[]): number {
   }
   return row.id;
 }
+
+/** As if this many minutes went by since each wrong code. */
+const wait = (minutes: number) =>
+  testDatabase.across((tx) =>
+    tx
+      .update(wrongScans)
+      .set({ createdAt: sql`${wrongScans.createdAt} - make_interval(mins => ${minutes})` }),
+  );
+const saved = () => testDatabase.across((tx) => tx.select().from(notifications));
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60 * 1000);
 
 /**
  * The gate-check spec, "Scan a pass". Maple Grove is in Greenwoods Estate. Its
@@ -99,6 +111,8 @@ describe('scanning a pass', () => {
     south = await gate('South Gate', 'village', { hoaId }, place.phase6, rico);
     east = await gate('East Gate', 'village', { hoaId }, place.phase6, rico);
     outer = await gate('East Outer Gate', 'outer', { estateId }, place.village, nilo);
+    testApp.emails.comeBack();
+    testApp.emails.sent.length = 0;
     testApp.logged.length = 0;
   });
 
@@ -154,11 +168,12 @@ describe('scanning a pass', () => {
     const { body } = await testApp.send('GET', `passes/${String(id)}`, { cookie });
     return z.object({ id: z.number(), linkToken: z.string(), backupCode: z.string() }).parse(body);
   };
+  const emailsTo = () => testApp.emails.sent.map(({ to }) => to);
   const goOnDuty = async (guard: Person, gateId: number) => {
     const { cookie } = guard;
     expect((await testApp.send('PUT', 'gate-duty', { cookie, body: { gateId } })).status).toBe(204);
   };
-  const scan = (code: string, { cookie }: Person = rico) =>
+  const scan = (code: string | null, { cookie }: Person = rico) =>
     testApp.send('POST', 'scans', { cookie, body: { code } });
   /** What the gate will write when a visitor comes in. */
   const checkIn = (
@@ -406,6 +421,137 @@ describe('scanning a pass', () => {
         .where(and(eq(guardAssignments.gateId, south), eq(guardAssignments.hoaId, hoaId))),
     );
     expect(await scan(linkToken)).toMatchObject(notOnDuty);
+  });
+
+  describe('after too many wrong codes', () => {
+    const PAUSED = { status: 429, body: { code: 'scans_paused' } };
+    let maria: Person;
+
+    beforeEach(async () => {
+      maria = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Maria Lim',
+        role: 'hoa_admin',
+        hoaId,
+      });
+    });
+
+    const wrongScansOf = async (guard: Person, count: number) => {
+      const statuses: number[] = [];
+      for (let made = 0; made < count; made += 1) {
+        statuses.push((await scan(`WRNG 2${String(made).padStart(3, '0')}`, guard)).status);
+      }
+      return statuses;
+    };
+
+    it('pauses the guard at the 11th in 5 minutes, also for a good pass, and goes on after 5', async () => {
+      await goOnDuty(rico, south);
+      const { linkToken } = await newPass();
+      expect(await wrongScansOf(rico, 10)).toEqual(Array.from({ length: 10 }, () => 200));
+      // Good passes don't count, and the 10 don't stop them yet.
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'valid' });
+
+      expect(await scan('WRNG 2222')).toMatchObject(PAUSED);
+      expect(await scan(linkToken)).toMatchObject({
+        status: 429,
+        body: { message: expect.stringContaining('again in 5 minutes') as unknown },
+      });
+      await wait(4);
+      expect(await scan(linkToken)).toMatchObject({
+        status: 429,
+        body: { message: expect.stringContaining('again in 1 minute.') as unknown },
+      });
+      await wait(1);
+      expect((await scan(linkToken)).body).toMatchObject({ result: 'valid' });
+      expect(await wrongScansOf(rico, 10)).not.toContain(429);
+    });
+
+    it('counts a QR code of something else, and forgets what is older than 5 minutes', async () => {
+      await goOnDuty(rico, south);
+      expect((await scan(null)).body).toMatchObject({ result: 'not_found', pass: null });
+      await wrongScansOf(rico, 9);
+      await wait(6);
+      await wrongScansOf(rico, 9);
+      expect((await scan(null)).status).toBe(200);
+      expect(await scan(null)).toMatchObject(PAUSED);
+    });
+
+    it('counts scans sent at the same moment, and at another gate', async () => {
+      await goOnDuty(rico, south);
+      const answers = await Promise.all(Array.from({ length: 15 }, () => scan('WRNG 2222')));
+      expect(answers.filter(({ status }) => status === 200)).toHaveLength(10);
+      await goOnDuty(rico, north);
+      expect(await scan('WRNG 2222')).toMatchObject(PAUSED);
+      // One pause, one alert.
+      expect(await saved()).toHaveLength(1);
+    });
+
+    it('tells the admins of the gate once, in the app and by email, and nobody else', async () => {
+      await goOnDuty(rico, south);
+      await wrongScansOf(rico, 13);
+
+      await expect.poll(emailsTo).toEqual([maria.email]);
+      const [email] = testApp.emails.sent;
+      expect(email?.subject).toBe('Scanning was paused at South Gate');
+      expect(email?.text).toContain('Rico Santos');
+      expect(email?.text).not.toContain('WRNG');
+      expect(await saved()).toMatchObject([
+        {
+          hoaId,
+          estateId: null,
+          accountId: maria.accountId,
+          news: { kind: 'scans_paused', gateName: 'South Gate', guardAccountId: rico.accountId },
+        },
+      ]);
+      expect(testApp.logged.join('\n')).toContain('scans_paused');
+      expect(testApp.logged.join('\n')).not.toContain('WRNG');
+    });
+
+    it('tells the estate’s admins about a gate of the estate, and other guards go on', async () => {
+      const [estate] = await testDatabase.across((tx) => tx.select().from(estates));
+      const rosa = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Rosa Garcia',
+        role: 'estate_admin',
+        estateId: estate?.id ?? 0,
+      });
+      await goOnDuty(nilo, outer);
+      await goOnDuty(rico, south);
+      await wrongScansOf(nilo, 11);
+
+      await expect.poll(emailsTo).toEqual([rosa.email]);
+      expect((await scan((await newPass()).linkToken)).body).toMatchObject({ result: 'valid' });
+    });
+
+    it('sends the email later when the email service is down', async () => {
+      await goOnDuty(rico, south);
+      testApp.emails.goDown();
+      expect((await wrongScansOf(rico, 11)).at(-1)).toBe(429);
+      await expect.poll(() => testApp.logged.join('\n')).toContain('gate_email_not_sent');
+
+      testApp.emails.comeBack();
+      await testApp.retryGateEmails(inMinutes(5));
+      expect(emailsTo()).toEqual([]);
+      await Promise.all([
+        testApp.retryGateEmails(inMinutes(60)),
+        testApp.retryGateEmails(inMinutes(60)),
+      ]);
+      expect(emailsTo()).toEqual([maria.email]);
+      await testApp.retryGateEmails(inMinutes(120));
+      expect(emailsTo()).toHaveLength(1);
+      // The message in the app stays.
+      expect(await saved()).toMatchObject([{ emailAfter: null }]);
+    });
+
+    it('gives up on an email after 3 days', async () => {
+      await goOnDuty(rico, south);
+      testApp.emails.goDown();
+      await wrongScansOf(rico, 11);
+      await expect.poll(() => testApp.logged.join('\n')).toContain('gate_email_not_sent');
+      testApp.emails.comeBack();
+      await testApp.retryGateEmails(new Date(Date.now() + 4 * DAY));
+
+      expect(emailsTo()).toEqual([]);
+      expect(await saved()).toMatchObject([{ emailAfter: null }]);
+    });
   });
 
   it('logs the result, and nothing about the visitor or the code', async () => {

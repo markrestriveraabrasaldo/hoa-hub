@@ -61,17 +61,24 @@ export function ScanPage({
               Passes can’t be checked right now. Call the resident to confirm the visitor, then
               write the visit in the paper logbook.
             </StateMessage>
+          ) : reason === 'scans_paused' ? (
+            <StateMessage kind="waiting" title="Scanning is paused">
+              {generalError(scan.error, [])}
+            </StateMessage>
           ) : (
             <Warning>{generalError(scan.error, [])}</Warning>
           )}
           <ActionArea>
-            <Button
-              onPress={() => {
-                scan.mutate(scan.variables);
-              }}
-            >
-              Try again
-            </Button>
+            {/* The same wrong code again would only count as one more. */}
+            {reason === 'scans_paused' ? null : (
+              <Button
+                onPress={() => {
+                  scan.mutate(scan.variables);
+                }}
+              >
+                Try again
+              </Button>
+            )}
             <Button kind="secondary" onPress={next}>
               Scan next
             </Button>

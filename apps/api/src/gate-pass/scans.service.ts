@@ -3,12 +3,21 @@ import { and, eq, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { areas, hoaAreas, hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
-import { HoaData, HoaScope, type Transaction } from '../auth/hoa-scope.js';
+import {
+  EstateData,
+  HoaData,
+  HoaScope,
+  type OwnerData,
+  type Transaction,
+} from '../auth/hoa-scope.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
+import { ScansPausedError } from './gate-pass-errors.js';
 import { checkGate } from './gate-coverage.js';
 import { type DutyGate, GateDutyService } from './gate-duty.service.js';
 import { gateEvents, gates, passes, type PassType, visits } from './gate-pass.schema.js';
+import { countWrongScan, minutesPaused } from './guessing-limit.js';
+import { NotificationsService, notifyAdmins } from './notifications.service.js';
 import { PassCodes } from './pass-codes.js';
 import { statusAt } from './pass-status.js';
 
@@ -63,17 +72,41 @@ export class ScansService {
     private readonly scope: HoaScope,
     private readonly duty: GateDutyService,
     private readonly codes: PassCodes,
+    private readonly notifications: NotificationsService,
     private readonly logger: AppLogger,
   ) {}
 
-  async scan(caller: Caller, sessionId: number, code: string, now = new Date()): Promise<ScanView> {
+  /** `code` is empty for a QR code that is no visitor's link. That is a wrong code like any other. */
+  async scan(
+    caller: Caller,
+    sessionId: number,
+    code: string | null,
+    now = new Date(),
+  ): Promise<ScanView> {
     const gate = await this.duty.gateOf(caller, sessionId);
     // It looks in every HOA, because a gate of an estate lets visitors in for many of them.
-    const { passId, ...answer } = await this.scope.runAcrossHoas(async (tx) => {
-      const [pass] = await tx.select().from(passes).where(this.has(code));
+    const { passId, minutes, alerts, ...answer } = await this.scope.runAcrossHoas(async (tx) => {
+      const none = { passId: null, result: 'not_found' as const, otherGates: [], pass: null };
+      const paused = await minutesPaused(tx, caller.accountId);
+      if (paused > 0) {
+        return { ...none, minutes: paused, alerts: null };
+      }
+      const [pass] = code === null ? [] : await tx.select().from(passes).where(this.has(code));
       // A pass from elsewhere gives the same answer as none, so a guard learns nothing about it (SEC-2).
       if (pass === undefined || !(await isServedAt(tx, gate, pass.hoaId))) {
-        return { passId: null, result: 'not_found' as const, otherGates: [], pass: null };
+        const pausedNow = await countWrongScan(tx, caller.accountId);
+        return {
+          ...none,
+          minutes: pausedNow,
+          alerts:
+            pausedNow === 0
+              ? null
+              : await notifyAdmins(ownerDataOf(tx, gate), {
+                  kind: 'scans_paused',
+                  gateName: gate.name,
+                  guardAccountId: caller.accountId,
+                }),
+        };
       }
       const data = new HoaData(tx, pass.hoaId);
       const shown = await shownOf(data, pass);
@@ -81,13 +114,23 @@ export class ScansService {
         passId: pass.id,
         ...(await answerFor(data, { ...pass, timeZone: shown.timeZone }, gate, now)),
         pass: shown,
+        minutes: 0,
+        alerts: null,
       };
     });
+    const who = { gateId: gate.id, accountId: caller.accountId };
+    if (alerts !== null) {
+      this.logger.warn('scans_paused', who);
+      this.notifications.sendSoon(alerts);
+    }
+    if (minutes > 0) {
+      // Only now, because an error inside the transaction would undo the count.
+      throw new ScansPausedError(minutes);
+    }
     // Ids only: nothing about the visitor goes into a log.
     this.logger.event('pass_scanned', {
       result: answer.result,
-      gateId: gate.id,
-      accountId: caller.accountId,
+      ...who,
       ...(passId === null ? {} : { passId }),
     });
     return { gate: gate.name, ...answer };
@@ -117,6 +160,17 @@ async function isServedAt(tx: Transaction, gate: DutyGate, hoaId: number): Promi
     .where(and(eq(hoaAreas.hoaId, hoaId), eq(villages.estateId, gate.estateId)))
     .limit(1);
   return inEstate !== undefined;
+}
+
+function ownerDataOf(tx: Transaction, { hoaId, estateId }: DutyGate): OwnerData {
+  if (hoaId !== null) {
+    return new HoaData(tx, hoaId);
+  }
+  if (estateId !== null) {
+    return new EstateData(tx, estateId);
+  }
+  // The table refuses such a gate.
+  throw new Error('A gate belongs to an HOA or an estate.');
 }
 
 async function shownOf(data: HoaData, pass: Pass): Promise<ScannedPass> {
