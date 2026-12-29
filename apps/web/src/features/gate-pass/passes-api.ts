@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 
-const passType = z.enum(['guest', 'delivery', 'service', 'construction']);
+export const passType = z.enum(['guest', 'delivery', 'service', 'construction']);
 export type PassType = z.infer<typeof passType>;
 
 /** What a member's form needs: the lot it is for, and the time zone of its times. */

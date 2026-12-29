@@ -1,0 +1,80 @@
+.camera {
+  position: relative;
+  height: min(46dvh, 420px);
+  /* To the edges of the screen, as on the design. */
+  margin: calc(-1 * var(--size-page-padding)) calc(-1 * var(--size-page-padding)) 0;
+  overflow: hidden;
+  background: var(--color-ink);
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 200px;
+  height: 200px;
+  margin: auto;
+  border: 3px solid var(--color-on-brand);
+  /* Seen on a white picture too. */
+  outline: 1px solid rgb(0 0 0 / 70%);
+}
+
+.aim {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  padding: 8px 12px;
+  /* Readable over any picture. */
+  background: rgb(0 0 0 / 70%);
+  color: var(--color-on-brand);
+  font-size: var(--text-body-small-size);
+  text-align: center;
+}
+
+.result {
+  padding: 24px var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  text-align: center;
+}
+
+.stamp {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 4px solid currentColor;
+  border-radius: 7px;
+  font-size: var(--text-stamp-size);
+  font-weight: var(--text-stamp-weight);
+  letter-spacing: var(--text-stamp-tracking);
+  line-height: var(--text-stamp-line);
+  text-transform: var(--text-stamp-case);
+  opacity: 0.92;
+  transform: rotate(-4deg);
+}
+
+.good {
+  color: var(--color-status-paid);
+}
+
+.bad {
+  color: var(--color-status-overdue);
+}
+
+.line {
+  margin: var(--size-stack-gap) 0 0;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  padding: var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}

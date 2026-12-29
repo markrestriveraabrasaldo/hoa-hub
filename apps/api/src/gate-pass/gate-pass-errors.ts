@@ -11,6 +11,17 @@ export class NotAssignedToGateError extends AppError {
   }
 }
 
+/** Passes are only checked at the gate where a guard is on duty (gate-check spec, "Guard not on duty"). */
+export class NotOnDutyError extends AppError {
+  override readonly name = 'NotOnDutyError';
+  readonly status = 403;
+  readonly code = 'not_on_duty';
+
+  constructor() {
+    super('You are not on duty at a gate. Choose your gate first.');
+  }
+}
+
 /** Another admin decided first, or the pass started before anyone did. */
 export class PassNotWaitingError extends AppError {
   override readonly name = 'PassNotWaitingError';

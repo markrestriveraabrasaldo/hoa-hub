@@ -10,6 +10,7 @@ const DAY = 24 * 60 * MINUTE;
 
 /** Passes that are over, so the history has something to show. Their codes never worked. */
 export async function seedPasses(tx: Transaction, now: Date): Promise<number> {
+  let added = 0;
   for (const { by, visitorName, type, people, daysAgo, isCancelled, events } of SEED_PASSES) {
     const [member] = await tx
       .select({
@@ -47,6 +48,7 @@ export async function seedPasses(tx: Transaction, now: Date): Promise<number> {
         createdAt: at(-60),
       })
       .returning({ id: passes.id });
+    added += 1;
     if (events.length === 0) {
       continue;
     }
@@ -79,5 +81,5 @@ export async function seedPasses(tx: Transaction, now: Date): Promise<number> {
       });
     }
   }
-  return SEED_PASSES.length;
+  return added;
 }

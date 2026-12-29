@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { type Caller, placeIdOf } from '../auth/caller.js';
 import { HoaScope, type OwnerData } from '../auth/hoa-scope.js';
-import { NotAssignedToGateError } from './gate-pass-errors.js';
-import { gateDuties, gates, guardAssignments } from './gate-pass.schema.js';
+import { NotAssignedToGateError, NotOnDutyError } from './gate-pass-errors.js';
+import { gateDuties, type GateKind, gates, guardAssignments } from './gate-pass.schema.js';
 import { type GateView, withAreas } from './gates.service.js';
 
 export interface DutyView {
@@ -11,6 +11,16 @@ export interface DutyView {
   readonly gateId: number | null;
   /** The gates they are assigned to, by name. */
   readonly gates: readonly GateView[];
+}
+
+/** The gate where a guard is on duty. */
+export interface DutyGate {
+  readonly id: number;
+  readonly name: string;
+  readonly kind: GateKind;
+  /** Whose gate it is: an HOA's or an estate's. */
+  readonly hoaId: number | null;
+  readonly estateId: number | null;
 }
 
 /** Which gate a guard is on duty at (estates spec, "Guard assignments"). Each phone they sign in on has its own. */
@@ -40,6 +50,28 @@ export class GateDutyService {
           assigned.map(({ id, name, kind }) => ({ id, name, kind })),
         ),
       };
+    });
+  }
+
+  /** Where the guard is on duty on this phone. Refuses one who has not chosen, for what is only done at a gate. */
+  gateOf(caller: Caller, sessionId: number): Promise<DutyGate> {
+    return this.scope.runForOwner(caller, async (data) => {
+      const [gate] = await data.tx
+        .select({
+          id: gates.id,
+          name: gates.name,
+          kind: gates.kind,
+          hoaId: gates.hoaId,
+          estateId: gates.estateId,
+        })
+        .from(gateDuties)
+        .innerJoin(guardAssignments, eq(guardAssignments.id, gateDuties.assignmentId))
+        .innerJoin(gates, eq(gates.id, guardAssignments.gateId))
+        .where(and(ownAssignments(data, caller), eq(gateDuties.sessionId, sessionId)));
+      if (gate === undefined) {
+        throw new NotOnDutyError();
+      }
+      return gate;
     });
   }
 

@@ -28,6 +28,14 @@ describe('maskForLog', () => {
     });
   });
 
+  it('shows the id of a gate pass, but nothing else that is named like a password', () => {
+    expect(maskForLog({ passId: 7, passIdentity: 'a', userPass: 'b' })).toEqual({
+      passId: 7,
+      passIdentity: '[hidden]',
+      userPass: '[hidden]',
+    });
+  });
+
   it('hides email addresses wherever they appear', () => {
     const masked = maskForLog({
       email: EMAIL,

@@ -15,6 +15,8 @@ import { PassesService } from './passes.service.js';
 import { RemovedMembersService } from './removed-members.service.js';
 import { GatesController } from './gates.controller.js';
 import { GatesService } from './gates.service.js';
+import { ScansController } from './scans.controller.js';
+import { ScansService } from './scans.service.js';
 import { VisitorPassesController } from './visitor-passes.controller.js';
 import { VisitorPassesService } from './visitor-passes.service.js';
 
@@ -28,6 +30,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     LotPassesController,
     PassApprovalsController,
     VisitorPassesController,
+    ScansController,
   ],
   providers: [
     GatesService,
@@ -39,6 +42,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     PassLimitsService,
     RemovedMembersService,
     VisitorPassesService,
+    ScansService,
     PassSettingsService,
   ],
 })
