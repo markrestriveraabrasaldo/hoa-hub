@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { BellLink } from '../../components/bell-link.tsx';
 import { ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Screen } from '../../components/screen.tsx';
@@ -25,7 +26,7 @@ export function BillsPage({ shown }: { readonly shown: 'bills' | 'payments' }) {
   });
 
   return (
-    <Screen title="Bills" kicker={own.data?.lot.name}>
+    <Screen title="Bills" kicker={own.data?.lot.name} action={<BellLink />}>
       <Loaded query={own}>
         {(bills) => (
           <>

@@ -11,6 +11,7 @@ import { submittedBy } from '../payments/payments.service.js';
 import { PASS_AUDIT_ACTIONS, recordPassEvent } from './gate-pass-audit.js';
 import { PassNotWaitingError } from './gate-pass-errors.js';
 import { passes } from './gate-pass.schema.js';
+import { NotificationsService, notifyMaker } from './notifications.service.js';
 import { statusAt } from './pass-status.js';
 import { passColumns, type PassView } from './passes.service.js';
 
@@ -28,7 +29,10 @@ export interface WaitingPasses extends Page<WaitingPass> {
 /** An admin decides about the passes that need approval (passes spec, "Approval for construction passes"). */
 @Injectable()
 export class PassApprovalsService {
-  constructor(private readonly scope: HoaScope) {}
+  constructor(
+    private readonly scope: HoaScope,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /** The passes that wait, the one that starts first at the top. */
   waiting(caller: Caller, { page, pageSize }: PageInput, now = new Date()): Promise<WaitingPasses> {
@@ -68,14 +72,14 @@ export class PassApprovalsService {
     return this.decide(caller, passId, reason, now);
   }
 
-  private decide(
+  private async decide(
     caller: Caller,
     passId: number,
     rejectionReason: string | null,
     now: Date,
   ): Promise<void> {
-    return this.scope.runFor(caller, async (data) => {
-      const { lotId, type } = await lockWaiting(data, passId, now);
+    const alerts = await this.scope.runFor(caller, async (data) => {
+      const { lotId, type, createdByAccountId } = await lockWaiting(data, passId, now);
       await data.tx
         .update(passes)
         .set({
@@ -93,7 +97,17 @@ export class PassApprovalsService {
         { passId, type },
         lotId,
       );
+      // An admin who made the pass knows what they decided.
+      return createdByAccountId === caller.accountId
+        ? undefined
+        : notifyMaker(data, createdByAccountId, {
+            kind: rejectionReason === null ? 'pass_approved' : 'pass_rejected',
+            passId,
+          });
     });
+    if (alerts !== undefined) {
+      this.notifications.sendSoon(alerts);
+    }
   }
 }
 
@@ -103,6 +117,7 @@ async function lockWaiting(data: HoaData, passId: number, now: Date) {
     .select({
       lotId: passes.lotId,
       type: passes.type,
+      createdByAccountId: passes.createdByAccountId,
       status: passes.status,
       startsAt: passes.startsAt,
       endsAt: passes.endsAt,

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { accounts, lots, memberships } from '../auth/auth.schema.js';
 import type { Transaction } from '../auth/hoa-scope.js';
-import { gateEvents, gates, passes, visits } from '../gate-pass/gate-pass.schema.js';
+import { gateEvents, gates, notifications, passes, visits } from '../gate-pass/gate-pass.schema.js';
 import { SEED_PASSES } from './seed-data.js';
 
 const MINUTE = 60 * 1000;
@@ -71,13 +71,26 @@ export async function seedPasses(tx: Transaction, now: Date): Promise<number> {
       if (place === undefined) {
         throw new Error(`Seed data has a visit at a gate or by a guard it does not have: ${gate}`);
       }
-      await tx.insert(gateEvents).values({
+      const [event] = await tx
+        .insert(gateEvents)
+        .values({
+          hoaId,
+          passId: pass?.id ?? 0,
+          visitId: visit?.id ?? 0,
+          ...place,
+          gateName: gate,
+          kind,
+          createdAt: at(after),
+        })
+        .returning({ id: gateEvents.id });
+      // As the gate would have told them. The email went long ago.
+      await tx.insert(notifications).values({
         hoaId,
-        passId: pass?.id ?? 0,
-        visitId: visit?.id ?? 0,
-        ...place,
-        gateName: gate,
-        kind,
+        accountId,
+        news: {
+          kind: kind === 'check_in' ? 'checked_in' : 'checked_out',
+          gateEventId: event?.id ?? 0,
+        },
         createdAt: at(after),
       });
     }

@@ -1,14 +1,16 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, eq, lte } from 'drizzle-orm';
-import { accounts, estates, hoas, lots, memberships } from '../auth/auth.schema.js';
-import { HoaData, HoaScope, type Owner, type OwnerData } from '../auth/hoa-scope.js';
+import type { Page, PageInput } from '../auth/auth-input.js';
+import { accounts, estates, hoas, memberships } from '../auth/auth.schema.js';
+import type { Caller } from '../auth/caller.js';
+import { type HoaData, HoaScope, type Owner, type OwnerData } from '../auth/hoa-scope.js';
 import { AppConfig } from '../config/app-config.js';
 import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
-import { billingBasics } from '../payments/dues-settings.service.js';
-import { gateEventEmail, scansPausedEmail } from './gate-emails.js';
-import { gateEvents, type GateNews, notifications, passes } from './gate-pass.schema.js';
+import { newsEmail } from './gate-emails.js';
+import { type GateNews, notifications } from './gate-pass.schema.js';
+import { type News, readNews, timeZoneOf } from './news.js';
 
 const MINUTE_MS = 60 * 1000;
 /** Long enough for the first try to end, and short enough for the next hourly run. */
@@ -23,7 +25,11 @@ export interface SavedNotifications {
   readonly ids: readonly number[];
 }
 
-/** Emails what happened at a gate to the people it concerns (Decision 9). */
+export interface NewsList extends Page<News> {
+  readonly timeZone: string;
+}
+
+/** Tells people what happened with their passes and at their gates, in the app and by email (Decision 9). */
 @Injectable()
 export class NotificationsService implements OnModuleInit {
   constructor(
@@ -36,6 +42,18 @@ export class NotificationsService implements OnModuleInit {
 
   onModuleInit(): void {
     this.jobs.everyHour('gate_emails', () => this.retry(new Date()));
+  }
+
+  /** What the caller was told, the newest first. Never anyone else's. */
+  list(caller: Caller, { page, pageSize }: PageInput): Promise<NewsList> {
+    return this.scope.runForOwner(caller, async (data) => {
+      const own = eq(notifications.accountId, caller.accountId);
+      return {
+        items: await readNews(data, own, { limit: pageSize, offset: (page - 1) * pageSize }),
+        total: await data.tx.$count(notifications, data.owns(notifications, own)),
+        timeZone: await timeZoneOf(data),
+      };
+    });
   }
 
   /**
@@ -168,7 +186,6 @@ async function findEmail(
       role: memberships.role,
       hoaName: hoas.name,
       estateName: estates.name,
-      news: notifications.news,
     })
     .from(notifications)
     .innerJoin(accounts, eq(accounts.id, notifications.accountId))
@@ -182,52 +199,16 @@ async function findEmail(
     .leftJoin(hoas, eq(hoas.id, notifications.hoaId))
     .leftJoin(estates, eq(estates.id, notifications.estateId))
     .where(data.owns(notifications, eq(notifications.id, id)));
-  if (found === undefined) {
+  const [news] = await readNews(data, eq(notifications.id, id), { limit: 1, offset: 0 });
+  if (found === undefined || news === undefined) {
     return undefined;
   }
-  const { email, role, news } = found;
-  const ownerName = found.hoaName ?? found.estateName ?? '';
-  if (news.kind === 'scans_paused') {
-    const [guard] = await data.tx
-      .select({ name: accounts.name })
-      .from(accounts)
-      .where(eq(accounts.id, news.guardAccountId));
-    return scansPausedEmail(email, {
-      ownerName,
-      gateName: news.gateName,
-      guardName: guard?.name ?? 'A guard',
-    });
-  }
-  if (data.owner.hoaId === null) {
-    throw new Error('Only an HOA has passes, so an estate has no news about one.');
-  }
-  const hoa = new HoaData(data.tx, data.owner.hoaId);
-  const [event] = await hoa.tx
-    .select({
-      passId: passes.id,
-      visitorName: passes.visitorName,
-      lotName: lots.name,
-      kind: gateEvents.kind,
-      at: gateEvents.createdAt,
-      gateName: gateEvents.gateName,
-      reason: gateEvents.reason,
-      note: gateEvents.note,
-    })
-    .from(gateEvents)
-    .innerJoin(passes, eq(passes.id, gateEvents.passId))
-    .innerJoin(lots, eq(lots.id, passes.lotId))
-    .where(hoa.owns(gateEvents, eq(gateEvents.id, news.gateEventId)));
-  if (event === undefined) {
-    return undefined;
-  }
-  const { passId, ...about } = event;
-  const { timeZone } = await billingBasics(hoa);
-  // An admin has their own page for a pass.
-  const page = role === 'hoa_admin' ? 'gate-passes' : 'passes';
-  return gateEventEmail(email, `${appUrl}/${page}/${String(passId)}`, {
-    ...about,
-    timeZone,
-    hoaName: ownerName,
+  const { email, role } = found;
+  return newsEmail(email, news, {
+    ownerName: found.hoaName ?? found.estateName ?? '',
+    timeZone: await timeZoneOf(data),
+    // An admin has their own page for a pass.
+    passPage: `${appUrl}/${role === 'hoa_admin' ? 'gate-passes' : 'passes'}`,
   });
 }
 

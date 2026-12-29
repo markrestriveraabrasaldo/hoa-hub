@@ -28,11 +28,13 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
   { to: GATES_PAGE, label: 'Guards and gates' },
+  { to: '/notifications', label: 'Notifications' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
   { to: GATES_PAGE, label: 'Gates and guards' },
   { to: '/gate-log', label: 'Gate log' },
+  { to: '/notifications', label: 'Notifications' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [
@@ -144,6 +146,12 @@ function tabsOf({ membership, estate }: Me): readonly Tab[] | undefined {
 export function RequireAdmin() {
   const { data: me } = useQuery(meQuery);
   return <RequireRole only={me?.estate?.role === 'estate_admin' ? 'estate_admin' : 'hoa_admin'} />;
+}
+
+/** A page for whoever is told things: members, and the admins of an HOA and of an estate. */
+export function RequireNotified() {
+  const { data: me } = useQuery(meQuery);
+  return me?.membership?.role === 'hoa_member' ? <Outlet /> : <RequireAdmin />;
 }
 
 /** A page for everyone in an HOA, in the frame of their role. */
