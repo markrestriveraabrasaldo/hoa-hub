@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { Leaders } from '../../components/rows.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
@@ -8,10 +9,14 @@ import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './gate-pass.module.css';
+import { CheckInForm } from './check-in-form.tsx';
 import { DUTY_KEY, type Gate } from './gates-api.ts';
+import { peopleText } from './pass-words.ts';
 import { QrScanner } from './qr-scanner.tsx';
-import { ScanResult } from './scan-result.tsx';
-import { checkCode, checkQrCode } from './scans-api.ts';
+import { timeOfDay } from './pass-times.ts';
+import scanStyles from './scan.module.css';
+import { BigStamp, ScanResult } from './scan-result.tsx';
+import { checkCode, type CheckIn, codeInQr, type Scan } from './scans-api.ts';
 
 /** Where a guard on duty checks passes: by camera, or by the backup code. */
 export function ScanPage({
@@ -23,13 +28,13 @@ export function ScanPage({
 }) {
   const queryClient = useQueryClient();
   const scan = useMutation({
-    mutationFn: ({ code, isTyped }: { readonly code: string; readonly isTyped: boolean }) =>
-      isTyped ? checkCode(code) : checkQrCode(code),
+    mutationFn: checkCode,
     // Without a connection it has to say so at once, and not wait until there is one.
     networkMode: 'always',
     // Nothing about a visitor stays on the phone longer than it shows.
     gcTime: 0,
   });
+  const [checkIn, setCheckIn] = useState<CheckIn | null>(null);
   const reason = scan.error instanceof ApiError ? scan.error.code : null;
   useEffect(() => {
     // An admin took the guard off this gate, so they have to choose again.
@@ -40,6 +45,7 @@ export function ScanPage({
 
   const next = () => {
     scan.reset();
+    setCheckIn(null);
   };
   const codeError = fieldError(scan.error, 'code');
 
@@ -47,12 +53,13 @@ export function ScanPage({
     <Screen title={gate.name} kicker="On duty">
       {scan.isPending ? <output>Checking…</output> : null}
       {scan.isSuccess ? (
-        <>
-          <ScanResult scan={scan.data} />
-          <ActionArea>
-            <Button onPress={next}>Scan next</Button>
-          </ActionArea>
-        </>
+        <Outcome
+          code={scan.variables}
+          scan={checkIn ?? scan.data}
+          checkedInAt={checkIn?.checkedInAt ?? null}
+          onCheckIn={setCheckIn}
+          onNext={next}
+        />
       ) : null}
       {scan.isError && codeError === undefined ? (
         <>
@@ -89,13 +96,13 @@ export function ScanPage({
         <>
           <QrScanner
             onCode={(code) => {
-              scan.mutate({ code, isTyped: false });
+              scan.mutate(codeInQr(code));
             }}
           />
           <CodeForm
             error={codeError}
             onCode={(code) => {
-              scan.mutate({ code, isTyped: true });
+              scan.mutate(code);
             }}
           />
           <ActionArea>
@@ -106,6 +113,55 @@ export function ScanPage({
         </>
       ) : null}
     </Screen>
+  );
+}
+
+/** What came of a scan: the visitor may come in, is in, or may not. */
+function Outcome({
+  code,
+  scan,
+  checkedInAt,
+  onCheckIn,
+  onNext,
+}: {
+  readonly code: string | null;
+  readonly scan: Scan;
+  readonly checkedInAt: string | null;
+  readonly onCheckIn: (checkIn: CheckIn) => void;
+  readonly onNext: () => void;
+}) {
+  const { pass, result } = scan;
+  if (pass !== null && checkedInAt !== null) {
+    return (
+      <>
+        <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
+          {/* The time stays in one piece when it takes a second line. */}
+          {`Checked in ${timeOfDay(checkedInAt, pass.timeZone).replace(' ', '\u00A0')}`}
+        </BigStamp>
+        <section aria-label="Going to" className={scanStyles.details}>
+          <Leaders items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]} />
+        </section>
+        <NextButton onNext={onNext} />
+      </>
+    );
+  }
+  return (
+    <>
+      <ScanResult scan={scan} />
+      {result === 'valid' && pass !== null && code !== null ? (
+        <CheckInForm code={code} pass={pass} onDone={onCheckIn} onNext={onNext} />
+      ) : (
+        <NextButton onNext={onNext} />
+      )}
+    </>
+  );
+}
+
+function NextButton({ onNext }: { readonly onNext: () => void }) {
+  return (
+    <ActionArea>
+      <Button onPress={onNext}>Scan next</Button>
+    </ActionArea>
   );
 }
 

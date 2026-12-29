@@ -10,18 +10,27 @@ interface ButtonProps {
   readonly label?: string;
   /** While true a second press does nothing (WEB-9). It stays focusable, so the keyboard does not lose its place. */
   readonly busy?: boolean;
+  /** Something has to be done first. The words on the button say what. It stays focusable too. */
+  readonly isOff?: boolean;
   readonly children: ReactNode;
 }
 
-export function Button({ kind = 'main', onPress, label, busy = false, children }: ButtonProps) {
+export function Button({
+  kind = 'main',
+  onPress,
+  label,
+  busy = false,
+  isOff = false,
+  children,
+}: ButtonProps) {
   return (
     <button
       type={onPress === undefined ? 'submit' : 'button'}
-      className={`${styles.button} ${styles[kind]}`}
+      className={`${styles.button} ${styles[isOff ? 'off' : kind]}`}
       aria-label={label}
-      aria-disabled={busy}
+      aria-disabled={busy || isOff}
       onClick={(event) => {
-        if (busy) {
+        if (busy || isOff) {
           event.preventDefault();
           return;
         }

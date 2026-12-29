@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answer, openApp, refused, signedInAsGuard, stubBackend } from '../../test/open-app.tsx';
 import type { CameraProblem } from './qr-camera.ts';
@@ -26,6 +26,7 @@ vi.mock('./qr-camera.ts', () => ({
 
 const DUTY = 'GET gate-duty';
 const SCAN = 'POST scans';
+const CHECK_IN = 'POST check-ins';
 const LINK = 'https://hoa-hub.test/visit#token=made-up-token';
 const PASS = {
   visitorName: 'Ana Cruz',
@@ -42,6 +43,13 @@ const PASS = {
 const found = (result: string, otherGates: string[] = []) =>
   answer({ result, gate: 'South Gate', otherGates, pass: PASS });
 
+const CHECKED_IN = answer({
+  result: 'valid',
+  gate: 'South Gate',
+  otherGates: [],
+  pass: PASS,
+  checkedInAt: '2026-12-11T06:14:00.000Z',
+});
 const NOT_FOUND = answer({
   result: 'not_found',
   gate: 'South Gate',
@@ -211,6 +219,120 @@ describe('checking a pass at the gate', () => {
 
     expect(await screen.findByText(text)).toBeVisible();
     expect(screen.getByLabelText('Backup code')).toBeVisible();
+  });
+
+  describe('and checking in', () => {
+    type User = ReturnType<typeof open>['user'];
+    const chooseIds = async (user: User, count: number) => {
+      for (let person = 1; person <= count; person += 1) {
+        await user.selectOptions(
+          await screen.findByLabelText(`Person ${String(person)}: ID type`),
+          person === 1 ? 'Passport' : 'National ID',
+        );
+      }
+    };
+    const tickName = (user: User) =>
+      user.click(screen.getByLabelText('The name on the ID is Ana Cruz'));
+
+    it('needs an ID type for each person and the name, and then lets the visitor in', async () => {
+      const { user, sent, replies } = open(found('valid'));
+      replies[CHECK_IN] = CHECKED_IN;
+      await showCode();
+      await chooseIds(user, 2);
+      await tickName(user);
+      expect(screen.getByText('2 of 3 done')).toBeVisible();
+      const notYet = screen.getByRole('button', { name: 'Check in · check every ID first' });
+      expect(notYet).toHaveAttribute('aria-disabled', 'true');
+      await user.click(notYet);
+      expect(sent[CHECK_IN]).toBeUndefined();
+      // One for each person on the pass, and no more.
+      expect(screen.getAllByRole('combobox')).toHaveLength(3);
+      expect(screen.getByText(/Ask the resident to raise the number/)).toBeVisible();
+
+      await chooseIds(user, 3);
+      await tickName(user);
+      expect(screen.getByRole('button', { name: 'Check in · check every ID first' })).toBeVisible();
+      await tickName(user);
+      await user.click(await button('Check in'));
+
+      expect(await screen.findByText('Checked in 2:14 PM')).toBeVisible();
+      expect(screen.getByText('Ana Cruz · 3 people, every ID checked')).toBeVisible();
+      expect(screen.getByText('Maple Grove · Phase 6, Lot 14')).toBeVisible();
+      expect(sent[CHECK_IN]).toEqual([
+        {
+          code: 'made-up-token',
+          idTypes: ['passport', 'national_id', 'national_id'],
+          requestKey: expect.any(String) as unknown,
+        },
+      ]);
+      await user.click(await button('Scan next'));
+      expect(await screen.findByLabelText('Camera')).toBeVisible();
+      expect(screen.queryByText(/Checked in/)).toBeNull();
+    });
+
+    it('has no place for the number or a photo of an ID', async () => {
+      open(found('valid'));
+      await showCode();
+
+      const ids = within(await screen.findByRole('region', { name: 'ID check' }));
+      expect(ids.queryByRole('textbox')).toBeNull();
+      expect(ids.getByText(/never the number or a photo/)).toBeVisible();
+    });
+
+    it.each(['expired', 'already_used', 'wrong_gate', 'cancelled', 'not_yet_valid'])(
+      'is not there for a pass that is %s',
+      async (result) => {
+        open(found(result));
+        await showCode();
+
+        await button('Scan next');
+        expect(screen.queryByRole('button', { name: /Check in/ })).toBeNull();
+        expect(screen.queryByRole('combobox')).toBeNull();
+      },
+    );
+
+    it('says that it was not saved, keeps the IDs, and tries again as the same check-in', async () => {
+      const { user, sent, replies } = open(found('valid'));
+      replies[CHECK_IN] = refused(500, 'unexpected', 'Something went wrong.');
+      await showCode();
+      await chooseIds(user, 3);
+      await tickName(user);
+      await user.click(await button('Check in'));
+      expect(await screen.findByText(/^Not saved/)).toBeVisible();
+
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await user.click(await button('Check in'));
+      expect(await screen.findByText(/^Not saved/)).toBeVisible();
+      expect(screen.queryByText(/Checked in/)).toBeNull();
+
+      replies[CHECK_IN] = CHECKED_IN;
+      await user.click(await button('Check in'));
+      expect(await screen.findByText('Checked in 2:14 PM')).toBeVisible();
+      const [first, second] = sent[CHECK_IN] ?? [];
+      expect(second).toEqual(first);
+    });
+
+    it('says when the number of people changed, or another gate was first', async () => {
+      const { user, replies } = open(found('valid'));
+      replies[CHECK_IN] = refused(409, 'id_checks_incomplete', 'This pass is for 4 people now.');
+      await showCode();
+      await chooseIds(user, 3);
+      await tickName(user);
+      await user.click(await button('Check in'));
+      expect(await screen.findByText('This pass is for 4 people now.')).toBeVisible();
+
+      replies[CHECK_IN] = answer({
+        result: 'checked_in_elsewhere',
+        gate: 'South Gate',
+        otherGates: ['North Gate'],
+        pass: PASS,
+        checkedInAt: null,
+      });
+      await user.click(await button('Check in'));
+      expect(await screen.findByText('Already checked in')).toBeVisible();
+      expect(screen.getByText('At North Gate.')).toBeVisible();
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
   });
 
   it('keeps nothing on the phone', async () => {

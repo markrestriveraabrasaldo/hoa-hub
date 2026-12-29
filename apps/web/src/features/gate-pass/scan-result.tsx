@@ -36,17 +36,14 @@ const LINES: Record<Scan['result'], (scan: Scan) => string> = {
   not_found: () => 'Check the code, or call the resident.',
 };
 
-/** The answer to a scan in one large stamp, with what the guard has to know about the visit. */
+/** The answer to a scan, with what the guard has to know about the visit. */
 export function ScanResult({ scan }: { readonly scan: Scan }) {
   const { result, pass } = scan;
   return (
     <>
-      <section aria-label="Result" className={styles.result}>
-        <output className={`${styles.stamp} ${result === 'valid' ? styles.good : styles.bad}`}>
-          {WORDS[result]}
-        </output>
-        <p className={styles.line}>{LINES[result](scan)}</p>
-      </section>
+      <BigStamp isGood={result === 'valid'} line={LINES[result](scan)}>
+        {WORDS[result]}
+      </BigStamp>
       {pass === null ? null : (
         <section aria-label="Pass" className={styles.details}>
           <Leaders
@@ -65,5 +62,23 @@ export function ScanResult({ scan }: { readonly scan: Scan }) {
         </section>
       )}
     </>
+  );
+}
+
+/** One large stamp, to be read from an arm's length, and a line under it. */
+export function BigStamp({
+  isGood,
+  line,
+  children,
+}: {
+  readonly isGood: boolean;
+  readonly line: string;
+  readonly children: string;
+}) {
+  return (
+    <section aria-label="Result" className={styles.result}>
+      <output className={`${styles.stamp} ${isGood ? styles.good : styles.bad}`}>{children}</output>
+      <p className={styles.line}>{line}</p>
+    </section>
   );
 }

@@ -65,8 +65,10 @@ An Estate Admin can also erase the details of someone the estate removed, with `
 
 - `Visit`: one per pass per day (one for a single-entry pass), with status `in`, `out` or `closed_no_checkout`.
 - `GateEvent`: visit, gate, the gate's name at that moment (an HOA can't read a gate of its estate, and a gate can be renamed), guard, `kind` (`check_in`, `check_out`, `refused`), reason, and time. A unique index on (visit, gate, kind = check_in) makes check-in happen once per gate, and a retry with the same request key returns the first result.
-- **Two gates at once:** check-in at a village gate locks the visit row; the second check-in at another village gate finds a check-in already there and returns "Already checked in at North Gate". Outer and village check-ins don't conflict.
+- **Two gates at once:** check-in locks the pass row, because the first one still has to make the visit; the second check-in at another village gate finds a check-in already there and returns "Already checked in at North Gate". Outer and village check-ins don't conflict.
 - `IdCheck`: gate event, ID type. The count must equal `Pass.people` before the server accepts a check-in. There are no columns for ID numbers or images.
+- **Which pass:** the guard's phone sends the scanned code again with the check-in, and the server checks the whole pass again. A wrong code here counts toward the guessing limit too.
+- **The name on the ID:** a pass has one visitor name, so the guard confirms the name for the first person only. That tick is not saved.
 
 ### 6. The gate app
 
@@ -83,7 +85,7 @@ The QR URL opens a public page that shows the pass from its token. It implements
 
 ### 8. Guessing protection
 
-The server counts "Pass not found" results per guard in a 5-minute window, at whichever gate they are on duty. The 11th pauses scanning for that guard for 5 minutes, also for good passes, and the gate's admins get one in-app and one email alert. It counts by guard and not by sign-in, so signing out and in again or changing gates does not start afresh; a guard signed in on two phones is paused on both. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
+The server counts "Pass not found" results per guard in a 5-minute window, at whichever gate they are on duty (Mark, December 29, 2026). The 11th pauses scanning for that guard for 5 minutes, also for good passes, and the gate's admins get one in-app and one email alert. It counts by guard and not by sign-in, so signing out and in again or changing gates does not start afresh; a guard signed in on two phones is paused on both. Codes are 128 bits, so guessing a QR is not realistic; the limit mainly protects the shorter backup codes.
 
 A QR code that is no visitor's link counts too. The app sends only that it read one, not what it holds.
 

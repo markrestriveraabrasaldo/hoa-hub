@@ -218,6 +218,13 @@
       "when": 1798513667814,
       "tag": "0030_add_notifications_and_wrong_scans",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798514584591,
+      "tag": "0031_add_id_checks",
+      "breakpoints": true
     }
   ]
 }

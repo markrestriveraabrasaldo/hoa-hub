@@ -27,7 +27,7 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 
 - [ ] 3.1 Build the gate app page with the camera scanner and backup code box (Decision 6); verify UI tests on a small phone screen and that members and off-duty Security can't scan
 - [ ] 3.2 Implement the scan result for every status with the guard's fields only; verify tests for each status and that no member name, phone, email or dues is in the response
-- [ ] 3.3 Implement guessing protection (Decision 8); verify tests that the 11th "not found" in 5 minutes pauses the device and alerts the gate's admin
+- [ ] 3.3 Implement guessing protection (Decision 8); verify tests that the 11th "not found" in 5 minutes pauses the guard and alerts the gate's admin
 - [ ] 3.4 Implement ID checks per person and check-in with the request key and unique index (Decision 5); verify tests for fewer IDs than people, more people than allowed, no ID number field, a retry creating one check-in, a failed save leaving nothing half-saved, screenshot reuse, and two village gates at once
 - [ ] 3.5 Open `add-map`'s "show this lot" view from the scanning gate after check-in; verify tests that the route starts at the scanning gate and a map failure leaves the check-in and lot number shown
 - [ ] 3.6 Implement refuse entry and scanning again after a fix; verify tests that the refusal is logged, the member is notified, and a later scan shows the updated pass

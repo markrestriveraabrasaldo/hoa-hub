@@ -47,6 +47,11 @@ export function dayAndTime(at: string, timeZone: string): string {
   return `${shortDay(moment, timeZone)}, ${shortTime(moment, timeZone)}`;
 }
 
+/** `2:14 PM`. */
+export function timeOfDay(at: string, timeZone: string): string {
+  return shortTime(new Date(at), timeZone);
+}
+
 /** The time alone for a pass of one entry, whose day shows beside it, and with the day for a multi-day pass. */
 export function visitTime(at: string, multiDay: boolean, timeZone: string): string {
   return multiDay ? dayAndTime(at, timeZone) : shortTime(new Date(at), timeZone);
