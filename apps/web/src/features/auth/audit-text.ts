@@ -172,6 +172,10 @@ const REFUSED_BECAUSE = {
 };
 
 function passSentence(who: string, entry: PassEntry): string {
+  if (entry.action === 'logbook_visit_added') {
+    const { gate, lot, day } = entry.details;
+    return `${who} added a logbook visit to ${lot} at ${gate} on ${formatDay(day)}`;
+  }
   if (entry.action === 'pass_refused') {
     const { type, gate, reason } = entry.details;
     return `${who} refused entry on a ${type} pass at ${gate}: ${REFUSED_BECAUSE[reason]}`;
@@ -192,7 +196,7 @@ function passSentence(who: string, entry: PassEntry): string {
 }
 
 function isAboutPasses(entry: AuditEntry): entry is PassEntry {
-  return entry.action.startsWith('pass_');
+  return entry.action.startsWith('pass_') || entry.action === 'logbook_visit_added';
 }
 
 function isAboutGates(entry: AuditEntry): entry is GateEntry {

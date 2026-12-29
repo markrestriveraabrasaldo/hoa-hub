@@ -27,7 +27,7 @@ import {
 import styles from './auth.module.css';
 import { type HoaChoice, searchHoas } from './hoa-api.ts';
 import { InviteRows } from './invite-rows.tsx';
-import { isSearching, SearchPicker } from './search-picker.tsx';
+import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 
 /** The one form that is open. */
 type Open =

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiDelete, apiGet, apiPost, apiPut } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 import { openInvite } from './invite-api.ts';
-import { CHOICES_SHOWN } from './search-picker.tsx';
+import { CHOICES_SHOWN } from '../../components/search-picker.tsx';
 
 const named = z.object({ id: z.number(), name: z.string() });
 

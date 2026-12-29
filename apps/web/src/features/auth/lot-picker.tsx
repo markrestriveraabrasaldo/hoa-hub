@@ -1,6 +1,6 @@
 import type { Lot } from './hoa-api.ts';
 import { searchJoinLots } from './member-api.ts';
-import { SearchPicker } from './search-picker.tsx';
+import { SearchPicker } from '../../components/search-picker.tsx';
 
 interface LotPickerProps {
   readonly joinCode: string;

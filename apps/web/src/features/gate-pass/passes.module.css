@@ -306,3 +306,9 @@
   gap: var(--size-stack-gap);
   max-width: 480px;
 }
+
+/* Stands by itself on a sheet, with room to turn. */
+.fromLogbook {
+  display: inline-block;
+  margin: 8px 0;
+}

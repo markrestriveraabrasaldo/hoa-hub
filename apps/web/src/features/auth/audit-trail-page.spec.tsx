@@ -216,6 +216,16 @@ describe('the audit trail page', () => {
     [
       {
         ...NOBODY,
+        action: 'logbook_visit_added',
+        details: { entryId: 3, gate: 'South Gate', lot: 'Phase 6, Lot 14', day: '2026-12-10' },
+        actorName: 'Maria Lim',
+      },
+      'Maria Lim added a logbook visit to Phase 6, Lot 14 at South Gate on Dec 10, 2026',
+      'Gate passes · ',
+    ],
+    [
+      {
+        ...NOBODY,
         action: 'pass_limit_changed',
         details: { from: 20, to: 60 },
         actorName: 'Maria Lim',
