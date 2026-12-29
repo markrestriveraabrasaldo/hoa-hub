@@ -25,6 +25,25 @@ The system SHALL let a Product Owner set up areas as a tree of Estate, Village a
 - **WHEN** an HOA Admin or Estate Admin tries to create an estate, village or phase
 - **THEN** the action is refused
 
+### Requirement: Deleting what is not used
+The system SHALL let a Product Owner delete an estate that has no villages, gates or people, and a village or phase that belongs to no HOA and has no phases, lots or gates, after asking first. Anything in use SHALL NOT be deleted. Audit entries about it SHALL stay, and the deletion itself SHALL be recorded.
+
+#### Scenario: Village made by mistake
+- **WHEN** a Product Owner deletes the village "Maple Grvoe", which has no phases, HOA or lots
+- **THEN** it is gone, its name can be used again, and the deletion is recorded
+
+#### Scenario: Estate with an open invite
+- **WHEN** a Product Owner deletes an estate with no villages whose first Estate Admin has not accepted yet
+- **THEN** the estate is gone and the invite link no longer works
+
+#### Scenario: Still in use
+- **WHEN** a Product Owner tries to delete an estate with a village, or a village with a phase, an HOA or lots
+- **THEN** it is refused with the reason, and nothing changes
+
+#### Scenario: Someone else tries to delete
+- **WHEN** an HOA Admin or Estate Admin tries to delete an estate, village or phase
+- **THEN** the action is refused
+
 ### Requirement: HOAs own areas
 Each HOA SHALL own one or more areas, and each village or phase SHALL be owned by at most one HOA. Only a Product Owner SHALL link an HOA to areas. An HOA Admin SHALL only assign their lots to areas their HOA owns.
 

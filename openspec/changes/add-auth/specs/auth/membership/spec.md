@@ -57,6 +57,21 @@ Only a Product Owner SHALL create an HOA and invite its first HOA Admin. Product
 - **WHEN** someone signs up or accepts an invite with extra fields asking for the Product Owner or HOA Admin role
 - **THEN** the extra fields are ignored and the account gets only the role the invite or join link allows
 
+### Requirement: Deleting an unused HOA
+The system SHALL let a Product Owner delete an HOA that nobody has ever joined and that has no lots or map, after asking first. Its areas SHALL be free for another HOA, and its invites and join link SHALL stop working. An HOA that anyone has joined, or that has a lot or a map, SHALL NOT be deleted. Audit entries about it SHALL stay, and the deletion itself SHALL be recorded.
+
+#### Scenario: HOA made by mistake
+- **WHEN** a Product Owner deletes an HOA whose first admin has not accepted the invite
+- **THEN** the HOA is gone, its village can be linked to another HOA, and the invite and join links no longer work
+
+#### Scenario: Someone has joined
+- **WHEN** a Product Owner tries to delete an HOA that has or had an admin, a guard or a resident
+- **THEN** it is refused with the reason, and nothing changes
+
+#### Scenario: HOA Admin tries to delete an HOA
+- **WHEN** an HOA Admin tries to delete an HOA
+- **THEN** the action is refused
+
 ### Requirement: Invitations for HOA Admins and Security
 The system SHALL let an HOA Admin invite HOA Admins and Security guards to their own HOA by email. An invite link SHALL work once and expire after 7 days.
 

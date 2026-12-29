@@ -137,6 +137,52 @@ describe('the estates and areas page', () => {
     expect(cards()).toEqual(order);
   });
 
+  it('deletes only what nobody uses, after asking', async () => {
+    const empty = { villageCount: 0, adminCount: 0, adminInvites: [] };
+    const pinewoods = { id: 2, name: 'Pinewoods Estate' };
+    const { sent, replies } = stubBackend({
+      ...TREE,
+      [ESTATES]: answer({
+        items: [
+          { ...GREENWOODS, ...empty, villageCount: 1 },
+          { ...pinewoods, ...empty },
+        ],
+        total: 2,
+      }),
+      [VILLAGES]: answer({
+        items: [
+          { ...village(10, 'Aspen', GREENWOODS), hoa: { id: 1, name: 'Aspen HOA' } },
+          village(20, 'Maple Grove', null),
+        ],
+        total: 2,
+      }),
+      'DELETE areas/20': refused(409, 'in_use', 'This village has lots.'),
+      'DELETE estates/2': done,
+    });
+    const { user } = openApp('/estates');
+    await user.click(await screen.findByRole('button', { name: 'Delete Maple Grove' }));
+    expect(screen.queryByRole('button', { name: 'Delete Aspen' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete Greenwoods Estate' }),
+    ).not.toBeInTheDocument();
+    expect(sent['DELETE areas/20']).toBeUndefined();
+    await user.click(button('Delete'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This village has lots.');
+    await user.click(button('Cancel'));
+
+    await user.click(button('Delete Pinewoods Estate'));
+    replies[ESTATES] = answer({
+      items: [{ ...GREENWOODS, ...empty, villageCount: 1 }],
+      total: 1,
+    });
+    await user.click(button('Delete'));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Pinewoods Estate is deleted.');
+    await waitFor(() => {
+      expect(cards()).toEqual(['Greenwoods Estate', 'No estate']);
+    });
+  });
+
   it('shows an estate without villages once when the list has two pages', async () => {
     const empty = { villageCount: 0, adminCount: 0, adminInvites: [] };
     const birch = { id: 5, name: 'Birch Estate' };

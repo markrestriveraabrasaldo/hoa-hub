@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Allow, CurrentCaller } from './access.js';
 import {
@@ -45,6 +45,15 @@ export class HoasController {
   @Get(':id')
   get(@Param({ schema: idParamSchema }) { id }: IdParam): Promise<HoaDetails> {
     return this.hoas.get(id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async delete(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    await this.hoas.delete(caller, id);
   }
 
   @Post(':id/admin-invites')

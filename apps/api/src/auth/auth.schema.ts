@@ -391,8 +391,10 @@ export const auditEntries = pgTable(
   {
     id: id(),
     // Both are empty for events that belong to nobody, such as a Product Owner's lockout.
-    hoaId: bigint({ mode: 'number' }).references(() => hoas.id),
-    estateId: bigint({ mode: 'number' }).references(() => estates.id),
+    // No foreign keys: an entry can never be removed, and it outlives an unused
+    // HOA or estate that a Product Owner deletes.
+    hoaId: bigint({ mode: 'number' }),
+    estateId: bigint({ mode: 'number' }),
     // Empty when nobody signed in caused it, such as a lockout.
     actorAccountId: bigint({ mode: 'number' }).references(() => accounts.id),
     action: text().notNull(),

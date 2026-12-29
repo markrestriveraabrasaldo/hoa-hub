@@ -3,10 +3,11 @@ import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { AppConfig } from '../config/app-config.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
+import { HOA_DELETED } from './audit.js';
 import { EmailCouldNotBeSentError } from './auth-errors.js';
-import { type AreaView, areasOf, linkArea } from './areas.service.js';
+import { type AreaView, areasOf, linkArea, unlessInUse } from './areas.service.js';
 import type { Page, PageInput } from './auth-input.js';
-import { accounts, hoas, invites, memberships } from './auth.schema.js';
+import { accounts, auditEntries, hoaAreas, hoas, invites, memberships } from './auth.schema.js';
 import type { Caller } from './caller.js';
 import { HoaData, HoaScope, type Transaction } from './hoa-scope.js';
 import { InvitesService, type OpenInvite, openInviteColumns } from './invites.service.js';
@@ -158,6 +159,35 @@ export class HoasService {
         adminInvites,
       };
     });
+  }
+
+  /**
+   * Deletes an HOA that nobody ever joined. Its areas are free again, and its
+   * open invites and join link stop working. The database refuses it while
+   * anything else points at it: a person, a lot or a map.
+   */
+  async delete(caller: Caller, hoaId: number): Promise<void> {
+    await unlessInUse('hoa', () =>
+      this.scope.runAcrossHoas(async (tx) => {
+        await tx.delete(invites).where(eq(invites.hoaId, hoaId));
+        await tx.delete(hoaAreas).where(eq(hoaAreas.hoaId, hoaId));
+        const [hoa] = await tx
+          .delete(hoas)
+          .where(eq(hoas.id, hoaId))
+          .returning({ name: hoas.name });
+        if (hoa === undefined) {
+          throw new NotFoundError();
+        }
+        await tx.insert(auditEntries).values({
+          actorAccountId: caller.accountId,
+          action: HOA_DELETED,
+          targetType: 'hoa',
+          targetId: hoaId,
+          details: { hoa: hoa.name },
+        });
+      }),
+    );
+    this.logger.event('hoa_deleted', { hoaId, accountId: caller.accountId });
   }
 
   /** Invites an admin to an HOA, or sends an open invite again. */

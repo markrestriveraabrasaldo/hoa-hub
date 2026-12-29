@@ -78,9 +78,15 @@
 
 .end {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   white-space: nowrap;
+}
+
+/* As wide as its words. A button that fills the line would push the next one down. */
+.end > :nth-child(n) {
+  width: auto;
 }
 
 .below {
