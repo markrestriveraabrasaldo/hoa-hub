@@ -221,6 +221,10 @@ A member's personal details SHALL be visible only to that member and their HOA's
 - **WHEN** a Product Owner opens a member's details for support
 - **THEN** the access is recorded in that HOA's audit trail
 
+#### Scenario: Product Owner looks for who runs an HOA
+- **WHEN** a Product Owner opens an HOA's support view from "See who they are"
+- **THEN** its HOA Admins are listed first, and the access is recorded in that HOA's audit trail
+
 ### Requirement: Account audit trail
 The system SHALL record approvals, rejections, removals, role changes, owner or tenant changes, invites, lockouts, password resets, erasures and Product Owner support access, with who did it and when. HOA Admins SHALL see only their own HOA's trail.
 

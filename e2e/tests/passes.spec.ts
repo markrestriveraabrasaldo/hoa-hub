@@ -72,7 +72,7 @@ test('a construction pass waits until an admin approves it', async ({ browser },
   await signIn(admin, 'maria.lim@hoa-hub.test');
   await admin.getByRole('link', { name: 'Gate passes' }).click();
   await admin.getByRole('button', { name: `Approve ${crew}` }).click();
-  await expect(admin.getByText(crew)).toBeHidden();
+  await expect(admin.getByText(crew, { exact: true })).toBeHidden();
 
   await member.reload();
   await expect(member.getByRole('heading', { name: 'Pass ready' })).toBeVisible();
