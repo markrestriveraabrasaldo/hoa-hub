@@ -304,10 +304,6 @@ export async function fetchSupportReceiptUrl(hoaId: string, id: number): Promise
   return (await apiGet(supportPath(hoaId, `/${String(id)}/receipt`), link)).url;
 }
 
-export function fetchHoaName(hoaId: string, signal: AbortSignal) {
-  return apiGet(`hoas/${encodeURIComponent(hoaId)}`, z.object({ name: z.string() }), signal);
-}
-
 /** A CSV file with every payment of the HOA and the balance of each lot. */
 export function fetchPaymentReport(): Promise<Blob> {
   return apiGetFile('payment-report');

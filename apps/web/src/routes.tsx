@@ -22,12 +22,18 @@ import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
 import { SupportPage } from './features/auth/support-page.tsx';
 import { VerifyEmailPage } from './features/auth/verify-email-page.tsx';
+import {
+  EstateGateLogPage,
+  HoaGateLogPage,
+  SupportGateLogPage,
+} from './features/gate-pass/gate-log-page.tsx';
 import { GatePassesPage } from './features/gate-pass/gate-passes-page.tsx';
 import { LogbookPage } from './features/gate-pass/logbook-page.tsx';
 import { LotPassesPage } from './features/gate-pass/lot-passes-page.tsx';
 import { NewLotPassPage, NewPassPage } from './features/gate-pass/new-pass-page.tsx';
 import { LotPassPage, PassPage } from './features/gate-pass/pass-page.tsx';
 import { PassesPage } from './features/gate-pass/passes-page.tsx';
+import { TodayPage } from './features/gate-pass/today-page.tsx';
 import { BillsPage } from './features/payments/bills-page.tsx';
 import { DuesPage } from './features/payments/dues-page.tsx';
 import { LotBillsPage } from './features/payments/lot-bills-page.tsx';
@@ -78,7 +84,10 @@ export const routes: RouteObject[] = [
           },
           {
             element: <RequireRole only="security" />,
-            children: [{ path: '/gate', element: <GateWithMapPage /> }],
+            children: [
+              { path: '/gate', element: <GateWithMapPage /> },
+              { path: '/today', element: <TodayPage /> },
+            ],
           },
         ],
       },
@@ -108,6 +117,7 @@ export const routes: RouteObject[] = [
           { path: '/hoas/:id', element: <HoaPage /> },
           { path: '/hoas/:id/support', element: <SupportPage /> },
           { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
+          { path: '/hoas/:id/support/gate-log', element: <SupportGateLogPage /> },
           {
             path: '/hoas/:id/map/edit',
             lazy: async () => ({ Component: (await loadMapPages()).SupportEditMapPage }),
@@ -121,6 +131,7 @@ export const routes: RouteObject[] = [
           { path: '/payments', element: <PaymentsToReviewPage /> },
           { path: '/payments/:id', element: <ReviewPage /> },
           { path: '/gate-passes', element: <GatePassesPage /> },
+          { path: '/gate-passes/log', element: <HoaGateLogPage /> },
           { path: '/gate-passes/:id', element: <LotPassPage /> },
           { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
           { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
@@ -133,6 +144,10 @@ export const routes: RouteObject[] = [
           { path: '/dues', element: <DuesPage /> },
           { path: '/dues/lots/:id', element: <LotBillsPage /> },
         ],
+      },
+      {
+        element: <RequireRole only="estate_admin" />,
+        children: [{ path: '/gate-log', element: <EstateGateLogPage /> }],
       },
       {
         element: <RequireAdmin />,

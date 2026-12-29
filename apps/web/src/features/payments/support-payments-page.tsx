@@ -7,11 +7,11 @@ import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
 import { LOAD_ONCE, SupportDesk } from '../../components/support-desk.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
+import { fetchHoaName } from '../../lib/hoa-name.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { methodName, stampOf } from './payment-words.ts';
 import styles from './payments.module.css';
 import {
-  fetchHoaName,
   fetchSupportPayments,
   fetchSupportReceiptUrl,
   type SupportPayment,

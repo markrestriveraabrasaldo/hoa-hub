@@ -226,6 +226,17 @@ describe('the audit trail page', () => {
     [
       {
         ...NOBODY,
+        action: 'support_gate_log_viewed',
+        details: { day: '2026-12-10', page: 1 },
+        actorName: 'Sam Navarro',
+        actorIsSupport: true,
+      },
+      'Sam Navarro (HOA Hub support) opened the gate log of Dec 10, 2026',
+      'Support view · ',
+    ],
+    [
+      {
+        ...NOBODY,
         action: 'pass_limit_changed',
         details: { from: 20, to: 60 },
         actorName: 'Maria Lim',

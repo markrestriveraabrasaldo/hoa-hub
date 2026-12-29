@@ -6,6 +6,8 @@ import { CheckOutsController } from './check-outs.controller.js';
 import { ForgottenCheckOutsService } from './forgotten-check-outs.service.js';
 import { GateDutyController } from './gate-duty.controller.js';
 import { GateDutyService } from './gate-duty.service.js';
+import { GateLogController, SupportGateLogController } from './gate-log.controller.js';
+import { GateLogService } from './gate-log.service.js';
 import { LogbookController } from './logbook.controller.js';
 import { LogbookService } from './logbook.service.js';
 import { LotWayService } from './lot-way.service.js';
@@ -43,6 +45,8 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     CheckOutsController,
     RefusalsController,
     LogbookController,
+    GateLogController,
+    SupportGateLogController,
   ],
   providers: [
     GatesService,
@@ -57,6 +61,7 @@ import { VisitorPassesService } from './visitor-passes.service.js';
     ScansService,
     LotWayService,
     LogbookService,
+    GateLogService,
     ForgottenCheckOutsService,
     NotificationsService,
     PassSettingsService,

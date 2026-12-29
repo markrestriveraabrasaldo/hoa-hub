@@ -12,6 +12,7 @@ test('an admin copies a visit from the paper logbook', async ({ page }, testInfo
   await page.getByLabel('Password').fill('hoa-hub-local-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('link', { name: 'Gate passes' }).click();
+  await page.getByRole('link', { name: 'Gate log' }).click();
   await page.getByRole('link', { name: 'Add logbook visit' }).click();
 
   await page.getByLabel('Visitor’s name').fill(visitor);
@@ -27,6 +28,15 @@ test('an admin copies a visit from the paper logbook', async ({ page }, testInfo
   await page.getByRole('button', { name: 'Add visit' }).click();
   await expect(page.getByText('From logbook', { exact: true })).toBeVisible();
   await expect(page.getByText(visitor)).toBeVisible();
+
+  // It is in the gate log of the day they came.
+  await page.getByRole('link', { name: 'Gate passes' }).click();
+  await page.getByRole('link', { name: 'Gate log' }).click();
+  await page.getByLabel(/^Day/).fill(inManila(25).slice(0, 10));
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: visitor })).toContainText(
+    'From logbook',
+  );
 
   await page.getByRole('link', { name: 'Audit trail' }).click();
   await expect(
