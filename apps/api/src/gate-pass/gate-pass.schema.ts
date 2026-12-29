@@ -195,6 +195,7 @@ export const passes = pgTable(
     // The admin who approved or rejected it. Empty for a pass that needed nobody.
     reviewedByAccountId: bigint({ mode: 'number' }).references(() => accounts.id),
     reviewedAt: timestamp({ withTimezone: true }),
+    // Erased with the visitor's details, so a rejected pass can be without one.
     rejectionReason: text(),
     // The codes themselves are nowhere in the database (`pass-codes.ts`).
     codeSeed: text().notNull(),
@@ -222,7 +223,7 @@ export const passes = pgTable(
     check('passes_plate_number_valid', sql`${table.plateNumber} ~ '^[A-Z0-9]{1,10}$'`),
     check(
       'passes_rejection_reason_valid',
-      sql`(${table.status} = 'rejected') = (${table.rejectionReason} IS NOT NULL) AND char_length(${table.rejectionReason}) BETWEEN 1 AND 500`,
+      sql`(${table.status} = 'rejected' OR ${table.rejectionReason} IS NULL) AND char_length(${table.rejectionReason}) BETWEEN 1 AND 500`,
     ),
     check('passes_people_valid', sql`${table.people} BETWEEN 1 AND ${sql.raw(String(MAX_PEOPLE))}`),
     check(

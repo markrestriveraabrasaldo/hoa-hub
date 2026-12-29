@@ -182,6 +182,16 @@ describe('what is kept of visitors', () => {
     expect(lines.join('')).not.toContain('Ana');
   });
 
+  it('has no reason for a rejection after 90 days', async () => {
+    await testDatabase.across((tx) =>
+      tx.update(passes).set({ status: 'rejected', rejectionReason: 'Ana Cruz has no permit' }),
+    );
+    await testApp.forgetVisitors(DAY_90);
+    expect((await everything()).passes).toMatchObject([
+      { status: 'rejected', visitorName: 'Visitor', rejectionReason: null },
+    ]);
+  });
+
   it('is nothing after 1 year, and newer visits stay', async () => {
     const [lotId = 0] = greenfield.lotIds;
     const day = 24 * HOUR;

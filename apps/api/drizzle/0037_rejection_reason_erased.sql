@@ -1,0 +1,2 @@
+ALTER TABLE "passes" DROP CONSTRAINT "passes_rejection_reason_valid";--> statement-breakpoint
+ALTER TABLE "passes" ADD CONSTRAINT "passes_rejection_reason_valid" CHECK (("passes"."status" = 'rejected' OR "passes"."rejection_reason" IS NULL) AND char_length("passes"."rejection_reason") BETWEEN 1 AND 500);

@@ -260,6 +260,13 @@
       "when": 1798525542907,
       "tag": "0036_visitor_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798527096054,
+      "tag": "0037_rejection_reason_erased",
+      "breakpoints": true
     }
   ]
 }

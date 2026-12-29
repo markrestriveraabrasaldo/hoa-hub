@@ -61,7 +61,14 @@ async function eraseVisitors(tx: Transaction, until: Date): Promise<number> {
   const ended = lte(passes.endsAt, until);
   const erased = await tx
     .update(passes)
-    .set({ visitorName: ERASED_VISITOR, note: null, plateNumber: null, updatedAt: sql`now()` })
+    .set({
+      visitorName: ERASED_VISITOR,
+      note: null,
+      plateNumber: null,
+      // What an admin wrote can name the visitor.
+      rejectionReason: null,
+      updatedAt: sql`now()`,
+    })
     .where(
       and(
         ended,
@@ -69,6 +76,7 @@ async function eraseVisitors(tx: Transaction, until: Date): Promise<number> {
           ne(passes.visitorName, ERASED_VISITOR),
           isNotNull(passes.note),
           isNotNull(passes.plateNumber),
+          isNotNull(passes.rejectionReason),
         ),
       ),
     )

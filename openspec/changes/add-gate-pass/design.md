@@ -115,7 +115,7 @@ At a shared estate gate, an HOA Admin still only sees visits to their own lots.
 
 ### 11. Retention jobs
 
-A daily job erases visitor name, note and plate number 90 days after `ends_at` (the visit then shows "Visitor") and deletes passes, visits, gate events and ID checks 1 year after `ends_at`. Audit entries keep their own retention from `add-auth` and never contain visitor names.
+An hourly job erases visitor name, note and plate number 90 days after `ends_at` (the visit then shows "Visitor"), with the note of a refusal and the reason of a rejection, which can say who the visitor was (Mark, December 29, 2026, for the reason). It deletes passes, visits, gate events and ID checks 1 year after `ends_at`, with the notifications about them. A logbook entry has no pass, so both limits count from when the visitor came in. Audit entries keep their own retention from `add-auth` and never contain visitor names.
 
 ### 12. Time
 
