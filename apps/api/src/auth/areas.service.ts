@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { postgresCode, UNIQUE_VIOLATION } from '../database/postgres-error.js';
+import {
+  FOREIGN_KEY_VIOLATION,
+  postgresCode,
+  UNIQUE_VIOLATION,
+} from '../database/postgres-error.js';
 import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { AREA_AUDIT_ACTIONS, type AreaAuditAction } from './audit.js';
-import { AreaOwnedError } from './auth-errors.js';
+import { AreaOwnedError, InUseError } from './auth-errors.js';
 import type { Page, PageInput } from './auth-input.js';
 import {
   accounts,
@@ -307,6 +311,49 @@ export class AreasService {
     });
   }
 
+  /**
+   * Deletes an estate that has nothing in it. Its open invites stop working.
+   * The database refuses it while a village, a gate or a person points at it.
+   */
+  async deleteEstate(caller: Caller, estateId: number): Promise<void> {
+    await unlessInUse('estate', () =>
+      this.scope.runAcrossHoas(async (tx) => {
+        await tx.delete(invites).where(eq(invites.estateId, estateId));
+        const [estate] = await tx
+          .delete(estates)
+          .where(eq(estates.id, estateId))
+          .returning({ name: estates.name });
+        if (estate === undefined) {
+          throw new NotFoundError();
+        }
+        await record(tx, caller, AREA_AUDIT_ACTIONS.estateDeleted, {
+          hoaId: null,
+          id: estateId,
+          name: estate.name,
+        });
+      }),
+    );
+  }
+
+  /** Deletes a village or a phase that belongs to no HOA and has no phases, lots or gates. */
+  async deleteArea(caller: Caller, areaId: number): Promise<void> {
+    await this.scope.runAcrossHoas(async (tx) => {
+      // A link in the same village waits here, or this waits for it.
+      const village = await lockVillage(tx, areaId);
+      const kind = village.id === areaId ? 'village' : 'phase';
+      if ((await tx.$count(hoaAreas, inArray(hoaAreas.areaId, [areaId, village.id]))) > 0) {
+        throw new InUseError(kind);
+      }
+      const name = await nameOf(tx, areaId);
+      await unlessInUse(kind, () => tx.delete(areas).where(eq(areas.id, areaId)));
+      await record(tx, caller, AREA_AUDIT_ACTIONS[`${kind}Deleted`], {
+        hoaId: null,
+        id: areaId,
+        name,
+      });
+    });
+  }
+
   private async create(
     caller: Caller,
     kind: 'estate' | 'village' | 'phase',
@@ -331,6 +378,18 @@ export class AreasService {
         ? new InvalidInputError([{ field: 'name', message: TAKEN[kind] }])
         : error;
     }
+  }
+}
+
+/** Turns the database's refusal to delete what other rows point at into words. */
+export async function unlessInUse<T>(
+  what: ConstructorParameters<typeof InUseError>[0],
+  work: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw postgresCode(error) === FOREIGN_KEY_VIOLATION ? new InUseError(what) : error;
   }
 }
 
@@ -473,7 +532,7 @@ async function record(
     hoaId: target.hoaId,
     actorAccountId: caller.accountId,
     action,
-    targetType: action === AREA_AUDIT_ACTIONS.estateCreated ? 'estate' : 'area',
+    targetType: action.startsWith('estate') ? 'estate' : 'area',
     targetId: target.id,
     // The name as it was then, so the trail reads the same later.
     details: { area: target.name },

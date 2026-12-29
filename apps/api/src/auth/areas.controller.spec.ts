@@ -89,6 +89,10 @@ describe('estates and areas', () => {
     return testApp.send('DELETE', `areas/${String(areaId)}/hoa`, { cookie });
   }
 
+  function remove(path: string, cookie = owner): Promise<Answer> {
+    return testApp.send('DELETE', path, { cookie });
+  }
+
   function saveLot(id: number | undefined, body: object, cookie = maria): Promise<Answer> {
     return testApp.send('PATCH', `lots/${String(id)}`, { body, cookie });
   }
@@ -353,6 +357,83 @@ describe('estates and areas', () => {
         body: { area: null },
       });
       expect((await post('lots', { name: 'Lot 4', areaId: 1 }, maria)).status).toBe(400);
+    });
+  });
+
+  describe('deleting what is not used', () => {
+    it('deletes an empty phase, village and estate, and records each', async () => {
+      const estateId = idIn(await post('estates', { name: 'Greenwoods Estate' }));
+      await post(`estates/${String(estateId)}/admin-invites`, { email: 'rosa@hoa-hub.test' });
+      const maple = await village('Maple Grove', estateId);
+      const first = await phase(maple, 'Phase 1');
+
+      expect((await remove(`areas/${String(first)}`)).status).toBe(204);
+      expect((await remove(`areas/${String(maple)}`)).status).toBe(204);
+      expect((await remove(`estates/${String(estateId)}`)).status).toBe(204);
+
+      expect((await get('villages')).body).toMatchObject({ total: 0 });
+      expect((await get('estates')).body).toMatchObject({ total: 0 });
+      const trail = await testDatabase.across((tx) =>
+        tx
+          .select({ action: auditEntries.action, details: auditEntries.details })
+          .from(auditEntries)
+          .where(sql`${auditEntries.action} LIKE '%_deleted'`)
+          .orderBy(asc(auditEntries.id)),
+      );
+      expect(trail).toEqual([
+        { action: 'phase_deleted', details: { area: 'Maple Grove, Phase 1' } },
+        { action: 'village_deleted', details: { area: 'Maple Grove' } },
+        { action: 'estate_deleted', details: { area: 'Greenwoods Estate' } },
+      ]);
+      // Its name can be used again.
+      expect((await post('estates', { name: 'Greenwoods Estate' })).status).toBe(201);
+    });
+
+    it('refuses an estate with a village or an admin, and keeps its invites', async () => {
+      const estateId = idIn(await post('estates', { name: 'Greenwoods Estate' }));
+      const invites = `estates/${String(estateId)}/admin-invites`;
+      await post(invites, { email: 'rosa@hoa-hub.test' });
+      const maple = await village('Maple Grove', estateId);
+      const inUse = { status: 409, body: { code: 'in_use' } };
+
+      expect(await remove(`estates/${String(estateId)}`)).toMatchObject(inUse);
+      expect((await get('estates')).body).toMatchObject({
+        items: [{ adminInvites: [{ email: 'rosa@hoa-hub.test' }] }],
+      });
+
+      await remove(`areas/${String(maple)}`);
+      await signedInAs(testDatabase, testApp.auth, {
+        name: 'Rosa Diaz',
+        role: 'estate_admin',
+        estateId,
+      });
+      expect(await remove(`estates/${String(estateId)}`)).toMatchObject(inUse);
+    });
+
+    it('refuses a village with a phase, and an area with an HOA', async () => {
+      const maple = await village('Maple Grove');
+      const first = await phase(maple, 'Phase 1');
+      const inUse = { status: 409, body: { code: 'in_use' } };
+      expect(await remove(`areas/${String(maple)}`)).toMatchObject(inUse);
+
+      await link(maple, mapleHoa);
+      expect(await remove(`areas/${String(first)}`)).toMatchObject(inUse);
+      await unlink(maple);
+      await link(first, mapleHoa);
+      expect(await remove(`areas/${String(first)}`)).toMatchObject(inUse);
+      await unlink(first);
+
+      expect((await remove(`areas/${String(first)}`)).status).toBe(204);
+    });
+
+    it('is only for a Product Owner, and says "not found" for what is gone', async () => {
+      const estateId = idIn(await post('estates', { name: 'Greenwoods Estate' }));
+      const maple = await village('Maple Grove');
+      for (const path of [`estates/${String(estateId)}`, `areas/${String(maple)}`]) {
+        expect((await remove(path, maria)).status).toBe(403);
+        expect((await remove(path)).status).toBe(204);
+        expect((await remove(path)).status).toBe(404);
+      }
     });
   });
 

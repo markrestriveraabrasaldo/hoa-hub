@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/button.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
@@ -9,7 +10,8 @@ import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { areaLabel } from './area-api.ts';
 import styles from './auth.module.css';
-import { fetchHoa, inviteFirstAdmin } from './hoa-api.ts';
+import { DeleteButton, DeleteQuestion } from './delete-unused.tsx';
+import { deleteHoa, fetchHoa, inviteFirstAdmin } from './hoa-api.ts';
 import { adminsOf } from './hoas-page.tsx';
 import { InviteRows } from './invite-rows.tsx';
 
@@ -32,7 +34,7 @@ export function HoaPage() {
       }
     >
       <Loaded query={hoa}>
-        {({ adminCount, adminInvites, areas, joinLink }) => (
+        {({ name, adminCount, adminInvites, areas, joinLink }) => (
           <Sheets>
             <Sheet title="HOA Admins">
               <p className={styles.intro}>{adminsOf(adminCount)}</p>
@@ -91,10 +93,41 @@ export function HoaPage() {
               <p className={styles.code}>{joinLink}</p>
               <p className={styles.helper}>Residents use this link to ask to join.</p>
             </Sheet>
+            {adminCount > 0 ? null : <DeleteHoa id={id} name={name} />}
           </Sheets>
         )}
       </Loaded>
     </DeskPage>
+  );
+}
+
+function DeleteHoa({ id, name }: { readonly id: string; readonly name: string }) {
+  const navigate = useNavigate();
+  const [isAsking, setIsAsking] = useState(false);
+  return (
+    <Sheet title="Delete this HOA">
+      <p className={styles.intro}>
+        Made by mistake? You can delete it as long as nobody has joined and it has no lots or map.
+      </p>
+      {isAsking ? (
+        <DeleteQuestion
+          name={name}
+          also="Its areas will be free for another HOA, and its invites and join link will stop working."
+          remove={() => deleteHoa(id)}
+          onGone={() => navigate('/hoas', { replace: true })}
+          onCancel={() => {
+            setIsAsking(false);
+          }}
+        />
+      ) : (
+        <DeleteButton
+          name={name}
+          onPress={() => {
+            setIsAsking(true);
+          }}
+        />
+      )}
+    </Sheet>
   );
 }
 

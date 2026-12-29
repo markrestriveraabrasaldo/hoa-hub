@@ -182,6 +182,32 @@ describe('the pages of a Product Owner', () => {
     });
   });
 
+  it('deletes an HOA that nobody joined, and goes back to the list', async () => {
+    const { sent } = stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas/3': answer({
+        id: 3,
+        name: 'Greenfield Homes',
+        createdAt: '2026-12-28T00:00:00.000Z',
+        adminCount: 0,
+        joinLink: 'https://hoa-hub.test/join/abc123',
+        areas: [],
+        adminInvites: [],
+      }),
+      [HOAS]: NONE,
+      'DELETE hoas/3': done,
+    });
+    const { user } = openApp('/hoas/3');
+
+    await user.click(await screen.findByRole('button', { name: 'Delete Greenfield Homes' }));
+    expect(screen.getByText(/Delete Greenfield Homes\?/)).toBeVisible();
+    await user.click(button('Delete'));
+
+    expect(await heading('HOAs')).toBeVisible();
+    expect(await screen.findByText(/Greenfield Homes is deleted\./)).toBeVisible();
+    expect(sent['DELETE hoas/3']).toHaveLength(1);
+  });
+
   it('has a button to see who the HOA Admins are', async () => {
     const details = {
       id: 3,
@@ -200,6 +226,8 @@ describe('the pages of a Product Owner', () => {
       'href',
       '/hoas/3/support',
     );
+    // Someone has joined, so it cannot be deleted.
+    expect(screen.queryByText('Delete this HOA')).not.toBeInTheDocument();
   });
 
   it('shows an invite whose email failed, and sends it again', async () => {

@@ -18,6 +18,9 @@ export const AUDIT_ACTIONS = {
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 
+/** An unused HOA was deleted. It has no trail of its own any more, so the entry belongs to nobody. */
+export const HOA_DELETED = 'hoa_deleted';
+
 /** The same, for estates, villages and phases (add-gate-pass, Decision 13). `details` has the `area` by name. */
 export const AREA_AUDIT_ACTIONS = {
   estateCreated: 'estate_created',
@@ -25,6 +28,9 @@ export const AREA_AUDIT_ACTIONS = {
   phaseCreated: 'phase_created',
   linked: 'area_linked',
   unlinked: 'area_unlinked',
+  estateDeleted: 'estate_deleted',
+  villageDeleted: 'village_deleted',
+  phaseDeleted: 'phase_deleted',
 } as const;
 export type AreaAuditAction = (typeof AREA_AUDIT_ACTIONS)[keyof typeof AREA_AUDIT_ACTIONS];
 

@@ -59,6 +59,15 @@ export class AreasController {
     return this.areas.listEstates(page);
   }
 
+  @Delete('estates/:id')
+  @HttpCode(204)
+  async deleteEstate(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    await this.areas.deleteEstate(caller, id);
+  }
+
   @Post('estates/:id/admin-invites')
   @HttpCode(204)
   async inviteEstateAdmin(
@@ -94,6 +103,15 @@ export class AreasController {
   @Get('areas/free')
   searchFree(@Query({ schema: searchSchema }) query: AreaSearch): Promise<Page<AreaView>> {
     return this.areas.searchFree(query);
+  }
+
+  @Delete('areas/:id')
+  @HttpCode(204)
+  async deleteArea(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    await this.areas.deleteArea(caller, id);
   }
 
   @Put('areas/:id/hoa')

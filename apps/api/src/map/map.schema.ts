@@ -95,7 +95,11 @@ export const mapVersions = pgTable(
   'map_versions',
   {
     id: id(),
-    hoaId: hoaId(),
+    // Opening the editor makes an empty draft, so it goes with an unused HOA. What
+    // is drawn on a version has no cascade, and keeps its HOA from being deleted.
+    hoaId: rowId()
+      .notNull()
+      .references(() => hoas.id, { onDelete: 'cascade' }),
     status: text({ enum: MAP_VERSION_STATUSES }).notNull(),
     // Given when it is published. A draft has none of these three.
     number: integer(),
@@ -287,7 +291,10 @@ export const mapEditLocks = pgTable(
   'map_edit_locks',
   {
     id: id(),
-    hoaId: hoaId(),
+    // Opening the editor makes one, so it must not keep an unused HOA from being deleted.
+    hoaId: rowId()
+      .notNull()
+      .references(() => hoas.id, { onDelete: 'cascade' }),
     accountId: rowId()
       .notNull()
       .references(() => accounts.id),

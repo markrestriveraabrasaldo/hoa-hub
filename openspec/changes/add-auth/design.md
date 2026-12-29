@@ -88,6 +88,8 @@ A Product Owner's list of an HOA's people shows name, role, lot and status. Emai
 
 Audit entries (HOA, actor, action, target, time) are only ever inserted. There is no edit or delete path in the app, and a database trigger refuses both. Entries hold ids, not names, so an erased person is erased here too and shows as "former resident". HOA Admins see a Product Owner's support visits with the name of the Product Owner. The audit view is HOA-scoped like everything else.
 
+An entry's HOA or estate id has no foreign key. A Product Owner can delete an HOA or an estate that nobody uses (Mark, December 30, 2026), and the entries about it stay.
+
 ### 11. Logging
 
 Log a user ID, HOA ID and an event name, never passwords, tokens, or full email addresses. A shared log helper masks these fields so individual features can't forget.

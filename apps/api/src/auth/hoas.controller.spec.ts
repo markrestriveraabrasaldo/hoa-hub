@@ -1,12 +1,23 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, signInCookie } from '../../test/accounts.js';
 import { createHoa, signedInAs } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { areas, hoas, type MembershipRole } from './auth.schema.js';
+import type { LineShape } from '../map/geometry.js';
+import { mapRoads, mapVersions } from '../map/map.schema.js';
+import { areas, auditEntries, hoas, type MembershipRole, memberships } from './auth.schema.js';
 
 // `beforeEach` makes its village first, so the id is always the first one.
 const NEW_HOA = { name: 'Greenfield Homes', adminEmail: 'ana.reyes@hoa-hub.test', areaId: 1 };
+
+const ROAD: LineShape = {
+  type: 'LineString',
+  coordinates: [
+    [120.735, 15.205],
+    [120.736, 15.205],
+  ],
+};
 
 const testDatabase = openTestDatabase();
 const { db } = testDatabase;
@@ -47,6 +58,10 @@ describe('setting up HOAs', () => {
 
   function create(body: object = NEW_HOA, cookie = owner): Promise<Answer> {
     return testApp.send('POST', 'hoas', { body, cookie });
+  }
+
+  function remove(id: number, cookie = owner): Promise<Answer> {
+    return testApp.send('DELETE', `hoas/${String(id)}`, { cookie });
   }
 
   function details(id: number): Promise<Answer> {
@@ -192,6 +207,90 @@ describe('setting up HOAs', () => {
       cookie: owner,
     });
     expect(invited.status).toBe(404);
+  });
+
+  describe('deleting an HOA', () => {
+    it('deletes one that nobody joined: its area is free, its links stop working', async () => {
+      const id = idIn(await create());
+      const token = /#token=([\w-]+)/.exec(testApp.emails.sent[0]?.text ?? '')?.[1] ?? '';
+      // A look at it is recorded, and must not keep it.
+      await testApp.send('GET', `hoas/${String(id)}/members`, { cookie: owner });
+
+      expect((await remove(id)).status).toBe(204);
+
+      expect((await details(id)).status).toBe(404);
+      expect((await testApp.send('GET', 'areas/free', { cookie: owner })).body).toMatchObject({
+        items: [{ name: 'Greenfield' }],
+      });
+      const accepted = await testApp.send('POST', 'invites/accept', {
+        body: { token, name: 'Ana Reyes', password: 'a-made-up-password' },
+      });
+      expect(accepted).toMatchObject({ status: 400, body: { code: 'invite_not_valid' } });
+      const trail = await testDatabase.across((tx) =>
+        tx.select().from(auditEntries).orderBy(auditEntries.id),
+      );
+      // What happened before stays in the trail too.
+      expect(trail.filter(({ hoaId }) => hoaId === id)).not.toHaveLength(0);
+      expect(trail.at(-1)).toMatchObject({
+        action: 'hoa_deleted',
+        targetId: id,
+        details: { hoa: 'Greenfield Homes' },
+      });
+      expect((await remove(id)).status).toBe(404);
+    });
+
+    it('refuses one that someone joined, also when they were removed since', async () => {
+      const id = idIn(await create());
+      const guard = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Ramon Cruz',
+        role: 'security',
+        hoaId: id,
+      });
+      const refusal = { status: 409, body: { code: 'in_use' } };
+      expect(await remove(id)).toMatchObject(refusal);
+
+      await testDatabase.across((tx) =>
+        tx
+          .update(memberships)
+          .set({ status: 'removed' })
+          .where(eq(memberships.accountId, guard.accountId)),
+      );
+
+      expect(await remove(id)).toMatchObject(refusal);
+      expect((await details(id)).body).toMatchObject({
+        areas: [{ id: 1 }],
+        adminInvites: [{ email: NEW_HOA.adminEmail }],
+      });
+    });
+
+    it('deletes one whose map editor was only opened, and refuses one with a road drawn', async () => {
+      const { hoaId } = await createHoa(testDatabase, 'Maple HOA');
+      const editor = `hoas/${String(hoaId)}/map-editor`;
+      const versions = () => testDatabase.across((tx) => tx.select().from(mapVersions));
+      await testApp.send('POST', editor, { cookie: owner });
+      const [draft] = await versions();
+      expect(draft).toMatchObject({ hoaId, status: 'draft' });
+      await testDatabase.across((tx) =>
+        tx.insert(mapRoads).values({ hoaId, versionId: draft?.id ?? 0, shape: ROAD }),
+      );
+      expect(await remove(hoaId)).toMatchObject({ status: 409, body: { code: 'in_use' } });
+      await testDatabase.across((tx) => tx.delete(mapRoads));
+
+      expect((await remove(hoaId)).status).toBe(204);
+      expect(await versions()).toEqual([]);
+    });
+
+    it('refuses one with lots, and anyone but a Product Owner', async () => {
+      const { hoaId } = await createHoa(testDatabase, 'Maple HOA', ['Lot 1']);
+      expect(await remove(hoaId)).toMatchObject({ status: 409, body: { code: 'in_use' } });
+
+      const { cookie } = await signedInAs(testDatabase, testApp.auth, {
+        name: 'Maria Lim',
+        role: 'hoa_admin',
+        hoaId,
+      });
+      expect((await remove(hoaId, cookie)).status).toBe(403);
+    });
   });
 
   it('refuses an empty name, a name over 100 characters, a bad email and no area', async () => {

@@ -16,6 +16,8 @@ import {
   createEstate,
   createPhase,
   createVillage,
+  deleteArea,
+  deleteEstate,
   type Estate,
   fetchEstates,
   fetchVillages,
@@ -27,6 +29,7 @@ import {
 } from './area-api.ts';
 import styles from './auth.module.css';
 import { type HoaChoice, searchHoas } from './hoa-api.ts';
+import { DeleteButton, DeleteQuestion } from './delete-unused.tsx';
 import { InviteRows } from './invite-rows.tsx';
 import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 
@@ -36,8 +39,8 @@ const AFTER_VILLAGE = 'Add its phases if it has any, then create its HOA under H
 type Open =
   | { readonly form: 'estate' }
   | { readonly form: 'village'; readonly estateId: number | null }
-  | { readonly form: 'admin'; readonly estateId: number }
-  | { readonly form: 'phase' | 'link' | 'unlink'; readonly areaId: number }
+  | { readonly form: 'admin' | 'delete-estate'; readonly estateId: number }
+  | { readonly form: 'phase' | 'link' | 'unlink' | 'delete-area'; readonly areaId: number }
   | null;
 
 interface OpenProps {
@@ -215,7 +218,7 @@ function EstateAdmins({ estate, open, setOpen }: { readonly estate: Estate } & O
       close();
     },
   });
-  const { id, name, adminCount, adminInvites } = estate;
+  const { id, name, villageCount, adminCount, adminInvites } = estate;
   const isOpen = open?.form === 'admin' && open.estateId === id;
   const warning = generalError(invite.error, ['email']);
 
@@ -229,19 +232,38 @@ function EstateAdmins({ estate, open, setOpen }: { readonly estate: Estate } & O
             : {})}
           end={
             isOpen ? undefined : (
-              <Button
-                kind="secondary"
-                label={`Invite an Estate Admin to ${name}`}
-                onPress={() => {
-                  setOpen({ form: 'admin', estateId: id });
-                }}
-              >
-                Invite Estate Admin
-              </Button>
+              <>
+                <Button
+                  kind="secondary"
+                  label={`Invite an Estate Admin to ${name}`}
+                  onPress={() => {
+                    setOpen({ form: 'admin', estateId: id });
+                  }}
+                >
+                  Invite Estate Admin
+                </Button>
+                {villageCount > 0 || adminCount > 0 ? null : (
+                  <DeleteButton
+                    name={name}
+                    onPress={() => {
+                      setOpen({ form: 'delete-estate', estateId: id });
+                    }}
+                  />
+                )}
+              </>
             )
           }
         />
       </Rows>
+      {open?.form === 'delete-estate' && open.estateId === id ? (
+        <DeleteQuestion
+          name={name}
+          also={adminInvites.length === 0 ? '' : 'Its open invites will stop working.'}
+          remove={() => deleteEstate(id)}
+          onGone={close}
+          onCancel={close}
+        />
+      ) : null}
       {isOpen ? (
         <form
           className={styles.form}
@@ -306,6 +328,14 @@ function VillageRow({ village, open, setOpen }: { readonly village: Village } & 
           </Button>
           {/* With one phase linked, the village can no longer go to an HOA as a whole. */}
           {somePhaseIsOwned ? null : <Owner area={{ id, name, hoa }} setOpen={setOpen} />}
+          {hoa !== null || phases.length > 0 ? null : (
+            <DeleteButton
+              name={name}
+              onPress={() => {
+                setOpen({ form: 'delete-area', areaId: id });
+              }}
+            />
+          )}
         </>
       }
       below={
@@ -325,6 +355,7 @@ function VillageRow({ village, open, setOpen }: { readonly village: Village } & 
             />
           ) : null}
           <OwnerForm area={{ id, name, hoa }} open={open} setOpen={setOpen} />
+          <DeleteArea id={id} name={name} open={open} setOpen={setOpen} />
           {phases.length === 0 ? null : (
             <div className={styles.inside}>
               <Rows label={`Phases of ${name}`}>
@@ -333,8 +364,32 @@ function VillageRow({ village, open, setOpen }: { readonly village: Village } & 
                     key={phase.id}
                     title={phase.name}
                     {...ownerLine({ hoa: phase.hoa ?? hoa, phases: [] })}
-                    end={hoa === null ? <Owner area={phase} setOpen={setOpen} /> : undefined}
-                    below={<OwnerForm area={phase} open={open} setOpen={setOpen} />}
+                    end={
+                      hoa === null ? (
+                        <>
+                          <Owner area={phase} setOpen={setOpen} />
+                          {phase.hoa === null ? (
+                            <DeleteButton
+                              name={`${phase.name} of ${name}`}
+                              onPress={() => {
+                                setOpen({ form: 'delete-area', areaId: phase.id });
+                              }}
+                            />
+                          ) : null}
+                        </>
+                      ) : undefined
+                    }
+                    below={
+                      <>
+                        <OwnerForm area={phase} open={open} setOpen={setOpen} />
+                        <DeleteArea
+                          id={phase.id}
+                          name={`${phase.name} of ${name}`}
+                          open={open}
+                          setOpen={setOpen}
+                        />
+                      </>
+                    }
                   />
                 ))}
               </Rows>
@@ -343,6 +398,24 @@ function VillageRow({ village, open, setOpen }: { readonly village: Village } & 
         </>
       }
     />
+  );
+}
+
+/** The question under a village or a phase that is about to be deleted. */
+function DeleteArea({
+  id,
+  name,
+  open,
+  setOpen,
+}: { readonly id: number; readonly name: string } & OpenProps) {
+  if (open?.form !== 'delete-area' || open.areaId !== id) {
+    return null;
+  }
+  const close = (): void => {
+    setOpen(null);
+  };
+  return (
+    <DeleteQuestion name={name} remove={() => deleteArea(id)} onGone={close} onCancel={close} />
   );
 }
 

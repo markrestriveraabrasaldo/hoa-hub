@@ -43,6 +43,10 @@ export async function createHoa(input: {
   return createdHoa.parse(await readJson(await apiPost('hoas', input)));
 }
 
+export async function deleteHoa(id: string): Promise<void> {
+  await apiDelete(`hoas/${encodeURIComponent(id)}`);
+}
+
 export async function inviteFirstAdmin(input: { hoaId: string; email: string }): Promise<void> {
   await apiPost(`hoas/${encodeURIComponent(input.hoaId)}/admin-invites`, { email: input.email });
 }

@@ -49,6 +49,15 @@ export async function createEstate(name: string): Promise<void> {
   await apiPost('estates', { name });
 }
 
+export async function deleteEstate(estateId: number): Promise<void> {
+  await apiDelete(`estates/${String(estateId)}`);
+}
+
+/** Deletes a village or a phase. */
+export async function deleteArea(areaId: number): Promise<void> {
+  await apiDelete(`areas/${String(areaId)}`);
+}
+
 export async function inviteEstateAdmin(input: { estateId: number; email: string }): Promise<void> {
   await apiPost(`estates/${String(input.estateId)}/admin-invites`, { email: input.email });
 }

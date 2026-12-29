@@ -170,6 +170,24 @@ export class AreaOwnedError extends AppError {
   }
 }
 
+const IN_USE = {
+  estate: 'This estate has villages, gates or people, so it cannot be deleted.',
+  village: 'This village has phases, an HOA or lots, so it cannot be deleted.',
+  phase: 'This phase has an HOA or lots, so it cannot be deleted.',
+  hoa: 'Someone has joined this HOA, or it has lots or a map, so it cannot be deleted.',
+} as const;
+
+/** Only what nobody uses yet can be deleted (estates spec, "Deleting what is not used"). */
+export class InUseError extends AppError {
+  override readonly name = 'InUseError';
+  readonly status = 409;
+  readonly code = 'in_use';
+
+  constructor(what: keyof typeof IN_USE) {
+    super(IN_USE[what]);
+  }
+}
+
 /** More than 10 sign-ups an hour from one network address. */
 export class TooManySignUpsError extends AppError {
   override readonly name = 'TooManySignUpsError';
