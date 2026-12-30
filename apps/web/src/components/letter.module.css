@@ -1,0 +1,49 @@
+/* The striped edge of an airmail envelope. */
+.airmail::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--color-brand) 0 14px,
+    var(--color-surface) 14px 21px,
+    var(--color-status-waiting) 21px 35px,
+    var(--color-surface) 35px 42px
+  );
+  content: '';
+}
+
+.letter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 18px 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lifted);
+}
+
+.kicker {
+  margin: 0;
+  color: var(--color-brand);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: var(--text-page-title-phone-weight);
+  line-height: var(--text-page-title-phone-line);
+  letter-spacing: var(--text-page-title-phone-tracking);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}

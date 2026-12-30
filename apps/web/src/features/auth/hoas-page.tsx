@@ -1,33 +1,59 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useCallback, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ButtonLink } from '../../components/button.tsx';
-import { DeskPage, Sheet } from '../../components/desk.tsx';
+import { DeskPage } from '../../components/desk.tsx';
+import { DrawerHint, WithDrawer } from '../../components/drawer.tsx';
+import { Folder } from '../../components/folder.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager, Row, RowLink, Rows, Stamp } from '../../components/rows.tsx';
+import { Pager, RowButton } from '../../components/rows.tsx';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
-import { fetchHoas } from './hoa-api.ts';
+import { fetchHoas, type HoaInList } from './hoa-api.ts';
+import folderStyles from './hoas.module.css';
+import { OpenHoa } from './open-hoa.tsx';
+import { adminsOf } from './person-text.ts';
 
+/** Every HOA as a folder. The one in the address is open. */
 export function HoasPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
+  // Its folder, to go back to.
+  const opener = useRef<HTMLButtonElement>(null);
   const hoas = useQuery({
     queryKey: ['hoas', 'list', page],
     queryFn: ({ signal }) => fetchHoas(page, signal),
     placeholderData: keepPreviousData,
   });
+  const close = useCallback(() => {
+    void navigate('/hoas');
+    opener.current?.focus();
+  }, [navigate]);
 
   return (
     <DeskPage
       title="HOAs"
-      summary="Every HOA on HOA Hub"
+      summary="Every HOA in the app"
       action={
         <Link to="/hoas/new" className={styles.buttonLink}>
           Create HOA
         </Link>
       }
     >
-      <Sheet title="HOA">
+      <WithDrawer
+        beside={
+          id === undefined ? (
+            hoas.data?.total === 0 ? null : (
+              <DrawerHint>
+                Press an HOA to invite its admin, look in with the support view, or edit its map.
+              </DrawerHint>
+            )
+          ) : (
+            <OpenHoa key={id} id={id} onClose={close} />
+          )
+        }
+      >
         <Loaded query={hoas}>
           {({ items, total }) => (
             <>
@@ -42,35 +68,50 @@ export function HoasPage() {
                   </ButtonLink>
                 </>
               ) : null}
-              <Rows label="HOAs">
+              <ul aria-label="HOAs" className={folderStyles.folders}>
                 {items.map((hoa) => (
-                  <Row
+                  <HoaFolder
                     key={hoa.id}
-                    title={hoa.name}
-                    line={adminsOf(hoa.adminCount)}
-                    end={
-                      <>
-                        {hoa.adminCount === 0 ? <Stamp kind="waiting">Waiting</Stamp> : null}
-                        <RowLink to={`/hoas/${String(hoa.id)}`} label={`Open ${hoa.name}`}>
-                          Open
-                        </RowLink>
-                      </>
-                    }
+                    hoa={hoa}
+                    isOpen={String(hoa.id) === id}
+                    onPress={(button) => {
+                      opener.current = button;
+                      void navigate(`/hoas/${String(hoa.id)}`);
+                    }}
                   />
                 ))}
-              </Rows>
+              </ul>
               <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
             </>
           )}
         </Loaded>
-      </Sheet>
+      </WithDrawer>
     </DeskPage>
   );
 }
 
-export function adminsOf(count: number): string {
-  if (count === 0) {
-    return 'No HOA Admin yet';
-  }
-  return count === 1 ? '1 HOA Admin' : `${String(count)} HOA Admins`;
+function HoaFolder({
+  hoa: { name, adminCount, estates },
+  isOpen,
+  onPress,
+}: {
+  readonly hoa: HoaInList;
+  readonly isOpen: boolean;
+  readonly onPress: (button: HTMLButtonElement) => void;
+}) {
+  return (
+    <li className={isOpen ? `${folderStyles.folder} ${folderStyles.open}` : folderStyles.folder}>
+      <Folder title={estates.length === 0 ? 'No estate' : estates.join(', ')} isLoose={!isOpen}>
+        <div className={folderStyles.inside}>
+          <div className={folderStyles.text}>
+            <p className={folderStyles.name}>{name}</p>
+            <p className={adminCount === 0 ? folderStyles.needs : styles.helper}>
+              {adminsOf(adminCount)}
+            </p>
+          </div>
+          <RowButton label={`Open ${name}`} isOpen={isOpen} onPress={onPress} />
+        </div>
+      </Folder>
+    </li>
+  );
 }

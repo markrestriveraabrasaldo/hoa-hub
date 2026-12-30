@@ -12,6 +12,8 @@ interface ScreenProps {
   readonly back?: BackTo;
   /** A button at the end of the top bar, such as the one that adds something. */
   readonly action?: ReactNode;
+  /** Stands in for the bar with the title, which it has to have itself. */
+  readonly top?: ReactNode;
   /** What is on it fills the screen to its edges, over the tabs, such as a map. */
   readonly isFull?: boolean;
   /** Without a side menu, and still too much for one sheet of paper on a wide screen. */
@@ -29,6 +31,7 @@ export function Screen({
   kicker,
   back,
   action,
+  top,
   isFull = false,
   isOpen = false,
   children,
@@ -44,13 +47,15 @@ export function Screen({
           <BackLink {...back} />
         </div>
       )}
-      <header className={styles.topBar}>
-        <div>
-          {kicker === undefined ? null : <p className={styles.kicker}>{kicker}</p>}
-          <h1 className={styles.title}>{title}</h1>
-        </div>
-        {action === undefined ? null : <div className={styles.action}>{action}</div>}
-      </header>
+      {top ?? (
+        <header className={styles.topBar}>
+          <div>
+            {kicker === undefined ? null : <p className={styles.kicker}>{kicker}</p>}
+            <h1 className={styles.title}>{title}</h1>
+          </div>
+          {action === undefined ? null : <div className={styles.action}>{action}</div>}
+        </header>
+      )}
       <main className={styles.main}>
         <PageProblem>{children}</PageProblem>
       </main>

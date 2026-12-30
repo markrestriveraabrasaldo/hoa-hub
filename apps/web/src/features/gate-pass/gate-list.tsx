@@ -20,7 +20,7 @@ import type { Opened } from '../../hooks/use-opened.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './gate-pass.module.css';
-import { GateDrawing } from './gate-drawing.tsx';
+import { GateDrawing } from '../../components/gate-drawing.tsx';
 import gateStyles from './gate-list.module.css';
 import {
   type AdminGate,

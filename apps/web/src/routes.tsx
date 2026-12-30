@@ -4,7 +4,6 @@ import { AccountPage } from './features/auth/account-page.tsx';
 import { AuditTrailPage } from './features/auth/audit-trail-page.tsx';
 import { CreateHoaPage } from './features/auth/create-hoa-page.tsx';
 import { EstatesPage } from './features/auth/estates-page.tsx';
-import { HoaPage } from './features/auth/hoa-page.tsx';
 import { HoasPage } from './features/auth/hoas-page.tsx';
 import { InvitePage } from './features/auth/invite-page.tsx';
 import { JoinPage } from './features/auth/join-page.tsx';
@@ -134,10 +133,10 @@ export const routes: RouteObject[] = [
       {
         element: <RequireRole only="product_owner" />,
         children: inFrame([
-          { path: '/hoas', element: <HoasPage /> },
           { path: '/estates', element: <EstatesPage /> },
           { path: '/hoas/new', element: <CreateHoaPage /> },
-          { path: '/hoas/:id', element: <HoaPage /> },
+          // One page for both, so that the list stays where it is.
+          { path: '/hoas/:id?', element: <HoasPage /> },
           { path: '/hoas/:id/support', element: <SupportPage /> },
           { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
           { path: '/hoas/:id/support/gate-log', element: <SupportGateLogPage /> },

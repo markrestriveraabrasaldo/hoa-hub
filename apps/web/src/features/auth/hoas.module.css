@@ -1,0 +1,79 @@
+.folders {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folders:empty {
+  display: none;
+}
+
+.folder {
+  position: relative;
+  transition: transform var(--time-quick) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .folder:hover {
+    --arrow-grown: 1;
+
+    transform: translateY(-2px);
+  }
+}
+
+.folder h2 {
+  font-size: var(--text-caption-size);
+}
+
+.open section > div {
+  background: var(--color-tint);
+}
+
+.inside {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
+  overflow-wrap: anywhere;
+}
+
+/* It can't do anything until someone runs it. */
+.needs {
+  margin: 0;
+  color: var(--color-status-waiting);
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+  line-height: var(--text-caption-line);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-brand);
+}
+
+.badge svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 import { Button, ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
+import { Letter } from '../../components/letter.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
@@ -13,9 +14,9 @@ import { acceptInvite, lookUpInvite } from './invite-api.ts';
 import { tokenFromHash } from '../../lib/link-token.ts';
 
 const INVITED_AS = {
-  hoa_admin: 'an HOA Admin',
-  estate_admin: 'an Estate Admin',
-  security: 'a security guard',
+  hoa_admin: 'Become an HOA Admin of',
+  estate_admin: 'Become an Estate Admin of',
+  security: 'Work as a guard at',
 };
 const NOT_VALID =
   'This invite has expired or was already used. Ask whoever invited you for a new one.';
@@ -80,10 +81,9 @@ function Invitation({ token }: { readonly token: string }) {
               });
             }}
           >
-            <p className={styles.intro}>
-              You are invited to {organisation} as {INVITED_AS[role]}. Your account will use {email}
-              .
-            </p>
+            <Letter kicker="You are invited" title={`${INVITED_AS[role]} ${organisation}`}>
+              For {email}, which your account will use. This invite works once.
+            </Letter>
             {/* Lets a password manager save the password under the right email. */}
             <input type="hidden" name="email" autoComplete="username" value={email} />
             <TextField
@@ -91,6 +91,7 @@ function Invitation({ token }: { readonly token: string }) {
               name="name"
               type="text"
               autoComplete="name"
+              placeholder="As people here know you"
               error={fieldError(accept.error, 'name')}
             />
             <TextField

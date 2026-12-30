@@ -11,8 +11,9 @@
   display: none;
 }
 
-/* The striped edge of an airmail envelope. */
+/* An envelope. */
 .letter {
+  composes: airmail from '../../components/letter.module.css';
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -22,20 +23,6 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sheet);
   transition: box-shadow var(--time-quick);
-}
-
-.letter::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  background: repeating-linear-gradient(
-    115deg,
-    var(--color-brand) 0 14px,
-    var(--color-surface) 14px 21px,
-    var(--color-status-waiting) 21px 35px,
-    var(--color-surface) 35px 42px
-  );
-  content: '';
 }
 
 .stale::before {

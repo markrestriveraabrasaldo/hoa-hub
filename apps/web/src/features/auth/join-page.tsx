@@ -1,17 +1,20 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { Button, ButtonLink } from '../../components/button.tsx';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Button } from '../../components/button.tsx';
+import { focusStep, FormPart, FormParts, StepButtons } from '../../components/form-part.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
+import { Steps } from '../../components/steps.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './auth.module.css';
 import { googleSignUpMessage } from './google-message.ts';
 import type { Lot } from './hoa-api.ts';
 import { LotPicker } from './lot-picker.tsx';
+import { LotPlate } from './lot-plan.tsx';
 import { isSearching } from '../../components/search-picker.tsx';
 import {
   fetchJoinPage,
@@ -21,7 +24,14 @@ import {
   startGoogleSignUp,
 } from './member-api.ts';
 
-const FIELDS = ['lotId', 'residency', 'phone', 'name', 'email', 'password'];
+const STEPS = ['Your home', 'About you', 'How you sign in'];
+const LAST = STEPS.length - 1;
+/** The fields of each step, by the names the backend knows them by. */
+const FIELDS = [
+  ['lotId', 'residency'],
+  ['name', 'phone'],
+  ['email', 'password'],
+];
 const RESIDENCY_CHOICES = [
   { value: 'owner', label: RESIDENCY_NAMES.owner },
   { value: 'tenant', label: RESIDENCY_NAMES.tenant },
@@ -42,17 +52,25 @@ export function JoinPage() {
           hasLots ? (
             <SignUpForm joinCode={joinCode} />
           ) : (
-            <Warning>
-              {hoaName} hasn’t set up lots yet, so you cannot sign up. Ask your HOA Admin, then open
-              this link again.
-            </Warning>
+            <>
+              <Warning>
+                {hoaName} hasn’t set up lots yet, so you cannot sign up. Ask your HOA Admin, then
+                open this link again.
+              </Warning>
+              <SignInInstead />
+            </>
           )
         }
       </Loaded>
-      <ButtonLink kind="secondary" to="/sign-in">
-        Already have an account? Sign in
-      </ButtonLink>
     </Screen>
+  );
+}
+
+function SignInInstead() {
+  return (
+    <Link to="/sign-in" className={`${styles.link} ${styles.middle}`}>
+      Already have an account? Sign in
+    </Link>
   );
 }
 
@@ -60,29 +78,48 @@ function SignUpForm({ joinCode }: { readonly joinCode: string }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const form = useRef<HTMLFormElement>(null);
+  const parts = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(0);
   const [lot, setLot] = useState<Lot | null>(null);
+  const [residency, setResidency] = useState('');
+  // What is left out of the first step, said when someone goes on.
+  const [isMissing, setIsMissing] = useState(false);
 
+  const goTo = (next: number) => {
+    setStep(next);
+    focusStep(parts, next);
+  };
+  const goToProblem = (problem: Error) => {
+    const wrong = FIELDS.findIndex((fields) =>
+      fields.some((field) => fieldError(problem, field) !== undefined),
+    );
+    if (wrong >= 0) {
+      setStep(wrong);
+    }
+  };
   const google = useMutation({
     mutationFn: startGoogleSignUp,
     onSuccess: (url) => {
       window.location.assign(url);
     },
+    onError: goToProblem,
   });
   const password = useMutation({
     mutationFn: signUp,
     onSuccess: async (_, input) => {
       await navigate('/verify-email', { state: { email: input.form.email.trim() } });
     },
+    onError: goToProblem,
   });
   // Only one of the two holds an error: starting one clears the other.
   const error = password.error ?? google.error;
   const warning =
-    generalError(error, FIELDS) ??
+    generalError(error, FIELDS.flat()) ??
     (password.isIdle && google.isIdle ? googleSignUpMessage(searchParams.get('google')) : null);
 
   const homeOf = (data: FormData): Home => ({
     lotId: lot?.id,
-    residency: textOf(data, 'residency') || undefined,
+    residency: residency || undefined,
     phone: textOf(data, 'phone'),
   });
 
@@ -94,6 +131,18 @@ function SignUpForm({ joinCode }: { readonly joinCode: string }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (isSearching()) {
+          return;
+        }
+        if (step === 0) {
+          const isReady = lot !== null && residency !== '';
+          setIsMissing(!isReady);
+          if (isReady) {
+            goTo(1);
+          }
+          return;
+        }
+        if (step < LAST) {
+          goTo(step + 1);
           return;
         }
         const data = new FormData(event.currentTarget);
@@ -109,71 +158,110 @@ function SignUpForm({ joinCode }: { readonly joinCode: string }) {
         });
       }}
     >
-      <p className={styles.intro}>
-        Your HOA Admin approves every new member before you can see anything of your HOA.
-      </p>
-      <LotPicker
-        joinCode={joinCode}
-        picked={lot}
-        onPick={setLot}
-        error={fieldError(error, 'lotId')}
-      />
-      <RadioField
-        legend="I am the"
-        name="residency"
-        look="tabs"
-        choices={RESIDENCY_CHOICES}
-        error={fieldError(error, 'residency')}
-      />
-      <TextField
-        label="Mobile number (optional)"
-        name="phone"
-        type="tel"
-        autoComplete="tel"
-        placeholder="0917 000 0000"
-        error={fieldError(error, 'phone')}
-      />
-      <Button
-        kind="secondary"
-        busy={google.isPending || google.isSuccess}
-        onPress={() => {
-          if (form.current !== null) {
-            password.reset();
-            google.mutate({ joinCode, home: homeOf(new FormData(form.current)) });
-          }
-        }}
-      >
-        Continue with Google
-      </Button>
-      <div className={styles.divider}>or</div>
-      <TextField
-        label="Full name"
-        name="name"
-        type="text"
-        autoComplete="name"
-        placeholder="Ana Reyes"
-        error={fieldError(error, 'name')}
-      />
-      <TextField
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        placeholder="you@example.com"
-        error={fieldError(error, 'email')}
-      />
-      <TextField
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="new-password"
-        placeholder="At least 10 characters"
-        hint="Common passwords like password123 are not allowed."
-        error={fieldError(error, 'password')}
-      />
+      <Steps names={STEPS} at={step} />
       {warning === null ? null : <Warning>{warning}</Warning>}
+      <FormParts ref={parts}>
+        <FormPart label={STEPS[0]} isShown={step === 0}>
+          <p className={styles.intro}>
+            Your HOA Admin approves every new member before you can see anything of your HOA.
+          </p>
+          {lot === null ? null : <LotPlate lot={lot} place={null} />}
+          <LotPicker
+            joinCode={joinCode}
+            picked={lot}
+            onPick={setLot}
+            error={
+              isMissing && lot === null
+                ? 'Pick your lot from the list.'
+                : fieldError(error, 'lotId')
+            }
+          />
+          <RadioField
+            legend="I am the"
+            name="residency"
+            look="tabs"
+            choices={RESIDENCY_CHOICES}
+            picked={residency}
+            onPick={setResidency}
+            error={
+              isMissing && residency === ''
+                ? 'Choose owner or tenant.'
+                : fieldError(error, 'residency')
+            }
+          />
+        </FormPart>
+        <FormPart label={STEPS[1]} isShown={step === 1}>
+          <TextField
+            label="Full name"
+            name="name"
+            type="text"
+            autoComplete="name"
+            placeholder="Ana Reyes"
+            hint="With Google, we use the name of your Google account."
+            error={fieldError(error, 'name')}
+          />
+          <TextField
+            label="Mobile number (optional)"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            placeholder="0917 000 0000"
+            hint="So your HOA can reach you"
+            error={fieldError(error, 'phone')}
+          />
+        </FormPart>
+        <FormPart label={STEPS[2]} isShown={step === 2}>
+          <Button
+            kind="secondary"
+            busy={google.isPending || google.isSuccess}
+            onPress={() => {
+              if (form.current !== null) {
+                password.reset();
+                google.mutate({ joinCode, home: homeOf(new FormData(form.current)) });
+              }
+            }}
+          >
+            Continue with Google
+          </Button>
+          <div className={styles.divider}>or with your email</div>
+          <TextField
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            placeholder="you@example.com"
+            error={fieldError(error, 'email')}
+          />
+          <TextField
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="At least 10 characters"
+            hint="Common passwords like password123 are not allowed."
+            error={fieldError(error, 'password')}
+          />
+        </FormPart>
+      </FormParts>
       <ActionArea>
-        <Button busy={password.isPending}>Request to join</Button>
+        {step === 0 ? (
+          <>
+            <Button>Next</Button>
+            <SignInInstead />
+          </>
+        ) : (
+          <StepButtons>
+            <Button
+              kind="secondary"
+              onPress={() => {
+                goTo(step - 1);
+              }}
+            >
+              Back
+            </Button>
+            <Button busy={password.isPending}>{step < LAST ? 'Next' : 'Ask to join'}</Button>
+          </StepButtons>
+        )}
       </ActionArea>
     </form>
   );

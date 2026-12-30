@@ -495,6 +495,26 @@ export function areasOf({ tx, hoaId }: HoaData): Promise<AreaView[]> {
     .orderBy(inOrder(areaName), asc(areas.id));
 }
 
+/** The names of the estates that each of these HOAs has an area in. */
+export async function estatesOf(
+  tx: Transaction,
+  hoaIds: readonly number[],
+): Promise<ReadonlyMap<number, readonly string[]>> {
+  const found = await tx
+    .selectDistinct({ hoaId: hoaAreas.hoaId, name: estates.name })
+    .from(hoaAreas)
+    .innerJoin(areas, eq(areas.id, hoaAreas.areaId))
+    .leftJoin(villages, VILLAGE_ABOVE)
+    .innerJoin(estates, ESTATE_OF_EITHER)
+    .where(inArray(hoaAreas.hoaId, [...hoaIds]))
+    .orderBy(asc(estates.name));
+  const names = new Map<number, string[]>();
+  for (const { hoaId, name } of found) {
+    names.set(hoaId, [...(names.get(hoaId) ?? []), name]);
+  }
+  return names;
+}
+
 /** Holds the village of an area, or the village itself, until the transaction ends. */
 async function lockVillage(tx: Transaction, areaId: number): Promise<{ id: number }> {
   const [area] = await tx

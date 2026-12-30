@@ -44,10 +44,11 @@ export function LotPlate({
   lot,
   place,
 }: {
-  readonly lot: AdminLot;
+  readonly lot: { readonly name: string; readonly area?: AdminLot['area'] };
+  /** Where it is, above its name. */
   readonly place: string | null;
 }) {
-  const { number, name } = labelOf(lot.name, lot.area);
+  const { number, name } = labelOf(lot.name, lot.area ?? null);
   return (
     <div className={styles.plate}>
       {number === null ? null : (

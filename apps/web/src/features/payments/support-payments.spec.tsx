@@ -38,8 +38,8 @@ it('shows a Product Owner the payments of an HOA, and opens a receipt only when 
   });
   const { user } = openApp('/hoas/1/support/payments');
 
-  expect(await screen.findByRole('list', { name: 'Payments' })).toHaveTextContent(
-    'Lot 14₱1,500.00Former resident · GCash · paid Dec 11, 2026 · GC-1Waiting',
+  expect(await screen.findByRole('list', { name: 'Payments, latest first' })).toHaveTextContent(
+    'Lot 14Former resident · GCash · paid Dec 11, 2026 · GC-1 ₱1,500.00Waiting',
   );
   expect(screen.getByText(/recorded in this HOA’s audit trail/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('href', '/hoas/1/support');

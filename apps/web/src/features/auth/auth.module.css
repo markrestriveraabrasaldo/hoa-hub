@@ -45,6 +45,11 @@
   font-size: var(--text-body-small-size);
 }
 
+/* Beneath the main button. */
+.middle {
+  align-self: center;
+}
+
 /* A link that is the page's main action, drawn as the main button. */
 .buttonLink {
   display: inline-flex;
@@ -57,11 +62,6 @@
   font-size: var(--text-button-size);
   font-weight: var(--text-button-weight);
   text-decoration: none;
-}
-
-.deskForm {
-  flex: none;
-  max-width: 560px;
 }
 
 .code {

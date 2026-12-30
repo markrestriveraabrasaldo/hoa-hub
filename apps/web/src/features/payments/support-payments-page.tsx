@@ -1,9 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
+import { Pager, Stamp } from '../../components/rows.tsx';
 import { LOAD_ONCE, SupportDesk } from '../../components/support-desk.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
@@ -35,26 +34,24 @@ export function SupportPaymentsPage() {
 
   return (
     <SupportDesk hoaId={id} hoaName={hoa.data?.name}>
-      <Sheet title="Payments, latest first">
-        <Loaded query={payments}>
-          {({ items, total }) => (
-            <>
-              {total === 0 ? <p className={styles.intro}>No payments yet.</p> : null}
-              <Rows label="Payments">
-                {items.map((payment) => (
-                  <PaymentRow key={payment.id} hoaId={id} payment={payment} />
-                ))}
-              </Rows>
-              <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
-            </>
-          )}
-        </Loaded>
-      </Sheet>
+      <Loaded query={payments}>
+        {({ items, total }) => (
+          <>
+            {total === 0 ? <p className={styles.intro}>No payments yet.</p> : null}
+            <ul aria-label="Payments, latest first" className={`${styles.slips} ${styles.narrow}`}>
+              {items.map((payment) => (
+                <PaymentSlip key={payment.id} hoaId={id} payment={payment} />
+              ))}
+            </ul>
+            <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+          </>
+        )}
+      </Loaded>
     </SupportDesk>
   );
 }
 
-function PaymentRow({
+function PaymentSlip({
   hoaId,
   payment,
 }: {
@@ -72,24 +69,24 @@ function PaymentRow({
     payment.reversalReason ?? payment.rejectionReason,
   ];
   return (
-    <Row
-      title={lot.name}
-      amount={amount}
-      line={line.filter((part) => part !== null).join(' · ')}
-      end={
-        <>
-          {/* As in `PaymentList`: the full words leave no room for the rest on a phone. */}
-          <Stamp kind={kind}>{payment.status === 'pending' ? 'Waiting' : word}</Stamp>
-          {payment.hasReceipt ? (
-            <ReceiptButton
-              load={() => fetchSupportReceiptUrl(hoaId, id)}
-              label={`Download the receipt of ${amount} from ${lot.name}`}
-            >
-              Receipt
-            </ReceiptButton>
-          ) : null}
-        </>
-      }
-    />
+    <li className={`${styles.slip} ${styles.wraps}`}>
+      <div className={styles.slipText}>
+        <p className={styles.slipName}>{lot.name}</p>
+        <p className={styles.helper}>{line.filter((part) => part !== null).join(' · ')}</p>
+      </div>{' '}
+      <span className={styles.slipAmount}>{amount}</span>
+      <div className={styles.slipEnd}>
+        {/* As in `PaymentList`: the full words leave no room for the rest on a phone. */}
+        <Stamp kind={kind}>{payment.status === 'pending' ? 'Waiting' : word}</Stamp>
+        {payment.hasReceipt ? (
+          <ReceiptButton
+            load={() => fetchSupportReceiptUrl(hoaId, id)}
+            label={`Download the receipt of ${amount} from ${lot.name}`}
+          >
+            Receipt
+          </ReceiptButton>
+        ) : null}
+      </div>
+    </li>
   );
 }

@@ -8,6 +8,7 @@ import {
   refused,
   signedIn,
   signedInAsAdmin,
+  signedInAsGuard,
   signedInAsProductOwner,
   stubBackend,
 } from '../../test/open-app.tsx';
@@ -60,11 +61,13 @@ describe('the join page', () => {
 
     await user.click(await screen.findByRole('radio', { name: 'Lot 14' }));
     await user.click(screen.getByRole('radio', { name: 'Tenant' }));
+    await user.click(button('Next'));
     await user.type(screen.getByLabelText('Mobile number (optional)'), '0917 000 0000');
     await user.type(screen.getByLabelText('Full name'), 'Pedro Cruz');
+    await user.click(button('Next'));
     await user.type(screen.getByLabelText('Email'), EMAIL);
     await user.type(screen.getByLabelText('Password'), 'made-up-password');
-    await user.click(button('Request to join'));
+    await user.click(button('Ask to join'));
 
     expect(await heading('Verify your email')).toBeVisible();
     expect(screen.getByText(new RegExp(EMAIL))).toBeVisible();
@@ -81,30 +84,43 @@ describe('the join page', () => {
     ]);
   });
 
-  it('shows each problem beside its field, and keeps what was typed', async () => {
+  it('stays on the first step until a lot and owner or tenant are picked', async () => {
+    const { sent } = stubBackend({ [JOIN]: hoa, [LOTS]: lots });
+    const { user } = openApp('/join/abc123');
+
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+
+    expect(screen.getByText('Choose owner or tenant.')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Your lot' })).toHaveAccessibleDescription(
+      'Pick your lot from the list.',
+    );
+    expect(screen.getByText('Step 1 of 3')).toBeVisible();
+    expect(sent).not.toHaveProperty([SIGN_UP]);
+  });
+
+  it('goes back to the step with a problem, and keeps what was typed', async () => {
     stubBackend({
       [JOIN]: hoa,
       [LOTS]: lots,
       [SIGN_UP]: refused(400, 'invalid_input', 'Check the details and try again.', [
-        { field: 'lotId', message: 'Pick your lot from the list.' },
-        { field: 'residency', message: 'Choose owner or tenant.' },
         { field: 'phone', message: 'Enter a valid phone number.' },
+        { field: 'password', message: 'Use at least 10 characters.' },
       ]),
     });
     const { user } = openApp('/join/abc123');
+    await user.click(await screen.findByRole('radio', { name: 'Lot 14' }));
+    await user.click(screen.getByRole('radio', { name: 'Owner' }));
+    await user.click(button('Next'));
+    await user.type(screen.getByLabelText('Full name'), 'Pedro Cruz');
+    await user.click(button('Next'));
+    await user.click(button('Ask to join'));
 
-    await user.type(await screen.findByLabelText('Full name'), 'Pedro Cruz');
-    await user.click(button('Request to join'));
-
-    expect(await screen.findByText('Choose owner or tenant.')).toBeVisible();
-    expect(screen.getByRole('group', { name: 'Your lot' })).toHaveAccessibleDescription(
-      'Pick your lot from the list.',
-    );
-    expect(screen.getByLabelText('Mobile number (optional)')).toHaveAccessibleDescription(
-      'Enter a valid phone number.',
-    );
+    expect(await screen.findByText('Enter a valid phone number.')).toBeVisible();
+    expect(screen.getByText('Step 2 of 3')).toBeVisible();
     expect(screen.getByLabelText('Full name')).toHaveValue('Pedro Cruz');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(button('Next'));
+    expect(screen.getByText('Use at least 10 characters.')).toBeVisible();
   });
 
   it('keeps the picked lot while searching on, and Enter there does not send the form', async () => {
@@ -137,6 +153,8 @@ describe('the join page', () => {
 
     await user.click(await screen.findByRole('radio', { name: 'Lot 14' }));
     await user.click(screen.getByRole('radio', { name: 'Owner' }));
+    await user.click(button('Next'));
+    await user.click(button('Next'));
     await user.click(button('Continue with Google'));
 
     await waitFor(() => {
@@ -165,7 +183,7 @@ describe('the join page', () => {
     openApp('/join/abc123');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This join link is not valid.');
-    expect(screen.queryByRole('button', { name: 'Request to join' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
 
   it('offers no form while the HOA has no lots', async () => {
@@ -174,7 +192,7 @@ describe('the join page', () => {
     openApp('/join/abc123');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('hasn’t set up lots yet');
-    expect(screen.queryByRole('button', { name: 'Request to join' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
 });
 
@@ -334,7 +352,7 @@ describe('the join requests page', () => {
 
     openApp('/requests');
 
-    expect(await heading('Sign in')).toBeVisible();
+    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
   });
 });
 
@@ -573,9 +591,32 @@ describe('the account page', () => {
     openApp('/account');
 
     expect(await screen.findByText('Pedro Cruz')).toBeVisible();
-    for (const detail of [EMAIL, '09170000000', 'Greenfield Village', 'Lot 14', 'Owner']) {
+    for (const detail of [EMAIL, '09170000000', 'Greenfield Village', 'Lot 14 · Owner']) {
       expect(within(screen.getByRole('main')).getByText(detail)).toBeVisible();
     }
+  });
+
+  it('shows a guard the gates they work at', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsGuard,
+      'GET members/own': answer({
+        ...PEDRO,
+        role: 'security',
+        lotName: null,
+        residency: null,
+      }),
+      'GET gate-duty': answer({
+        gateId: null,
+        gates: [
+          { id: 1, name: 'North Gate' },
+          { id: 2, name: 'South Gate' },
+        ],
+      }),
+    });
+
+    openApp('/account');
+
+    expect(await screen.findByText('Security · North Gate · South Gate')).toBeVisible();
   });
 
   it('goes to the sign-in page once the person is removed', async () => {
@@ -590,7 +631,7 @@ describe('the account page', () => {
     replies['GET auth/me'] = notSignedIn;
     await user.click(button('Sign out'));
 
-    expect(await heading('Sign in')).toBeVisible();
+    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
   });
 });
 
@@ -614,7 +655,9 @@ describe('the support view', () => {
       'GET hoas/1/members/9': answer(PEDRO),
     });
     const { user } = openApp('/hoas/1/support');
-    const open = await screen.findByRole('button', { name: 'Open details of Pedro Cruz' });
+    const residents = within(await screen.findByRole('list', { name: 'Residents' }));
+    await user.click(residents.getByRole('button', { name: 'Open Pedro Cruz' }));
+    const open = button('Show email and phone');
     expect(screen.getByText(/recorded in this HOA’s audit trail/)).toBeVisible();
     expect(sent).not.toHaveProperty(['GET hoas/1/members/9']);
     expect(screen.queryByRole('button', { name: /Remove|Erase/ })).not.toBeInTheDocument();
@@ -634,11 +677,14 @@ describe('the support view', () => {
     });
     const { user } = openApp('/hoas/1/support');
 
-    await user.click(await screen.findByRole('button', { name: 'Erase details of Leo Lim' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Leo Lim' }));
+    await user.click(button('Erase details of Leo Lim'));
     replies[SUPPORT] = people({ ...removed, name: 'Former resident', erased: true });
     await user.click(button('Erase'));
 
-    expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
+    const gone = within(screen.getByRole('list', { name: 'Removed' }));
+    expect(await gone.findByText('Former resident of Lot 14')).toBeVisible();
+    expect(gone.queryByRole('button')).not.toBeInTheDocument();
     expect(sent['POST hoas/1/members/10/erase']).toHaveLength(1);
   });
 });

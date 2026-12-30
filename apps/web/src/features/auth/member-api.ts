@@ -61,6 +61,8 @@ export type MemberInList = z.infer<typeof memberInList>;
 /** The lists of people an admin can open. */
 export type MemberGroup = 'residents' | 'guards_and_admins' | 'removed';
 
+const ownGates = z.object({ gates: z.array(z.object({ name: z.string() })) });
+
 /** Where someone lives. Left empty where they have not chosen yet, and the backend says what is missing. */
 export interface Home {
   readonly lotId: number | undefined;
@@ -127,6 +129,12 @@ export function fetchMembers(group: MemberGroup, page: number, signal: AbortSign
 
 export function fetchOwnDetails(signal: AbortSignal): Promise<Person> {
   return apiGet('members/own', person, signal);
+}
+
+/** The names of the gates where an admin put this guard. */
+export async function fetchOwnGates(signal: AbortSignal): Promise<string[]> {
+  const { gates } = await apiGet('gate-duty', ownGates, signal);
+  return gates.map(({ name }) => name);
 }
 
 export async function removeMember(input: { id: number }): Promise<void> {

@@ -5,7 +5,7 @@ import { Loaded } from '../../components/loaded.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { generalError } from '../../lib/form.ts';
-import { GateDrawing } from './gate-drawing.tsx';
+import { GateDrawing } from '../../components/gate-drawing.tsx';
 import gateStyles from './gate-list.module.css';
 import styles from './gate-pass.module.css';
 import { coverageOf, DUTY_KEY, fetchDuty, type Gate, goOnDuty } from './gates-api.ts';

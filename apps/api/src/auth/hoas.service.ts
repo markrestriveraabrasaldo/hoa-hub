@@ -5,7 +5,7 @@ import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { HOA_DELETED } from './audit.js';
 import { EmailCouldNotBeSentError } from './auth-errors.js';
-import { type AreaView, areasOf, linkArea, unlessInUse } from './areas.service.js';
+import { type AreaView, areasOf, estatesOf, linkArea, unlessInUse } from './areas.service.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, hoaAreas, hoas, invites, memberships } from './auth.schema.js';
 import type { Caller } from './caller.js';
@@ -19,6 +19,11 @@ export interface HoaSummary {
   readonly name: string;
   readonly createdAt: Date;
   readonly adminCount: number;
+}
+
+/** The same with the estates that its villages and phases are in, by name. */
+export interface HoaInList extends HoaSummary {
+  readonly estates: readonly string[];
 }
 
 export interface HoaSearch extends PageInput {
@@ -109,7 +114,7 @@ export class HoasService {
   }
 
   /** Every HOA whose name holds the search text, by name. */
-  list({ search, page, pageSize }: HoaSearch): Promise<Page<HoaSummary>> {
+  list({ search, page, pageSize }: HoaSearch): Promise<Page<HoaInList>> {
     return this.scope.runAcrossHoas(async (tx) => {
       const matching = sql`position(lower(${search}) in lower(${hoas.name})) > 0`;
       const items = await tx
@@ -121,7 +126,14 @@ export class HoasService {
         .orderBy(sql`${hoas.name} COLLATE natural_order`, asc(hoas.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-      return { items, total: await tx.$count(hoas, matching) };
+      const estates = await estatesOf(
+        tx,
+        items.map(({ id }) => id),
+      );
+      return {
+        items: items.map((hoa) => ({ ...hoa, estates: estates.get(hoa.id) ?? [] })),
+        total: await tx.$count(hoas, matching),
+      };
     });
   }
 
