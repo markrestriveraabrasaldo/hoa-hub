@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { AskFirst } from '../../components/ask-first.tsx';
@@ -13,8 +13,10 @@ import { generalError } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { methodName, stampOf } from './payment-words.ts';
 import styles from './payments.module.css';
+import { PaymentStory } from './payment-story.tsx';
 import { ReceiptButton } from './receipt-button.tsx';
 import { cancelPayment, fetchOwnReceiptUrl, fetchPayment, type Payment } from './payments-api.ts';
+import { useMoneyRefresh } from './use-money-refresh.ts';
 
 const TITLES = {
   pending: 'Sent for review',
@@ -37,12 +39,7 @@ export function PaymentPage() {
           <Columns
             first={
               <>
-                {loaded.status === 'pending' ? (
-                  <p className={styles.intro}>
-                    Your HOA Admin will check it against the HOA’s own records. We’ll email you when
-                    that’s done.
-                  </p>
-                ) : null}
+                <PaymentStory payment={loaded} />
                 <Details payment={loaded} />
               </>
             }
@@ -64,7 +61,6 @@ function titleOf(payment: Payment | undefined): string {
 
 function Details({ payment }: { readonly payment: Payment }) {
   const { amountClaimed, amountReceived, currency } = payment;
-  const reason = payment.reversalReason ?? payment.rejectionReason;
   const { kind, word } = stampOf(payment);
   return (
     <Sheet title="Payment">
@@ -87,19 +83,18 @@ function Details({ payment }: { readonly payment: Payment }) {
       {payment.hasReceipt ? (
         <ReceiptButton load={() => fetchOwnReceiptUrl(payment.id)}>Download receipt</ReceiptButton>
       ) : null}
-      {reason === null ? null : <Warning>{`Your HOA Admin said: ${reason}`}</Warning>}
     </Sheet>
   );
 }
 
 function Changes({ payment }: { readonly payment: Payment }) {
-  const queryClient = useQueryClient();
+  const refresh = useMoneyRefresh();
   const [asking, setAsking] = useState(false);
   const cancel = useMutation({
     mutationFn: () => cancelPayment(payment.id),
     onSettled: async () => {
       setAsking(false);
-      await queryClient.invalidateQueries({ queryKey: ['payments'] });
+      await refresh();
     },
   });
   const warning = generalError(cancel.error, []);

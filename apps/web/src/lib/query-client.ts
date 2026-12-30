@@ -9,6 +9,9 @@ const STARTING_MS = 5000;
 /** Where the cache keeps who is signed in. */
 export const ME_KEY = ['auth', 'me'] as const;
 
+/** Where the cache keeps how many things wait for an admin. */
+export const WAITING_COUNTS_KEY = ['waiting-counts'] as const;
+
 /** The one cache for data from the backend (WEB-3). It lives in memory only, never on the device. */
 export function createQueryClient(): QueryClient {
   // When any request finds the session has ended, ask again who is signed in.
@@ -30,7 +33,13 @@ export function createQueryClient(): QueryClient {
         }
       },
     }),
-    mutationCache: new MutationCache({ onError: onMutationError }),
+    mutationCache: new MutationCache({
+      onError: onMutationError,
+      // Whatever an admin did, fewer or more things may wait now. Nobody else has these numbers.
+      onSettled: () => {
+        void client.invalidateQueries({ queryKey: WAITING_COUNTS_KEY });
+      },
+    }),
     defaultOptions: {
       // By default a request without a connection waits for one and says nothing.
       // Here it goes out and fails, so that the page can say there is no connection.

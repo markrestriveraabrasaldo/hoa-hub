@@ -27,10 +27,22 @@ const ownAccountSchema = z.object({
 /** Someone's own account: their details, and the ways of signing in they have set up. */
 export type OwnAccount = z.infer<typeof ownAccountSchema>;
 
+const waitingCountsSchema = z.object({
+  requests: z.number(),
+  payments: z.number(),
+  passes: z.number(),
+});
+export type WaitingCounts = z.infer<typeof waitingCountsSchema>;
+
 const googleStartSchema = z.object({ url: z.url() });
 
 export function fetchMe(signal: AbortSignal): Promise<Me> {
   return apiGet('auth/me', meSchema, signal);
+}
+
+/** How many things wait for an HOA Admin, by the page they are on. */
+export function fetchWaitingCounts(signal: AbortSignal): Promise<WaitingCounts> {
+  return apiGet('waiting-counts', waitingCountsSchema, signal);
 }
 
 export function fetchOwnAccount(signal: AbortSignal): Promise<OwnAccount> {

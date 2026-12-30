@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet } from 'react-router';
 import { Desk, type MenuItem } from '../../components/desk.tsx';
 import { type Tab, WithTabs } from '../../components/tabs.tsx';
-import type { Me } from './auth-api.ts';
+import type { Me, WaitingCounts } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { meQuery, ownAccountQuery } from './use-me.ts';
+import { meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
 
 // The Gates page of an admin, the same for an HOA and an estate.
 const GATES_PAGE = '/guards-and-admins';
@@ -21,10 +21,25 @@ const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   { to: '/estates', label: 'Estates and areas', tab: { label: 'Estates', icon: 'map' } },
   { to: '/hoas', label: 'HOAs', tab: { label: 'HOAs', icon: 'house' } },
 ];
-const HOA_ADMIN_MENU: readonly MenuItem[] = [
-  { to: '/requests', label: 'Join requests', tab: { label: 'Requests', icon: 'list' } },
-  { to: '/payments', label: 'Payments', tab: { label: 'Payments', icon: 'bill' } },
-  { to: '/gate-passes', label: 'Gate passes', tab: { label: 'Passes', icon: 'pass' } },
+const hoaAdminMenu = (waiting: WaitingCounts | undefined): readonly MenuItem[] => [
+  {
+    to: '/requests',
+    label: 'Join requests',
+    tab: { label: 'Requests', icon: 'list' },
+    count: waiting?.requests,
+  },
+  {
+    to: '/payments',
+    label: 'Payments',
+    tab: { label: 'Payments', icon: 'bill' },
+    count: waiting?.payments,
+  },
+  {
+    to: '/gate-passes',
+    label: 'Gate passes',
+    tab: { label: 'Passes', icon: 'pass' },
+    count: waiting?.passes,
+  },
   { to: '/map', label: 'Map', tab: { label: 'Map', icon: 'map' } },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
@@ -78,6 +93,10 @@ export function RequireRole({
   const { data: me } = useQuery(meQuery);
   // Its frame draws before this is there, and also without it.
   const { data: account } = useQuery({ ...ownAccountQuery, enabled: hasDesk(me) });
+  const { data: waiting } = useQuery({
+    ...waitingCountsQuery,
+    enabled: me?.membership?.role === 'hoa_admin',
+  });
   const person = { to: '/account', name: account?.name, email: account?.email };
   if (only === 'product_owner' && me?.isProductOwner === true) {
     return (
@@ -97,7 +116,7 @@ export function RequireRole({
       <Desk
         kicker="HOA Admin"
         organisation={me.membership.hoaName}
-        menu={HOA_ADMIN_MENU}
+        menu={hoaAdminMenu(waiting)}
         person={person}
         foot={<SignOutButton />}
       >

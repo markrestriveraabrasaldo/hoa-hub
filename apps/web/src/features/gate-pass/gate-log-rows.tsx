@@ -1,8 +1,9 @@
 import { Stamp } from '../../components/rows.tsx';
-import { wallClock } from '../../lib/dates.ts';
+import { Trail } from '../../components/trail.tsx';
+import { dayAndTime, wallClock } from '../../lib/dates.ts';
 import type { GateLog, LogEntry, LogEvent } from './gate-log-api.ts';
 import styles from './gate-log.module.css';
-import { dayAndTime, timeOfDay } from './pass-times.ts';
+import { timeOfDay } from './pass-times.ts';
 import { typeName } from './pass-words.ts';
 import stubStyles from './passes.module.css';
 import { visitorsOf } from './scan-result.tsx';
@@ -15,6 +16,7 @@ const STATUSES = {
   no_check_out: { kind: 'problem', word: 'No check-out' },
 } as const;
 /** The parts of a guard's day, in the order they matter at the gate. */
+const LOOKS = { check_in: 'open', check_out: 'filled', refused: 'bad' } as const;
 const PARTS = [
   { title: 'Still inside', has: ({ status }: LogEntry) => status === 'in' },
   { title: 'Went out', has: ({ status }: LogEntry) => status === 'out' },
@@ -45,17 +47,16 @@ export function VisitCards({
             </div>
             <EntryStamp entry={entry} />
           </div>
-          <ol aria-label={`The way of ${entry.visitorName}`} className={styles.way}>
-            {entry.events.map((event) => (
-              <li key={`${event.kind} ${event.at}`} className={styles[event.kind]}>
-                <span>
-                  {EVENTS[event.kind]} at {event.gate}
-                  {entry.kind === 'logbook' ? null : <small> {guardOf(event)}</small>}
-                </span>{' '}
-                <time dateTime={event.at}>{timeOf(event, log)}</time>
-              </li>
-            ))}
-          </ol>
+          <Trail
+            label={`The way of ${entry.visitorName}`}
+            stops={entry.events.map((event) => ({
+              key: `${event.kind} ${event.at}`,
+              title: `${EVENTS[event.kind]} at ${event.gate}`,
+              about: entry.kind === 'logbook' ? undefined : guardOf(event),
+              at: { time: event.at, text: timeOf(event, log) },
+              look: LOOKS[event.kind],
+            }))}
+          />
           <Why entry={entry} />
         </li>
       ))}

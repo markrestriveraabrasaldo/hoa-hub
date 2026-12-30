@@ -39,3 +39,31 @@ export function wallClock(moment: Date, timeZone: string): string {
   const part = (wanted: string) => parts.find(({ type }) => type === wanted)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`;
 }
+
+/** `Dec 11`. */
+export function shortDay(moment: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en', { timeZone, month: 'short', day: 'numeric' }).format(moment);
+}
+
+/** `2 PM`, or `2:30 PM`. */
+export function shortTime(moment: Date, timeZone: string): string {
+  const isOnTheHour = wallClock(moment, timeZone).endsWith(':00');
+  return new Intl.DateTimeFormat('en', {
+    timeZone,
+    hour: 'numeric',
+    ...(isOnTheHour ? {} : { minute: '2-digit' }),
+  })
+    .format(moment)
+    .replaceAll(/\s/g, ' ');
+}
+
+/** `Dec 11, 1:40 PM`. */
+export function dayAndTime(at: string, timeZone: string): string {
+  const moment = new Date(at);
+  return `${shortDay(moment, timeZone)}, ${shortTime(moment, timeZone)}`;
+}
+
+/** `2027-01-10` as `Jan 10`, for a day that is close by. */
+export function nearDay(day: string): string {
+  return shortDay(new Date(day), 'UTC');
+}

@@ -91,7 +91,7 @@ export class ReviewsService {
     { page, pageSize }: { page: number; pageSize: number },
   ): Promise<Page<WaitingPayment>> {
     return this.scope.runFor(caller, async (data) => {
-      const pending = data.owns(payments, eq(payments.status, 'pending'));
+      const pending = waitingPayments(data);
       const { currency } = await billingBasics(data);
       const items = await data.tx
         .select({
@@ -328,4 +328,8 @@ async function reusedBy(data: HoaData, paymentId: number): Promise<ReusedReceipt
     .orderBy(desc(payments.id))
     .limit(MOST_REUSED);
   return found;
+}
+
+export function waitingPayments(data: HoaData) {
+  return data.owns(payments, eq(payments.status, 'pending'));
 }

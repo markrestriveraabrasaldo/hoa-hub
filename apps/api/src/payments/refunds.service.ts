@@ -70,7 +70,7 @@ export class RefundsService {
     return this.scope.runFor(caller, async (data) => {
       const { currency } = await billingBasics(data);
       const money = moneyByLot(data);
-      const open = data.owns(refundRequests, isNull(refundRequests.closedAt));
+      const open = waitingRefunds(data);
       const rows = await data.tx
         .select({
           id: refundRequests.id,
@@ -223,4 +223,8 @@ export async function askForCredit(
     .values({ hoaId: data.hoaId, lotId, requestedByAccountId: accountId })
     .onConflictDoNothing();
   return true;
+}
+
+export function waitingRefunds(data: HoaData) {
+  return data.owns(refundRequests, isNull(refundRequests.closedAt));
 }

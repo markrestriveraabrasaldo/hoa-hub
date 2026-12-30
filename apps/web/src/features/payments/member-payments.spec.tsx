@@ -24,6 +24,13 @@ const BILLS = {
   refundRequested: false,
   total: 0,
   items: [],
+  toPay: {
+    today: '2026-12-31',
+    beingChecked: null,
+    overdue: null,
+    next: null,
+    nextDues: null,
+  },
 };
 const ABOUT = {
   lot: BILLS.lot,
@@ -48,6 +55,13 @@ const WAITING = {
   rejectionReason: null,
   reversalReason: null,
   version: 3,
+  timeZone: 'Asia/Manila',
+  recordedByAdmin: false,
+  submittedAt: '2026-12-11T10:12:00.000Z',
+  reviewedAt: null,
+  cancelledAt: null,
+  reversedAt: null,
+  usedFor: [],
 };
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
@@ -257,7 +271,9 @@ describe('one payment', () => {
     open('/bills/payments/7', { 'GET payments/7': answer(rejected) });
 
     expect(await heading('Payment rejected')).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('No matching transfer');
+    expect(screen.getByRole('list', { name: 'What happened' })).toHaveTextContent(
+      'No matching transfer',
+    );
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
   });
 
@@ -282,8 +298,10 @@ describe('one payment', () => {
     });
 
     expect(await heading('Payment reversed')).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('Bank transfer was returned');
-    expect(screen.getByText('Reversed')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'What happened' })).toHaveTextContent(
+      'Bank transfer was returned',
+    );
+    expect(screen.getAllByText('Reversed')).toHaveLength(2);
   });
 
   it('is edited from what it says now', async () => {

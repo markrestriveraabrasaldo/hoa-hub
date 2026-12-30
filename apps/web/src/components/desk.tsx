@@ -7,6 +7,9 @@ import { PageProblem } from './page-problem.tsx';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import { useTabMotion } from './use-tab-motion.ts';
 
+/** What fits on a tab. */
+const MOST_SHOWN = 99;
+
 export interface MenuItem {
   readonly to: string;
   readonly label: string;
@@ -15,6 +18,8 @@ export interface MenuItem {
    * the full label, short enough for a tab. Four at most, first in the menu.
    */
   readonly tab?: { readonly label: string; readonly icon: IconName };
+  /** How many things wait there. None shows nothing. */
+  readonly count?: number | undefined;
 }
 
 /** Who is signed in. The name and the email come a moment after the page. */
@@ -98,11 +103,22 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
           aria-label="Main"
           className={litTab < 0 ? styles.menu : `${styles.menu} ${styles.lit}`}
         >
-          {tabs.map(({ to, label, tab }, place) => (
-            <NavLink key={to} to={to} aria-label={label} className={lookOf(place)}>
+          {tabs.map(({ to, label, tab, count = 0 }, place) => (
+            <NavLink
+              key={to}
+              to={to}
+              aria-label={count === 0 ? label : `${label}, ${String(count)} waiting`}
+              className={lookOf(place)}
+            >
               {tab === undefined ? null : <TabIcon name={tab.icon} />}
               <span className={styles.full}>{label}</span>
               <span className={styles.short}>{tab?.label}</span>
+              {count === 0 ? null : (
+                // A new number is a new element, so that it moves when it changes.
+                <span key={count} className={styles.count}>
+                  {count > MOST_SHOWN ? `${String(MOST_SHOWN)}+` : count}
+                </span>
+              )}
             </NavLink>
           ))}
           <button

@@ -51,6 +51,16 @@ const BILLS = {
     { ...DECEMBER, id: 1, month: '2026-10-01', dueOn: '2026-10-15', paid: 150_000 },
   ],
 };
+const OWN_BILLS = {
+  ...BILLS,
+  toPay: {
+    today: '2026-12-31',
+    beingChecked: null,
+    overdue: null,
+    next: null,
+    nextDues: null,
+  },
+};
 const NONE = answer({ total: 0, items: [] });
 const SETTINGS = {
   monthlyAmount: 150_000,
@@ -104,7 +114,7 @@ function openLot(custom: object[] = []) {
 
 describe('the bills page of a member', () => {
   it('shows the balance, the credit and how each bill is doing', async () => {
-    stubBackend({ 'GET auth/me': signedIn, [OWN]: answer(BILLS) });
+    stubBackend({ 'GET auth/me': signedIn, [OWN]: answer(OWN_BILLS) });
 
     openApp('/bills');
 
@@ -121,7 +131,7 @@ describe('the bills page of a member', () => {
   });
 
   it('says so when there are no bills yet', async () => {
-    const none = { ...BILLS, balance: 0, total: 0, items: [] };
+    const none = { ...OWN_BILLS, balance: 0, total: 0, items: [] };
     stubBackend({ 'GET auth/me': signedIn, [OWN]: answer(none) });
 
     openApp('/bills');
@@ -130,7 +140,7 @@ describe('the bills page of a member', () => {
   });
 
   it('has tabs to the account and back', async () => {
-    stubBackend({ 'GET auth/me': signedIn, [OWN]: answer(BILLS) });
+    stubBackend({ 'GET auth/me': signedIn, [OWN]: answer(OWN_BILLS) });
     const { user } = openApp('/bills');
 
     await user.click(await screen.findByRole('link', { name: 'Account' }));

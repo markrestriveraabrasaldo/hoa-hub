@@ -181,6 +181,36 @@
   transform: scale(0.86);
 }
 
+/* How many things wait there: at the corner of the icon, and at the end of the line in the side menu. */
+.count {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 4px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-status-waiting);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  animation: count var(--time-settle) var(--ease-out);
+}
+
+.on .count {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-brand);
+  color: var(--color-status-waiting);
+}
+
+@keyframes count {
+  from {
+    transform: scale(1.5);
+  }
+}
+
 .full {
   display: none;
 }
@@ -610,6 +640,15 @@
 
   .full {
     display: inline;
+  }
+
+  .count,
+  .on .count {
+    position: static;
+    margin-left: auto;
+    background: var(--color-status-waiting);
+    box-shadow: none;
+    color: var(--color-on-brand);
   }
 
   .badge,

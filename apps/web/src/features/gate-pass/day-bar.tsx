@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { Calendar } from '../../components/calendar.tsx';
+import { Leaf } from '../../components/leaf.tsx';
 import { PickerSheet } from '../../components/picker-sheet.tsx';
 import { addDays, dayText, wholeDayText } from '../../lib/calendar.ts';
 import styles from './gate-log.module.css';
-
-const MONTH = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 
 /** The day a log is about: one back, one on, or any day from the calendar behind the leaf. */
 export function DayBar({
@@ -46,10 +45,7 @@ export function DayBar({
           setIsOpen(true);
         }}
       >
-        <span className={styles.leaf}>
-          <i>{MONTH.format(new Date(day))}</i>
-          <b>{Number(day.slice(8))}</b>
-        </span>
+        <Leaf day={day} />
         <span className={styles.dayName}>
           {name}
           <small>{line}</small>

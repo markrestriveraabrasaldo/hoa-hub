@@ -110,12 +110,16 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   });
   await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sent for review' })).toBeVisible();
+  await page.goto('/bills');
+  await expect(page.getByText('No need to pay it again.')).toBeVisible();
+  await page.goBack();
   const typed = Number(amount).toLocaleString('en', { minimumFractionDigits: 2 });
 
   const adminContext = await browser.newContext(testInfo.project.use);
   const admin = await adminContext.newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
-  await admin.getByRole('link', { name: 'Payments', exact: true }).click();
+  // The number says that there is something to do.
+  await admin.getByRole('link', { name: /^Payments, \d+ waiting$/ }).click();
   await admin.getByRole('button', { name: `Review ₱${typed} from Phase 2, Lot 14` }).click();
   const receipt = admin.getByRole('img', { name: 'Receipt from the member' });
   // The photo itself came from the storage, and not only its link.
@@ -136,6 +140,8 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Payment approved' })).toBeVisible();
+  const story = page.getByRole('list', { name: 'What happened' });
+  await expect(story).toContainText(`All ₱${typed} was received`);
 
   // It turns out the money was returned.
   await admin.getByRole('button', { name: 'Reverse' }).click();

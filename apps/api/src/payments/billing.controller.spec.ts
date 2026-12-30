@@ -412,8 +412,9 @@ describe('billing', () => {
           { dueOn: '2020-01-15', paid: 150_000, overdue: false },
         ],
       });
-      expect((await get(`lots/${String(lot5)}/bills`, ana)).body).toEqual(body);
-      expect((await get(`lots/${String(lot5)}/bills`, maria)).body).toEqual(body);
+      const { body: asAdmin } = await get(`lots/${String(lot5)}/bills`, maria);
+      expect(body).toEqual({ ...z.object({}).loose().parse(asAdmin), toPay: expect.any(Object) });
+      expect((await get(`lots/${String(lot5)}/bills`, ana)).body).toEqual(asAdmin);
       expect((await get('bills/own?page=2&pageSize=3', ana)).body).toMatchObject({
         items: [{ dueOn: '2020-01-15' }],
       });

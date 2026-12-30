@@ -283,6 +283,12 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - Who is signed in (Product Owners and admins): on a phone, a white badge of 44 by 44 with the slot of the ID card and the person's initials, at the end of the top bar. On the account page it is Pine. The menu has their name and email above Sign out, and on a wide screen only the menu has it. Members and guards have an Account tab instead.
 - HOA of a Product Owner: a folder with its estate on the tab. Open, it is a list of rows with a badge, one for each thing to do. "No HOA Admin yet" is in waiting blue.
 
+### What waits, what to pay, what happened
+
+- Numbers in the menu of an HOA Admin: white on waiting blue, 18 high. On a phone at the corner of the icon with a 2px ring in the color under it, and the other way around on the lit tab. On a wide screen at the end of the line. No number when nothing waits, and `99+` at most. A new number shrinks into place.
+- What to pay, on the statement under the balance: a line on tint with one bold sentence and up to two small ones. A calendar leaf for a due date, red when it is late. A dashed blue badge while a payment is checked. A filled green badge with a tick when there is nothing to pay.
+- What happened to a payment: the line of the way of a visitor, with the title and the words at the top beside each dot. Filled for done, red for rejected and reversed, blue outline for what everyone waits for, gray outline for what comes after. The bills it paid are a small receipt on tint.
+
 ### Day bar and the way of a visitor
 
 - Day bar: a calendar leaf with the month and the day, the name of the day with the number of visits under it, and an arrow at each side. The leaf opens the calendar.
