@@ -1,0 +1,9 @@
+ALTER TABLE "passes" DROP CONSTRAINT "passes_type_valid";--> statement-breakpoint
+ALTER TABLE "passes" DROP CONSTRAINT "passes_times_valid";--> statement-breakpoint
+ALTER TABLE "passes" ADD COLUMN "work_days" integer[];--> statement-breakpoint
+ALTER TABLE "passes" ADD COLUMN "work_from" text;--> statement-breakpoint
+ALTER TABLE "passes" ADD COLUMN "work_to" text;--> statement-breakpoint
+ALTER TABLE "passes" ADD COLUMN "paused_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "passes" ADD CONSTRAINT "passes_work_valid" CHECK (CASE WHEN "passes"."type" = 'staff' THEN "passes"."multi_day" AND "passes"."people" = 1 AND "passes"."work_days" IS NOT NULL AND cardinality("passes"."work_days") BETWEEN 1 AND 7 AND "passes"."work_days" <@ ARRAY[0, 1, 2, 3, 4, 5, 6] AND "passes"."work_from" IS NOT NULL AND "passes"."work_to" IS NOT NULL AND "passes"."work_from" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND "passes"."work_to" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND "passes"."work_from" < "passes"."work_to" ELSE num_nonnulls("passes"."work_days", "passes"."work_from", "passes"."work_to", "passes"."paused_at") = 0 END);--> statement-breakpoint
+ALTER TABLE "passes" ADD CONSTRAINT "passes_type_valid" CHECK ("passes"."type" IN ('guest', 'delivery', 'service', 'construction', 'staff'));--> statement-breakpoint
+ALTER TABLE "passes" ADD CONSTRAINT "passes_times_valid" CHECK ("passes"."ends_at" > "passes"."starts_at" AND "passes"."ends_at" <= "passes"."starts_at" + CASE WHEN "passes"."type" = 'staff' THEN interval '4464 hours' WHEN "passes"."multi_day" THEN interval '168 hours' ELSE interval '24 hours' END);

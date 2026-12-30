@@ -4,7 +4,7 @@ import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { ForbiddenError, InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { PASS_AUDIT_ACTIONS, recordPassEvent } from './gate-pass-audit.js';
-import { PassCheckedInError, PassClosedError } from './gate-pass-errors.js';
+import { PassCheckedInError, PassClosedError, StaffPassFixedError } from './gate-pass-errors.js';
 import { passes } from './gate-pass.schema.js';
 import { statusAt } from './pass-status.js';
 import { checkedTimes, instantOf } from './pass-times.js';
@@ -32,6 +32,10 @@ export class PassChangesService {
   ): Promise<void> {
     await this.scope.runFor(caller, async (data) => {
       const pass = await lockOpen(data, caller, passId, now);
+      if (pass.type === 'staff') {
+        // An admin approved the days and the hours. Another plan is another pass.
+        throw new StaffPassFixedError();
+      }
       const startsAt =
         change.startsAt === undefined ? pass.startsAt : await instantOf(data, change.startsAt);
       const endsAt =
@@ -76,10 +80,28 @@ export class PassChangesService {
     });
   }
 
+  /** Household staff on a day off. The guard lets nobody in with a paused pass. */
+  async pause(caller: Caller, passId: number, isPaused: boolean, now = new Date()): Promise<void> {
+    await this.scope.runFor(caller, async (data) => {
+      const pass = await lockOpen(data, caller, passId, now);
+      if (pass.createdBy !== caller.accountId) {
+        throw new ForbiddenError();
+      }
+      if (pass.type !== 'staff') {
+        throw new NotFoundError();
+      }
+      await data.tx
+        .update(passes)
+        .set({ pausedAt: isPaused ? (pass.pausedAt ?? now) : null, updatedAt: now })
+        .where(data.owns(passes, eq(passes.id, passId)));
+    });
+  }
+
   async cancel(caller: Caller, passId: number, now = new Date()): Promise<void> {
     await this.scope.runFor(caller, async (data) => {
       const pass = await lockOpen(data, caller, passId, now);
-      if (pass.hasCheckedIn) {
+      // Household staff come for months, and the resident can stop that any day.
+      if (pass.hasCheckedIn && pass.type !== 'staff') {
         throw new PassCheckedInError();
       }
       await data.tx
@@ -115,6 +137,7 @@ async function lockOpen(data: HoaData, caller: Caller, passId: number, now: Date
       multiDay: passes.multiDay,
       people: passes.people,
       note: passes.note,
+      pausedAt: passes.pausedAt,
       reviewedAt: passes.reviewedAt,
       hasCheckedIn: hasCheckedIn(data),
     })

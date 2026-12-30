@@ -15,7 +15,9 @@ const rejectionSchema = z.strictObject({
     .min(1, REASON_MESSAGE)
     .max(500, 'Use at most 500 characters.'),
 });
-const settingsSchema = z.strictObject({ needsApproval: z.array(z.enum(PASS_TYPES)).max(4) });
+const settingsSchema = z.strictObject({
+  needsApproval: z.array(z.enum(PASS_TYPES)).max(PASS_TYPES.length),
+});
 
 /** Admins decide about passes. Members and guards have no route here. */
 @Allow('hoa_admin')

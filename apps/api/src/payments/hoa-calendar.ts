@@ -13,6 +13,30 @@ export function hourIn(timeZone: string, now: Date): number {
   return Number(hour.format(now));
 }
 
+/** The time on a clock in an HOA's time zone, such as `07:05`. Times compare in order as text. */
+export function clockIn(timeZone: string, now: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+}
+
+/** The day of the week, from Sunday as 0. */
+export function weekdayOf(day: Day): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay();
+}
+
+/** The same day some months later, or the last day of that month if it has no such day. */
+export function monthsAfter(day: Day, months: number): Day {
+  const date = new Date(`${day}T00:00:00Z`);
+  const lastOfMonth = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months + 1, 0));
+  const last = lastOfMonth.toISOString().slice(0, 10);
+  const same = `${last.slice(0, 8)}${day.slice(8)}`;
+  return same < last ? same : last;
+}
+
 /** `2026-12-15` is in the month `2026-12-01`. */
 export function monthOf(day: Day): Day {
   return `${day.slice(0, 7)}-01`;

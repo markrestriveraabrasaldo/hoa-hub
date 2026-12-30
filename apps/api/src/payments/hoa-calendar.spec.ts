@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clockIn,
   dayIn,
   dayName,
   dayOfMonth,
@@ -8,6 +9,8 @@ import {
   monthAfter,
   monthName,
   monthOf,
+  monthsAfter,
+  weekdayOf,
 } from './hoa-calendar.js';
 
 describe('the calendar of an HOA', () => {
@@ -20,12 +23,19 @@ describe('the calendar of an HOA', () => {
     expect(dayIn('America/New_York', after)).toBe('2027-02-28');
     expect(hourIn('Asia/Manila', before)).toBe(23);
     expect(hourIn('Asia/Manila', after)).toBe(0);
+    expect(clockIn('Asia/Manila', before)).toBe('23:59');
+    expect(clockIn('Asia/Manila', after)).toBe('00:00');
   });
 
   it('counts over the ends of months and years', () => {
     expect(monthOf('2026-12-31')).toBe('2026-12-01');
     expect(monthAfter('2026-12-01')).toBe('2027-01-01');
     expect(daysBefore('2027-03-01', 7)).toBe('2027-02-22');
+    expect(monthsAfter('2026-12-31', 6)).toBe('2027-06-30');
+    expect(monthsAfter('2027-01-31', 1)).toBe('2027-02-28');
+    expect(monthsAfter('2026-12-15', 3)).toBe('2027-03-15');
+    expect(weekdayOf('2027-01-03')).toBe(0);
+    expect(weekdayOf('2027-01-09')).toBe(6);
     expect(dayOfMonth('2027-03-01', 5)).toBe('2027-03-05');
   });
 

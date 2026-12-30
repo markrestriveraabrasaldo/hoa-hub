@@ -10,13 +10,7 @@ import { Screen } from '../../components/screen.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { type PassTimes, stubTimes, ticketTimes } from './pass-times.ts';
-import {
-  approvalText,
-  lastVisitText,
-  peopleText,
-  typeName,
-  visitedStatusOf,
-} from './pass-words.ts';
+import { aboutText, approvalText, lastVisitText, visitedStatusOf } from './pass-words.ts';
 import { fetchPasses, type PassGroup, type VisitedPass } from './passes-api.ts';
 import styles from './passes.module.css';
 
@@ -100,7 +94,7 @@ function Listed({
   readonly now: Date;
   readonly hasNext: boolean;
 }) {
-  const next = hasNext ? items.find((pass) => !isOver(pass)) : undefined;
+  const next = hasNext ? items.find((pass) => !isOver(pass) && pass.type !== 'staff') : undefined;
   const rest = items.filter((pass) => pass !== next);
   return (
     <>
@@ -135,9 +129,7 @@ function NextTicket({ pass, times }: { readonly pass: VisitedPass; readonly time
     <Link to={`/passes/${String(pass.id)}`} className={`${styles.ticket} ${styles.next}`}>
       <span className={styles.front}>
         <span className={styles.visitor}>{pass.visitorName}</span>{' '}
-        <span className={styles.going}>
-          {typeName(pass)} · {peopleText(pass)}
-        </span>{' '}
+        <span className={styles.going}>{aboutText(pass)}</span>{' '}
         <span className={styles.fields}>
           {ticketTimes(times).map(({ label, value }) => (
             <span key={label}>
@@ -196,10 +188,7 @@ function Stub({
           <b>{hours.replaceAll(' ', '\u00A0')}</b>
         </span>{' '}
         <span className={styles.who}>
-          <b>{pass.visitorName}</b>{' '}
-          <span>
-            {typeName(pass)} · {peopleText(pass)}
-          </span>
+          <b>{pass.visitorName}</b> <span>{aboutText(pass)}</span>
           {visited === null ? null : <span> {visited}</span>}
         </span>{' '}
         <span className={`${styles.status} ${styles[look]}`}>{word}</span>

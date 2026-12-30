@@ -9,6 +9,7 @@ import { lastVisitText, visitedStatusOf } from './pass-words.ts';
 import type { PassDetails } from './passes-api.ts';
 import styles from './passes.module.css';
 import { ShareLink } from './share-link.tsx';
+import { DaysTheyCame, PauseOrStop } from './staff-sheet.tsx';
 import { Ticket } from './ticket.tsx';
 import { ChangeVisit, VisitFacts } from './visit-sheet.tsx';
 
@@ -25,24 +26,32 @@ export function PassView({ pass, isNew, children }: PassViewProps) {
   const opened = useOpened<'visit' | 'change'>();
   const link = pass.linkToken === null ? null : visitorLink(pass.linkToken);
   const canChange = pass.changes !== 'none';
-  const changeTitle = pass.changes === 'people' ? 'Add people' : 'Change or cancel';
+  const isStaff = pass.type === 'staff';
+  const visitTitle = isStaff ? 'Days they came' : 'The visit';
+  const change = CHANGES[changeOf(pass)];
 
   return (
     <WithDrawer
       beside={
         opened.item === 'visit' ? (
-          <Drawer label="The visit" onClose={opened.close}>
-            <VisitFacts pass={pass} />
+          <Drawer label={visitTitle} onClose={opened.close}>
+            {isStaff ? <DaysTheyCame pass={pass} /> : <VisitFacts pass={pass} />}
           </Drawer>
         ) : opened.item === 'change' && canChange ? (
-          <Drawer label={changeTitle} onClose={opened.close}>
-            <ChangeVisit pass={pass} onDone={opened.close} />
+          <Drawer label={change.title} onClose={opened.close}>
+            {isStaff ? (
+              <PauseOrStop pass={pass} onDone={opened.close} />
+            ) : (
+              <ChangeVisit pass={pass} onDone={opened.close} />
+            )}
           </Drawer>
         ) : (
           <DrawerHint>
             {canChange
-              ? 'Press a line under the ticket to see the visit, or to change it.'
-              : 'Press The visit to see what happened at the gates.'}
+              ? isStaff
+                ? 'Press a line under the ticket to see the days they came, or to pause or stop it.'
+                : 'Press a line under the ticket to see the visit, or to change it.'
+              : `Press ${visitTitle} to see what happened at the gates.`}
           </DrawerHint>
         )
       }
@@ -52,13 +61,13 @@ export function PassView({ pass, isNew, children }: PassViewProps) {
       <div className={styles.menu}>
         <Rows label="More about this pass">
           <Row
-            title="The visit"
+            title={visitTitle}
             start={<Badge icon="gate" />}
             line={visitLine(pass)}
             isPicked={opened.item === 'visit'}
             end={
               <RowButton
-                label="The visit"
+                label={visitTitle}
                 isOpen={opened.item === 'visit'}
                 onPress={(button) => {
                   opened.show('visit', button);
@@ -76,17 +85,13 @@ export function PassView({ pass, isNew, children }: PassViewProps) {
           )}
           {canChange ? (
             <Row
-              title={changeTitle}
+              title={change.title}
               start={<Badge icon="pass" />}
-              line={
-                pass.changes === 'people'
-                  ? 'Everything else stays after check-in'
-                  : 'The time, the number of people'
-              }
+              line={change.line}
               isPicked={opened.item === 'change'}
               end={
                 <RowButton
-                  label={changeTitle}
+                  label={change.title}
                   isOpen={opened.item === 'change'}
                   onPress={(button) => {
                     opened.show('change', button);
@@ -104,6 +109,22 @@ export function PassView({ pass, isNew, children }: PassViewProps) {
       )}
     </WithDrawer>
   );
+}
+
+/** What can be done with a pass, as the line under its ticket. */
+const CHANGES = {
+  all: { title: 'Change or cancel', line: 'The time, the number of people' },
+  people: { title: 'Add people', line: 'Everything else stays after check-in' },
+  pause_or_stop: { title: 'Pause or stop', line: 'While they are away, or for good' },
+  stop: { title: 'Stop this pass', line: 'When they no longer work there' },
+};
+
+function changeOf({ changes, status }: PassDetails): keyof typeof CHANGES {
+  if (changes === 'none') {
+    return 'all';
+  }
+  // There is nothing to pause before it is approved.
+  return changes === 'pause_or_stop' && status !== 'active' ? 'stop' : changes;
 }
 
 function visitLine(pass: PassDetails): string {

@@ -116,7 +116,9 @@ describe('the notifications', () => {
     ]) {
       expect(screen.getByRole('link', { name: sentence })).toBeVisible();
     }
-    expect(screen.getByText('We also email you each of these.')).toBeVisible();
+    expect(
+      screen.getByText('We also email you, except when household staff come and go.'),
+    ).toBeVisible();
   });
 
   it('mark in red only what went wrong, and have no name once it is erased', async () => {

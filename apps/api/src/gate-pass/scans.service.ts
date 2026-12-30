@@ -36,6 +36,10 @@ export interface ScannedPass {
   readonly note: string | null;
   readonly people: number;
   readonly plateNumber: string | null;
+  /** Only of household staff: the days of the week, from Sunday as 0, and from when to when. */
+  readonly workDays: readonly number[] | null;
+  readonly workFrom: string | null;
+  readonly workTo: string | null;
   readonly startsAt: Date;
   readonly endsAt: Date;
   readonly hoaName: string;
@@ -360,6 +364,7 @@ function ownerDataOf(tx: Transaction, { hoaId, estateId }: DutyGate): OwnerData 
 
 async function shownOf(data: HoaData, pass: Pass): Promise<ScannedPass> {
   const { visitorName, type, note, people, plateNumber, startsAt, endsAt } = pass;
+  const { workDays, workFrom, workTo } = pass;
   const { name: lotName } = await data.get(lots, pass.lotId);
   const [hoa] = await data.tx.select({ name: hoas.name }).from(hoas).where(eq(hoas.id, data.hoaId));
   return {
@@ -368,6 +373,9 @@ async function shownOf(data: HoaData, pass: Pass): Promise<ScannedPass> {
     note,
     people,
     plateNumber,
+    workDays,
+    workFrom,
+    workTo,
     startsAt,
     endsAt,
     hoaName: hoa?.name ?? '',

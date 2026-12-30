@@ -295,6 +295,13 @@
       "when": 1798658385178,
       "tag": "0041_contact_and_seen_news",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798660035594,
+      "tag": "0042_staff_passes",
+      "breakpoints": true
     }
   ]
 }

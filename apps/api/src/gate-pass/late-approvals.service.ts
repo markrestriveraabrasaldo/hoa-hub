@@ -5,6 +5,7 @@ import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { passes } from './gate-pass.schema.js';
 import { NotificationsService, notifyLate } from './notifications.service.js';
+import { approvableUntil } from './pass-status.js';
 
 /** Tells whoever made a pass that nobody approved it before it started (passes spec, "Not approved in time"). */
 @Injectable()
@@ -29,7 +30,7 @@ export class LateApprovalsService implements OnModuleInit {
       const late = await tx
         .update(passes)
         .set({ status: 'not_approved', updatedAt: now })
-        .where(and(eq(passes.status, 'waiting_approval'), lte(passes.startsAt, now)))
+        .where(and(eq(passes.status, 'waiting_approval'), lte(approvableUntil, now)))
         .returning({
           passId: passes.id,
           hoaId: passes.hoaId,

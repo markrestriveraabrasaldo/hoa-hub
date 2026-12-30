@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { apiPost, readJson } from '../../lib/api-client.ts';
 import { tokenFromHash } from '../../lib/link-token.ts';
-import { passType } from './passes-api.ts';
+import { passType, workFields } from './passes-api.ts';
 
 const scan = z.object({
   result: z.enum([
@@ -9,6 +9,9 @@ const scan = z.object({
     'not_yet_valid',
     'expired',
     'cancelled',
+    'paused',
+    'not_a_work_day',
+    'outside_work_hours',
     'not_approved',
     'already_used',
     'checked_in_elsewhere',
@@ -27,6 +30,7 @@ const scan = z.object({
       note: z.string().nullable(),
       people: z.number(),
       plateNumber: z.string().nullable(),
+      ...workFields,
       startsAt: z.iso.datetime(),
       endsAt: z.iso.datetime(),
       hoaName: z.string(),

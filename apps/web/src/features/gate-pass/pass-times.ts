@@ -1,10 +1,15 @@
-import { dayAndTime, shortDay, shortTime, wallClock } from '../../lib/dates.ts';
+import { dayAndTime, formatDay, shortDay, shortTime, wallClock } from '../../lib/dates.ts';
+import { daysText, hoursText, type Work, workOf } from './work-days.ts';
 
 /** When a pass can be used, and the time zone of the HOA it is for. */
 export interface PassTimes {
   readonly startsAt: string;
   readonly endsAt: string;
   readonly timeZone: string;
+  /** Only of household staff. */
+  readonly workDays?: readonly number[] | null;
+  readonly workFrom?: string | null;
+  readonly workTo?: string | null;
 }
 
 const MINUTE_MS = 60 * 1000;
@@ -24,6 +29,19 @@ function timeRange(startsAt: Date, endsAt: Date, timeZone: string): string {
   return `${isSameHalf ? start.slice(0, -3) : start}–${end}`;
 }
 
+/** A time on some day, to be written with others. */
+const clockAt = (time: string) => new Date(`2026-01-01T${time}Z`);
+
+/** `7 AM–6 PM`, of the hours that household staff come. */
+function workRange({ workFrom, workTo }: Work): string {
+  return timeRange(clockAt(workFrom), clockAt(workTo), 'UTC');
+}
+
+/** The last day of a pass, with its year: one for household staff can end in the next. */
+function lastDay({ endsAt, timeZone }: PassTimes): string {
+  return formatDay(dayOf(new Date(endsAt), timeZone));
+}
+
 /** `2:14 PM`. */
 export function timeOfDay(at: string, timeZone: string): string {
   return shortTime(new Date(at), timeZone);
@@ -37,6 +55,10 @@ export function visitTime(at: string, multiDay: boolean, timeZone: string): stri
 /** The two short lines at the start of a stub: a day and its hours, or the first and the last day. */
 export function stubTimes(times: PassTimes, now: Date): readonly [string, string] {
   const { timeZone } = times;
+  const work = workOf(times);
+  if (work !== null) {
+    return [daysText(work.workDays), workRange(work)];
+  }
   const startsAt = new Date(times.startsAt);
   const endsAt = new Date(times.endsAt);
   if (dayOf(startsAt, timeZone) === dayOf(endsAt, timeZone)) {
@@ -59,6 +81,13 @@ export function ticketTimes(
   times: PassTimes,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { timeZone } = times;
+  const work = workOf(times);
+  if (work !== null) {
+    return [
+      { label: daysText(work.workDays), value: hoursText(work) },
+      { label: 'Until', value: lastDay(times) },
+    ];
+  }
   const startsAt = new Date(times.startsAt);
   const endsAt = new Date(times.endsAt);
   return dayOf(startsAt, timeZone) === dayOf(endsAt, timeZone)
@@ -74,6 +103,10 @@ export function ticketTimes(
 
 /** `Dec 11, 2–8 PM`, or `Dec 12, 8 AM to Dec 16, 5 PM`. */
 export function timesText(times: PassTimes): string {
+  const work = workOf(times);
+  if (work !== null) {
+    return `${daysText(work.workDays)}, ${hoursText(work)}, until ${lastDay(times)}`;
+  }
   const [first, second] = ticketTimes(times);
   return first?.label === 'Date'
     ? `${first.value}, ${second?.value ?? ''}`

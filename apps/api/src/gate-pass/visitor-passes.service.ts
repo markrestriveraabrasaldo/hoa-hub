@@ -16,6 +16,12 @@ export interface VisitorPassView {
   readonly visitorName: string;
   readonly type: PassType;
   readonly people: number;
+  /** Only of household staff: the days of the week, from Sunday as 0, and from when to when. */
+  readonly workDays: readonly number[] | null;
+  readonly workFrom: string | null;
+  readonly workTo: string | null;
+  /** Since when the guard lets nobody in with it. Only for household staff. */
+  readonly pausedAt: Date | null;
   readonly startsAt: Date;
   readonly endsAt: Date;
   /** `active`, or `waiting_approval` while an admin still has to approve it. */
@@ -43,7 +49,7 @@ export class VisitorPassesService implements OnModuleInit {
     this.access.use(async (token) => {
       const pass = await this.find(token);
       // The map shows a lot of the village, so not before the visitor may come.
-      return pass?.status === 'active'
+      return pass?.status === 'active' && pass.pausedAt === null
         ? {
             hoaId: pass.hoaId,
             lotId: pass.lotId,
@@ -81,6 +87,10 @@ export class VisitorPassesService implements OnModuleInit {
           visitorName: passes.visitorName,
           type: passes.type,
           people: passes.people,
+          workDays: passes.workDays,
+          workFrom: passes.workFrom,
+          workTo: passes.workTo,
+          pausedAt: passes.pausedAt,
           startsAt: passes.startsAt,
           endsAt: passes.endsAt,
           status: passes.status,

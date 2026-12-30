@@ -113,7 +113,7 @@ function PassSheet({ lotId, group }: { readonly lotId: string; readonly group: P
                     line={[
                       typeName(pass),
                       timesText({ ...pass, timeZone }),
-                      peopleText(pass),
+                      ...(pass.type === 'staff' ? [] : [peopleText(pass)]),
                       `by ${pass.createdBy ?? 'a former resident'}`,
                     ].join(' · ')}
                     {...(visited === null

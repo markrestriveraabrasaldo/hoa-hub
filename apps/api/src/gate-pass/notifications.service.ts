@@ -185,8 +185,9 @@ export function notifyMaker(
   data: HoaData,
   accountId: number,
   news: GateNews,
+  { byEmail = true }: { readonly byEmail?: boolean } = {},
 ): Promise<SavedNotifications> {
-  return save(data, [accountId], news);
+  return save(data, [accountId], news, byEmail);
 }
 
 /** Tells the makers of these passes, of any HOA, that nobody approved them in time. */
@@ -216,16 +217,17 @@ async function save(
   data: OwnerData,
   accountIds: readonly number[],
   news: GateNews,
+  byEmail = true,
 ): Promise<SavedNotifications> {
   if (accountIds.length === 0) {
     return { owner: data.owner, ids: [] };
   }
-  const emailAfter = new Date(Date.now() + RETRY_AFTER_MS);
+  const emailAfter = byEmail ? new Date(Date.now() + RETRY_AFTER_MS) : null;
   const saved = await data.tx
     .insert(notifications)
     .values(accountIds.map((accountId) => ({ ...data.owner, accountId, news, emailAfter })))
     .returning({ id: notifications.id });
-  return { owner: data.owner, ids: saved.map(({ id }) => id) };
+  return { owner: data.owner, ids: byEmail ? saved.map(({ id }) => id) : [] };
 }
 
 /** What to send, or nothing when the person left the HOA or the estate in the meantime. */

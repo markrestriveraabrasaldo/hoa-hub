@@ -146,7 +146,8 @@ export const gateDuties = pgTable(
   ],
 );
 
-export const PASS_TYPES = ['guest', 'delivery', 'service', 'construction'] as const;
+/** `staff` is a helper, driver or nanny who comes on the same days every week, for months (household-staff spec). */
+export const PASS_TYPES = ['guest', 'delivery', 'service', 'construction', 'staff'] as const;
 export type PassType = (typeof PASS_TYPES)[number];
 
 /** `not_approved` is a pass that still waited for approval when it started. */
@@ -189,6 +190,13 @@ export const passes = pgTable(
     endsAt: timestamp({ withTimezone: true }).notNull(),
     // One entry a day, instead of one entry.
     multiDay: boolean().notNull(),
+    // Only of household staff: the days of the week they come, from Sunday as 0, and from when to when.
+    workDays: integer().array(),
+    // A time on a clock where the HOA is, such as `07:00`. As text it compares in order.
+    workFrom: text(),
+    workTo: text(),
+    // Empty unless the person who made it paused it.
+    pausedAt: timestamp({ withTimezone: true }),
     // What was decided. `statusAt` in `passes.service.ts` adds what time does to it.
     status: text({ enum: PASS_STATUSES }).notNull(),
     // The admin who approved or rejected it. Empty for a pass that needed nobody.
@@ -227,15 +235,19 @@ export const passes = pgTable(
     check('passes_people_valid', sql`${table.people} BETWEEN 1 AND ${sql.raw(String(MAX_PEOPLE))}`),
     check(
       'passes_type_valid',
-      sql`${table.type} IN ('guest', 'delivery', 'service', 'construction')`,
+      sql`${table.type} IN ('guest', 'delivery', 'service', 'construction', 'staff')`,
     ),
     check(
       'passes_status_valid',
       sql`${table.status} IN ('waiting_approval', 'active', 'rejected', 'not_approved', 'cancelled', 'ended')`,
     ),
     check(
+      'passes_work_valid',
+      sql`CASE WHEN ${table.type} = 'staff' THEN ${table.multiDay} AND ${table.people} = 1 AND ${table.workDays} IS NOT NULL AND cardinality(${table.workDays}) BETWEEN 1 AND 7 AND ${table.workDays} <@ ARRAY[0, 1, 2, 3, 4, 5, 6] AND ${table.workFrom} IS NOT NULL AND ${table.workTo} IS NOT NULL AND ${table.workFrom} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${table.workTo} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${table.workFrom} < ${table.workTo} ELSE num_nonnulls(${table.workDays}, ${table.workFrom}, ${table.workTo}, ${table.pausedAt}) = 0 END`,
+    ),
+    check(
       'passes_times_valid',
-      sql`${table.endsAt} > ${table.startsAt} AND ${table.endsAt} <= ${table.startsAt} + CASE WHEN ${table.multiDay} THEN interval '168 hours' ELSE interval '24 hours' END`,
+      sql`${table.endsAt} > ${table.startsAt} AND ${table.endsAt} <= ${table.startsAt} + CASE WHEN ${table.type} = 'staff' THEN interval '4464 hours' WHEN ${table.multiDay} THEN interval '168 hours' ELSE interval '24 hours' END`,
     ),
     hoaRowSecurity('passes_hoa_scope', table.hoaId),
   ],
@@ -249,7 +261,7 @@ export const passSettings = pgTable(
     hoaId: bigint({ mode: 'number' })
       .notNull()
       .references(() => hoas.id),
-    // Besides Construction, which always needs approval and so is not stored.
+    // Besides Construction and Household staff, which always need approval and so are not stored.
     needsApproval: text({ enum: PASS_TYPES })
       .array()
       .notNull()

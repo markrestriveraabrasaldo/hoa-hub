@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { dayAndTime } from '../../lib/dates.ts';
-import { timesText } from './pass-times.ts';
+import { ticketTimes, timesText } from './pass-times.ts';
 import { peopleText, typeName } from './pass-words.ts';
 import type { Scan } from './scans-api.ts';
 import styles from './scan.module.css';
+import { WorkDays } from './ticket.tsx';
+import { hoursText, weekdayAt, workOf } from './work-days.ts';
 
 type ScannedPass = NonNullable<Scan['pass']>;
 
@@ -13,6 +16,9 @@ const WORDS: Record<Scan['result'], string> = {
   not_yet_valid: 'Not yet valid',
   expired: 'Expired',
   cancelled: 'Cancelled',
+  paused: 'Paused',
+  not_a_work_day: 'Not a work day',
+  outside_work_hours: 'Outside the hours',
   not_approved: 'Not approved',
   already_used: 'Already used',
   checked_in_elsewhere: 'Already checked in',
@@ -22,14 +28,28 @@ const WORDS: Record<Scan['result'], string> = {
 
 const at = ({ pass }: Scan, which: 'startsAt' | 'endsAt'): string =>
   pass === null ? '' : dayAndTime(pass[which], pass.timeZone);
+const weekday = ({ pass }: Scan, now: Date): string =>
+  pass === null ? '' : weekdayAt(now, pass.timeZone).name;
 /** The one thing more to know, under the stamp. */
-const LINES: Record<Scan['result'], (scan: Scan) => string> = {
-  valid: (scan) => `Until ${at(scan, 'endsAt')}`,
+const LINES: Record<Scan['result'], (scan: Scan, now: Date) => string> = {
+  valid: (scan, now) =>
+    scan.pass?.type === 'staff'
+      ? `${weekday(scan, now)} is one of the work days`
+      : `Until ${at(scan, 'endsAt')}`,
   not_yet_valid: (scan) => `It starts ${at(scan, 'startsAt')}.`,
   expired: (scan) => `It ended ${at(scan, 'endsAt')}.`,
   cancelled: () => 'This pass can’t be used any more.',
   not_approved: () => 'An admin has not approved this pass.',
-  already_used: () => 'A visitor already came in with this pass.',
+  paused: () => 'The resident paused this pass.',
+  not_a_work_day: (scan, now) => `This pass is not for ${weekday(scan, now)}s.`,
+  outside_work_hours: ({ pass }) => {
+    const work = pass === null ? null : workOf(pass);
+    return work === null ? '' : `They can come in from ${hoursText(work)}.`;
+  },
+  already_used: ({ pass }) =>
+    pass?.type === 'staff'
+      ? 'They already came in today with this pass.'
+      : 'A visitor already came in with this pass.',
   checked_in_elsewhere: ({ otherGates }) => `At ${otherGates.join(', ')}.`,
   wrong_gate: ({ otherGates }) =>
     otherGates.length === 0
@@ -45,21 +65,30 @@ export function visitorsOf({ visitorName, people }: Pick<ScannedPass, 'visitorNa
 
 /** The answer to a scan, with what the guard has to know about the visit. */
 export function ScanResult({ scan }: { readonly scan: Scan }) {
+  const [now] = useState(() => new Date());
   const { result, pass } = scan;
+  const work = pass === null ? null : workOf(pass);
   return (
     <>
-      <Band isGood={result === 'valid'} line={LINES[result](scan)}>
+      <Band isGood={result === 'valid'} line={LINES[result](scan, now)}>
         {WORDS[result]}
       </Band>
       {pass === null ? null : (
         <section aria-label="Pass" className={styles.details}>
           <h2 className={styles.visitor}>{visitorsOf(pass)}</h2>
+          {work === null ? null : (
+            <WorkDays days={work.workDays} today={weekdayAt(now, pass.timeZone).day} />
+          )}
           <Facts
             items={[
               { label: 'Going to', value: `${pass.lotName}, ${pass.hoaName}` },
               { label: 'Purpose', value: typeName(pass) },
-              { label: 'Time', value: timesText(pass) },
-              { label: 'People', value: peopleText(pass) },
+              ...(work === null
+                ? [
+                    { label: 'Time', value: timesText(pass) },
+                    { label: 'People', value: peopleText(pass) },
+                  ]
+                : ticketTimes(pass)),
               ...(pass.plateNumber === null ? [] : [{ label: 'Plate', value: pass.plateNumber }]),
               ...(pass.note === null ? [] : [{ label: 'Note', value: pass.note }]),
             ]}
