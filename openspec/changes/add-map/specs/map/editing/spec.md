@@ -128,6 +128,7 @@ The system SHALL let the editor number the lots of a split block by the block's 
 - **WHEN** an HOA Admin or Product Owner splits a block into 2 rows of 12 lots named "Block 1" from number 1, and none of them are on the lot list
 - **THEN** the preview shows "Block 1, Lot 1" to "Block 1, Lot 24" and says they are new
 - **AND** adding them puts all 24 on the lot list and on the draft
+- **AND** the audit trail records who added them, how many, and the first and the last
 
 #### Scenario: Adding the lots fails
 - **WHEN** the new lots cannot be added, or a village or phase must be picked first

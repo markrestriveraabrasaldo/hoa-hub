@@ -131,7 +131,7 @@ The editor saves the draft to the server every few seconds after a change. If a 
 
 ### 12. Audit trail
 
-Publishing, restoring a version, taking over a stale lock, and any Product Owner edit or publish are written to the HOA's audit trail from `add-auth`, with who, when and the version number. Product Owner changes are also shown to the HOA's admins as "edited by hoa-hub support".
+Publishing, restoring a version, taking over a stale lock, adding lots with a split block, and any Product Owner edit or publish are written to the HOA's audit trail from `add-auth`, with who, when and the version number. Product Owner changes are also shown to the HOA's admins as "edited by hoa-hub support".
 
 ### 13. Performance
 

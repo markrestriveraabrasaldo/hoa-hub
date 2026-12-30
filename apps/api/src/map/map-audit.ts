@@ -8,6 +8,8 @@ export const MAP_AUDIT_ACTIONS = {
   editingTakenOver: 'map_editing_taken_over',
   /** A Product Owner changed the draft. Written once each time they edit, not for every save. */
   editedBySupport: 'map_edited_by_support',
+  /** New lots went on the lot list with a split block. `details` has how many, the first and the last. */
+  lotsAdded: 'map_lots_added',
   /** The draft became the map members see. `details` has its version number. */
   published: 'map_published',
   /** An earlier version was published again. `details` has the new number, and which one it came `from`. */
@@ -26,7 +28,7 @@ export async function recordMapEvent(
   }: {
     /** The person it was about. Left out, it was about the HOA's map. */
     readonly aboutAccountId?: number;
-    readonly details?: Readonly<Record<string, number>>;
+    readonly details?: Readonly<Record<string, number | string>>;
   } = {},
 ): Promise<void> {
   await tx.insert(auditEntries).values({

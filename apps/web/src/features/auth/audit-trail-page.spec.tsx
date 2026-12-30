@@ -172,6 +172,16 @@ describe('the audit trail page', () => {
       'Maria Lim restored version 4 of the map as version 6',
       'Map · ',
     ],
+    [
+      {
+        action: 'map_lots_added',
+        personName: null,
+        lotName: null,
+        details: { count: 24, first: 'Block 1, Lot 1', last: 'Block 1, Lot 24' },
+      },
+      'Maria Lim added 24 lots to the lot list, from Block 1, Lot 1 to Block 1, Lot 24',
+      'Map · ',
+    ],
     ...[
       ['phase_created', 'added Maple Grove, Phase 1'],
       ['area_linked', 'linked the HOA to Maple Grove, Phase 1'],

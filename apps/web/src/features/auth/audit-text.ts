@@ -112,10 +112,19 @@ function paymentSentence(who: string, entry: PaymentEntry): string {
 }
 
 function mapSentence(who: string, { action, details }: MapEntry): string {
-  const version = String(details.version);
-  return action === 'map_published'
-    ? `${who} published version ${version} of the map`
-    : `${who} restored version ${String(details.from)} of the map as version ${version}`;
+  switch (action) {
+    case 'map_published':
+      return `${who} published version ${String(details.version)} of the map`;
+    case 'map_lots_added': {
+      const { count, first, last } = details;
+      return count === 1
+        ? `${who} added ${first} to the lot list`
+        : `${who} added ${String(count)} lots to the lot list, from ${first} to ${last}`;
+    }
+    case 'map_restored':
+    default:
+      return `${who} restored version ${String(details.from)} of the map as version ${String(details.version)}`;
+  }
 }
 
 function areaSentence(who: string, { action, details: { area } }: AreaEntry): string {
@@ -215,7 +224,7 @@ function isAboutAreas(entry: AuditEntry): entry is AreaEntry {
 }
 
 function isAboutMap(entry: AuditEntry): entry is MapEntry {
-  return entry.action === 'map_published' || entry.action === 'map_restored';
+  return ['map_published', 'map_restored', 'map_lots_added'].includes(entry.action);
 }
 
 function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {

@@ -479,6 +479,19 @@ describe('the lots of a split block', () => {
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject(NAMES.map((name) => ({ name })));
     expect(again.body).toEqual(first.body);
+    // Once, though it was sent twice.
+    const trail = await database.across((tx) =>
+      tx
+        .select({ actor: auditEntries.actorAccountId, details: auditEntries.details })
+        .from(auditEntries)
+        .where(eq(auditEntries.action, 'map_lots_added')),
+    );
+    expect(trail).toEqual([
+      {
+        actor: ana.accountId,
+        details: { count: 2, first: 'Block 1, Lot 1', last: 'Block 1, Lot 2' },
+      },
+    ]);
     expect((await listOf(greenfield)).toSorted()).toEqual(
       ['Lot 1', 'Lot 2', 'Lot 10', 'Block 1, Lot 1', 'Block 1, Lot 2'].toSorted(),
     );

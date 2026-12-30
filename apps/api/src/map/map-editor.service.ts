@@ -9,6 +9,7 @@ import { NotFoundError } from '../errors/app-errors.js';
 import { applySave, type DraftShapes, findDraft, readShapes, startDraft } from './draft.js';
 import { type Editor, releaseLock, takeLock, holdLock } from './editing-lock.js';
 import { runForEditor } from './editor-access.js';
+import { MAP_AUDIT_ACTIONS, recordMapEvent } from './map-audit.js';
 import { DraftChangedError } from './map-errors.js';
 import type { BlockLotsInput, SaveInput } from './map-input.js';
 import { mapVersions } from './map.schema.js';
@@ -92,7 +93,14 @@ export class MapEditorService {
   lotsOfBlock(caller: Caller, hoaId: number, block: BlockLotsInput): Promise<LotView[]> {
     return runForEditor(this.scope, caller, hoaId, async (data) => {
       await holdLock(data, caller);
-      return lotsNamed(data, block);
+      const { found, added } = await lotsNamed(data, block);
+      const [first, last] = [added[0], added.at(-1)];
+      if (first !== undefined && last !== undefined) {
+        await recordMapEvent(data, caller, MAP_AUDIT_ACTIONS.lotsAdded, {
+          details: { count: added.length, first: first.name, last: last.name },
+        });
+      }
+      return [...found];
     });
   }
 
