@@ -35,6 +35,28 @@ const lotBills = pageOf(bill).extend({
 });
 export type LotBills = z.infer<typeof lotBills>;
 
+const owed = z.object({
+  amount: z.number(),
+  bills: z.number(),
+  /** These three are of the oldest bill. */
+  dueOn: z.string(),
+  month: z.string().nullable(),
+  description: z.string().nullable(),
+});
+export type Owed = z.infer<typeof owed>;
+
+const ownBills = lotBills.extend({
+  toPay: z.object({
+    today: z.string(),
+    /** Payments that wait for an admin. The two below are what is left without them. */
+    beingChecked: z.object({ amount: z.number(), sentOn: z.string() }).nullable(),
+    overdue: owed.nullable(),
+    next: owed.nullable(),
+    nextDues: z.object({ month: z.string(), amount: z.number() }).nullable(),
+  }),
+});
+export type OwnBills = z.infer<typeof ownBills>;
+
 const lotBalance = z.object({
   id: z.number(),
   name: z.string(),
@@ -63,7 +85,7 @@ const customAmounts = z.array(z.object({ monthlyAmount: z.number(), startsOn: z.
 const chargedLots = z.object({ lots: z.number() });
 
 export function fetchOwnBills(page: number, signal: AbortSignal) {
-  return apiGet(listPath('bills/own', page), lotBills, signal);
+  return apiGet(listPath('bills/own', page), ownBills, signal);
 }
 
 export function fetchLotBills(lotId: string, page: number, signal: AbortSignal) {
@@ -142,6 +164,27 @@ const payment = z.object({
 });
 export type Payment = z.infer<typeof payment>;
 
+/** A payment with everything that happened to it, for the members of its lot. */
+const ownPayment = payment.extend({
+  timeZone: z.string(),
+  recordedByAdmin: z.boolean(),
+  submittedAt: z.iso.datetime(),
+  reviewedAt: z.iso.datetime().nullable(),
+  cancelledAt: z.iso.datetime().nullable(),
+  reversedAt: z.iso.datetime().nullable(),
+  usedFor: z.array(
+    z.object({
+      billId: z.number(),
+      month: z.string().nullable(),
+      description: z.string().nullable(),
+      amount: z.number(),
+      isPaid: z.boolean(),
+      usedAt: z.iso.datetime(),
+    }),
+  ),
+});
+export type OwnPayment = z.infer<typeof ownPayment>;
+
 const newPayment = z.object({ id: z.number() });
 
 export function fetchPaymentPage(signal: AbortSignal) {
@@ -153,7 +196,7 @@ export function fetchPayments(lotId: number, page: number, signal: AbortSignal) 
 }
 
 export function fetchPayment(id: string, signal: AbortSignal) {
-  return apiGet(`payments/${encodeURIComponent(id)}`, payment, signal);
+  return apiGet(`payments/${encodeURIComponent(id)}`, ownPayment, signal);
 }
 
 /** The form holds the fields by the names the backend knows, and maybe a file named `receipt`. */

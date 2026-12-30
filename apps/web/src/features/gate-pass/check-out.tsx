@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { ActionArea, Columns } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
+import { dayAndTime } from '../../lib/dates.ts';
 import { notSavedText } from './gate-problems.ts';
-import { dayAndTime } from './pass-times.ts';
 import { ScanResult } from './scan-result.tsx';
 import { type CheckOut, type Scan, sendCheckOut } from './scans-api.ts';
 

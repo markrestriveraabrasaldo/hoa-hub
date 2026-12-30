@@ -92,6 +92,7 @@ const ICONS = {
       <path pathLength="1" d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  tick: <path pathLength="1" d="M5 13l4 4L19 7" />,
   trash: <path pathLength="1" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
 } as const;
 

@@ -12,6 +12,7 @@ import { type LotMoney, moneyByLot, moneyOf, paidByCharge } from './ledger.js';
 import type { Centavos } from './money.js';
 import { isRefundRequested } from './refunds.service.js';
 import { type ChargeKind, charges } from './payments.schema.js';
+import { type ToPay, toPayOf } from './to-pay.js';
 
 export interface BillView {
   readonly id: number;
@@ -35,6 +36,11 @@ export interface LotBills extends LotMoney, Page<BillView> {
   readonly currency: string;
 }
 
+/** The same for a member's own lot, with what to do about it. */
+export interface OwnBills extends LotBills {
+  readonly toPay: ToPay;
+}
+
 export interface LotMoneyView extends LotView, LotMoney {
   readonly currency: string;
 }
@@ -45,11 +51,21 @@ export class BillsService {
   constructor(private readonly scope: HoaScope) {}
 
   /** The bills of the caller's own lot. */
-  ofOwnLot(caller: Caller, page: { page: number; pageSize: number }): Promise<LotBills> {
+  async ofOwnLot(
+    caller: Caller,
+    page: { page: number; pageSize: number },
+    now = new Date(),
+  ): Promise<OwnBills> {
     const lotId = caller.membership?.lotId;
-    return typeof lotId === 'number'
-      ? this.ofLot(caller, lotId, page)
-      : Promise.reject(new ForbiddenError());
+    if (typeof lotId !== 'number') {
+      throw new ForbiddenError();
+    }
+    const bills = await this.ofLot(caller, lotId, page, now);
+    const toPay = await this.scope.runFor(caller, async (data) => {
+      const { timeZone } = await billingBasics(data);
+      return toPayOf(data, caller, lotId, { timeZone, now });
+    });
+    return { ...bills, toPay };
   }
 
   /** An admin sees any lot of their HOA. For a member, every lot but their own does not exist. */

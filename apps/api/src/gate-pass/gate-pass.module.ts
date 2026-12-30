@@ -32,6 +32,8 @@ import { ScansService } from './scans.service.js';
 import { VisitorPassesController } from './visitor-passes.controller.js';
 import { VisitorPassesService } from './visitor-passes.service.js';
 import { VisitorPrivacyService } from './visitor-privacy.service.js';
+import { WaitingCountsController } from './waiting-counts.controller.js';
+import { WaitingCountsService } from './waiting-counts.service.js';
 
 /** The add-gate-pass module: gates, guards on duty and visitor passes. */
 @Module({
@@ -51,6 +53,7 @@ import { VisitorPrivacyService } from './visitor-privacy.service.js';
     GateLogController,
     SupportGateLogController,
     NotificationsController,
+    WaitingCountsController,
   ],
   providers: [
     GatesService,
@@ -71,6 +74,7 @@ import { VisitorPrivacyService } from './visitor-privacy.service.js';
     LateApprovalsService,
     NotificationsService,
     PassSettingsService,
+    WaitingCountsService,
   ],
 })
 export class GatePassModule {}

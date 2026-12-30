@@ -10,6 +10,7 @@ import { ForbiddenError, InvalidInputError, NotFoundError } from '../errors/app-
 import { type Day, dayIn } from './hoa-calendar.js';
 import { type LotMoney, lockLots, moneyOf } from './ledger.js';
 import { sinceTheyJoined } from '../auth/since-joined.js';
+import { type PaymentStory, storyOf } from './payment-story.js';
 import { type Centavos, formatAmount } from './money.js';
 import {
   PaymentChangedError,
@@ -128,7 +129,7 @@ export class PaymentsService {
     return isAdmin ? this.scope.runFor(caller, read) : this.forOwnLot(caller, lotId, read);
   }
 
-  one(caller: Caller, paymentId: number): Promise<PaymentView> {
+  one(caller: Caller, paymentId: number): Promise<PaymentView & PaymentStory> {
     const lotId = caller.membership?.lotId ?? 0;
     return this.forOwnLot(caller, lotId, async (data) => {
       const [payment] = await selectPayments(data).where(
@@ -137,7 +138,7 @@ export class PaymentsService {
       if (payment === undefined) {
         throw new NotFoundError();
       }
-      return payment;
+      return { ...payment, ...(await storyOf(data, paymentId)) };
     });
   }
 

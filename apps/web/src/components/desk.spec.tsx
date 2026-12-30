@@ -10,7 +10,11 @@ const MENU: readonly MenuItem[] = [
   { to: '/dues', label: 'Dues' },
 ];
 
-function openAt(path: string) {
+const withCount = (count: number): MenuItem[] => [
+  { to: '/payments', label: 'Payments', tab: { label: 'Payments', icon: 'bill' }, count },
+];
+
+function openAt(path: string, menu = MENU) {
   const router = createMemoryRouter(
     [
       {
@@ -19,7 +23,7 @@ function openAt(path: string) {
           <Desk
             kicker="HOA Admin"
             organisation="WC-3A"
-            menu={MENU}
+            menu={menu}
             person={{ to: '/account', name: 'Maria Lim', email: 'maria.lim@hoa-hub.test' }}
             foot={<button>Sign out</button>}
           >
@@ -91,5 +95,25 @@ describe('More, on the bottom tabs of an admin', () => {
     await user.click(screen.getByRole('button', { name: 'Close the menu' }));
 
     expect(more()).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('the numbers of what waits', () => {
+  it('are on the page they are about, also for a screen reader', () => {
+    openAt('/payments', withCount(3));
+
+    expect(screen.getByRole('link', { name: 'Payments, 3 waiting' })).toHaveTextContent('3');
+  });
+
+  it('are not there when nothing waits', () => {
+    openAt('/payments', withCount(0));
+
+    expect(screen.getByRole('link', { name: 'Payments' })).not.toHaveTextContent('0');
+  });
+
+  it('stay short', () => {
+    openAt('/payments', withCount(140));
+
+    expect(screen.getByRole('link', { name: 'Payments, 140 waiting' })).toHaveTextContent('99+');
   });
 });

@@ -5,8 +5,8 @@ import { Button } from '../../components/button.tsx';
 import { Leaders } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { generalError } from '../../lib/form.ts';
+import { dayAndTime } from '../../lib/dates.ts';
 import { ChangePassForm } from './change-pass-form.tsx';
-import { dayAndTime } from './pass-times.ts';
 import { cancelPass, type PassDetails, type Visit } from './passes-api.ts';
 import styles from './passes.module.css';
 

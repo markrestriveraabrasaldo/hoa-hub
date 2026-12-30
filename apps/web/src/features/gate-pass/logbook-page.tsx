@@ -13,6 +13,7 @@ import { Steps } from '../../components/steps.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { addDays, localToday, type Span } from '../../lib/calendar.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
+import { dayAndTime } from '../../lib/dates.ts';
 import { meQuery } from '../auth/use-me.ts';
 import { fetchGateNames } from './gates-api.ts';
 import {
@@ -22,7 +23,6 @@ import {
   type LogbookVisit,
   searchLogbookLots,
 } from './logbook-api.ts';
-import { dayAndTime } from './pass-times.ts';
 import styles from './passes.module.css';
 
 /** How many days after a visit it can still be added. */

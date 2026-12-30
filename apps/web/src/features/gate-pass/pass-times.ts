@@ -1,4 +1,4 @@
-import { wallClock } from '../../lib/dates.ts';
+import { dayAndTime, shortDay, shortTime, wallClock } from '../../lib/dates.ts';
 
 /** When a pass can be used, and the time zone of the HOA it is for. */
 export interface PassTimes {
@@ -16,35 +16,12 @@ function dayOf(moment: Date, timeZone: string): string {
   return wallClock(moment, timeZone).slice(0, 10);
 }
 
-/** `Dec 11`. */
-function shortDay(moment: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en', { timeZone, month: 'short', day: 'numeric' }).format(moment);
-}
-
-/** `2 PM`, or `2:30 PM`. */
-function shortTime(moment: Date, timeZone: string): string {
-  const isOnTheHour = wallClock(moment, timeZone).endsWith(':00');
-  return new Intl.DateTimeFormat('en', {
-    timeZone,
-    hour: 'numeric',
-    ...(isOnTheHour ? {} : { minute: '2-digit' }),
-  })
-    .format(moment)
-    .replaceAll(/\s/g, ' ');
-}
-
 /** `2–8 PM`, or `9 AM–1:30 PM`. */
 function timeRange(startsAt: Date, endsAt: Date, timeZone: string): string {
   const start = shortTime(startsAt, timeZone);
   const end = shortTime(endsAt, timeZone);
   const isSameHalf = start.slice(-2) === end.slice(-2);
   return `${isSameHalf ? start.slice(0, -3) : start}–${end}`;
-}
-
-/** `Dec 11, 1:40 PM`. */
-export function dayAndTime(at: string, timeZone: string): string {
-  const moment = new Date(at);
-  return `${shortDay(moment, timeZone)}, ${shortTime(moment, timeZone)}`;
 }
 
 /** `2:14 PM`. */

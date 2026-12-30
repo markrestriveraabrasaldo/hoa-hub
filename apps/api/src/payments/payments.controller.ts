@@ -22,6 +22,7 @@ import {
 import type { Caller } from '../auth/caller.js';
 import { amountSchema } from './money.js';
 import { EXTRA_MONEY_CHOICES, PAYMENT_METHODS } from './payments.schema.js';
+import type { PaymentStory } from './payment-story.js';
 import {
   type PaymentInput,
   type PaymentPage,
@@ -86,7 +87,7 @@ export class PaymentsController {
   one(
     @CurrentCaller() caller: Caller,
     @Param({ schema: idParamSchema }) { id }: IdParam,
-  ): Promise<PaymentView> {
+  ): Promise<PaymentView & PaymentStory> {
     return this.payments.one(caller, id);
   }
 

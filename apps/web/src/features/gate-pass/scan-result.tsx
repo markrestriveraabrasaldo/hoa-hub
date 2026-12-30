@@ -1,4 +1,5 @@
-import { dayAndTime, timesText } from './pass-times.ts';
+import { dayAndTime } from '../../lib/dates.ts';
+import { timesText } from './pass-times.ts';
 import { peopleText, typeName } from './pass-words.ts';
 import type { Scan } from './scans-api.ts';
 import styles from './scan.module.css';

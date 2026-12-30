@@ -22,6 +22,11 @@ export function addDays(day: string, count: number): string {
   return write(new Date(read(day).getTime() + count * DAY_MS));
 }
 
+/** How many days from one to a later one. */
+export function daysBetween(day: string, later: string): number {
+  return Math.round((read(later).getTime() - read(day).getTime()) / DAY_MS);
+}
+
 /** The month that is `count` months on. */
 export function addMonths(month: string, count: number): string {
   const date = read(`${month}-01`);

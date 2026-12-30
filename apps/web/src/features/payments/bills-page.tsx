@@ -7,6 +7,7 @@ import { Columns, Screen } from '../../components/screen.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
 import { BillList, LotStatement } from './bill-list.tsx';
 import { CreditBack } from './credit-back.tsx';
+import { ToPay } from './to-pay.tsx';
 import { PaymentList } from './payment-list.tsx';
 import { RefundList } from './refund-list.tsx';
 import { fetchOwnBills } from './payments-api.ts';
@@ -32,6 +33,7 @@ export function BillsPage({ shown }: { readonly shown: 'bills' | 'payments' }) {
           <Columns
             first={
               <LotStatement bills={bills}>
+                <ToPay bills={bills} />
                 <ButtonLink to="/bills/pay">Submit a payment</ButtonLink>
                 <CreditBack bills={bills} />
               </LotStatement>

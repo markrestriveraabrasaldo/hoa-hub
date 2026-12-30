@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { Sheet } from '../../components/desk.tsx';
 import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
 import { Statement } from '../../components/statement.tsx';
-import { formatDay, monthName } from '../../lib/dates.ts';
+import { formatDay } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { useCount } from '../../lib/use-count.ts';
 import styles from './payments.module.css';
+import { billName } from './payment-words.ts';
 import type { Bill, LotBills } from './payments-api.ts';
 
 export function LotStatement({
@@ -53,7 +54,7 @@ export function BillList({ bills, page, onPage }: BillListProps) {
         {items.map((bill) => (
           <Row
             key={bill.id}
-            title={titleOf(bill)}
+            title={billName(bill)}
             amount={formatAmount(bill.amount, currency)}
             line={lineOf(bill, currency)}
             end={<StatusOf bill={bill} />}
@@ -66,10 +67,6 @@ export function BillList({ bills, page, onPage }: BillListProps) {
       </p>
     </Sheet>
   );
-}
-
-function titleOf({ month, description }: Bill): string {
-  return month === null ? (description ?? 'Charge') : `${monthName(month)} dues`;
 }
 
 function lineOf({ kind, dueOn, amount, paid }: Bill, currency: string): string {

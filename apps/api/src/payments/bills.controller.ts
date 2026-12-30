@@ -10,7 +10,7 @@ import {
 } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import type { LotSearch } from '../auth/lots.service.js';
-import { BillsService, type LotBills, type LotMoneyView } from './bills.service.js';
+import { BillsService, type LotBills, type LotMoneyView, type OwnBills } from './bills.service.js';
 
 /** Bills and balances. Guards have no route here (design Decision 11). */
 @Controller()
@@ -22,7 +22,7 @@ export class BillsController {
   ofOwnLot(
     @CurrentCaller() caller: Caller,
     @Query({ schema: pageSchema }) page: PageInput,
-  ): Promise<LotBills> {
+  ): Promise<OwnBills> {
     return this.bills.ofOwnLot(caller, page);
   }
 

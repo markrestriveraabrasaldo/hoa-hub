@@ -11,7 +11,7 @@ import { RequestAlreadyHandledError } from './auth-errors.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, hoas, lots, memberships, type Residency } from './auth.schema.js';
 import type { Caller } from './caller.js';
-import { HoaScope } from './hoa-scope.js';
+import { type HoaData, HoaScope } from './hoa-scope.js';
 
 /** A request to join, as an HOA Admin sees it. */
 export interface WaitingRequest {
@@ -65,11 +65,6 @@ export class MemberRequestsService {
         .from(memberships)
         .where(data.owns(memberships, eq(memberships.status, 'removed')))
         .as('removed_before');
-      const waiting = data.owns(
-        memberships,
-        eq(memberships.status, 'pending'),
-        eq(accounts.emailVerified, true),
-      );
       const items = await data.tx
         .select({
           id: memberships.id,
@@ -88,16 +83,11 @@ export class MemberRequestsService {
         .innerJoin(lots, eq(lots.id, memberships.lotId))
         .leftJoin(membersPerLot, eq(membersPerLot.lotId, memberships.lotId))
         .leftJoin(removedBefore, eq(removedBefore.accountId, memberships.accountId))
-        .where(waiting)
+        .where(waiting(data))
         .orderBy(asc(memberships.createdAt), asc(memberships.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-      const [all] = await data.tx
-        .select({ total: sql<number>`count(*)::int` })
-        .from(memberships)
-        .innerJoin(accounts, eq(accounts.id, memberships.accountId))
-        .where(waiting);
-      return { items, total: all?.total ?? 0 };
+      return { items, total: await countWaitingRequests(data) };
     });
   }
 
@@ -215,4 +205,23 @@ export class MemberRequestsService {
       return false;
     }
   }
+}
+
+/** Not anyone who has yet to verify their email. Join `accounts` to it. */
+function waiting(data: HoaData) {
+  return data.owns(
+    memberships,
+    eq(memberships.status, 'pending'),
+    eq(accounts.emailVerified, true),
+  );
+}
+
+/** How many people wait to be let in. */
+export async function countWaitingRequests(data: HoaData): Promise<number> {
+  const [all] = await data.tx
+    .select({ total: sql<number>`count(*)::int` })
+    .from(memberships)
+    .innerJoin(accounts, eq(accounts.id, memberships.accountId))
+    .where(waiting(data));
+  return all?.total ?? 0;
 }
