@@ -13,11 +13,11 @@ The team and people they invite to test, all using made-up details. It is not fo
 - One server runs the backend and hands out the PWA, on one address.
 - Before each start, a setup step brings the database up to date. If a first Product Owner is named in the settings and there is none yet, it adds the account. `add-auth` asks for such a script (design, "Migration Plan").
 - `render.yaml` describes the server and the database at Render. Cloudflare R2 keeps the files and Resend sends the email. `docs/HOSTING.md` has the steps a person does by hand.
+- Google sign-in, which `add-auth` built, is turned on with two keys (Mark, December 31, 2026).
 
 ## Out of scope
 
 - Hosting for the real launch: a paid plan, backups and monitoring.
-- Google sign-in on the test version.
 - Any new page or feature in the app.
 
 ## Capabilities
