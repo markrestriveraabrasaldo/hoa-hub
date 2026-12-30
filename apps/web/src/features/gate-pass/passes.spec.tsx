@@ -8,6 +8,7 @@ import {
   signedInAsGuard,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { pickDate, sentDate } from '../../test/pick-date.ts';
 
 const ACTIVE = 'GET passes?page=1&pageSize=50&group=active';
 const HISTORY = 'GET passes?page=1&pageSize=50&group=history';
@@ -94,9 +95,14 @@ describe('the passes of a lot', () => {
     expect(await heading('Gate passes')).toBeVisible();
     expect(await screen.findByText('2 of 20 active passes')).toBeVisible();
     expect(await listed()).toEqual([
-      'Today 2–8 PM Ana Cruz Guest · 3 people Valid',
       'Dec 12–16 BuildRight crew Construction · 1 person Needs approval',
     ]);
+    const next = within(screen.getByRole('region', { name: 'Next to come' }));
+    expect(next.getByRole('link')).toHaveTextContent(
+      'Ana Cruz Guest · 3 people Date Dec 11 Time 2–8 PM Ready to share Valid',
+    );
+    expect(screen.getByRole('heading', { name: 'Later' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Active 2' })).toHaveAttribute('href', '/passes');
     expect(screen.getByRole('link', { name: 'Passes' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -151,18 +157,26 @@ describe('the passes of a lot', () => {
     });
 
     expect(await listed()).toEqual([
-      'Today 2–8 PM Ana Cruz Guest · 3 people In 2:05 PM Checked in',
       'Today 2–8 PM Ana Cruz Guest · 3 people In 2:05 PM · Out 5:10 PM Checked out',
       'Today 2–8 PM Ana Cruz Guest · 3 people In 2:05 PM · No check-out recorded Ended',
       'Dec 12–16 BuildRight crew Construction · 1 person In Dec 11, 2:05 PM · Out Dec 11, 5:10 PM Valid',
       'Dec 12–16 BuildRight crew Construction · 1 person In Dec 11, 2:05 PM Checked in',
     ]);
+    const here = within(screen.getByRole('region', { name: 'Here now' }));
+    expect(here.getByRole('link')).toHaveTextContent('Ana Cruz');
+    expect(here.getByRole('link')).toHaveTextContent('In 2:05 PM Checked in');
+    // One of them came and left, so they are not all to come.
+    expect(screen.getByRole('heading', { name: 'Other passes' })).toBeVisible();
   });
 
   it('says so when there are none', async () => {
     open('/passes', { [ACTIVE]: answer({ ...LIST, total: 0, items: [] }) });
 
-    expect(await screen.findByText(/^No active passes/)).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'No visitors coming' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Make a pass' })).toHaveAttribute(
+      'href',
+      '/passes/new',
+    );
   });
 
   it('says which types wait for an admin in this HOA', async () => {
@@ -192,13 +206,19 @@ describe('a new pass', () => {
 
     expect(await heading('New gate pass')).toBeVisible();
     await user.type(await screen.findByLabelText('Visitor’s name'), 'Ana Cruz');
-    await user.type(screen.getByLabelText('Note (optional)'), 'Birthday visit');
     await user.click(screen.getByRole('button', { name: 'One more' }));
     await user.click(screen.getByRole('button', { name: 'One more' }));
-    await user.type(screen.getByLabelText('Plate number (optional)'), 'ABC 1234');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     // 1:35 PM where the HOA is, so a quarter to 2.
-    expect(screen.getByLabelText('Starts')).toHaveValue('2026-12-11T13:45');
-    await user.type(screen.getByLabelText('Ends'), '2026-12-11T20:00');
+    expect(sentDate('startsAt')).toBe('2026-12-11T13:45');
+    expect(screen.getByRole('button', { name: 'Pick when it ends' })).toBeVisible();
+    await pickDate(user, 'Ends', '2026-12-11T20:00');
+    const ticket = screen.getByRole('region', { name: 'The pass so far' });
+    expect(ticket).toHaveTextContent('Ana CruzGuest · 3 people');
+    expect(ticket).toHaveTextContent('StartsDec 11, 1:45 PMEndsDec 11, 8 PM');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(screen.getByLabelText('Plate number (optional)'), 'ABC 1234');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Birthday visit');
     await user.click(screen.getByRole('button', { name: 'Create pass' }));
 
     expect(await heading('Pass ready')).toBeVisible();
@@ -220,12 +240,42 @@ describe('a new pass', () => {
   it('sends a construction pass for more days', async () => {
     const { user, sent } = open('/passes/new');
     await user.click(await screen.findByRole('radio', { name: 'Construction' }));
+    expect(screen.getByText(/Your HOA Admin has to approve this pass/)).toBeVisible();
+    await user.type(screen.getByLabelText('Visitor’s name'), 'BuildRight crew');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('radio', { name: 'Multi-day (up to 7)' }));
+    await pickDate(user, 'Ends', '2026-12-18T09:00');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Create pass' }));
 
     await waitFor(() => {
       expect(sent[CREATE]).toMatchObject([{ type: 'construction', multiDay: true, people: 1 }]);
     });
+  });
+
+  it('ends a day later at most when it is for one visit after all', async () => {
+    const { user } = open('/passes/new');
+    await user.type(await screen.findByLabelText('Visitor’s name'), 'Ana Cruz');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('radio', { name: 'Multi-day (up to 7)' }));
+    await pickDate(user, 'Ends', '2026-12-18T09:00');
+    await user.click(screen.getByRole('radio', { name: 'One visit' }));
+
+    expect(sentDate('endsAt')).toBe('2026-12-12T09:00');
+  });
+
+  it('asks for the name first, and goes back without losing anything', async () => {
+    const { user } = open('/passes/new');
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(screen.getByLabelText('Visitor’s name')).toHaveAccessibleDescription(
+      'Enter the name of your visitor.',
+    );
+    expect(screen.getByLabelText('Visitor’s name')).toHaveFocus();
+    await user.keyboard('Ana Cruz{Enter}');
+    expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.getByLabelText('Visitor’s name')).toHaveValue('Ana Cruz');
   });
 
   it('counts from 1 to 20 people', async () => {
@@ -246,7 +296,11 @@ describe('a new pass', () => {
         { field: 'endsAt', message: 'Pick when the visit ends.' },
       ]),
     });
-    await user.type(await screen.findByLabelText('Plate number (optional)'), 'ABC 1234');
+    await user.type(await screen.findByLabelText('Visitor’s name'), '?');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await pickDate(user, 'Ends', '2026-12-11T20:00');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(screen.getByLabelText('Plate number (optional)'), 'ABC 1234');
     await user.click(screen.getByRole('button', { name: 'Create pass' }));
 
     await waitFor(() => {
@@ -254,7 +308,10 @@ describe('a new pass', () => {
         'Enter the name of your visitor.',
       );
     });
-    expect(screen.getByLabelText('Ends')).toHaveAccessibleDescription('Pick when the visit ends.');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('button', { name: /^Ends/ })).toHaveAccessibleDescription(
+      'Pick when the visit ends.',
+    );
     expect(screen.getByLabelText('Plate number (optional)')).toHaveValue('ABC 1234');
     expect(address()).toBe('/passes/new');
   });
@@ -262,7 +319,7 @@ describe('a new pass', () => {
 
 describe('one pass', () => {
   it('is a ticket with the visitor, the times and the code', async () => {
-    open('/passes/7');
+    const { user } = open('/passes/7');
 
     const ticket = within(await screen.findByRole('region', { name: 'Gate pass' }));
     expect(ticket.getByRole('heading', { name: 'Ana Cruz + 2' })).toBeVisible();
@@ -270,6 +327,8 @@ describe('one pass', () => {
     expect(ticket.getByText('2–8 PM')).toBeVisible();
     expect(ticket.getByText('K7Q2 M9XD')).toBeVisible();
     expect(ticket.getByText('Valid')).toBeVisible();
+    expect(screen.getByText('Not at the gate yet')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'The visit' }));
     expect(screen.getByText('Dec 11, 1:40 PM')).toBeVisible();
   });
 
@@ -289,9 +348,12 @@ describe('one pass', () => {
       },
       { status: 'in', events: [event('check_in', 'North Gate', '2026-12-13T06:00:00.000Z')] },
     ];
-    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, multiDay: true, visits }) });
+    const { user } = open('/passes/7', {
+      'GET passes/7': answer({ ...DETAILS, multiDay: true, visits }),
+    });
 
     expect(await heading('Checked in')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'The visit' }));
     const rows = [...screen.getAllByRole('term')].map(
       (term) => `${term.textContent}: ${term.nextElementSibling?.textContent ?? ''}`,
     );
@@ -311,7 +373,8 @@ describe('one pass', () => {
     ['active', 'Not yet'],
     ['ended', 'Never'],
   ])('says so when nobody came in on one that is %s', async (status, text) => {
-    open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, status }) });
+    const { user } = open('/passes/7', { 'GET passes/7': answer({ ...DETAILS, status }) });
+    await user.click(await screen.findByRole('button', { name: 'The visit' }));
 
     expect(await screen.findByText('Checked in')).toBeVisible();
     expect(screen.getByText(text)).toBeVisible();

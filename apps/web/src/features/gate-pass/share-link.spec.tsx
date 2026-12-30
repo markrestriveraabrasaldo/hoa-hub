@@ -89,9 +89,10 @@ describe('sharing the link of a pass', () => {
   it('previews what the visitor sees', async () => {
     open();
 
-    expect(
-      await screen.findByRole('link', { name: 'Preview what the visitor sees' }),
-    ).toHaveAttribute('href', LINK);
+    expect(await screen.findByRole('link', { name: 'See what the visitor sees' })).toHaveAttribute(
+      'href',
+      LINK,
+    );
   });
 
   it('is only for the person who made the pass', async () => {

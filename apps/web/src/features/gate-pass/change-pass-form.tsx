@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
+import { DateSpanField } from '../../components/date-span-field.tsx';
 import { useSayDone } from '../../components/done-slip.tsx';
 import { PeopleField } from '../../components/people-field.tsx';
 import { Warning } from '../../components/slip.tsx';
@@ -8,7 +9,7 @@ import { TextField } from '../../components/text-field.tsx';
 import { wallClock } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { otherTimeZone } from './pass-times.ts';
-import { MAX_PEOPLE } from './pass-words.ts';
+import { longestDays, MAX_PEOPLE } from './pass-words.ts';
 import { changePass, type PassChange, type PassDetails } from './passes-api.ts';
 import styles from './passes.module.css';
 
@@ -31,6 +32,8 @@ export function ChangePassForm({ pass, onDone }: ChangePassFormProps) {
     people: pass.people,
     note: pass.note ?? '',
   }));
+  const [times, setTimes] = useState({ start: before.startsAt, end: before.endsAt });
+  const today = wallClock(openedAt, pass.timeZone).slice(0, 10);
   const sayDone = useSayDone();
   const save = useMutation({
     mutationFn: async (change: PassChange) => {
@@ -67,21 +70,16 @@ export function ChangePassForm({ pass, onDone }: ChangePassFormProps) {
     >
       {isOpen ? (
         <>
-          <TextField
-            label="Starts"
-            name="startsAt"
-            type="datetime-local"
-            autoComplete="off"
-            defaultValue={before.startsAt}
-            error={fieldError(error, 'startsAt')}
-          />
-          <TextField
-            label="Ends"
-            name="endsAt"
-            type="datetime-local"
-            autoComplete="off"
-            defaultValue={before.endsAt}
-            error={fieldError(error, 'endsAt')}
+          <DateSpanField
+            start={{ label: 'Starts', name: 'startsAt', error: fieldError(error, 'startsAt') }}
+            end={{ label: 'Ends', name: 'endsAt', error: fieldError(error, 'endsAt') }}
+            value={times}
+            onChange={setTimes}
+            today={today}
+            startTime={before.startsAt.slice(11)}
+            // It may have started already.
+            first={before.startsAt.slice(0, 10) < today ? before.startsAt.slice(0, 10) : today}
+            days={longestDays(pass.multiDay)}
           />
           {zone === undefined ? null : <p className={styles.helper}>{`Times are in ${zone}.`}</p>}
           {asksAgain ? (

@@ -19,3 +19,11 @@ window.matchMedia = (media) =>
 afterEach(() => {
   cleanup();
 });
+
+// jsdom knows the element, but not how to open it over the page.
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};

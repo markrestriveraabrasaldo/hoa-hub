@@ -10,6 +10,7 @@ import {
   signedInToEstate,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { pickDate } from '../../test/pick-date.ts';
 
 const LOG = 'GET gate-log?page=1&pageSize=50';
 const TODAY = 'GET gate-log/today?page=1&pageSize=50';
@@ -135,7 +136,7 @@ describe('the gate log of an HOA', () => {
     });
     const { user } = openApp('/gate-passes/log');
     await rowOf(/Ana/);
-    await user.type(screen.getByLabelText(/^Day/), '2026-12-09');
+    await pickDate(user, 'Day', '2026-12-09');
     await user.selectOptions(await screen.findByLabelText('Gate'), 'South Gate');
     await user.click(screen.getByRole('button', { name: 'Show' }));
     expect(await screen.findByText('No visitors on this day.')).toBeVisible();

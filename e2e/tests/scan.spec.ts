@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { cancelPass, finishPass } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/sign-in');
@@ -48,10 +49,7 @@ test('a guard scans the QR code of a visitor with the camera', async ({
   await page.getByRole('link', { name: 'Passes', exact: true }).click();
   await page.getByRole('link', { name: 'New pass' }).click();
   await page.getByLabel('Visitor’s name').fill(visitor);
-  const starts = await page.getByLabel('Starts').inputValue();
-  const ends = new Date(new Date(`${starts}Z`).getTime() + 2 * 60 * 60 * 1000);
-  await page.getByLabel('Ends').fill(ends.toISOString().slice(0, 16));
-  await page.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(page);
   const code = await page.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
   const film = testInfo.outputPath('camera.y4m');
   await filmQrCode(page, film);
@@ -89,18 +87,12 @@ test('a guard scans the QR code of a visitor with the camera', async ({
   await expect(guard.getByText('Wrong gate')).toBeVisible();
   await expect(guard.getByText('Use North Gate.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cancel pass' }).click();
-  await page.getByRole('button', { name: 'Cancel pass' }).click();
-  await expect(page.getByRole('heading', { name: 'Pass cancelled' })).toBeVisible();
+  await cancelPass(page);
   await guard.getByRole('button', { name: 'Scan next' }).click();
   await guard.getByLabel('Backup code').fill(code);
   await guard.getByRole('button', { name: 'Check code' }).click();
   await expect(guard.getByText('Cancelled', { exact: true })).toBeVisible();
 });
-
-/** This many hours from now, on a clock in Manila. */
-const inManila = (hours: number): string =>
-  new Date(Date.now() + (8 + hours) * 60 * 60 * 1000).toISOString().slice(0, 16);
 
 test('a guard checks the IDs and lets the visitor in, once, and out again', async ({
   page,
@@ -112,9 +104,7 @@ test('a guard checks the IDs and lets the visitor in, once, and out again', asyn
   await page.getByRole('link', { name: 'New pass' }).click();
   await page.getByLabel('Visitor’s name').fill(visitor);
   await page.getByRole('button', { name: 'One more' }).click();
-  await page.getByLabel('Starts').fill(inManila(0));
-  await page.getByLabel('Ends').fill(inManila(2));
-  await page.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(page, { startsIn: 0 });
   const code = await page.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
 
   const { baseURL = '' } = testInfo.project.use;

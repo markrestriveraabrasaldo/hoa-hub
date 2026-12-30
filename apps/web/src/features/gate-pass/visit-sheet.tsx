@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
-import { Sheet } from '../../components/desk.tsx';
 import { Leaders } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { generalError } from '../../lib/form.ts';
@@ -11,22 +10,11 @@ import { dayAndTime } from './pass-times.ts';
 import { cancelPass, type PassDetails, type Visit } from './passes-api.ts';
 import styles from './passes.module.css';
 
-/** More about a pass, and what the person looking can do with it. */
-export function VisitSheet({ pass }: { readonly pass: PassDetails }) {
-  const [doing, setDoing] = useState<'change' | 'cancel' | null>(null);
-  const stop = () => {
-    setDoing(null);
-  };
-
-  if (doing === 'change' && pass.changes !== 'none') {
-    return (
-      <Sheet title="Change pass">
-        <ChangePassForm pass={pass} onDone={stop} />
-      </Sheet>
-    );
-  }
+/** What the pass says besides the ticket, and what happened at the gates. */
+export function VisitFacts({ pass }: { readonly pass: PassDetails }) {
   return (
-    <Sheet title="Visit">
+    <>
+      <h2 className={styles.opened}>The visit</h2>
       <Leaders
         items={[
           { label: 'Created', value: dayAndTime(pass.createdAt, pass.timeZone) },
@@ -48,31 +36,60 @@ export function VisitSheet({ pass }: { readonly pass: PassDetails }) {
       {pass.visits.map((visit) => (
         <Leaders key={visit.events[0]?.at} items={visitItems(visit, pass.timeZone)} />
       ))}
-      {pass.changes === 'none' ? null : doing === 'cancel' ? (
-        <Cancel pass={pass} onStop={stop} />
+    </>
+  );
+}
+
+/** Changing a pass or taking it back. After check-in, only more people can be added. */
+export function ChangeVisit({
+  pass,
+  onDone,
+}: {
+  readonly pass: PassDetails;
+  readonly onDone: () => void;
+}) {
+  const isOpen = pass.changes === 'all';
+  const [doing, setDoing] = useState<'change' | 'cancel' | null>(isOpen ? null : 'change');
+  if (doing === 'change') {
+    return (
+      <>
+        <h2 className={styles.opened}>{isOpen ? 'Change pass' : 'Add people'}</h2>
+        <ChangePassForm pass={pass} onDone={onDone} />
+      </>
+    );
+  }
+  return (
+    <>
+      <h2 className={styles.opened}>Change or cancel</h2>
+      {doing === 'cancel' ? (
+        <Cancel
+          pass={pass}
+          onStop={() => {
+            setDoing(null);
+          }}
+          onDone={onDone}
+        />
       ) : (
-        <div className={styles.pair}>
+        <>
           <Button
             kind="secondary"
             onPress={() => {
               setDoing('change');
             }}
           >
-            {pass.changes === 'all' ? 'Change pass' : 'Add people'}
+            Change pass
           </Button>
-          {pass.changes === 'all' ? (
-            <Button
-              kind="destructive"
-              onPress={() => {
-                setDoing('cancel');
-              }}
-            >
-              Cancel pass
-            </Button>
-          ) : null}
-        </div>
+          <Button
+            kind="destructive"
+            onPress={() => {
+              setDoing('cancel');
+            }}
+          >
+            Cancel pass
+          </Button>
+        </>
       )}
-    </Sheet>
+    </>
   );
 }
 
@@ -89,7 +106,15 @@ function visitItems({ status, events }: Visit, timeZone: string) {
   ];
 }
 
-function Cancel({ pass, onStop }: { readonly pass: PassDetails; readonly onStop: () => void }) {
+function Cancel({
+  pass,
+  onStop,
+  onDone,
+}: {
+  readonly pass: PassDetails;
+  readonly onStop: () => void;
+  readonly onDone: () => void;
+}) {
   const queryClient = useQueryClient();
   const cancel = useMutation({
     mutationFn: () => cancelPass(pass.id),
@@ -99,7 +124,7 @@ function Cancel({ pass, onStop }: { readonly pass: PassDetails; readonly onStop:
           queryClient.invalidateQueries({ queryKey }),
         ),
       );
-      onStop();
+      onDone();
     },
   });
   const warning = generalError(cancel.error, []);

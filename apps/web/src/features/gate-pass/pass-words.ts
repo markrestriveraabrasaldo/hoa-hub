@@ -3,11 +3,16 @@ import type { Pass, PassType, VisitedPass } from './passes-api.ts';
 
 export const MAX_PEOPLE = 20;
 
+/** How many days after its start a pass can end. The backend counts the hours. */
+export function longestDays(multiDay: boolean): number {
+  return multiDay ? 7 : 1;
+}
+
 export const TYPES = [
-  { value: 'guest', label: 'Guest' },
-  { value: 'delivery', label: 'Delivery' },
-  { value: 'service', label: 'Service' },
-  { value: 'construction', label: 'Construction' },
+  { value: 'guest', label: 'Guest', icon: 'person' },
+  { value: 'delivery', label: 'Delivery', icon: 'box' },
+  { value: 'service', label: 'Service', icon: 'tool' },
+  { value: 'construction', label: 'Construction', icon: 'hat' },
 ] as const;
 
 type Look = 'good' | 'waiting' | 'problem' | 'closed';

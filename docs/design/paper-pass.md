@@ -174,6 +174,19 @@ Statement rows are the larger version: 16 / 500 with the amount in DM Mono 16. T
 
 It reads as a line to write on.
 
+### Date field
+
+Mark chose this on December 30, 2026. Every date in the app is picked from it, never typed.
+
+- Field: the same line, as a button. "Wed, Dec 30" and the time under it, with a Pine calendar icon at the right. The year only when it is more than half a year away.
+- Calendar: a Pine head with the month between two arrows, then seven columns of days, each at least 44 tall. Always six weeks high, so that nothing under it moves. Today has a line under its number. A picked day is Pine, and the days of a visit between start and end are tint. A day that can't be picked is pale and can't be pressed.
+- Start and end are two cards above one calendar, with a 4px Pine top edge on the one that is being picked. The time is under it, with a button for 30 minutes earlier and one for 30 minutes later.
+- On a phone it rises from below, with the page behind it under ink at 45%. From 760px it is 360 wide, right under its field, and the page stays in view.
+
+### Steps of a long form
+
+The name of the step at 13 / 700 at the left and "Step 1 of 3" muted at the right, over one bar of 5 for each step: Pine up to where you are, the leader color after it. Back is a small white button beside Next. Nothing that was typed is lost on the way.
+
 ### Index tabs (Bills / Payments, Active / History)
 
 A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top corners, 14 / 800. Selected: ink background, white text. Not selected: `#DDD6C2` background, ink text.
@@ -271,6 +284,9 @@ Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on th
 - Perforation: 2px dashed manila line with a 22px manila circle punched at each end.
 - Bottom part: white, 13px bottom corners, padding 16 18. QR 140 at the left. At the right the backup code (DM Mono 20 / 500, two lines) and a medium VALID stamp.
 - The whole ticket has the ticket shadow and a 4px side margin.
+- While a pass is being made, its top part stands above the form and fills in with what is typed.
+- Under the finished ticket, a row for each thing to open: The visit, See what the visitor sees, Change or cancel. The share button is the only button on the page.
+- In the list, the pass that comes next is a small ticket under "Next to come", or "Here now" once the visitor is in. The others are gate stubs under "Later".
 
 ### Map
 

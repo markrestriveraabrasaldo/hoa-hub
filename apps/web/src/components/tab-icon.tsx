@@ -1,5 +1,19 @@
 // `pathLength` lets a tab draw the lines with one motion, however long they are.
 const ICONS = {
+  box: <path pathLength="1" d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9" />,
+  eye: (
+    <>
+      <path pathLength="1" d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" />
+      <circle pathLength="1" cx="12" cy="12" r="2.5" />
+    </>
+  ),
+  hat: <path pathLength="1" d="M3 17h18M5 17a7 7 0 0 1 14 0M10 10V6h4v4" />,
+  tool: (
+    <path
+      pathLength="1"
+      d="M14 6a4 4 0 0 1 5-3l-2 3 1 2 3 1a4 4 0 0 1-6 3l-8 9-3-3 9-8a4 4 0 0 1 1-4z"
+    />
+  ),
   bill: (
     <>
       <path pathLength="1" d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />

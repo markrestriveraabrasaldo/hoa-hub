@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { cancelPass, finishPass } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/sign-in');
@@ -7,10 +8,6 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByLabel('Password').fill('hoa-hub-local-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
-
-/** This many hours from now, on a clock in Manila. */
-const inManila = (hours: number): string =>
-  new Date(Date.now() + (8 + hours) * 60 * 60 * 1000).toISOString().slice(0, 16);
 
 /** A pass for two people, for two hours. The page of the new pass stays open. */
 async function makePass(
@@ -23,9 +20,7 @@ async function makePass(
   await member.getByLabel('Visitor’s name').fill(visitor);
   await member.getByRole('radio', { name: type }).check();
   await member.getByRole('button', { name: 'One more' }).click();
-  await member.getByLabel('Starts').fill(inManila(startsIn));
-  await member.getByLabel('Ends').fill(inManila(startsIn + 2));
-  await member.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(member, { startsIn });
 }
 
 async function goOnDuty(guard: Page, email: string, gate: RegExp): Promise<void> {
@@ -89,7 +84,7 @@ test('a visit from the new pass to the way out, and nothing of it for anyone els
 
   // The visitor opens the link, and sees the way to the gate of the lot.
   const code = await member.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
-  const link = member.getByRole('link', { name: 'Preview what the visitor sees' });
+  const link = member.getByRole('link', { name: 'See what the visitor sees' });
   const address = (await link.getAttribute('href')) ?? '';
   const visitor = await someone();
   await visitor.route('https://tiles.openfreemap.org/**', (route) => route.abort());
@@ -176,7 +171,5 @@ test('a visit from the new pass to the way out, and nothing of it for anyone els
   // Frees the place of the crew, because the database is shared.
   await member.goto('/passes');
   await member.getByRole('link', { name: crew }).click();
-  await member.getByRole('button', { name: 'Cancel pass' }).click();
-  await member.getByRole('button', { name: 'Cancel pass' }).click();
-  await expect(member.getByRole('heading', { name: 'Pass cancelled' })).toBeVisible();
+  await cancelPass(member);
 });

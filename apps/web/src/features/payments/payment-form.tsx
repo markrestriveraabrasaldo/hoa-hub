@@ -6,8 +6,10 @@ import { FileField } from '../../components/file-field.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
+import { DateField } from '../../components/date-field.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
+import { localToday } from '../../lib/calendar.ts';
 import { fieldError, generalError } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { METHODS } from './payment-words.ts';
@@ -76,11 +78,10 @@ export function PaymentForm({ about, payment, send, sendWord }: PaymentFormProps
           error={fieldError(error, 'amount')}
         />
         <div className={styles.pair}>
-          <TextField
+          <DateField
             label="Date paid"
             name="paidOn"
-            type="date"
-            autoComplete="off"
+            last={localToday()}
             {...(payment === undefined ? {} : { defaultValue: payment.paidOn })}
             error={fieldError(error, 'paidOn')}
           />

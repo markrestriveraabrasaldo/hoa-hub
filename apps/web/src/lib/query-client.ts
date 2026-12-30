@@ -54,7 +54,9 @@ export function createQueryClient(): QueryClient {
   return client;
 }
 
-const PROBLEMS = '[aria-invalid="true"], [role="alert"]';
+/** A date is a button, which can't have `aria-invalid`. */
+const WRONG_FIELD = '[aria-invalid="true"], [data-invalid="true"]';
+const PROBLEMS = `${WRONG_FIELD}, [role="alert"]`;
 
 /** How many frames to look for what the page draws about an error, about a third of a second. */
 const LOOKS = 20;
@@ -71,7 +73,7 @@ function showProblem(): void {
     const drawn = [...document.querySelectorAll<HTMLElement>(PROBLEMS)].filter(
       (element) => !before.has(element),
     );
-    const field = drawn.find((element) => element.getAttribute('aria-invalid') === 'true');
+    const field = drawn.find((element) => element.matches(WRONG_FIELD));
     if (field !== undefined) {
       // Choices are wrong as a group. The keyboard goes to the first of them.
       const control = field.matches('fieldset') ? field.querySelector('input') : field;

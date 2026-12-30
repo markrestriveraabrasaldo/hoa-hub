@@ -1,7 +1,8 @@
 import { QrCode } from '../../components/qr-code.tsx';
-import { ticketTimes } from './pass-times.ts';
-import { statusOf, typeName } from './pass-words.ts';
-import type { VisitorPass } from './passes-api.ts';
+import { type Span } from '../../lib/calendar.ts';
+import { draftTime, ticketTimes } from './pass-times.ts';
+import { peopleText, statusOf, typeName } from './pass-words.ts';
+import type { PassType, VisitorPass } from './passes-api.ts';
 import styles from './passes.module.css';
 
 const OVER = 'This pass can’t be used any more.';
@@ -76,4 +77,43 @@ export function Ticket({
     </section>
   );
   return isNew ? <div className={styles.printer}>{ticket}</div> : ticket;
+}
+
+/** The same ticket while it is filled in. It has no codes yet, so there is nothing to tear off. */
+export function DraftTicket({
+  visitorName,
+  type,
+  people,
+  lotName,
+  times,
+}: {
+  readonly visitorName: string;
+  readonly type: PassType;
+  readonly people: number;
+  readonly lotName: string;
+  readonly times: Span;
+}) {
+  return (
+    <section aria-label="The pass so far" className={styles.ticket}>
+      <div className={`${styles.front} ${styles.draft}`}>
+        <p className={styles.head}>
+          <span>Gate pass</span> <span>{lotName}</span>
+        </p>
+        <p className={visitorName === '' ? `${styles.visitor} ${styles.missing}` : styles.visitor}>
+          {visitorName === '' ? 'Visitor’s name' : visitorName}
+        </p>
+        <p className={styles.going}>{`${typeName({ type })} · ${peopleText({ people })}`}</p>
+        <dl className={styles.fields}>
+          <div>
+            <dt>Starts</dt>
+            <dd>{draftTime(times.start)}</dd>
+          </div>
+          <div>
+            <dt>Ends</dt>
+            <dd>{draftTime(times.end)}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  );
 }

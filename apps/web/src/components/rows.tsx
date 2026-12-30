@@ -125,16 +125,23 @@ export function Row({
 export function RowLink({
   to,
   label,
+  inNewTab = false,
   children,
 }: {
   readonly to: string;
   /** What a screen reader says: every row has the same word on it. */
   readonly label: string;
+  readonly inNewTab?: boolean;
   /** Left out where the arrow is enough, because the whole row is about one thing. */
   readonly children?: string;
 }) {
   return (
-    <Link to={to} aria-label={label} className={styles.link}>
+    <Link
+      to={to}
+      aria-label={label}
+      className={styles.link}
+      {...(inNewTab ? { target: '_blank', rel: 'noreferrer' } : {})}
+    >
       {children}
       <Arrow points="on" />
     </Link>

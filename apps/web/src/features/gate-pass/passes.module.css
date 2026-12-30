@@ -348,12 +348,6 @@ a.stub:active {
   gap: 8px;
 }
 
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-stack-gap);
-}
-
 /* Stands by itself on a sheet, with room to turn. */
 .fromLogbook {
   display: inline-block;
@@ -366,6 +360,199 @@ a.stub:active {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
   gap: var(--size-stack-gap);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A name with a rule after it, as between the days of a logbook. */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--text-body-small-size);
+  font-weight: 800;
+}
+
+.divider::after {
+  flex: 1;
+  border-bottom: var(--border-structure);
+  content: '';
+}
+
+/* The ticket of the list: the same paper, with one line where the codes are. */
+.next {
+  display: block;
+  max-width: 420px;
+  margin: 0;
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: transform var(--time-quick) var(--ease-out);
+}
+
+.next .front,
+.next .visitor,
+.next .going {
+  display: block;
+}
+
+.next .visitor {
+  margin-top: 0;
+  font-size: var(--text-bar-title-size);
+}
+
+.next .fields span {
+  display: block;
+}
+
+.next .fields small {
+  display: block;
+  color: var(--color-gold);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.next .fields b {
+  font-size: var(--text-total-row-size);
+}
+
+.next .back {
+  flex-wrap: nowrap;
+  padding: 14px 18px;
+}
+
+.nextLine {
+  flex: 1;
+  font-weight: 700;
+}
+
+.nextStatus {
+  font-size: var(--text-tag-size);
+  font-weight: var(--text-tag-weight);
+  letter-spacing: var(--text-tag-tracking);
+  text-align: right;
+  text-transform: uppercase;
+}
+
+@media (hover: hover) {
+  .next:hover {
+    --arrow-grown: 1;
+
+    transform: translateY(-2px);
+  }
+}
+
+.next:active {
+  transform: translateY(1px);
+  transition-duration: var(--time-press);
+}
+
+.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 26px 18px;
+  border: 2px dashed var(--color-control-border);
+  border-radius: var(--radius-ticket);
+  text-align: center;
+}
+
+.blank svg {
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 2;
+}
+
+.blank h2,
+.blank p,
+.opened {
+  margin: 0;
+}
+
+.blank h2,
+.opened {
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
+}
+
+.blank p {
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+}
+
+.menu {
+  padding: 0 var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.menu li:first-child {
+  border-top: 0;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-brand);
+}
+
+.badge svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.parts,
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-stack-gap);
+}
+
+.part[hidden] {
+  display: none;
+}
+
+.part:focus {
+  outline: none;
+}
+
+/* Back is as wide as its word, and the way on takes the rest. */
+.steps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* A notch at each lower corner, where the part with the codes will be. */
+.draft {
+  border-radius: var(--radius-ticket) var(--radius-ticket) 0 0;
+  mask:
+    radial-gradient(circle 9px at 0 100%, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% 100%, transparent 97%, #000) right / 51% 100% no-repeat;
+}
+
+.draft .visitor {
+  font-size: var(--text-bar-title-size);
+}
+
+.missing {
+  opacity: 0.65;
 }
 
 /* A slot that a new pass comes out of. Nothing of the pass shows above it. */

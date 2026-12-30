@@ -5,6 +5,7 @@ import { Button } from '../../components/button.tsx';
 import { Sheet, Sheets } from '../../components/desk.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { Statement } from '../../components/statement.tsx';
+import { DateField } from '../../components/date-field.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
@@ -84,11 +85,12 @@ export function ChargeForm({ lot, currency = null }: ChargeFormProps) {
           placeholder="e.g. 500.00"
           error={fieldError(add.error, 'amount')}
         />
-        <TextField
+        <DateField
           label="Due date"
           name="dueOn"
-          type="date"
-          autoComplete="off"
+          onPick={(dueOn) => {
+            setTyped((last) => ({ ...last, dueOn }));
+          }}
           error={fieldError(add.error, 'dueOn')}
         />
         {warning === null ? null : <Warning>{warning}</Warning>}

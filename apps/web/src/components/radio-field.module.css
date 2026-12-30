@@ -39,7 +39,15 @@
   padding-top: 4px;
 }
 
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+
 .tab,
+.tile,
 .pill,
 .option {
   position: relative;
@@ -77,8 +85,38 @@
   color: var(--color-brand);
 }
 
-/* Drawn by the tab or the pill around it, and still there for the keyboard and screen readers. */
+.tile {
+  gap: 10px;
+  min-height: var(--size-button-height);
+  padding: 0 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  font-size: var(--text-button-size);
+  font-weight: 700;
+}
+
+.tile svg {
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tile:has(input:checked) {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.tile:has(input:checked) svg {
+  stroke: currentColor;
+}
+
+/* Drawn by the tab, the tile or the pill around it, and still there for the keyboard and screen readers. */
 .tab input,
+.tile input,
 .pill input {
   position: absolute;
   inset: 0;
@@ -88,6 +126,7 @@
 }
 
 .tab:has(input:focus-visible),
+.tile:has(input:focus-visible),
 .pill:has(input:focus-visible) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
