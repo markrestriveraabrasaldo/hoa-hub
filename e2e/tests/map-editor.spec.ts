@@ -57,10 +57,14 @@ test('an admin draws on the map, and it is still there after opening it again', 
     [0.75, 0.7],
     [0.75, 0.82],
     [0.55, 0.82],
-    [0.55, 0.82],
+    [0.35, 0.9],
   ] as const) {
     await touchMap(page, across, down, hasTouch);
   }
+  await expect(page.getByText('5 corners')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo corner' }).click();
+  await expect(page.getByText('4 corners')).toBeVisible();
+  await page.getByRole('button', { name: 'Finish lot' }).click();
   await expect(shapesWithoutALot).toHaveCount(before + 1);
 
   await page.getByRole('button', { name: 'Add place' }).click();
@@ -95,10 +99,11 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
     [0.75, 0.72],
     [0.75, 0.85],
     [0.15, 0.85],
-    [0.15, 0.85],
   ] as const) {
     await touchMap(page, across, down, hasTouch);
   }
+  // Only lots that are there, so the next run finds the lot list as it was.
+  await page.getByLabel('Number the lots').selectOption('In the order of the lot list');
   await page.getByRole('button', { name: 'Add 20 lots' }).click();
   await expect(page.getByText('All changes are saved.')).toBeVisible();
   await expect(undo).toBeEnabled();

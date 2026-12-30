@@ -143,6 +143,7 @@ const opened = (more: object = {}) =>
       { id: 2, name: 'Lot 2' },
       { id: 3, name: 'Lot 3' },
     ],
+    lotAreas: [{ id: 1, name: 'Greenfield Village' }],
     ...more,
   });
 
@@ -752,6 +753,119 @@ it('shows a split block before it is added, and undoes all of it in one step', a
     lots: [],
     removed: [expect.any(String), expect.any(String), expect.any(String)],
   });
+});
+
+const nextStep = () =>
+  screen.getAllByRole('listitem', { current: 'step' }).map(({ textContent }) => textContent);
+
+it('says what to do with each tool, and marks the step that comes next', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Trace lot' }));
+  expect(screen.getByRole('heading', { name: 'How to trace a lot' })).toBeVisible();
+  expect(nextStep()).toEqual(['Tap each corner of the lot, going around it.']);
+  act(() => {
+    drawnOn().onDrawing(3);
+  });
+  expect(nextStep()).toEqual(['Press Finish lot on the map.']);
+  act(() => {
+    drawnOn().onDrawing(0);
+  });
+  draw(SQUARE);
+  expect(nextStep()).toEqual(['Pick which lot it is in the form.']);
+
+  await user.click(screen.getByRole('button', { name: 'Split block' }));
+  expect(nextStep()).toEqual(['Tap the corner of the block where the first lot is.']);
+  act(() => {
+    drawnOn().onDrawing(1);
+  });
+  expect(nextStep()).toEqual(['Tap the other three corners, going around the block.']);
+  draw(BLOCK);
+  expect(nextStep()).toEqual(['Type the block’s name and how many lots it has in the form.']);
+  // A late second tap on the last corner must not start another block.
+  expect(drawnOn().tool).toBeNull();
+
+  for (const tool of ['Select', 'Drop pin', 'Add place', 'Draw road', 'Plan image']) {
+    await user.click(screen.getByRole('button', { name: tool }));
+    expect(nextStep()).toHaveLength(1);
+  }
+});
+
+const BLOCK_LOTS = `POST ${EDITOR}/lots`;
+
+it('adds the lots of a new block to the lot list and the map together', async () => {
+  const { sent } = backend({
+    [BLOCK_LOTS]: answer([
+      { id: 41, name: 'Block 1, Lot 1' },
+      { id: 42, name: 'Block 1, Lot 2' },
+    ]),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Split block' }));
+  draw(BLOCK);
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Number the lots' }),
+    'By block and lot number',
+  );
+  await user.clear(screen.getByLabelText('Lots in each row'));
+  await user.type(screen.getByLabelText('Lots in each row'), '1');
+  expect(screen.getByText(/Type the name of the block/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Add \d/ })).toBeNull();
+
+  await user.type(screen.getByLabelText('Block'), 'Block 1');
+  expect(screen.getByText(/From Block 1, Lot 1 to Block 1, Lot 2\. They are new/)).toBeVisible();
+  // One village, so there is nothing to pick.
+  expect(screen.queryByRole('combobox', { name: /Village or phase/ })).toBeNull();
+  expect(sent[BLOCK_LOTS]).toBeUndefined();
+  await user.click(screen.getByRole('button', { name: 'Add 2 lots' }));
+
+  await waitFor(() => {
+    expect(drawnOn().shapes.lots.map(({ name }) => name)).toEqual([
+      'Lot 1',
+      'Block 1, Lot 1',
+      'Block 1, Lot 2',
+    ]);
+  });
+  expect(sent[BLOCK_LOTS]).toEqual([{ names: ['Block 1, Lot 1', 'Block 1, Lot 2'] }]);
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]).toMatchObject([{ lots: [{ lotId: 41 }, { lotId: 42 }] }]);
+
+  // They are the HOA's lots by now, so an undo only takes them off the map.
+  await user.click(screen.getByRole('button', undo));
+  expect(screen.getByRole('heading', { name: 'Not on map (4)' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Block 1, Lot 2' })).toBeVisible();
+});
+
+it('keeps the outlined block when its lots could not be added, and asks for their phase', async () => {
+  const { sent } = backend({
+    [`POST ${EDITOR}`]: opened({
+      lots: [],
+      shapes: { lots: [], places: [], roads: [], plan: null },
+      lotAreas: [
+        { id: 5, name: 'Phase 1' },
+        { id: 6, name: 'Phase 2' },
+      ],
+    }),
+    [BLOCK_LOTS]: refused(400, 'invalid_input', 'Check the fields.', [
+      { field: 'areaId', message: 'Pick the village or phase this lot is in.' },
+    ]),
+  });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Split block' }));
+  draw(BLOCK);
+  await user.type(screen.getByLabelText('Block'), 'Block 1');
+  await user.click(screen.getByRole('button', { name: 'Add 20 lots' }));
+
+  expect(await screen.findByText('Pick the village or phase this lot is in.')).toBeVisible();
+  await user.selectOptions(screen.getByRole('combobox', { name: /Village or phase/ }), 'Phase 2');
+  await user.click(screen.getByRole('button', { name: 'Add 20 lots' }));
+
+  await waitFor(() => {
+    expect(sent[BLOCK_LOTS]).toHaveLength(2);
+  });
+  expect(sent[BLOCK_LOTS]?.at(-1)).toMatchObject({ areaId: 6 });
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
 });
 
 it('lets one lot of a split block be moved, relinked and taken off by itself', async () => {

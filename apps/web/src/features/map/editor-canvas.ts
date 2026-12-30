@@ -4,6 +4,7 @@ import {
   type SnapToCustom,
   TerraDraw,
   TerraDrawLineStringMode,
+  TerraDrawModeUndoRedo,
   TerraDrawPointMode,
   TerraDrawPolygonMode,
   TerraDrawSelectMode,
@@ -48,6 +49,8 @@ export interface CanvasView {
 
 export interface CanvasEvents {
   readonly onDraw: (shape: Shape) => void;
+  /** How many corners or points the shape that is being drawn has by now. None when nothing is. */
+  readonly onDrawing: (points: number) => void;
   readonly onSelect: (key: string | null) => void;
   readonly onReshape: (key: string, shape: Shape) => void;
   readonly onPlacePlan: (corners: Corners) => void;
@@ -59,6 +62,17 @@ export interface CanvasEvents {
   readonly onLocationMissing: (missing: boolean) => void;
   readonly onStreetsMissing: (missing: boolean) => void;
   readonly onFailure: (error: Error) => void;
+}
+
+export interface EditorCanvas {
+  readonly show: (view: CanvasView) => void;
+  /** Finishes the shape that is being drawn, as it is. */
+  readonly finish: () => void;
+  /** Takes back its last corner or point. */
+  readonly undoPoint: () => void;
+  /** Lets go of it. */
+  readonly cancel: () => void;
+  readonly close: () => void;
 }
 
 const MODES = {
@@ -81,6 +95,10 @@ const PICKABLE = ['place-pins', 'lot-pins', 'lot-shapes', 'roads'];
 const NEAR = 14;
 /** Our lowest layer. The plan goes right under it. */
 const LOWEST = 'roads';
+/** A block has four corners, so the last one finishes it. */
+const CORNERS_OF_BLOCK = 4;
+/** How many corners or points one shape can have, which is what the backend takes. */
+const MAX_POINTS = 500;
 /** About a centimetre, which is what the backend keeps. */
 const DECIMALS = 7;
 
@@ -95,7 +113,7 @@ export function openEditorCanvas(
   label: string,
   first: CanvasView,
   events: CanvasEvents,
-): { readonly show: (view: CanvasView) => void; readonly close: () => void } {
+): EditorCanvas {
   const closing = new AbortController();
   let view = first;
   let desk: DrawingDesk | undefined;
@@ -160,6 +178,15 @@ export function openEditorCanvas(
       view = next;
       desk?.show(next);
     },
+    finish() {
+      desk?.finish();
+    },
+    undoPoint() {
+      desk?.undoPoint();
+    },
+    cancel() {
+      desk?.cancel();
+    },
     close() {
       closing.abort();
     },
@@ -211,6 +238,9 @@ class DrawingDesk {
   private readonly events: CanvasEvents;
   private readonly draw: TerraDraw;
   private readonly plan: PlanLayer;
+  /** The corners of the shape that is being drawn, one step for each. */
+  private readonly placed = new TerraDrawModeUndoRedo({ maxStackSize: MAX_POINTS });
+  private points = 0;
   private shown: CanvasView | undefined;
   /** Not for someone who can only look. */
   private isEditing = false;
@@ -225,6 +255,7 @@ class DrawingDesk {
     this.draw = new TerraDraw({
       adapter: new TerraDrawMapLibreGLAdapter({ map }),
       modes: drawingModes(colors, this.snap),
+      undoRedo: { modeLevel: this.placed },
     });
     this.plan = new PlanLayer(map, LOWEST, events.onPlacePlan, events.onPlanMissing);
     this.draw.start();
@@ -249,6 +280,8 @@ class DrawingDesk {
         this.events.onDraw(shape);
       });
     });
+    this.draw.on('change', this.countPoints);
+    this.draw.on('history', this.countPoints);
     map.getCanvasContainer().addEventListener('pointerdown', this.notePress, { capture: true });
     map.on('click', this.pick);
   }
@@ -276,6 +309,51 @@ class DrawingDesk {
       this.bringIntoView(view);
     }
   }
+
+  /**
+   * Ends a shape without a tap on its last corner. The pointer may be anywhere
+   * by now, so only the corners that were placed count.
+   */
+  finish(): void {
+    const drawn = this.draw.getSnapshot().find(({ properties }) => properties['currentlyDrawing']);
+    const { points } = this;
+    if (drawn === undefined || points === 0) {
+      return;
+    }
+    const shape = toShape(drawn.geometry);
+    this.cancel();
+    if (shape.type === 'LineString') {
+      this.events.onDraw({ ...shape, coordinates: shape.coordinates.slice(0, points) });
+    } else if (shape.type === 'Polygon') {
+      const corners = (shape.coordinates[0] ?? []).slice(0, points);
+      this.events.onDraw({ ...shape, coordinates: [[...corners, ...corners.slice(0, 1)]] });
+    }
+  }
+
+  undoPoint(): void {
+    this.draw.undo();
+  }
+
+  cancel(): void {
+    // Starting a mode over lets go of what it was drawing.
+    this.draw.setMode(this.draw.getMode());
+    this.countPoints();
+  }
+
+  private readonly countPoints = (): void => {
+    const points = this.draw.getModeState() === 'drawing' ? this.placed.undoSize() : 0;
+    if (points === this.points) {
+      return;
+    }
+    this.points = points;
+    this.events.onDrawing(points);
+    if (this.shown?.tool === 'block' && points === CORNERS_OF_BLOCK) {
+      // After the library is done with this tap.
+      queueMicrotask(() => {
+        this.finish();
+      });
+    }
+  };
 
   stop(): void {
     this.plan.close();

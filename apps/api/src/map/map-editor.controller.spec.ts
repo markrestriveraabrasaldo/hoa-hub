@@ -459,6 +459,64 @@ describe('the draft', () => {
   });
 });
 
+const NAMES = ['Block 1, Lot 1', 'Lot 2', 'Block 1, Lot 2'];
+const addLots = (who: { cookie: string }, body: object, hoa = greenfield) =>
+  testApp.send('POST', `${editorOf(hoa)}/lots`, { cookie: who.cookie, body });
+const listOf = async ({ hoaId }: TestHoa) =>
+  (
+    await database.across((tx) =>
+      tx.select({ name: lots.name }).from(lots).where(eq(lots.hoaId, hoaId)),
+    )
+  ).map(({ name }) => name);
+
+describe('the lots of a split block', () => {
+  it('adds those that are not on the lot list, and gives all of them in the order asked', async () => {
+    await open(ana);
+
+    const first = await addLots(ana, { names: NAMES });
+    const again = await addLots(ana, { names: NAMES });
+
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject(NAMES.map((name) => ({ name })));
+    expect(again.body).toEqual(first.body);
+    expect((await listOf(greenfield)).toSorted()).toEqual(
+      ['Lot 1', 'Lot 2', 'Lot 10', 'Block 1, Lot 1', 'Block 1, Lot 2'].toSorted(),
+    );
+    expect(await listOf(riverside)).toEqual(['Lot 1']);
+  });
+
+  it('lets a Product Owner add them too', async () => {
+    await open(sam);
+
+    expect((await addLots(sam, { names: NAMES })).status).toBe(200);
+  });
+
+  it('refuses someone who is not the editor, and does not find another HOA', async () => {
+    await open(ben);
+
+    expect(await addLots(ana, { names: NAMES })).toMatchObject({ status: 409 });
+    expect(await addLots(ana, { names: NAMES }, riverside)).toMatchObject({ status: 404 });
+    expect(await listOf(greenfield)).toHaveLength(3);
+    expect(await listOf(riverside)).toHaveLength(1);
+  });
+
+  it.each([
+    ['no lots', []],
+    [
+      'more lots than one split makes',
+      Array.from({ length: 201 }, (_lot, n) => `Lot ${String(n)}`),
+    ],
+    ['a lot twice', ['Lot 7', 'Lot 7 ']],
+    ['a lot with no name', [' ']],
+    ['a name that is too long', ['x'.repeat(101)]],
+  ])('refuses %s, and adds nothing', async (_what, names) => {
+    await open(ana);
+
+    expect((await addLots(ana, { names })).status).toBe(400);
+    expect(await listOf(greenfield)).toHaveLength(3);
+  });
+});
+
 describe('one editor at a time', () => {
   it('shows a second admin and a Product Owner who is editing, and refuses their saves', async () => {
     const revision = revisionOf(await open(ana));

@@ -114,6 +114,29 @@ export class LotsService {
 }
 
 /**
+ * The HOA's lots with these names, in this order. Those that are not on its
+ * list yet are added to it, all in one place. Doing it again adds nothing.
+ */
+export async function lotsNamed(
+  data: HoaData,
+  { names, areaId }: { readonly names: readonly string[]; readonly areaId?: number | undefined },
+): Promise<LotView[]> {
+  const wanted = data.owns(lots, inArray(lots.name, [...names]));
+  const columns = { id: lots.id, name: lots.name };
+  let found = await data.tx.select(columns).from(lots).where(wanted);
+  if (found.length < names.length) {
+    const area = await placeFor(data, areaId);
+    await data.tx
+      .insert(lots)
+      .values(names.map((name) => ({ hoaId: data.hoaId, name, areaId: area?.id ?? null })))
+      .onConflictDoNothing({ target: [lots.hoaId, lots.name] });
+    found = await data.tx.select(columns).from(lots).where(wanted);
+  }
+  const byName = new Map(found.map((lot) => [lot.name, lot]));
+  return names.flatMap((name) => byName.get(name) ?? []);
+}
+
+/**
  * The place for a lot being saved. Refuses an area this HOA does not own, and
  * a lot without a phase in a village that has them. An HOA with no area yet
  * can still make its list.

@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
-import { type Change, draftLot, draftPlace, draftPlan, draftRoad } from './draft.ts';
+import { type Change, draftLot, draftPlace, draftPlan, draftRoad, type Lot } from './draft.ts';
 
 const editing = z.object({
   editor: z.object({ name: z.string(), isYou: z.boolean() }),
   revision: z.string(),
 });
+
+const lotList = z.array(z.object({ id: z.number(), name: z.string() }));
 
 const openedEditor = editing.extend({
   hoaName: z.string(),
@@ -18,7 +20,9 @@ const openedEditor = editing.extend({
     roads: z.array(draftRoad),
     plan: draftPlan.nullable(),
   }),
-  lots: z.array(z.object({ id: z.number(), name: z.string() })),
+  lots: lotList,
+  /** The villages and phases a new lot can be in. */
+  lotAreas: lotList,
 });
 export type OpenedEditor = z.infer<typeof openedEditor>;
 
@@ -79,6 +83,19 @@ export function saveDraft(hoaId: number, { saveId, basedOn, changes }: Save): Pr
       removed: changes.flatMap((change) => (change.kind === 'removed' ? [change.item.key] : [])),
     });
   });
+}
+
+/** The lots with these names. Those that are not on the lot list yet are added to it. */
+export async function lotsOfBlock(
+  hoaId: number,
+  names: readonly string[],
+  areaId: number | null,
+): Promise<Lot[]> {
+  const answer = await apiPost(`${path(hoaId)}/lots`, {
+    names,
+    ...(areaId === null ? {} : { areaId }),
+  });
+  return lotList.parse(await readJson(answer));
 }
 
 const storedPicture = z.object({ fileKey: z.string(), width: z.number(), height: z.number() });

@@ -21,6 +21,8 @@ Before any of these start, `add-auth` must be approved and its foundation built,
 - [x] 2.9 Implement picking a lot on the "not on map" list and drawing the lots one after another (Decision 14); verify tests that each shape is linked to its lot, the next lot is ready, pins can be dropped the same way, and the select tool and the end of the list stop it
 - [x] 2.10 Implement splitting a block into lots with a numbered preview (Decision 14); verify tests for the order and direction of the numbers, lots already on the map skipped, more shapes than lots, neighbours sharing exact corners, one lot of the block moved, relinked and taken off by itself, cancelling, an outline that crosses itself or doesn't have four corners, 0 and 11 rows, 0 and 101 lots in a row, numbers that are not whole, and more than 200 lots
 - [x] 2.11 Add an optional name to drawn roads and show it along the road (Decision 1); verify tests that the name is saved, changed, emptied, copied to the next draft and shown to members, that a name over 100 characters is refused, that a road without a name still draws, and that the same name from the street map is left out
+- [x] 2.12 Let a split block create its lots by block name and number (Decision 14); verify tests for new lots, lots on the list used and not added twice, lots on the map skipped, sending it twice, a phase that must be picked, someone who is not the editor, another HOA, and an undo that leaves the lots on the list
+- [x] 2.13 Show the steps of each tool, and buttons to finish, take back a corner and cancel (Decision 14); verify tests for the marked step of each tool, too few corners, finishing with the button, and a block that ends at its fourth corner
 
 ## 3. Publishing and versions
 

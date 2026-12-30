@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { type CanvasEvents, type CanvasView, openEditorCanvas } from './editor-canvas.ts';
+import { DrawingBar } from './drawing-bar.tsx';
 import styles from './hoa-map.module.css';
 
 interface EditorMapProps
@@ -16,6 +17,7 @@ export function EditorMap({
   selected,
   plan,
   onDraw,
+  onDrawing,
   onSelect,
   onReshape,
   onPlacePlan,
@@ -26,8 +28,10 @@ export function EditorMap({
   const canvas = useRef<ReturnType<typeof openEditorCanvas>>(undefined);
   const [streetsMissing, setStreetsMissing] = useState(false);
   const [locationMissing, setLocationMissing] = useState(false);
+  const [points, setPoints] = useState(0);
   const [failure, setFailure] = useState<Error>();
   const drawn = useEffectEvent(onDraw);
+  const drawing = useEffectEvent(onDrawing);
   const picked = useEffectEvent(onSelect);
   const reshaped = useEffectEvent(onReshape);
   const planPlaced = useEffectEvent(onPlacePlan);
@@ -41,6 +45,10 @@ export function EditorMap({
       {
         onDraw: (shape) => {
           drawn(shape);
+        },
+        onDrawing: (placed) => {
+          setPoints(placed);
+          drawing(placed);
         },
         onSelect: (key) => {
           picked(key);
@@ -88,6 +96,13 @@ export function EditorMap({
     <div className={styles.frame}>
       <div ref={container} className={styles.map} />
       <div className={styles.notes}>
+        <DrawingBar
+          tool={tool}
+          points={points}
+          onFinish={() => canvas.current?.finish()}
+          onUndoPoint={() => canvas.current?.undoPoint()}
+          onCancel={() => canvas.current?.cancel()}
+        />
         {streetsMissing ? (
           <output className={styles.missing}>Map details unavailable</output>
         ) : null}

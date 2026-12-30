@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idParamSchema } from '../auth/auth-input.js';
+import { idParamSchema, idSchema, nameSchema } from '../auth/auth-input.js';
 import type { LineShape, PointShape, PolygonShape, Position, PositionsShape } from './geometry.js';
 import { PLACE_TYPES } from './map.schema.js';
 
@@ -118,6 +118,19 @@ export const saveSchema = z
     message: 'A map has one main gate.',
   });
 export type SaveInput = z.infer<typeof saveSchema>;
+
+/** The lots of a split block, by name. */
+export const blockLotsSchema = z.strictObject({
+  names: z
+    .array(nameSchema('Enter the name of the lot.'))
+    .min(1)
+    // As many as one split makes.
+    .max(200)
+    .refine((names) => new Set(names).size === names.length, 'Each lot is in a block once.'),
+  /** The village or phase the new ones are in. Can be left out when the HOA has only one. */
+  areaId: idSchema('Pick the village or phase this lot is in.').optional(),
+});
+export type BlockLotsInput = z.infer<typeof blockLotsSchema>;
 
 export const fileParamSchema = z.object({ id: idParamSchema.shape.id, key: z.uuid() });
 export type FileParam = z.infer<typeof fileParamSchema>;

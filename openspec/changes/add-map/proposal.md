@@ -174,6 +174,18 @@ Assumptions (please check in review):
 - Undo goes back up to 50 steps. A split block is one step. There is no redo.
 - "My location" is in the editor only, not on the members' map.
 
+**Added on 2026-12-30**
+
+Mark tried to split his first block and got stuck twice. Decisions:
+
+- Split block can create the lots: the admin types "Block 1" and a first number, and the missing lots go on the lot list and the map together.
+- Every tool of the editor explains itself, and a shape can be finished or cancelled with a button instead of a key.
+
+Assumptions (please check in review):
+
+- Product Owners who edit as hoa-hub support can add lots this way too, as they can edit the map.
+- An undo leaves the new lots on the lot list.
+
 **Open risks**
 
 - OpenFreeMap is a free community service with no uptime guarantee. The fallback is self-hosting the same map files.

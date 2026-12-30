@@ -21,10 +21,13 @@ import {
   pageSchema,
 } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
+import type { LotView } from '../auth/lots.service.js';
 import { type UploadedContent, uploadOf } from '../files/file-upload.js';
 import { type EditingView, MapEditorService, type MapEditorView } from './map-editor.service.js';
 import type { MapCheck } from './map-checks.js';
 import {
+  type BlockLotsInput,
+  blockLotsSchema,
   type FileParam,
   fileParamSchema,
   type PublishInput,
@@ -94,6 +97,17 @@ export class MapEditorController {
     @Body({ schema: saveSchema }) body: SaveInput,
   ): Promise<{ revision: string }> {
     return this.editor.save(caller, id, body);
+  }
+
+  /** The lots of a split block. Those that are not on the lot list yet are added to it. */
+  @Post('lots')
+  @HttpCode(200)
+  lotsOfBlock(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+    @Body({ schema: blockLotsSchema }) body: BlockLotsInput,
+  ): Promise<LotView[]> {
+    return this.editor.lotsOfBlock(caller, id, body);
   }
 
   @Get('problems')
