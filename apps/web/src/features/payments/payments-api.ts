@@ -63,7 +63,28 @@ const lotBalance = z.object({
   currency: z.string(),
   balance: z.number(),
   credit: z.number(),
+  /** The part of the balance that is late. */
+  overdue: z.number(),
+  /** When the oldest late bill was due. */
+  overdueSince: z.string().nullable(),
+  /** When the first bill that is not late is due. */
+  nextDueOn: z.string().nullable(),
 });
+export type LotBalance = z.infer<typeof lotBalance>;
+
+const together = z.object({ amount: z.number(), lots: z.number() });
+
+/** What all lots owe together. A lot that owes both is in both. */
+const lotTotals = z.object({
+  currency: z.string(),
+  lots: z.number(),
+  overdue: together,
+  notDue: together,
+});
+export type LotTotals = z.infer<typeof lotTotals>;
+
+/** Which lots to show: those with something late, or with something they do not have to pay yet. */
+export type Owes = 'overdue' | 'not_due';
 
 const duesSettings = z.object({
   monthlyAmount: z.number().nullable(),
@@ -94,6 +115,36 @@ export function fetchLotBills(lotId: string, page: number, signal: AbortSignal) 
 
 export function fetchLotBalances(search: string, page: number, signal: AbortSignal) {
   return apiGet(listPath('lot-balances', page, { search }), pageOf(lotBalance), signal);
+}
+
+/** One short page of the lots, all of them or only those that owe. */
+export function fetchBalancePage(
+  {
+    search,
+    owes,
+    page,
+    pageSize,
+  }: {
+    readonly search: string;
+    readonly owes: Owes | null;
+    readonly page: number;
+    readonly pageSize: number;
+  },
+  signal: AbortSignal,
+) {
+  return apiGet(
+    listPath('lot-balances', page, {
+      pageSize: String(pageSize),
+      search,
+      ...(owes === null ? {} : { owes }),
+    }),
+    pageOf(lotBalance),
+    signal,
+  );
+}
+
+export function fetchLotTotals(signal: AbortSignal) {
+  return apiGet('lot-balances/totals', lotTotals, signal);
 }
 
 export function fetchDuesSettings(signal: AbortSignal) {

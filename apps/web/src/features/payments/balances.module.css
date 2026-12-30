@@ -1,0 +1,203 @@
+/* The top bar does not stay on a phone, so the list can start right at the top. */
+.list {
+  min-width: 0;
+  scroll-margin-top: 8px;
+}
+
+/* The way back to every lot stands beside the search, and not over the first lots of a phone. */
+.find {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.find > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.find > button {
+  flex: none;
+  width: auto;
+}
+
+.owed {
+  display: flex;
+  flex-direction: column;
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 6px;
+  margin: 0;
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
+}
+
+.total::before {
+  flex: 1;
+  order: 1;
+  min-width: 12px;
+  border-bottom: var(--border-row);
+  content: '';
+}
+
+.total .money {
+  order: 2;
+}
+
+.money {
+  font-family: var(--font-mono);
+  font-weight: var(--text-amount-mono-weight);
+  white-space: nowrap;
+}
+
+/* In the colors of the dues map. */
+.bar {
+  display: flex;
+  gap: 3px;
+  margin: 12px 0;
+}
+
+.bar::before,
+.bar::after {
+  height: 10px;
+  border-radius: 2px;
+  content: '';
+}
+
+.bar::before {
+  flex: var(--overdue) 0 0;
+  background: var(--color-map-overdue);
+}
+
+.bar::after {
+  flex: var(--not-due) 0 0;
+  background: var(--color-map-due);
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+}
+
+/* From edge to edge of the sheet, like a row. */
+.part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  margin: 0 calc(-1 * var(--size-panel-padding));
+  padding: 6px var(--size-panel-padding);
+  border: 0;
+  border-top: var(--border-row);
+  background: none;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--text-body-small-size);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--time-quick);
+}
+
+.part:last-child {
+  margin-bottom: calc(-1 * var(--size-panel-padding));
+}
+
+.part[aria-pressed='true'] {
+  background: var(--color-tint);
+  box-shadow: inset 4px 0 0 var(--color-brand);
+}
+
+.part:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .part:hover {
+    --arrow-grown: 1;
+
+    background: var(--color-tint);
+  }
+}
+
+.part .money {
+  font-size: var(--text-amount-mono-size);
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+}
+
+.what span,
+.what small {
+  display: block;
+}
+
+.what span {
+  font-size: var(--text-row-title-size);
+  font-weight: 800;
+  line-height: var(--text-row-title-line);
+}
+
+.what small {
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.late,
+.due,
+.paid {
+  margin: 0;
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+  line-height: var(--text-caption-line);
+}
+
+.late {
+  color: var(--color-status-overdue);
+}
+
+.due {
+  color: var(--color-status-review);
+}
+
+.paid {
+  color: var(--color-status-paid);
+}
+
+.nothing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: var(--color-tint);
+}
+
+.nothing .paid {
+  font-size: var(--text-leader-row-size);
+  font-weight: 800;
+  line-height: var(--text-leader-row-line);
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  border-radius: 50%;
+  background: var(--color-status-paid);
+  color: var(--color-on-brand);
+}
+
+.badge svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

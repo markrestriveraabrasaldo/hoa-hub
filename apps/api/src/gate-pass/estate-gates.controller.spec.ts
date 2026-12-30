@@ -201,7 +201,7 @@ describe('an estate, its admins, gates and guards', () => {
       const mine = { ...outer, areaIds: [aspen] };
 
       expect((await send('PUT', `gates/${String(id)}`, rosa, mine)).status).toBe(404);
-      expect((await send('GET', 'gates', rosa)).body).toEqual({ items: [], total: 0 });
+      expect((await send('GET', 'gates', rosa)).body).toMatchObject({ items: [], total: 0 });
       expect((await send('GET', 'gates', liza)).body).toMatchObject({
         items: [{ name: 'North Gate', kind: 'village' }],
       });
@@ -213,7 +213,7 @@ describe('an estate, its admins, gates and guards', () => {
       const body = { ...outer, areaIds: [elsewhere] };
 
       expect((await send('PUT', path, luis, body)).status).toBe(404);
-      expect((await send('GET', 'gates', luis)).body).toEqual({ items: [], total: 0 });
+      expect((await send('GET', 'gates', luis)).body).toMatchObject({ items: [], total: 0 });
       const { kind: _, ...own } = { ...outer, areaIds: [phase3a] };
       expect((await send('PUT', path, liza, own)).status).toBe(404);
     });

@@ -10,13 +10,13 @@ import { Button } from '../../components/button.tsx';
 import { useSayDone } from '../../components/done-slip.tsx';
 import { CheckList } from '../../components/check-list.tsx';
 import { Drawer, DrawerHint, WithDrawer } from '../../components/drawer.tsx';
-import { Initials } from '../../components/id-card.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { Pager, RowButton } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import type { Opened } from '../../hooks/use-opened.ts';
+import { sinceText } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './gate-pass.module.css';
@@ -31,6 +31,7 @@ import {
   type GateKind,
   saveGate,
 } from './gates-api.ts';
+import { type Clock, OnDutyNow, WorksHere } from './on-duty.tsx';
 
 /** The kinds of gate an estate has. */
 const KINDS: Readonly<Record<GateKind, { readonly label: string; readonly line: string }>> = {
@@ -51,30 +52,46 @@ interface GateListProps extends OwnerProps {
   readonly opened: Opened<number | 'new'>;
 }
 
-/** How many guards have their initials on a gate. Their names are beside them, all of them. */
-const FACES = 4;
+/** Guards come and go while the page is open. */
+const REFRESH_MS = 60_000;
 
 const gatesQuery = (page: number) =>
   queryOptions({
     queryKey: [...GATES_KEY, page],
     queryFn: ({ signal }) => fetchGates(page, signal),
     placeholderData: keepPreviousData,
+    refetchInterval: REFRESH_MS,
   });
 
-/** The names of the gates each guard works at, by the guard's id. Left out until they are known. */
-export function useGatesOfGuards(): ReadonlyMap<number, readonly string[]> | undefined {
-  const { data } = useQuery(gatesQuery(1));
+export interface GuardPlace {
+  /** The names of the gates they work at. */
+  readonly worksAt: readonly string[];
+  /** Such as `On duty at North Gate, since 6:02 AM`. Left out when they are at no gate now. */
+  readonly onDuty: string | undefined;
+}
+
+/** Where each guard works and is now, by the guard's id. Left out until it is known. */
+export function useGuardPlaces(): ReadonlyMap<number, GuardPlace> | undefined {
+  const { data, dataUpdatedAt } = useQuery(gatesQuery(1));
   // With more than a page of gates, saying nothing is better than saying half.
   if (data === undefined || data.total > data.items.length) {
     return undefined;
   }
-  const gatesOf = new Map<number, string[]>();
-  for (const { name, guards } of data.items) {
+  const places = new Map<number, GuardPlace>();
+  for (const { name, guards, onDuty } of data.items) {
     for (const { id } of guards) {
-      gatesOf.set(id, [...(gatesOf.get(id) ?? []), name]);
+      const known = places.get(id);
+      const duty = onDuty.find((one) => one.id === id);
+      places.set(id, {
+        worksAt: [...(known?.worksAt ?? []), name],
+        onDuty:
+          duty === undefined
+            ? known?.onDuty
+            : `On duty at ${name}, since ${sinceText(duty.since, new Date(dataUpdatedAt), data.timeZone)}`,
+      });
     }
   }
-  return gatesOf;
+  return places;
 }
 
 /** The gates of an HOA or an estate: what each covers and which guards work there. */
@@ -83,6 +100,10 @@ export function GateList({ isEstate, opened }: GateListProps) {
   const gates = useQuery(gatesQuery(page));
   const items = gates.data?.items ?? [];
   const gate = items.find(({ id }) => id === opened.item);
+  const clock = {
+    now: new Date(gates.dataUpdatedAt),
+    timeZone: gates.data?.timeZone ?? 'UTC',
+  };
 
   return (
     <WithDrawer
@@ -90,17 +111,21 @@ export function GateList({ isEstate, opened }: GateListProps) {
         opened.item === 'new' || gate !== undefined ? (
           <Drawer label={gate?.name ?? 'Add a gate'} onClose={opened.close}>
             <h2 className={styles.opened}>{gate?.name ?? 'Add a gate'}</h2>
-            <EditGate
-              key={gate?.id ?? 0}
-              gate={gate ?? null}
-              isEstate={isEstate}
-              onDone={opened.close}
-            />
+            {gate === undefined ? (
+              <EditGate gate={null} isEstate={isEstate} onDone={opened.close} />
+            ) : (
+              <OneGate
+                key={gate.id}
+                gate={gate}
+                gates={items}
+                clock={clock}
+                isEstate={isEstate}
+                onDone={opened.close}
+              />
+            )}
           </Drawer>
         ) : items.length === 0 ? null : (
-          <DrawerHint>
-            Press a gate to change its name, what it covers and who works there.
-          </DrawerHint>
+          <DrawerHint>Press a gate to see who is there, or to change it.</DrawerHint>
         )
       }
     >
@@ -113,6 +138,7 @@ export function GateList({ isEstate, opened }: GateListProps) {
                 <GateCard
                   key={one.id}
                   gate={one}
+                  clock={clock}
                   isEstate={isEstate}
                   isPicked={one.id === gate?.id}
                   onPress={(button) => {
@@ -134,13 +160,57 @@ export function GateList({ isEstate, opened }: GateListProps) {
   );
 }
 
+/** Who is at a gate. Its form comes only when an admin asks for it. */
+function OneGate({
+  gate,
+  gates,
+  clock,
+  isEstate,
+  onDone,
+}: OwnerProps & {
+  readonly gate: AdminGate;
+  readonly gates: readonly AdminGate[];
+  readonly clock: Clock;
+  readonly onDone: () => void;
+}) {
+  const [isChanging, setIsChanging] = useState(false);
+  if (isChanging) {
+    return <EditGate gate={gate} isEstate={isEstate} onDone={onDone} />;
+  }
+  return (
+    <>
+      {gate.guards.length === 0 ? (
+        <p className={gateStyles.missing}>No guards yet</p>
+      ) : (
+        <>
+          <OnDutyNow onDuty={gate.onDuty} clock={clock} />
+          <h3 className={gateStyles.label}>Works at this gate</h3>
+          <WorksHere gate={gate} gates={gates} />
+        </>
+      )}
+      <Button
+        kind="secondary"
+        onPress={(button) => {
+          // This button goes away, and the keyboard would start at the top of the page again.
+          button.closest('section')?.focus({ preventScroll: true });
+          setIsChanging(true);
+        }}
+      >
+        Change this gate
+      </Button>
+    </>
+  );
+}
+
 function GateCard({
   gate,
+  clock,
   isEstate,
   isPicked,
   onPress,
 }: OwnerProps & {
   readonly gate: AdminGate;
+  readonly clock: Clock;
   readonly isPicked: boolean;
   readonly onPress: (button: HTMLButtonElement) => void;
 }) {
@@ -168,14 +238,12 @@ function GateCard({
         {gate.guards.length === 0 ? (
           <p className={gateStyles.missing}>No guards yet</p>
         ) : (
-          <div className={gateStyles.guards}>
-            <span className={gateStyles.faces}>
-              {gate.guards.slice(0, FACES).map(({ id, name }) => (
-                <Initials key={id} name={name} />
-              ))}
-            </span>
-            <p>{gate.guards.map(({ name }) => name).join(', ')}</p>
-          </div>
+          <>
+            <OnDutyNow onDuty={gate.onDuty} clock={clock} />
+            <p className={gateStyles.guards}>
+              Works here: {gate.guards.map(({ name }) => name).join(', ')}
+            </p>
+          </>
         )}
       </div>
     </li>

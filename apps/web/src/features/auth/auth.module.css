@@ -125,3 +125,20 @@
   letter-spacing: var(--text-page-title-phone-tracking);
   overflow-wrap: anywhere;
 }
+
+/* Where a guard is now, under the gates they work at. */
+.onDuty,
+.away {
+  margin: 0;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.onDuty {
+  color: var(--color-status-paid);
+  font-weight: 700;
+}
+
+.away {
+  color: var(--color-muted);
+}

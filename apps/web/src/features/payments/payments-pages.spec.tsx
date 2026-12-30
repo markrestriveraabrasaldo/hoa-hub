@@ -16,7 +16,9 @@ import { pickDate } from '../../test/pick-date.ts';
 const OWN = 'GET bills/own?page=1&pageSize=50';
 const LOT_BILLS = 'GET lots/14/bills?page=1&pageSize=50';
 const CUSTOM = 'GET lots/14/monthly-amounts';
-const BALANCES = 'GET lot-balances?page=1&pageSize=50&search=';
+const BALANCES = 'GET lot-balances?page=1&pageSize=10&search=';
+const LATE = `${BALANCES}&owes=overdue`;
+const TOTALS = 'GET lot-balances/totals';
 const DECEMBER = {
   id: 4,
   kind: 'monthly_dues',
@@ -68,13 +70,30 @@ const SETTINGS = {
   partialPaymentsAllowed: true,
   paymentDetails: 'Cash: admin office',
 };
+const NOTHING_DUE = { overdue: 0, overdueSince: null, nextDueOn: null };
+const LOT_14 = {
+  id: 14,
+  name: 'Lot 14',
+  currency: 'PHP',
+  balance: 330_000,
+  credit: 0,
+  overdue: 300_000,
+  overdueSince: '2026-11-15',
+  nextDueOn: '2027-01-10',
+};
 const TWO_BALANCES = answer({
   total: 2,
   items: [
-    { id: 14, name: 'Lot 14', currency: 'PHP', balance: 330_000, credit: 0 },
-    { id: 15, name: 'Lot 15', currency: 'PHP', balance: 0, credit: 50_000 },
+    LOT_14,
+    { ...LOT_14, id: 15, name: 'Lot 15', balance: 0, credit: 50_000, ...NOTHING_DUE },
   ],
 });
+const ALL_LOTS = {
+  currency: 'PHP',
+  lots: 320,
+  overdue: { amount: 300_000, lots: 1 },
+  notDue: { amount: 80_000, lots: 2 },
+};
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 const button = (name: string) => screen.getByRole('button', { name });
@@ -87,11 +106,17 @@ const rowsOf = (name: string) =>
 const preview = () =>
   screen.getByRole('heading', { name: 'What each lot gets' }).parentElement?.textContent;
 
-function openDues(path: '/dues' | '/dues/monthly' | '/dues/charge' = '/dues') {
+function openDues(path = '/dues') {
   const backend = stubBackend({
     'GET auth/me': signedInAsAdmin,
     'GET dues-settings': answer(SETTINGS),
     [BALANCES]: TWO_BALANCES,
+    [TOTALS]: answer(ALL_LOTS),
+    [LATE]: answer({ total: 11, items: [LOT_14] }),
+    [LATE.replace('page=1', 'page=2')]: answer({
+      total: 11,
+      items: [{ ...LOT_14, id: 9, name: 'Lot 9', overdueSince: '2026-12-15' }],
+    }),
     'PATCH dues-settings': answer({ ...SETTINGS, monthlyAmount: 180_000 }),
     'POST charges': answer({ lots: 2 }),
   });
@@ -182,9 +207,66 @@ describe('the dues page of an HOA Admin', () => {
       '/dues/lots/14',
     );
     expect(rowsOf('Balances')).toEqual([
-      'Lot 14₱3,300.00Still owes',
-      'Lot 15₱0.00₱500.00 creditNothing owed',
+      'Lot 14₱3,300.00Overdue since Nov 15',
+      'Lot 15₱0.00Paid up, ₱500.00 credit',
     ]);
+  });
+
+  it('adds up what all lots owe', async () => {
+    openDues();
+
+    const overdue = await screen.findByRole('button', { name: /^Overdue/ });
+    expect(overdue).toHaveTextContent('Overdue 1 lot ₱3,000.00');
+    expect(button('Not due yet 2 lots ₱800.00')).toBeVisible();
+    expect(screen.getByText('Still owed').parentElement).toHaveTextContent('₱3,800.00');
+  });
+
+  it('shows only the late lots, a page at a time, and every lot again', async () => {
+    const { user, query } = openDues();
+
+    await user.click(await screen.findByRole('button', { name: /^Overdue/ }));
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Overdue lots, longest first' })).toBeVisible();
+    expect(button('Overdue 1 lot ₱3,000.00')).toHaveAttribute('aria-pressed', 'true');
+    // Only what is late, and not the whole balance.
+    expect(rowsOf('Balances')).toEqual(['Lot 14₱3,000.00Overdue since Nov 15']);
+
+    await user.click(button('Next'));
+    expect(await screen.findByText('Overdue since Dec 15')).toBeVisible();
+    // So that going back from a lot finds the same list.
+    expect(query()).toBe('?owes=overdue&page=2');
+
+    await user.click(button('Show all'));
+    await waitFor(() => {
+      expect(rowsOf('Balances')).toHaveLength(2);
+    });
+    expect(query()).toBe('');
+  });
+
+  it('opens on the late lots from an address, and says what is due of a lot', async () => {
+    const { replies } = openDues('/dues?owes=not_due');
+    replies[`${BALANCES}&owes=not_due`] = answer({ total: 1, items: [LOT_14] });
+
+    expect(await screen.findByRole('link', { name: 'Bills of Lot 14' })).toBeVisible();
+    expect(rowsOf('Balances')).toEqual(['Lot 14₱300.00Due Jan 10']);
+  });
+
+  it('says that no lot owes anything', async () => {
+    const { replies } = openDues();
+    const none = { amount: 0, lots: 0 };
+    replies[TOTALS] = answer({ ...ALL_LOTS, overdue: none, notDue: none });
+
+    expect(await screen.findByText('No lot owes anything')).toBeVisible();
+    expect(screen.getByText('320 lots, all paid up.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Overdue/ })).not.toBeInTheDocument();
+  });
+
+  it('still lists the lots when the totals did not load', async () => {
+    const { replies } = openDues();
+    replies[TOTALS] = refused(500, 'internal_error', 'Something went wrong.');
+
+    expect(await screen.findByRole('link', { name: 'Bills of Lot 14' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
   it('has a tab with its own address for each part', async () => {

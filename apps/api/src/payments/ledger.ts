@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, isNull, notExists, type SQL, sql } from 'dri
 import { lots } from '../auth/auth.schema.js';
 import type { HoaData } from '../auth/hoa-scope.js';
 import { planAllocations } from './allocation-plan.js';
+import type { Day } from './hoa-calendar.js';
 import type { Centavos } from './money.js';
 import {
   allocations,
@@ -92,6 +93,33 @@ export function moneyByLot(data: HoaData) {
     .leftJoin(refunded, eq(refunded.lotId, lots.id))
     .where(data.owns(lots))
     .as('money_by_lot');
+}
+
+/** What each lot owes on its bills, late or not. A lot with every bill paid has no row. */
+export function unpaidByLot(data: HoaData, today: Day) {
+  const paid = paidByCharge(data);
+  const unpaid = sql`${charges.amount} - coalesce(${paid.paid}, 0)`;
+  const isLate = sql`${charges.dueOn} < ${today}`;
+  return data.tx
+    .select({
+      lotId: charges.lotId,
+      overdue: sql`coalesce(sum(${unpaid}) FILTER (WHERE ${isLate}), 0)`
+        .mapWith(Number)
+        .as('overdue'),
+      /** When the oldest late bill was due. */
+      overdueSince: sql<Day | null>`(min(${charges.dueOn}) FILTER (WHERE ${isLate}))::text`.as(
+        'overdue_since',
+      ),
+      /** When the first bill that is not late is due. */
+      nextDueOn: sql<Day | null>`(min(${charges.dueOn}) FILTER (WHERE NOT ${isLate}))::text`.as(
+        'next_due_on',
+      ),
+    })
+    .from(charges)
+    .leftJoin(paid, eq(paid.chargeId, charges.id))
+    .where(data.owns(charges, gt(unpaid, 0)))
+    .groupBy(charges.lotId)
+    .as('unpaid_by_lot');
 }
 
 function refundedByLot(data: HoaData) {

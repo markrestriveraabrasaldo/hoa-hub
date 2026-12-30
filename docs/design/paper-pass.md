@@ -289,6 +289,12 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - What to pay, on the statement under the balance: a line on tint with one bold sentence and up to two small ones. A calendar leaf for a due date, red when it is late. A dashed blue badge while a payment is checked. A filled green badge with a tick when there is nothing to pay.
 - What happened to a payment: the line of the way of a visitor, with the title and the words at the top beside each dot. Filled for done, red for rejected and reversed, blue outline for what everyone waits for, gray outline for what comes after. The bills it paid are a small receipt on tint.
 
+### What all lots owe, and who is on duty
+
+- What all lots owe: a sheet with the total on dots at 20 / 800, a bar of 10 high split into overdue and not due yet in the colors of the dues map, and a line of 60 high for each of the two with its number of lots. The line that is pressed is on tint with a 4px Pine edge, and the list under it has only those lots. On a wide screen the list is beside it. When no lot owes anything, the sheet has the line with the green tick instead.
+- The list of lots shows 10 at a time. Under each name: overdue since when in red, due when in amber, or paid up in green.
+- On duty: the initials of the guard with a green dot, on tint, with since when and the last use of the app. Always in words too. A dashed blue line says that nobody is on duty.
+
 ### Day bar and the way of a visitor
 
 - Day bar: a calendar leaf with the month and the day, the name of the day with the number of visits under it, and an arrow at each side. The leaf opens the calendar.

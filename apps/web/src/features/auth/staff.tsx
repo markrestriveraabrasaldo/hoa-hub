@@ -16,14 +16,21 @@ import { usePeople } from './use-people.ts';
 interface StaffProps {
   /** The id of a person, or the form that invites someone. */
   readonly opened: Opened<number | 'invite'>;
-  /** The gates each guard works at, by the guard's id. Left out until they are known. */
-  readonly gatesOf: ReadonlyMap<number, readonly string[]> | undefined;
+  /** The gates each guard works at and where they are now, by the guard's id. Left out until it is known. */
+  readonly places:
+    | ReadonlyMap<
+        number,
+        { readonly worksAt: readonly string[]; readonly onDuty: string | undefined }
+      >
+    | undefined;
   /** For an Estate Admin, who also finds those removed here. An HOA has them under Members. */
   readonly isEstate: boolean;
 }
 
+const isGuard = ({ role, removedAt }: MemberInList) => role === 'security' && removedAt === null;
+
 /** The people who work for an HOA or an estate. */
-export function Staff({ opened, gatesOf, isEstate }: StaffProps) {
+export function Staff({ opened, places, isEstate }: StaffProps) {
   const actions = usePeopleActions();
   const staff = usePeople('guards_and_admins');
   const removed = usePeople('removed', isEstate);
@@ -35,8 +42,8 @@ export function Staff({ opened, gatesOf, isEstate }: StaffProps) {
 
   const lineOf = (someone: MemberInList): string[] => [
     ...statusOf(someone, today),
-    ...(someone.role === 'security' && someone.removedAt === null && gatesOf !== undefined
-      ? [gatesOf.get(someone.id)?.join(', ') ?? 'No gate yet']
+    ...(isGuard(someone) && places !== undefined
+      ? [places.get(someone.id)?.worksAt.join(', ') ?? 'No gate yet']
       : []),
   ];
   const rowsOf = (
@@ -52,11 +59,12 @@ export function Staff({ opened, gatesOf, isEstate }: StaffProps) {
               ...(look === 'closed' ? [placeOf(someone)] : []),
               ...lineOf(someone),
             ].join(' · ');
+            const place = isGuard(someone) ? places?.get(someone.id) : undefined;
             return (
               <Row
                 key={someone.id}
                 title={nameOf(someone)}
-                start={<Initials name={someone.name} />}
+                start={<Initials name={someone.name} isHere={place?.onDuty !== undefined} />}
                 {...(line === '' ? {} : { line })}
                 isPicked={someone.id === person?.id}
                 end={
@@ -70,7 +78,13 @@ export function Staff({ opened, gatesOf, isEstate }: StaffProps) {
                     }}
                   />
                 }
-              />
+              >
+                {place === undefined ? null : (
+                  <p className={place.onDuty === undefined ? styles.away : styles.onDuty}>
+                    {place.onDuty ?? 'Not at a gate now'}
+                  </p>
+                )}
+              </Row>
             );
           })}
         </Rows>

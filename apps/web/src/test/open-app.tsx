@@ -21,6 +21,7 @@ export function openApp(address: string) {
     // Tests that set the clock let it run on as someone types.
     user: userEvent.setup({ advanceTimers: advanceSetClock }),
     address: () => router.state.location.pathname,
+    query: () => router.state.location.search,
     /** Closes the app, as when someone closes the tab. */
     close: unmount,
   };

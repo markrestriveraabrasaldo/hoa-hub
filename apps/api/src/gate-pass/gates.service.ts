@@ -1,14 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { type Named, coverableAreas, type OwnedArea } from '../auth/areas.service.js';
 import type { Page, PageInput } from '../auth/auth-input.js';
-import { accounts, memberships } from '../auth/auth.schema.js';
+import { accounts, memberships, sessions } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { HoaScope, type OwnerData } from '../auth/hoa-scope.js';
 import { postgresCode, UNIQUE_VIOLATION } from '../database/postgres-error.js';
 import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { GATE_AUDIT_ACTIONS, recordGateEvent } from './gate-pass-audit.js';
-import { gateCoverages, type GateKind, gates, guardAssignments } from './gate-pass.schema.js';
+import {
+  gateCoverages,
+  gateDuties,
+  type GateKind,
+  gates,
+  guardAssignments,
+} from './gate-pass.schema.js';
+import { timeZoneOf } from './news.js';
 
 /** A gate by itself. */
 export interface Gate extends Named {
@@ -23,6 +30,18 @@ export interface GateView extends Gate {
 /** A gate as an admin sees it. Guards go by their membership's id. */
 export interface AdminGateView extends GateView {
   readonly guards: readonly Named[];
+  /** Who picked this gate on their phone and is still signed in there. Nobody says when they go home. */
+  readonly onDuty: readonly OnDuty[];
+}
+
+export interface OnDuty extends Named {
+  readonly since: Date;
+  /** When their phone last asked the app for something, to the minute. */
+  readonly lastUsedAt: Date;
+}
+
+export interface GateList extends Page<AdminGateView> {
+  readonly timeZone: string;
 }
 
 export interface GateInput {
@@ -42,7 +61,7 @@ interface Guard extends Named {
 export class GatesService {
   constructor(private readonly scope: HoaScope) {}
 
-  list(caller: Caller, { page, pageSize }: PageInput): Promise<Page<AdminGateView>> {
+  list(caller: Caller, { page, pageSize }: PageInput): Promise<GateList> {
     return this.scope.runForOwner(caller, async (data) => {
       const found = await data.tx
         .select({ id: gates.id, name: gates.name, kind: gates.kind })
@@ -64,6 +83,7 @@ export class GatesService {
             ),
           ),
         );
+      const duties = await dutiesOf(data);
       // Only guards who still work here.
       const guards = await guardsOf(data);
       return {
@@ -72,7 +92,13 @@ export class GatesService {
           guards: guards
             .filter(({ id }) => assigned.some((row) => row.gateId === gate.id && row.id === id))
             .map(({ id, name }) => ({ id, name })),
+          onDuty: guards.flatMap(({ id, name }) =>
+            duties
+              .filter((duty) => duty.gateId === gate.id && duty.id === id)
+              .map(({ since, lastUsedAt }) => ({ id, name, since, lastUsedAt })),
+          ),
         })),
+        timeZone: await timeZoneOf(data),
         total: await data.tx.$count(gates, data.owns(gates)),
       };
     });
@@ -324,6 +350,32 @@ async function setGuards(
       { gate: gate.name },
     );
   }
+}
+
+/**
+ * Where each guard is on duty. Each phone has its own gate, but a guard is in
+ * one place: at the gate they picked last. An old phone nobody signed out of
+ * does not count.
+ */
+function dutiesOf(data: OwnerData) {
+  return (
+    data.tx
+      .selectDistinctOn([guardAssignments.membershipId], {
+        gateId: guardAssignments.gateId,
+        id: guardAssignments.membershipId,
+        since: gateDuties.createdAt,
+        // Picking a gate uses the app too, and that is not always written on the session.
+        lastUsedAt: sql`greatest(${sessions.updatedAt}, ${gateDuties.createdAt})`.mapWith(
+          sessions.updatedAt,
+        ),
+      })
+      .from(gateDuties)
+      .innerJoin(guardAssignments, eq(guardAssignments.id, gateDuties.assignmentId))
+      .innerJoin(sessions, eq(sessions.id, gateDuties.sessionId))
+      // A session that ran out is deleted when it is used again, which may be never.
+      .where(data.owns(gateDuties, gt(sessions.expiresAt, sql`now()`)))
+      .orderBy(guardAssignments.membershipId, desc(gateDuties.createdAt), desc(gateDuties.id))
+  );
 }
 
 /** The guards of this HOA or estate, by name. */

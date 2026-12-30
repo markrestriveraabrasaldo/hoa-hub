@@ -12,7 +12,18 @@ export type GateKind = z.infer<typeof gateKind>;
 const gate = named.extend({ kind: gateKind, areas: z.array(coveredArea) });
 export type Gate = z.infer<typeof gate>;
 
-const adminGate = gate.extend({ guards: z.array(named) });
+const onDuty = named.extend({
+  since: z.iso.datetime(),
+  /** When their phone last asked the app for something, to the minute. */
+  lastUsedAt: z.iso.datetime(),
+});
+export type OnDuty = z.infer<typeof onDuty>;
+
+const adminGate = gate.extend({
+  guards: z.array(named),
+  /** Who picked this gate on their phone and is still signed in there. */
+  onDuty: z.array(onDuty),
+});
 export type AdminGate = z.infer<typeof adminGate>;
 
 const duty = z.object({ gateId: z.number().nullable(), gates: z.array(gate) });
@@ -27,7 +38,11 @@ export interface GateInput {
 }
 
 export function fetchGates(page: number, signal: AbortSignal) {
-  return apiGet(listPath('gates', page), pageOf(adminGate), signal);
+  return apiGet(
+    listPath('gates', page),
+    pageOf(adminGate).extend({ timeZone: z.string() }),
+    signal,
+  );
 }
 
 /** Every gate by name, to pick one. */

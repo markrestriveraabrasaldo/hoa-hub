@@ -7,7 +7,9 @@ import { addApprovedPayment, addCharge } from '../../test/payments.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { auditEntries, memberships } from '../auth/auth.schema.js';
-import { dayIn, monthAfter, monthOf } from './hoa-calendar.js';
+import { HoaData } from '../auth/hoa-scope.js';
+import { dayIn, daysBefore, monthAfter, monthOf } from './hoa-calendar.js';
+import { applyCredit } from './ledger.js';
 import { PAYMENT_AUDIT_ACTIONS } from './payment-audit.js';
 import { charges, duesSettings, lotDuesOverrides } from './payments.schema.js';
 
@@ -29,6 +31,9 @@ const problems = z.object({ fields: z.array(z.object({ field: z.string() })) });
 
 const thisMonth = monthOf(dayIn('Asia/Manila', new Date()));
 const nextMonth = monthAfter(thisMonth);
+
+/** A day that many days from now, where the HOA is. */
+const at = (days: number) => daysBefore(dayIn('Asia/Manila', new Date()), -days);
 
 const audited = () =>
   testDatabase.across((tx) =>
@@ -472,6 +477,92 @@ describe('billing', () => {
         total: 1,
         items: [{ name: 'Lot 14', balance: 0, credit: 0, currency: 'PHP' }],
       });
+    });
+  });
+
+  describe('what all lots owe together', () => {
+    let lot14: number;
+    const TOTALS = 'lot-balances/totals';
+
+    beforeEach(async () => {
+      lot14 = greenfield.lotIds[2] ?? 0;
+      await testDatabase.across(async (tx) => {
+        const { hoaId } = greenfield;
+        await addCharge(tx, { hoaId, lotId: lot5 }, { amount: 150_000, dueOn: at(-16) });
+        await addCharge(tx, { hoaId, lotId: lot5 }, { amount: 50_000, dueOn: at(10) });
+        await addCharge(tx, { hoaId, lotId: lot6 }, { amount: 50_000, dueOn: at(5) });
+        await addCharge(tx, { hoaId, lotId: lot14 }, { amount: 300_000, dueOn: at(-46) });
+        await addCharge(tx, { hoaId, lotId: lot14 }, { amount: 10_000, dueOn: at(-16) });
+      });
+    });
+
+    it('is split into what is late and what is not, and adds up', async () => {
+      expect((await get(TOTALS, maria)).body).toEqual({
+        currency: 'PHP',
+        lots: 3,
+        overdue: { amount: 460_000, lots: 2 },
+        notDue: { amount: 100_000, lots: 2 },
+      });
+    });
+
+    it('takes off what was paid, and is not late on the day it is due', async () => {
+      await testDatabase.across(async (tx) => {
+        const { hoaId } = greenfield;
+        const owner = { hoaId, lotId: lot14, accountId: maria.accountId };
+        await addApprovedPayment(tx, owner, 310_000);
+        await addCharge(tx, { hoaId, lotId: lot14 }, { amount: 5_000, dueOn: at(0) });
+        await applyCredit(new HoaData(tx, hoaId));
+      });
+
+      expect((await get(TOTALS, maria)).body).toMatchObject({
+        overdue: { amount: 150_000, lots: 1 },
+        notDue: { amount: 105_000, lots: 3 },
+      });
+    });
+
+    it('is only for the admins, about their own HOA', async () => {
+      await refusedForOthers((who) => get(TOTALS, who));
+      expect((await get(TOTALS, liza)).body).toMatchObject({
+        overdue: { amount: 0, lots: 0 },
+        notDue: { amount: 0, lots: 0 },
+      });
+    });
+
+    it('leads to the late lots, the longest overdue first', async () => {
+      const { body } = await get('lot-balances?owes=overdue', maria);
+
+      expect(body).toMatchObject({
+        total: 2,
+        items: [
+          { name: 'Lot 14', overdue: 310_000, overdueSince: at(-46), nextDueOn: null },
+          {
+            name: 'Lot 5',
+            balance: 200_000,
+            overdue: 150_000,
+            overdueSince: at(-16),
+            nextDueOn: at(10),
+          },
+        ],
+      });
+      expect((await get('lot-balances?owes=overdue&search=14', maria)).body).toMatchObject({
+        total: 1,
+        items: [{ name: 'Lot 14' }],
+      });
+      expect((await get('lot-balances?owes=overdue&pageSize=1&page=2', maria)).body).toMatchObject({
+        total: 2,
+        items: [{ name: 'Lot 5' }],
+      });
+    });
+
+    it('leads to the lots with something not due yet, the soonest first', async () => {
+      expect((await get('lot-balances?owes=not_due', maria)).body).toMatchObject({
+        total: 2,
+        items: [
+          { name: 'Lot 6', nextDueOn: at(5) },
+          { name: 'Lot 5', nextDueOn: at(10) },
+        ],
+      });
+      expect((await get('lot-balances?owes=nothing', maria)).status).toBe(400);
     });
   });
 });

@@ -106,12 +106,12 @@ export class PassApprovalsService {
   }
 }
 
-/** The pass, locked, if it still waits. Of two admins who decide at once, only the first does. */
 /** One that has started was not approved in time, so it does not wait any more. */
 export function waitingPasses(data: HoaData, now: Date) {
   return data.owns(passes, eq(passes.status, 'waiting_approval'), gt(passes.startsAt, now));
 }
 
+/** The pass, locked, if it still waits. Of two admins who decide at once, only the first does. */
 async function lockWaiting(data: HoaData, passId: number, now: Date) {
   const [pass] = await data.tx
     .select({
