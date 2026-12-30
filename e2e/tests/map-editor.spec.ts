@@ -116,7 +116,14 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   }
   await page.getByLabel('Block', { exact: true }).fill('Block 99');
   await page.getByLabel('First lot number').fill('1');
-  await page.getByRole('button', { name: 'Add 20 lots' }).click();
+  const add = page.getByRole('button', { name: 'Add 20 lots' });
+  await expect(add).toBeVisible();
+  // An HOA with phases is asked which one the lots are in, only while they are new.
+  const area = page.getByLabel('Village or phase of the new lots');
+  if (await area.isVisible()) {
+    await area.selectOption({ index: 1 });
+  }
+  await add.click();
   await expect(page.getByText('All changes are saved.')).toBeVisible();
   await expect(undo).toBeEnabled();
 
