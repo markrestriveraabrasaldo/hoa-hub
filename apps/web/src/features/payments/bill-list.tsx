@@ -5,6 +5,7 @@ import { Statement } from '../../components/statement.tsx';
 import { formatDay, monthName } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
+import { useCount } from '../../lib/use-count.ts';
 import styles from './payments.module.css';
 import type { Bill, LotBills } from './payments-api.ts';
 
@@ -20,11 +21,20 @@ export function LotStatement({
     <Statement
       title="Statement of account"
       lines={[{ label: 'Credit', amount: formatAmount(credit, currency) }]}
-      total={{ label: 'Balance', amount: formatAmount(balance, currency) }}
+      total={{
+        label: 'Balance',
+        // Another lot has another balance, which nobody paid down to.
+        amount: <Balance key={bills.lot.id} centavos={balance} currency={currency} />,
+      }}
     >
       {children}
     </Statement>
   );
+}
+
+/** Counts down to what is still owed when a payment is approved. */
+function Balance({ centavos, currency }: { readonly centavos: number; readonly currency: string }) {
+  return formatAmount(useCount(centavos), currency);
 }
 
 interface BillListProps {

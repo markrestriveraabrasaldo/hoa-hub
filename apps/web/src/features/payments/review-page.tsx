@@ -28,6 +28,8 @@ import {
 /** One payment, for an HOA Admin to check and decide on. */
 export function ReviewPage() {
   const { id = '' } = useParams();
+  // Its stamp comes down once, right after Approve was pressed.
+  const [approvedId, setApprovedId] = useState<number | null>(null);
   const review = useQuery({
     queryKey: ['payments', 'review', id],
     queryFn: ({ signal }) => fetchReview(id, signal),
@@ -59,9 +61,15 @@ export function ReviewPage() {
                 // A new payment on the same page must not show the last one's receipt.
                 <Receipt key={payment.id} id={payment.id} type={payment.receiptType} />
               )}
-              <Details payment={payment} />
+              <Details payment={payment} isJustApproved={payment.id === approvedId} />
               {payment.status === 'pending' ? (
-                <Decide key={`${String(payment.id)}-decide`} payment={payment} />
+                <Decide
+                  key={`${String(payment.id)}-decide`}
+                  payment={payment}
+                  onApproved={() => {
+                    setApprovedId(payment.id);
+                  }}
+                />
               ) : null}
               {payment.status === 'approved' && payment.reversalReason === null ? (
                 <ReverseSheet payment={payment} />
@@ -99,7 +107,13 @@ function Receipt({ id, type }: { readonly id: number; readonly type: 'photo' | '
   );
 }
 
-function Details({ payment }: { readonly payment: PaymentReview }) {
+function Details({
+  payment,
+  isJustApproved,
+}: {
+  readonly payment: PaymentReview;
+  readonly isJustApproved: boolean;
+}) {
   const { amountClaimed, amountReceived, balance, currency } = payment;
   const { kind, word } = stampOf(payment);
   const optional = [
@@ -107,34 +121,59 @@ function Details({ payment }: { readonly payment: PaymentReview }) {
     { label: 'Note', value: payment.note },
     { label: 'Reason', value: payment.reversalReason ?? payment.rejectionReason },
   ].flatMap(({ label, value }) => (typeof value === 'string' ? [{ label, value }] : []));
+  const isStamped = isJustApproved && word === 'Approved';
   return (
-    <Sheet title={payment.status === 'pending' ? 'What the member sent' : 'Payment details'}>
-      <Leaders
-        items={[
-          { label: 'Submitted by', value: payment.submittedBy ?? 'Former resident' },
-          { label: 'Amount typed', value: formatAmount(amountClaimed, currency) },
-          { label: 'Method', value: methodName(payment.method) },
-          { label: 'Date paid', value: formatDay(payment.paidOn) },
-          { label: 'Reference', value: payment.referenceNumber ?? 'None' },
-          {
-            label: 'Extra money',
-            value: payment.extraMoney === 'refund' ? 'Wants a refund' : 'Keep as credit',
-          },
-          ...optional,
-          { label: 'Lot owes now', value: formatAmount(balance, currency) },
-          { label: 'Status', value: <Stamp kind={kind}>{word}</Stamp> },
-        ]}
-      />
-    </Sheet>
+    <div className={isStamped ? styles.hit : undefined}>
+      <Sheet title={payment.status === 'pending' ? 'What the member sent' : 'Payment details'}>
+        <Leaders
+          items={[
+            { label: 'Submitted by', value: payment.submittedBy ?? 'Former resident' },
+            { label: 'Amount typed', value: formatAmount(amountClaimed, currency) },
+            { label: 'Method', value: methodName(payment.method) },
+            { label: 'Date paid', value: formatDay(payment.paidOn) },
+            { label: 'Reference', value: payment.referenceNumber ?? 'None' },
+            {
+              label: 'Extra money',
+              value: payment.extraMoney === 'refund' ? 'Wants a refund' : 'Keep as credit',
+            },
+            ...optional,
+            { label: 'Lot owes now', value: formatAmount(balance, currency) },
+            ...(isStamped ? [] : [{ label: 'Status', value: <Stamp kind={kind}>{word}</Stamp> }]),
+          ]}
+        />
+        {isStamped ? (
+          <p ref={bringIntoView} className={styles.stampRoom}>
+            <span className={styles.bigStamp}>{word}</span>
+          </p>
+        ) : null}
+      </Sheet>
+    </div>
   );
 }
 
-function Decide({ payment }: { readonly payment: PaymentReview }) {
+/** On a phone the button was below the sheet that is stamped. */
+function bringIntoView(element: HTMLElement | null): void {
+  element?.scrollIntoView({ block: 'nearest' });
+}
+
+function Decide({
+  payment,
+  onApproved,
+}: {
+  readonly payment: PaymentReview;
+  readonly onApproved: () => void;
+}) {
   const [rejecting, setRejecting] = useState(false);
   // What the admin is looking at. If a newer one loads, the backend asks them to look again.
   const [version] = useState(payment.version);
   const refresh = useMoneyRefresh();
-  const approve = useMutation({ mutationFn: approvePayment, onSuccess: refresh });
+  const approve = useMutation({
+    mutationFn: approvePayment,
+    onSuccess: () => {
+      onApproved();
+      return refresh();
+    },
+  });
   const reject = useMutation({ mutationFn: rejectPayment, onSuccess: refresh });
   const needsReference = payment.referenceNumber === null;
 

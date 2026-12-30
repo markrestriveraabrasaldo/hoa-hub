@@ -13,8 +13,10 @@ export interface BackTo {
 export function BackLink({ to, name }: BackTo) {
   return (
     <Link to={to} className={styles.back}>
-      <Arrow points="back" />
-      <span>Back to {name}</span>
+      <span className={styles.face}>
+        <Arrow points="back" />
+        <span>Back to {name}</span>
+      </span>
     </Link>
   );
 }

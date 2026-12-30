@@ -31,3 +31,16 @@
 .done b {
   color: var(--color-status-paid);
 }
+
+/* What went wrong or worked pushes the page apart, instead of jumping in. */
+.warning,
+.done {
+  animation: unfold var(--time-move) var(--ease-out);
+}
+
+@keyframes unfold {
+  from {
+    margin-top: -32px;
+    opacity: 0;
+  }
+}

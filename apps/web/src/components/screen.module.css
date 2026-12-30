@@ -1,4 +1,6 @@
 .screen {
+  /* A page that slides in must not make the phone's screen wider. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -206,5 +208,42 @@
 
   .narrow {
     max-width: 640px;
+  }
+}
+
+/* A page comes in from the side of its tab on a phone, and from below beside a side menu. */
+.screen {
+  --enter-x: calc(26px * var(--enter-from, 1));
+  --enter-y: 0px;
+}
+
+@media (min-width: 760px) {
+  .screen {
+    --enter-x: 0px;
+    --enter-y: 10px;
+  }
+}
+
+/* Weaker than any other style, so that a part with a motion of its own keeps it. */
+:where(.back, .topBar, .screen:not(.full) .main > *, .first > *, .second > *, .sheet > *) {
+  animation: enter var(--time-settle) var(--ease-out) backwards;
+}
+
+:where(.main > *, .first > *, .second > *, .sheet > *) {
+  animation-delay: var(--time-stagger);
+}
+
+:where(.main, .first, .second, .sheet) > :where(:nth-child(2)) {
+  animation-delay: calc(2 * var(--time-stagger));
+}
+
+:where(.main, .first, .second, .sheet) > :where(:nth-child(n + 3)) {
+  animation-delay: calc(3 * var(--time-stagger));
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: var(--enter-x) var(--enter-y);
   }
 }

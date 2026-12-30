@@ -46,7 +46,7 @@ export function NewPassForm({
         endsAt: textOf(form, 'endsAt'),
       });
       await queryClient.invalidateQueries({ queryKey: ['passes'] });
-      await navigate(`${detailsAt}/${String(id)}`, { replace: true });
+      await navigate(`${detailsAt}/${String(id)}`, { replace: true, state: { isNew: true } });
     },
   });
   const { error } = creating;

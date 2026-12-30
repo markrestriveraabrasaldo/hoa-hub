@@ -1,5 +1,7 @@
 /* The menu is first for the keyboard and screen readers, and on a phone it is drawn under the page. */
 .frame {
+  /* The block under the tabs springs a little past the last one. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -51,13 +53,31 @@
 }
 
 .tabs {
+  position: relative;
   display: flex;
   height: var(--size-tabs-height);
   border-top: 1px solid var(--color-line);
   background: var(--color-surface);
 }
 
+/* The block under the lit tab. It slides from tab to tab. */
+.lit::before {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: calc(100% / var(--tab-count));
+  border: solid transparent;
+  border-width: 0 3px;
+  border-radius: 6px;
+  background: var(--color-brand) padding-box;
+  transform: translateX(calc(100% * var(--tab-lit)));
+  transition: transform var(--time-slide) var(--ease-spring);
+  content: '';
+}
+
 .tab {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -70,10 +90,10 @@
   font-size: 11px;
   font-weight: 600;
   text-decoration: none;
+  transition: color var(--time-quick);
 }
 
 .tab[aria-current='page'] {
-  background: var(--color-brand);
   color: var(--color-on-brand);
   font-weight: 800;
 }
@@ -84,6 +104,30 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.tab svg {
+  transition: transform var(--time-quick) var(--ease-out);
+}
+
+.tab:active svg {
+  transform: scale(0.86);
+}
+
+.tab[aria-current='page'] [pathLength] {
+  animation: draw var(--time-slide) ease-out;
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
 }
 
 .index {
@@ -103,6 +147,15 @@
   font-size: var(--text-body-small-size);
   font-weight: 600;
   text-decoration: none;
+  transition:
+    background var(--time-quick),
+    color var(--time-quick);
+}
+
+@media (hover: hover) {
+  .indexTab:hover {
+    background: var(--color-tint);
+  }
 }
 
 .indexTab[aria-current='page'] {
@@ -145,6 +198,10 @@
     background: none;
   }
 
+  .lit::before {
+    display: none;
+  }
+
   .tab {
     flex: none;
     flex-direction: row;
@@ -156,6 +213,11 @@
     border-radius: 0;
     font-size: var(--text-menu-item-size);
     font-weight: var(--text-menu-item-weight);
+    transition: background var(--time-quick);
+  }
+
+  .tab:hover {
+    background: var(--color-tint);
   }
 
   .tab[aria-current='page'] {

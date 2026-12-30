@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation, useNavigationType, useParams } from 'react-router';
 import { DeskPage } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { ActionArea, Columns, Screen } from '../../components/screen.tsx';
@@ -19,6 +20,14 @@ function usePass(id: string) {
   });
 }
 
+/** Whether the form for a new pass led here. Not when one comes back to the page or loads it again. */
+function useIsNew(): boolean {
+  const { state } = useLocation() as { readonly state: { readonly isNew?: boolean } | null };
+  const cameBy: string = useNavigationType();
+  const [isNew] = useState(state?.isNew === true && cameBy !== 'POP');
+  return isNew;
+}
+
 function linkOf({ linkToken }: PassDetails): string | null {
   return linkToken === null ? null : visitorLink(linkToken);
 }
@@ -27,6 +36,7 @@ function linkOf({ linkToken }: PassDetails): string | null {
 export function PassPage() {
   const { id = '' } = useParams();
   const pass = usePass(id);
+  const isNew = useIsNew();
   return (
     <Screen
       title={pass.data === undefined ? 'Gate pass' : visitedStatusOf(pass.data).title}
@@ -44,7 +54,12 @@ export function PassPage() {
                 {loaded.rejectionReason === null ? null : (
                   <Warning>{`Your HOA Admin said: ${loaded.rejectionReason}`}</Warning>
                 )}
-                <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
+                <Ticket
+                  pass={loaded}
+                  link={linkOf(loaded)}
+                  stamp={visitedStatusOf(loaded)}
+                  isNew={isNew}
+                />
               </>
             }
           >
@@ -65,6 +80,7 @@ export function PassPage() {
 export function LotPassPage() {
   const { id = '' } = useParams();
   const pass = usePass(id);
+  const isNew = useIsNew();
   return (
     <DeskPage
       title={pass.data === undefined ? 'Gate pass' : visitedStatusOf(pass.data).title}
@@ -93,7 +109,12 @@ export function LotPassPage() {
                   {loaded.rejectionReason === null ? null : (
                     <Warning>{`An admin said: ${loaded.rejectionReason}`}</Warning>
                   )}
-                  <Ticket pass={loaded} link={linkOf(loaded)} stamp={visitedStatusOf(loaded)} />
+                  <Ticket
+                    pass={loaded}
+                    link={linkOf(loaded)}
+                    stamp={visitedStatusOf(loaded)}
+                    isNew={isNew}
+                  />
                   {loaded.linkToken === null ? null : (
                     <ShareLink pass={loaded} link={visitorLink(loaded.linkToken)} />
                   )}

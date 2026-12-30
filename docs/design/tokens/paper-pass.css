@@ -75,6 +75,7 @@
   --shadow-sheet: 0 1px 0 rgba(40,30,10,.10), 0 2px 5px rgba(40,30,10,.10);
   --shadow-slip: 0 2px 4px rgba(40,30,10,.18);
   --shadow-ticket: drop-shadow(0 6px 10px rgba(40,30,10,.20));
+  --shadow-lifted: 0 10px 16px -4px rgba(40,30,10,.28); /* Under something that comes up to the pointer. */
   /* size */
   --size-tap-min: 44px;
   --size-button-height: 48px;
@@ -86,4 +87,22 @@
   --size-page-padding: 16px;
   --size-stack-gap: 16px;
   --size-panel-padding: 16px;
+  /* motion: see "Motion" in docs/design/paper-pass.md */
+  --ease-out: cubic-bezier(.22,1,.36,1); /* Quick at first, then it settles. For nearly everything. */
+  --ease-spring: linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1); /* A little past its place and back. Only for the block under the bottom tabs. */
+  --time-press: .06s; /* A button going down. */
+  --time-quick: .22s; /* A button coming up, a color. */
+  --time-move: .32s; /* The light between rows, a message that unfolds. */
+  --time-settle: .4s; /* A page, a row, the stamp. */
+  --time-slide: .5s; /* The block under the bottom tabs, the sheet of More. */
+  --time-print: 1.15s; /* A new pass out of the printer. */
+  --time-turn: .7s; /* One turn of what shows that something is busy. */
+  --time-stagger: .045s; /* Between things that come in one after another. */
+}
+/* Nothing moves for people who ask their device for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root, [data-theme="paper-pass"] {
+    --time-press: 0s; --time-quick: 0s; --time-move: 0s; --time-settle: 0s; --time-slide: 0s;
+    --time-print: 0s; --time-turn: 0s; --time-stagger: 0s;
+  }
 }

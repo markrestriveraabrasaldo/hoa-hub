@@ -38,7 +38,10 @@ export function Button({
         onPress?.();
       }}
     >
-      {children}
+      <span className={styles.face}>
+        {busy ? <span aria-hidden="true" className={styles.busy} /> : null}
+        {children}
+      </span>
     </button>
   );
 }
@@ -64,8 +67,10 @@ export function ButtonLink({
       className={`${styles.button} ${styles[kind]}`}
       {...(inNewTab ? { target: '_blank', rel: 'noreferrer' } : {})}
     >
-      {children}
-      {kind === 'secondary' ? <Arrow points="on" /> : null}
+      <span className={styles.face}>
+        {children}
+        {kind === 'secondary' ? <Arrow points="on" /> : null}
+      </span>
     </Link>
   );
 }

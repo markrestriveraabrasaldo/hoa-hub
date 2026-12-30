@@ -1,8 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ApiError } from '../lib/api-client.ts';
 import { Button } from './button.tsx';
+import styles from './loaded.module.css';
 import { Warning } from './slip.tsx';
+import { Waiting } from './waiting.tsx';
 
 /** Asking again gives the same answer. */
 const LASTING = new Set(['not_found', 'not_allowed']);
@@ -15,11 +17,14 @@ export function Loaded<T>({
   readonly query: UseQueryResult<T>;
   readonly children: (data: T) => ReactNode;
 }) {
+  // What was there already comes in with the page. The rest settles when it arrives.
+  const [hadToWait] = useState(query.data === undefined);
   if (query.data !== undefined) {
-    return children(query.data);
+    const shown = children(query.data);
+    return hadToWait ? <div className={styles.settles}>{shown}</div> : shown;
   }
   if (query.isPending) {
-    return <output>Loading…</output>;
+    return <Waiting />;
   }
   if (query.error instanceof ApiError && LASTING.has(query.error.code)) {
     return (

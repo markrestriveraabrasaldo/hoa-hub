@@ -6,3 +6,29 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.line,
+.head {
+  transition: transform var(--time-move) var(--ease-out);
+}
+
+.line {
+  transform: scaleX(var(--arrow-grown, 0));
+  transform-box: fill-box;
+}
+
+.on .line {
+  transform-origin: right;
+}
+
+.back .line {
+  transform-origin: left;
+}
+
+.on .head {
+  transform: translateX(calc(3px * var(--arrow-grown, 0)));
+}
+
+.back .head {
+  transform: translateX(calc(-3px * var(--arrow-grown, 0)));
+}

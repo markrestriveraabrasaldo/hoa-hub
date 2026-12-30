@@ -4,6 +4,7 @@ import { Button } from '../../components/button.tsx';
 import { DoneSlips } from '../../components/done-slip.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
+import { Waiting } from '../../components/waiting.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { generalError } from '../../lib/form.ts';
 import { meQuery } from './use-me.ts';
@@ -18,7 +19,7 @@ export function RequireSignIn() {
   if (me.isPending) {
     return (
       <Screen title="HOA Hub">
-        <output>Loading…</output>
+        <Waiting />
       </Screen>
     );
   }

@@ -5,7 +5,7 @@ interface StatementProps {
   readonly title: string;
   readonly lines: readonly { readonly label: string; readonly amount: string }[];
   /** The last line, under a rule. */
-  readonly total: { readonly label: string; readonly amount: string };
+  readonly total: { readonly label: string; readonly amount: ReactNode };
   /** What to do about it, such as paying. */
   readonly children?: ReactNode;
 }

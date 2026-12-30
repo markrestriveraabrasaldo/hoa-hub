@@ -83,3 +83,80 @@
   width: max-content;
   max-width: 100%;
 }
+
+/* The stamp that comes down on a payment that was just approved. */
+.stampRoom {
+  margin: 0;
+  padding: 10px 8px;
+  text-align: right;
+}
+
+.bigStamp {
+  position: relative;
+  display: inline-block;
+  padding: 5px 12px;
+  border: 3px solid var(--color-status-paid);
+  border-radius: 4px;
+  color: var(--color-status-paid);
+  font-size: var(--text-stamp-size);
+  font-weight: var(--text-stamp-weight);
+  line-height: var(--text-stamp-line);
+  letter-spacing: var(--text-stamp-tracking);
+  text-transform: var(--text-stamp-case);
+  transform: rotate(-7deg);
+  animation: stamp var(--time-settle) cubic-bezier(0.6, 0, 0.9, 0.4) backwards;
+}
+
+/* The ink that is pressed out. */
+.bigStamp::after {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--color-status-paid);
+  border-radius: 4px;
+  opacity: 0;
+  animation: ink var(--time-slide) calc(0.55 * var(--time-settle)) var(--ease-out);
+  content: '';
+}
+
+/* The sheet gives a little under the stamp. */
+.hit {
+  animation: hit var(--time-move) calc(0.55 * var(--time-settle)) ease-out;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(2.1) translateY(-26px);
+  }
+
+  55% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.95);
+    animation-timing-function: ease-out;
+  }
+
+  78% {
+    transform: rotate(-7deg) scale(1.02);
+  }
+}
+
+@keyframes ink {
+  from {
+    opacity: 0.7;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.22, 1.5);
+  }
+}
+
+@keyframes hit {
+  33% {
+    transform: translateY(3px) rotate(-0.4deg);
+  }
+
+  66% {
+    transform: translateY(-1px) rotate(0.15deg);
+  }
+}
