@@ -1,18 +1,21 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { Sheet } from '../../components/desk.tsx';
+import { Arrow } from '../../components/arrow.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager } from '../../components/rows.tsx';
-import { wallClock } from '../../lib/dates.ts';
+import { Pager, Stamp } from '../../components/rows.tsx';
+import { formatDay, wallClock } from '../../lib/dates.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { fetchNews, type News } from './news-api.ts';
 import styles from './news.module.css';
-import { dayAndTime, timeOfDay } from './pass-times.ts';
+import { timeOfDay } from './pass-times.ts';
 import { peopleText } from './pass-words.ts';
+import stubStyles from './passes.module.css';
 import { REFUSAL_REASONS } from './scans-api.ts';
 
-/** What the signed-in person was told: today, and before that. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What the signed-in person was told, day by day, as the stubs of a gate logbook. */
 export function NewsList({
   passesAt,
 }: {
@@ -28,84 +31,109 @@ export function NewsList({
   });
   return (
     <Loaded query={news}>
-      {({ items, total, timeZone }) => {
-        const today = wallClock(now, timeZone).slice(0, 10);
-        const isToday = ({ at }: News) => wallClock(new Date(at), timeZone) >= today;
-        const groups = [
-          { title: 'Today', items: items.filter(isToday), timeOf: timeOfDay },
-          {
-            title: 'Earlier',
-            items: items.filter((item) => !isToday(item)),
-            timeOf: dayAndTime,
-          },
-        ];
-        return (
-          <>
-            {total === 0 ? <p className={styles.quiet}>Nothing yet.</p> : null}
-            {groups.map(({ title, items: some, timeOf }) =>
-              some.length === 0 ? null : (
-                <Sheet key={title} title={title}>
-                  <ul aria-label={title} className={styles.list}>
-                    {some.map((item) => (
-                      <li key={item.id}>
-                        <NewsRow
-                          to={item.passId === null ? null : `${passesAt}/${String(item.passId)}`}
-                          look={LOOKS[item.kind]}
-                          title={titleOf(item)}
-                          line={[...detailsOf(item), timeOf(item.at, timeZone)].join(' · ')}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </Sheet>
-              ),
-            )}
-            <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
-            <p className={styles.quiet}>We also email you each of these.</p>
-          </>
-        );
-      }}
+      {({ items, total, timeZone }) => (
+        <div className={styles.news}>
+          {total === 0 ? <p className={styles.quiet}>Nothing yet.</p> : null}
+          {byDay(items, now, timeZone).map(({ day, news: some }) => (
+            <section key={day} className={styles.day}>
+              <h2 className={styles.dayName}>{day}</h2>
+              <ul aria-label={day} className={styles.stubs}>
+                {some.map((item) => (
+                  <li key={item.id}>
+                    <NewsStub news={item} passesAt={passesAt} timeZone={timeZone} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+          <p className={styles.quiet}>We also email you each of these.</p>
+        </div>
+      )}
     </Loaded>
   );
 }
 
-function NewsRow({
-  to,
-  look,
-  title,
-  line,
+/** The news of each day under its name, in the order they came in. */
+function byDay(items: readonly News[], now: Date, timeZone: string) {
+  const today = wallClock(now, timeZone).slice(0, 10);
+  const yesterday = new Date(Date.parse(today) - DAY_MS).toISOString().slice(0, 10);
+  const days: { day: string; news: News[] }[] = [];
+  for (const item of items) {
+    const date = wallClock(new Date(item.at), timeZone).slice(0, 10);
+    const day = date === today ? 'Today' : date === yesterday ? 'Yesterday' : formatDay(date);
+    const last = days.at(-1);
+    if (last?.day === day) {
+      last.news.push(item);
+    } else {
+      days.push({ day, news: [item] });
+    }
+  }
+  return days;
+}
+
+/** The time, who it was, and a stamp with what happened. */
+function NewsStub({
+  news,
+  passesAt,
+  timeZone,
 }: {
-  readonly to: string | null;
-  readonly look: 'good' | 'closed' | 'problem';
-  readonly title: string;
-  readonly line: string;
+  readonly news: News;
+  readonly passesAt: string;
+  readonly timeZone: string;
 }) {
-  const text: ReactNode = (
+  const [time = '', half] = timeOfDay(news.at, timeZone).split(' ');
+  const { stamp, look } = STAMPS[news.kind];
+  const className = [stubStyles.stub, look === 'problem' && styles.problem]
+    .filter(Boolean)
+    .join(' ');
+  const content = (
     <>
-      <span className={styles.title}>{title}</span> <span className={styles.line}>{line}</span>
+      <time dateTime={news.at} className={stubStyles.when}>
+        {/* Under each other, times are easier to read when all have minutes. */}
+        <b>{time.includes(':') ? time : `${time}:00`}</b> {half}
+      </time>{' '}
+      <span className={stubStyles.who}>
+        <b>
+          {news.kind === 'scans_paused' ? 'Scanning paused' : (news.visitorName ?? 'Your visitor')}
+        </b>{' '}
+        {detailsOf(news).join(' · ')}
+      </span>{' '}
+      <span className={styles.end}>
+        <Stamp kind={look}>{stamp}</Stamp>
+        {news.passId === null ? null : <Arrow points="on" />}
+      </span>
     </>
   );
-  const className = `${styles.row} ${styles[look]}`;
-  return to === null ? (
-    <div className={className}>{text}</div>
+  return news.passId === null ? (
+    <div className={className}>{content}</div>
   ) : (
-    <Link to={to} className={className}>
-      {text}
+    <Link
+      to={`${passesAt}/${String(news.passId)}`}
+      // Read aloud, a sentence says more than a time, a name and a stamp.
+      aria-label={[
+        sentenceOf(news),
+        ...detailsOf(news).slice(1),
+        timeOfDay(news.at, timeZone),
+      ].join(', ')}
+      className={className}
+    >
+      {content}
     </Link>
   );
 }
 
-const LOOKS = {
-  checked_in: 'good',
-  checked_out: 'closed',
-  entry_refused: 'problem',
-  pass_approved: 'good',
-  pass_rejected: 'problem',
-  pass_not_approved: 'problem',
-  scans_paused: 'problem',
+const STAMPS = {
+  checked_in: { stamp: 'In', look: 'good' },
+  checked_out: { stamp: 'Out', look: 'closed' },
+  entry_refused: { stamp: 'Refused', look: 'problem' },
+  pass_approved: { stamp: 'Approved', look: 'good' },
+  pass_rejected: { stamp: 'Rejected', look: 'problem' },
+  pass_not_approved: { stamp: 'Expired', look: 'problem' },
+  scans_paused: { stamp: 'Paused', look: 'problem' },
 } as const;
 
-function titleOf({ kind, gate, visitorName }: News): string {
+function sentenceOf({ kind, gate, visitorName }: News): string {
   const visitor = visitorName ?? 'Your visitor';
   const place = gate ?? 'the gate';
   switch (kind) {
@@ -120,24 +148,25 @@ function titleOf({ kind, gate, visitorName }: News): string {
     case 'pass_rejected':
       return `The pass of ${visitor} was rejected`;
     case 'pass_not_approved':
-      return `The pass of ${visitor} was not approved in time`;
+      return `The pass of ${visitor} expired`;
     case 'scans_paused':
     default:
       return `Scanning was paused at ${place}`;
   }
 }
 
-/** What more there is to say, before the time. */
-function detailsOf({ kind, people, guard, reason, note, rejectionReason }: News): string[] {
-  if (kind === 'scans_paused') {
-    return [`${guard ?? 'A guard'} tried too many wrong codes`];
-  }
-  if (kind === 'entry_refused') {
-    const why = REFUSAL_REASONS.find(({ value }) => value === reason)?.label;
-    return [note, note === null ? why : null].filter((part) => typeof part === 'string');
-  }
-  if (kind === 'pass_rejected') {
-    return rejectionReason === null ? [] : [rejectionReason];
-  }
-  return people === null ? [] : [peopleText({ people })];
+/** Where it happened, or that it is about the pass, and what more there is to say. */
+function detailsOf({ kind, gate, people, guard, reason, note, rejectionReason }: News): string[] {
+  const count = people === null ? null : peopleText({ people });
+  const place = gate ?? 'The gate';
+  const details = {
+    checked_in: [place, count],
+    checked_out: [place, count],
+    entry_refused: [place, note ?? REFUSAL_REASONS.find(({ value }) => value === reason)?.label],
+    pass_approved: ['Gate pass', count],
+    pass_rejected: ['Gate pass', rejectionReason],
+    pass_not_approved: ['Gate pass', 'Not approved in time'],
+    scans_paused: [place, `${guard ?? 'A guard'} tried too many wrong codes`],
+  };
+  return details[kind].filter((part) => typeof part === 'string');
 }

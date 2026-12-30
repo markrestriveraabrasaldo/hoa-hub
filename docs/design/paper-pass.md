@@ -182,6 +182,7 @@ A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top
 
 - Simple row: title 15.5 / 700, second line 13 muted, optional stamp at the right, 12 padding, dotted rule on top.
 - Gate stub (Home, Passes): a white strip. Left column 79 wide in DM Mono 11.5 muted (time, then IN or OUT at 14 in ink), ending in a 2px dashed perforation with a 12px manila notch at the top and bottom. Then name 16 / 800 with a 13 muted line. Status at the right as plain capitals, 10.5 / 800, in the status color.
+- Notification: a gate stub with the time at the left, a stamp of one word (In, Out, Refused) and an arrow at the right. A 1.5px red edge inside it when something went wrong. The stubs are 10 apart under the name of the day, 16 / 800 with a 2px ink rule to the end of the line. One column of at most 620.
 - Bill row: title 15.5 / 700, a leader, amount in DM Mono, a 12.5 muted line under the title, and a stamp in a 64-wide column.
 - Notification: a 4px bar in the status color down the left edge, title 15.5 / 700, line 13 muted, a 9px round `#A33A1E` dot when unread.
 
