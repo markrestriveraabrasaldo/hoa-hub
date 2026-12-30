@@ -5,7 +5,7 @@ import { createAccount, signInCookie } from '../../test/accounts.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { accounts, auditEntries, lots } from '../auth/auth.schema.js';
+import { accounts, areas, auditEntries, hoaAreas, lots } from '../auth/auth.schema.js';
 import type { PolygonShape, Position, PositionsShape } from './geometry.js';
 import {
   mapEditLocks,
@@ -456,6 +456,111 @@ describe('the draft', () => {
       status: 400,
       body: { code: 'invalid_input' },
     });
+  });
+});
+
+const NAMES = ['Block 1, Lot 1', 'Lot 2', 'Block 1, Lot 2'];
+const addLots = (who: { cookie: string }, body: object, hoa = greenfield) =>
+  testApp.send('POST', `${editorOf(hoa)}/lots`, { cookie: who.cookie, body });
+const listOf = async ({ hoaId }: TestHoa) =>
+  (
+    await database.across((tx) =>
+      tx.select({ name: lots.name }).from(lots).where(eq(lots.hoaId, hoaId)),
+    )
+  ).map(({ name }) => name);
+
+describe('the lots of a split block', () => {
+  it('adds those that are not on the lot list, and gives all of them in the order asked', async () => {
+    await open(ana);
+
+    const first = await addLots(ana, { names: NAMES });
+    const again = await addLots(ana, { names: NAMES });
+
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject(NAMES.map((name) => ({ name })));
+    expect(again.body).toEqual(first.body);
+    // Once, though it was sent twice.
+    const trail = await database.across((tx) =>
+      tx
+        .select({ actor: auditEntries.actorAccountId, details: auditEntries.details })
+        .from(auditEntries)
+        .where(eq(auditEntries.action, 'map_lots_added')),
+    );
+    expect(trail).toEqual([
+      {
+        actor: ana.accountId,
+        details: { count: 2, first: 'Block 1, Lot 1', last: 'Block 1, Lot 2' },
+      },
+    ]);
+    expect((await listOf(greenfield)).toSorted()).toEqual(
+      ['Lot 1', 'Lot 2', 'Lot 10', 'Block 1, Lot 1', 'Block 1, Lot 2'].toSorted(),
+    );
+    expect(await listOf(riverside)).toEqual(['Lot 1']);
+  });
+
+  it('lets a Product Owner add them too', async () => {
+    await open(sam);
+
+    expect((await addLots(sam, { names: NAMES })).status).toBe(200);
+  });
+
+  it('needs the phase of new lots when there are more than one, and refuses one of another HOA', async () => {
+    const phase = (name: string, { hoaId }: TestHoa) =>
+      database.across(async (tx) => {
+        const [area] = await tx
+          .insert(areas)
+          .values({ kind: 'village', name })
+          .returning({ id: areas.id });
+        const areaId = area?.id ?? 0;
+        await tx.insert(hoaAreas).values({ hoaId, areaId });
+        return areaId;
+      });
+    await phase('Greenfield North', greenfield);
+    const south = await phase('Greenfield South', greenfield);
+    const foreign = await phase('Riverside', riverside);
+    await open(ana);
+
+    const refused = { status: 400, body: { fields: [{ field: 'areaId' }] } };
+    expect(await addLots(ana, { names: NAMES })).toMatchObject(refused);
+    expect(await addLots(ana, { names: NAMES, areaId: foreign })).toMatchObject(refused);
+    // Also when there is nothing to add.
+    expect(await addLots(ana, { names: ['Lot 2'], areaId: foreign })).toMatchObject(refused);
+    expect(await listOf(greenfield)).toHaveLength(3);
+
+    expect((await addLots(ana, { names: NAMES, areaId: south })).status).toBe(200);
+    const inSouth = await database.across((tx) =>
+      tx.select({ name: lots.name }).from(lots).where(eq(lots.areaId, south)),
+    );
+    // Lot 2 was on the list already, so it stays where it was.
+    expect(inSouth.map(({ name }) => name).toSorted()).toEqual([
+      'Block 1, Lot 1',
+      'Block 1, Lot 2',
+    ]);
+  });
+
+  it('refuses someone who is not the editor, and does not find another HOA', async () => {
+    await open(ben);
+
+    expect(await addLots(ana, { names: NAMES })).toMatchObject({ status: 409 });
+    expect(await addLots(ana, { names: NAMES }, riverside)).toMatchObject({ status: 404 });
+    expect(await listOf(greenfield)).toHaveLength(3);
+    expect(await listOf(riverside)).toHaveLength(1);
+  });
+
+  it.each([
+    ['no lots', []],
+    [
+      'more lots than one split makes',
+      Array.from({ length: 201 }, (_lot, n) => `Lot ${String(n)}`),
+    ],
+    ['a lot twice', ['Lot 7', 'Lot 7 ']],
+    ['a lot with no name', [' ']],
+    ['a name that is too long', ['x'.repeat(101)]],
+  ])('refuses %s, and adds nothing', async (_what, names) => {
+    await open(ana);
+
+    expect((await addLots(ana, { names })).status).toBe(400);
+    expect(await listOf(greenfield)).toHaveLength(3);
   });
 });
 

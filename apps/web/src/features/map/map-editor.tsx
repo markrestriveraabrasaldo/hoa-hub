@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/button.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
@@ -20,6 +20,7 @@ import { EditorMap } from './editor-map.tsx';
 import { keepChanges, keptChanges } from './kept-changes.ts';
 import {
   checkDraft,
+  lotsOfBlock,
   type MapProblem,
   type OpenedEditor,
   openEditor,
@@ -33,47 +34,34 @@ import { PlanForm } from './plan-form.tsx';
 import { type Area, placeInView } from './plan-placement.ts';
 import { PublishButton, type Published, Versions } from './publishing.tsx';
 import { ShapeForm } from './shape-form.tsx';
-import { type Block, splitBlock, toOutline, toPreview } from './split-block.ts';
+import {
+  type Block,
+  type BlockLot,
+  firstNumbering,
+  splitBlock,
+  toOutline,
+  toPreview,
+} from './split-block.ts';
+import { ToolGuide, TOOLS } from './tool-guide.tsx';
 import { usePictureLink } from './use-picture-link.ts';
 
 const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 /** How much a new plan covers the streets, so that both can be seen. */
 const NEW_PLAN_OPACITY = 60;
 
-const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly hint: string }[] = [
-  {
-    tool: 'select',
-    label: 'Select',
-    hint: 'Tap a lot, a place or a road to change it. Drag its corners to move them.',
-  },
-  {
-    tool: 'trace',
-    label: 'Trace lot',
-    hint: 'Tap each corner of the lot. Tap the last corner again to finish. A corner near another lot’s corner joins it.',
-  },
-  { tool: 'pin', label: 'Drop pin', hint: 'Tap where the lot is. You can trace its shape later.' },
-  { tool: 'place', label: 'Add place', hint: 'Tap where the place is.' },
-  {
-    tool: 'road',
-    label: 'Draw road',
-    hint: 'Tap along the road. Tap the last point again to finish. Start on another road’s point to join them.',
-  },
-  {
-    tool: 'block',
-    label: 'Split block',
-    hint: 'Tap the corner of the block where the first lot is, then the other three. Tap the last corner again to finish.',
-  },
-  {
-    tool: 'plan',
-    label: 'Plan image',
-    hint: 'Put your subdivision’s plan under the map, and trace the lots over it.',
-  },
-];
-
 const NONE_MARKED: ReadonlySet<string> = new Set();
 
 /** How a block is split until the admin says otherwise. */
-const NEW_BLOCK = { rows: '2', lotsInRow: '10', isTurned: false, goesAround: false };
+const NEW_BLOCK = {
+  rows: '2',
+  lotsInRow: '10',
+  areaId: null,
+  isTurned: false,
+  goesAround: false,
+};
+
+/** Lot 2 before Lot 14, as the backend lists them. */
+const BY_NAME = new Intl.Collator('en', { numeric: true });
 
 interface MapEditorProps {
   readonly hoaId: number;
@@ -222,7 +210,8 @@ function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: 
     <Workspace
       hoaId={hoaId}
       session={session}
-      lots={lots}
+      listed={lots}
+      lotAreas={opened.lotAreas}
       asSupport={asSupport}
       isLoading={isLoading}
       onReload={onReload}
@@ -253,6 +242,7 @@ function LookOnly({
             tool={null}
             selected={null}
             onDraw={ignore}
+            onDrawing={ignore}
             onSelect={ignore}
             onReshape={ignore}
             plan={plan}
@@ -276,7 +266,8 @@ function ignore(): void {
 function Workspace({
   hoaId,
   session,
-  lots,
+  listed,
+  lotAreas,
   asSupport,
   isLoading,
   onReload,
@@ -284,7 +275,9 @@ function Workspace({
 }: {
   readonly hoaId: number;
   readonly session: DraftSession;
-  readonly lots: readonly Lot[];
+  /** The lot list as the editor opened with it. */
+  readonly listed: readonly Lot[];
+  readonly lotAreas: readonly Lot[];
   readonly asSupport: boolean;
   readonly isLoading: boolean;
   readonly onReload: () => void;
@@ -303,15 +296,26 @@ function Workspace({
   /** An outlined block that is not on the draft yet. */
   const [block, setBlock] = useState<Block | null>(null);
   const [isBadOutline, setIsBadOutline] = useState(false);
+  /** Corners or points of the shape that is being drawn. */
+  const [points, setPoints] = useState(0);
   /** The fields of the open shape start over after an undo. */
   const [undone, setUndone] = useState(0);
   const isStopped = state.kind === 'stopped';
   const { plan, warning, noteMissing } = usePlan(hoaId, draft.plan);
   const area = useRef<Area>(undefined);
+  /** Lots that went on the lot list with a split block. They stay on it after an undo. */
+  const [newLots, setNewLots] = useState<readonly Lot[]>([]);
+  const lots = useMemo(
+    () =>
+      newLots.length === 0
+        ? listed
+        : [...listed, ...newLots].toSorted((a, b) => BY_NAME.compare(a.name, b.name)),
+    [listed, newLots],
+  );
   const notOnMap = useMemo(() => lotsNotOnMap(draft, lots), [draft, lots]);
   const split = useMemo(
-    () => (block === null ? null : splitBlock(block, notOnMap)),
-    [block, notOnMap],
+    () => (block === null ? null : splitBlock(block, notOnMap, lots)),
+    [block, notOnMap, lots],
   );
   const problems = useProblems(hoaId, draft, state.kind === 'saved' ? revision : null);
   const marked = useMemo(() => markedKeys(problems), [problems]);
@@ -346,16 +350,21 @@ function Workspace({
       setSelected(null);
     }
   };
+  const addingLots = useMutation({
+    mutationFn: ({ names, areaId }: { names: readonly string[]; areaId: number | null }) =>
+      lotsOfBlock(hoaId, names, areaId),
+  });
   const startBlock = (shape: Shape) => {
     const outline = toOutline(shape);
     setIsBadOutline(outline === undefined);
     if (outline !== undefined) {
-      setBlock({ ...NEW_BLOCK, outline, firstLotId: notOnMap[0]?.id ?? null });
+      addingLots.reset();
+      setBlock({ ...NEW_BLOCK, ...firstNumbering(notOnMap), outline });
     }
   };
-  const addBlock = () => {
+  const putOnMap = (blockLots: readonly BlockLot[]) => {
     session.change(
-      ...(split?.lots ?? []).map(({ lot, shape }) => ({
+      ...blockLots.map(({ lot, shape }) => ({
         kind: 'lot' as const,
         item: {
           key: crypto.randomUUID(),
@@ -367,6 +376,29 @@ function Workspace({
       })),
     );
     setBlock(null);
+  };
+  const addBlock = () => {
+    const blockLots = split?.lots ?? [];
+    const names = blockLots.flatMap(({ lot }) => (lot?.id === null ? [lot.name] : []));
+    if (names.length === 0) {
+      putOnMap(blockLots);
+      return;
+    }
+    addingLots.mutate(
+      { names, areaId: block?.areaId ?? null },
+      {
+        onSuccess: (added) => {
+          setNewLots((before) => [...before, ...added]);
+          const byName = new Map(added.map((lot) => [lot.name, lot]));
+          putOnMap(
+            blockLots.map(({ lot, shape }) => ({
+              lot: lot === undefined ? undefined : (byName.get(lot.name) ?? lot),
+              shape,
+            })),
+          );
+        },
+      },
+    );
   };
   const addDrawn = (shape: Shape) => {
     if (tool === 'block') {
@@ -456,12 +488,22 @@ function Workspace({
           ))}
         </fieldset>
         <div className={styles.middle}>
+          {isStopped ? null : (
+            <ToolGuide
+              tool={tool}
+              progress={{
+                points,
+                hasOpenShape: open !== undefined,
+                hasBlock: block !== null,
+                hasPlan: draft.plan !== null,
+              }}
+            />
+          )}
           <div className={styles.over}>
             <p className={styles.hint}>
               {ready === undefined ? null : (
                 <output className={styles.ready}>Now drawing {ready.name}. </output>
               )}
-              {TOOLS.find((each) => each.tool === tool)?.hint}
             </p>
             <button
               type="button"
@@ -488,6 +530,7 @@ function Workspace({
               tool={isStopped || block !== null ? null : tool}
               selected={selected}
               onDraw={addDrawn}
+              onDrawing={setPoints}
               onSelect={setSelected}
               onReshape={(key, shape) => {
                 const reshaped = withShape(findShape(draft, key), shape);
@@ -514,6 +557,9 @@ function Workspace({
               block={block}
               split={split}
               notOnMap={notOnMap}
+              lotAreas={lotAreas}
+              isAdding={addingLots.isPending}
+              error={addingLots.error}
               onChange={setBlock}
               onAdd={addBlock}
               onCancel={() => {

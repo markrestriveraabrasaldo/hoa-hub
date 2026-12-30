@@ -122,7 +122,25 @@ The system SHALL let an editor outline a block with four corners and split it in
 - **THEN** the split is refused with a clear message and the draft is unchanged
 
 ### Requirement: Numbering the lots of a block
-The system SHALL link the lots of a split block in the order of the lot list, starting from a lot the editor picks and skipping lots already on the map. The first lot SHALL go in the corner that was outlined first. The editor SHALL be able to turn the numbering around, or let it go around the block.
+The system SHALL let the editor number the lots of a split block by the block's name and a first lot number, or in the order of the lot list from a lot the editor picks. Both SHALL skip lots already on the map. Numbering by name SHALL use the lots that are on the lot list, and SHALL add the missing ones to it when the block is added. Before that, the editor SHALL say how many are new. The first lot SHALL go in the corner that was outlined first. The editor SHALL be able to turn the numbering around, or let it go around the block.
+
+#### Scenario: New block
+- **WHEN** an HOA Admin or Product Owner splits a block into 2 rows of 12 lots named "Block 1" from number 1, and none of them are on the lot list
+- **THEN** the preview shows "Block 1, Lot 1" to "Block 1, Lot 24" and says they are new
+- **AND** adding them puts all 24 on the lot list and on the draft
+- **AND** the audit trail records who added them, how many, and the first and the last
+
+#### Scenario: Adding the lots fails
+- **WHEN** the new lots cannot be added, or a village or phase must be picked first
+- **THEN** the editor says why, and the outlined block stays as it was filled in
+
+#### Scenario: Undoing a new block
+- **WHEN** a block with new lots is undone
+- **THEN** its shapes are gone from the draft, and its lots stay on the lot list as lots that are not on the map
+
+#### Scenario: Someone who is not the editor
+- **WHEN** a person who does not hold the editing lock, or an admin of another HOA, tries to add the lots of a block
+- **THEN** it is refused and the lot list is unchanged
 
 #### Scenario: Numbering turned around
 - **WHEN** the admin turns the numbering around
@@ -140,6 +158,29 @@ The system SHALL link the lots of a split block in the order of the lot list, st
 #### Scenario: Lot already on the map
 - **WHEN** "Block 5, Lot 3" is already on the map and a block is split starting at "Block 5, Lot 1"
 - **THEN** "Block 5, Lot 3" is skipped and is not drawn twice
+
+### Requirement: Help with the tools
+The editor SHALL say, for each tool, what to do step by step, and mark the step that comes next. While a shape is being drawn, buttons on the map SHALL finish it, take back its last corner, and cancel it, so nobody needs to know a key or a second tap. The fourth corner SHALL finish the outline of a block.
+
+#### Scenario: Finishing a lot
+- **WHEN** an admin has placed four corners of a lot and presses "Finish lot"
+- **THEN** the lot has those four corners, wherever the pointer is
+
+#### Scenario: Too few corners
+- **WHEN** a lot has fewer than three corners, or a road fewer than two points
+- **THEN** there is no button to finish it yet
+
+#### Scenario: Wrong corner
+- **WHEN** the admin presses "Undo corner"
+- **THEN** only the last corner is gone, and drawing goes on
+
+#### Scenario: Changing their mind while drawing
+- **WHEN** the admin presses "Cancel" while drawing
+- **THEN** what was drawn is gone and the draft is unchanged
+
+#### Scenario: Outlining a block
+- **WHEN** the admin places the fourth corner of a block
+- **THEN** the form to split it opens, and more taps on the map do not start another block
 
 ### Requirement: Undo in the editor
 The system SHALL let an editor undo their changes to the draft one step at a time, the newest first, up to 50 steps, back to when they opened the editor. A split block SHALL be one step, and so SHALL what is typed in one field in one go. Once the editing lock is lost or a save is refused, the steps SHALL be gone. Undo SHALL NOT change the published map or anyone else's changes.

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PolygonShape, Position } from './map-style.ts';
-import { type Block, type Outline, splitBlock, toOutline, toPreview } from './split-block.ts';
+import {
+  type Block,
+  firstNumbering,
+  type Outline,
+  splitBlock,
+  toOutline,
+  toPreview,
+} from './split-block.ts';
 
 const [A, B, C, D]: Outline = [
   [120.73, 15.21],
@@ -20,6 +27,10 @@ const block = (more: Partial<Block> = {}): Block => ({
   outline: [A, B, C, D],
   rows: '2',
   lotsInRow: '3',
+  numbering: 'list',
+  blockName: '',
+  firstNumber: '1',
+  areaId: null,
   firstLotId: 1,
   isTurned: false,
   goesAround: false,
@@ -155,5 +166,65 @@ describe('splitting a block', () => {
     const split = splitBlock(block({ rows: '3', lotsInRow: '67' }), LOTS);
     expect(split.lots).toEqual([]);
     expect(split.lotsInRowProblem).toBe('This makes 201 lots. Split up to 200 at once.');
+  });
+});
+
+const typed = (more: Partial<Block> = {}): Block =>
+  block({ numbering: 'typed', blockName: 'Block 1', firstLotId: null, ...more });
+const lotsOf = (split: ReturnType<typeof splitBlock>) => split.lots.map(({ lot }) => lot);
+
+describe('numbering by block and lot number', () => {
+  it('names new lots after the block', () => {
+    const split = splitBlock(typed({ rows: '2', lotsInRow: '12' }), LOTS, LOTS);
+
+    expect(split.lots).toHaveLength(24);
+    expect(lotsOf(split).at(0)).toEqual({ id: null, name: 'Block 1, Lot 1' });
+    expect(lotsOf(split).at(-1)).toEqual({ id: null, name: 'Block 1, Lot 24' });
+  });
+
+  it('uses the lots that are on the list, and goes past those that are on the map', () => {
+    const list = LOTS.slice(0, 3);
+    const notOnMap = list.filter(({ id }) => id !== 2);
+
+    const split = splitBlock(
+      typed({ blockName: ' block  5 ', rows: '1', lotsInRow: '4' }),
+      notOnMap,
+      list,
+    );
+
+    expect(lotsOf(split)).toEqual([
+      { id: 1, name: 'Block 5, Lot 1' },
+      { id: 3, name: 'Block 5, Lot 3' },
+      { id: null, name: 'block 5, Lot 4' },
+      { id: null, name: 'block 5, Lot 5' },
+    ]);
+  });
+
+  it('numbers nothing until the block has a name', () => {
+    expect(lotsOf(splitBlock(typed({ blockName: ' ' }), LOTS))).toEqual(
+      Array.from({ length: 6 }, () => undefined),
+    );
+  });
+
+  it.each(['', '0', '1.5', '10000'])('refuses %j as the first number', (firstNumber) => {
+    const split = splitBlock(typed({ firstNumber }), LOTS);
+
+    expect(split.lots).toEqual([]);
+    expect(split.firstNumberProblem).toBe('Use a whole number from 1 to 9999.');
+  });
+
+  it('starts at the first lot that is not on the map', () => {
+    expect(firstNumbering([{ id: 4, name: 'Block 5, Lot 12' }])).toEqual({
+      numbering: 'typed',
+      blockName: 'Block 5',
+      firstNumber: '12',
+      firstLotId: 4,
+    });
+    expect(firstNumbering([])).toMatchObject({ numbering: 'typed', blockName: '' });
+    // Names it cannot count on from follow the list.
+    expect(firstNumbering([{ id: 4, name: 'Clubhouse Unit A' }])).toMatchObject({
+      numbering: 'list',
+      firstLotId: 4,
+    });
   });
 });

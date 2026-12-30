@@ -7,13 +7,22 @@ export type Outline = readonly [Position, Position, Position, Position];
 export const MAX_ROWS = 10;
 export const MAX_LOTS_IN_ROW = 100;
 export const MAX_LOTS = 200;
+const MAX_FIRST_NUMBER = 9999;
+/** Leaves room for the number: the name of a lot has at most 100 characters. */
+export const MAX_BLOCK_NAME = 80;
 
 /** A block that is outlined but not on the draft yet, as it is filled in. */
 export interface Block {
   readonly outline: Outline;
   readonly rows: string;
   readonly lotsInRow: string;
-  /** Nothing when every lot is on the map. */
+  /** `typed` names them after the block. `list` follows the lot list, whatever the names on it are. */
+  readonly numbering: 'typed' | 'list';
+  readonly blockName: string;
+  readonly firstNumber: string;
+  /** The village or phase of the new lots. Nothing while none is picked. */
+  readonly areaId: number | null;
+  /** For `list`. Nothing when every lot is on the map. */
   readonly firstLotId: number | null;
   /** Each row starts from its other end. */
   readonly isTurned: boolean;
@@ -21,9 +30,15 @@ export interface Block {
   readonly goesAround: boolean;
 }
 
+/** A lot by its name. A new one, which is not on the lot list yet, has no id. */
+export interface BlockLotName {
+  readonly id: number | null;
+  readonly name: string;
+}
+
 export interface BlockLot {
   /** Nothing for a shape that has no lot left to link to. */
-  readonly lot: Lot | undefined;
+  readonly lot: BlockLotName | undefined;
   readonly shape: PolygonShape;
 }
 
@@ -32,6 +47,24 @@ export interface SplitBlock {
   readonly lots: readonly BlockLot[];
   readonly rowsProblem: string | undefined;
   readonly lotsInRowProblem: string | undefined;
+  readonly firstNumberProblem: string | undefined;
+}
+
+/** `Block 5, Lot 12` in its two parts. */
+const NAME = /^(?<block>.+), Lot (?<number>\d{1,4})$/iu;
+
+/** Where the numbers start until the admin says otherwise: at the first lot that is not on the map. */
+export function firstNumbering(
+  notOnMap: readonly Lot[],
+): Pick<Block, 'numbering' | 'blockName' | 'firstNumber' | 'firstLotId'> {
+  const [first] = notOnMap;
+  const parts = first === undefined ? undefined : NAME.exec(first.name)?.groups;
+  return {
+    numbering: first === undefined || parts !== undefined ? 'typed' : 'list',
+    blockName: parts?.['block'] ?? '',
+    firstNumber: parts?.['number'] ?? '1',
+    firstLotId: first?.id ?? null,
+  };
 }
 
 /** The outline a block can be split in, or nothing when it is not usable. */
@@ -57,8 +90,12 @@ function turnAt(before: Position, corner: Position, after: Position): number {
   );
 }
 
-/** Splits a block, and numbers it with the lots that are not on the map, in the order of the lot list. */
-export function splitBlock(block: Block, notOnMap: readonly Lot[]): SplitBlock {
+/** Splits a block, and numbers it with lots that are not on the map. */
+export function splitBlock(
+  block: Block,
+  notOnMap: readonly Lot[],
+  lotList: readonly Lot[] = notOnMap,
+): SplitBlock {
   const rows = wholeNumber(block.rows, MAX_ROWS);
   const lotsInRow = wholeNumber(block.lotsInRow, MAX_LOTS_IN_ROW);
   const total = (rows ?? 0) * (lotsInRow ?? 0);
@@ -73,10 +110,22 @@ export function splitBlock(block: Block, notOnMap: readonly Lot[]): SplitBlock {
           : total > MAX_LOTS
             ? `This makes ${String(total)} lots. Split up to ${String(MAX_LOTS)} at once.`
             : undefined,
+      firstNumberProblem: undefined,
     };
   }
-  const first = notOnMap.findIndex(({ id }) => id === block.firstLotId);
-  const next = first === -1 ? [] : notOnMap.slice(first);
+  const firstNumber = wholeNumber(block.firstNumber, MAX_FIRST_NUMBER);
+  if (block.numbering === 'typed' && firstNumber === undefined) {
+    return {
+      lots: [],
+      rowsProblem: undefined,
+      lotsInRowProblem: undefined,
+      firstNumberProblem: `Use a whole number from 1 to ${String(MAX_FIRST_NUMBER)}.`,
+    };
+  }
+  const next =
+    block.numbering === 'typed'
+      ? lotsNamedAfter(block.blockName, firstNumber ?? 1, total, notOnMap, lotList)
+      : lotsFrom(block.firstLotId, notOnMap);
   return {
     lots: shapesInOrder(block, rows, lotsInRow).map((shape, index) => ({
       lot: next[index],
@@ -84,7 +133,38 @@ export function splitBlock(block: Block, notOnMap: readonly Lot[]): SplitBlock {
     })),
     rowsProblem: undefined,
     lotsInRowProblem: undefined,
+    firstNumberProblem: undefined,
   };
+}
+
+function lotsFrom(firstLotId: number | null, notOnMap: readonly Lot[]): readonly Lot[] {
+  const first = notOnMap.findIndex(({ id }) => id === firstLotId);
+  return first === -1 ? [] : notOnMap.slice(first);
+}
+
+/** This many lots of a block, counting up from the first number and past the lots that are on the map. */
+function lotsNamedAfter(
+  blockName: string,
+  firstNumber: number,
+  count: number,
+  notOnMap: readonly Lot[],
+  lotList: readonly Lot[],
+): BlockLotName[] {
+  const block = blockName.trim().replaceAll(/\s+/gu, ' ');
+  if (block === '') {
+    return [];
+  }
+  const free = new Map(notOnMap.map((lot) => [lot.name.toLowerCase(), lot]));
+  const listed = new Set(lotList.map(({ name }) => name.toLowerCase()));
+  const named: BlockLotName[] = [];
+  for (let number = firstNumber; named.length < count; number += 1) {
+    const name = `${block}, Lot ${String(number)}`;
+    const known = free.get(name.toLowerCase());
+    if (known !== undefined || !listed.has(name.toLowerCase())) {
+      named.push(known ?? { id: null, name });
+    }
+  }
+  return named;
 }
 
 function wholeNumber(text: string, max: number): number | undefined {

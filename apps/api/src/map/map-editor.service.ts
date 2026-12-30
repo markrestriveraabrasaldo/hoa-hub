@@ -1,15 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
+import { type Named, placesForLots } from '../auth/areas.service.js';
 import { hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { HoaScope } from '../auth/hoa-scope.js';
-import type { LotView } from '../auth/lots.service.js';
+import { type LotView, lotsNamed } from '../auth/lots.service.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { applySave, type DraftShapes, findDraft, readShapes, startDraft } from './draft.js';
 import { type Editor, releaseLock, takeLock, holdLock } from './editing-lock.js';
 import { runForEditor } from './editor-access.js';
+import { MAP_AUDIT_ACTIONS, recordMapEvent } from './map-audit.js';
 import { DraftChangedError } from './map-errors.js';
-import type { SaveInput } from './map-input.js';
+import type { BlockLotsInput, SaveInput } from './map-input.js';
 import { mapVersions } from './map.schema.js';
 
 /** Who is editing the draft, and which save it is at. */
@@ -28,6 +30,8 @@ export interface MapEditorView extends EditingView {
   readonly shapes: DraftShapes;
   /** The whole lot list, to link shapes to and to say which lots are not on the map. */
   readonly lots: readonly LotView[];
+  /** Where a new lot can be. There is something to pick only when there are more than one. */
+  readonly lotAreas: readonly Named[];
 }
 
 /**
@@ -63,6 +67,7 @@ export class MapEditorService {
           .from(lots)
           .where(data.owns(lots))
           .orderBy(sql`${lots.name} COLLATE natural_order`, lots.id),
+        lotAreas: await placesForLots(data),
       };
     });
   }
@@ -82,6 +87,21 @@ export class MapEditorService {
 
   stopEditing(caller: Caller, hoaId: number): Promise<void> {
     return runForEditor(this.scope, caller, hoaId, (data) => releaseLock(data, caller));
+  }
+
+  /** The lots with these names, to link a split block to. New ones go on the lot list for good. */
+  lotsOfBlock(caller: Caller, hoaId: number, block: BlockLotsInput): Promise<LotView[]> {
+    return runForEditor(this.scope, caller, hoaId, async (data) => {
+      await holdLock(data, caller);
+      const { found, added } = await lotsNamed(data, block);
+      const [first, last] = [added[0], added.at(-1)];
+      if (first !== undefined && last !== undefined) {
+        await recordMapEvent(data, caller, MAP_AUDIT_ACTIONS.lotsAdded, {
+          details: { count: added.length, first: first.name, last: last.name },
+        });
+      }
+      return [...found];
+    });
   }
 
   /** Saves what changed. Sending the same save again gives the same answer. */

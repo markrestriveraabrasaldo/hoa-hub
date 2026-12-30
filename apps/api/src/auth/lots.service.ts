@@ -114,6 +114,39 @@ export class LotsService {
 }
 
 /**
+ * The HOA's lots with these names, in this order. Those that are not on its
+ * list yet are added to it, all in one place. Doing it again adds nothing.
+ */
+export async function lotsNamed(
+  data: HoaData,
+  { names, areaId }: { readonly names: readonly string[]; readonly areaId?: number | undefined },
+): Promise<{ readonly found: readonly LotView[]; readonly added: readonly LotView[] }> {
+  const columns = { id: lots.id, name: lots.name };
+  const find = () =>
+    data.tx
+      .select(columns)
+      .from(lots)
+      .where(data.owns(lots, inArray(lots.name, [...names])));
+  const inOrder = (some: readonly LotView[]) => {
+    const byName = new Map(some.map((lot) => [lot.name, lot]));
+    return names.flatMap((name) => byName.get(name) ?? []);
+  };
+  const before = await find();
+  const hasNew = before.length < names.length;
+  // One that was sent is always checked. It has to be sent only for new lots.
+  const area = hasNew || areaId !== undefined ? await placeFor(data, areaId) : null;
+  if (!hasNew) {
+    return { found: inOrder(before), added: [] };
+  }
+  const added = await data.tx
+    .insert(lots)
+    .values(names.map((name) => ({ hoaId: data.hoaId, name, areaId: area?.id ?? null })))
+    .onConflictDoNothing({ target: [lots.hoaId, lots.name] })
+    .returning(columns);
+  return { found: inOrder(await find()), added: inOrder(added) };
+}
+
+/**
  * The place for a lot being saved. Refuses an area this HOA does not own, and
  * a lot without a phase in a village that has them. An HOA with no area yet
  * can still make its list.

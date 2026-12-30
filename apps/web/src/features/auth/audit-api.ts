@@ -93,8 +93,12 @@ const mapEntry = z.discriminatedUnion('action', [
     action: z.literal('map_restored'),
     details: z.object({ version: z.number(), from: z.number() }),
   }),
+  common.extend({
+    action: z.literal('map_lots_added'),
+    details: z.object({ count: z.number(), first: z.string(), last: z.string() }),
+  }),
 ]);
-/** A new version of the map. */
+/** A new version of the map, or lots that were added with it. */
 export type MapEntry = z.infer<typeof mapEntry>;
 
 const areaEntry = common.extend({
