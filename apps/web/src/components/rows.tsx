@@ -65,6 +65,8 @@ export function Rows({
 
 interface RowProps {
   readonly title: string;
+  /** A badge before the title. */
+  readonly start?: ReactNode;
   /** An amount of money, joined to the title by dots. */
   readonly amount?: string;
   /** There is nothing to do about the amount, so it does not stand out. */
@@ -78,10 +80,13 @@ interface RowProps {
   readonly below?: ReactNode;
   /** Shades the whole row, to show that `below` belongs to it. For a row in a `Sheet`. */
   readonly isOpen?: boolean;
+  /** What the row is about is open somewhere else on the page. */
+  readonly isPicked?: boolean;
 }
 
 export function Row({
   title,
+  start,
   amount,
   isQuiet = false,
   line,
@@ -89,9 +94,15 @@ export function Row({
   end,
   below,
   isOpen = false,
+  isPicked = false,
 }: RowProps) {
   return (
-    <li className={isOpen ? `${styles.row} ${styles.open}` : styles.row}>
+    <li
+      className={[styles.row, isOpen && styles.open, isPicked && styles.picked]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {start === undefined ? null : <div className={styles.start}>{start}</div>}
       <div className={styles.text}>
         <p className={amount === undefined ? styles.title : `${styles.title} ${styles.withAmount}`}>
           <span>{title}</span>
@@ -127,6 +138,36 @@ export function RowLink({
       {children}
       <Arrow points="on" />
     </Link>
+  );
+}
+
+/** Like `RowLink`, for what opens on the same page. */
+export function RowButton({
+  label,
+  isOpen,
+  onPress,
+  children,
+}: {
+  readonly label: string;
+  readonly isOpen: boolean;
+  /** Gets the button, so that the keyboard can go back to it. */
+  readonly onPress: (button: HTMLButtonElement) => void;
+  /** A few words about the row, before the arrow. */
+  readonly children?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={isOpen}
+      className={`${styles.link} ${styles.button}`}
+      onClick={({ currentTarget }) => {
+        onPress(currentTarget);
+      }}
+    >
+      {children === undefined ? null : <span className={styles.about}>{children}</span>}
+      <Arrow points="on" />
+    </button>
   );
 }
 

@@ -4,7 +4,7 @@ import { Arrow } from './arrow.tsx';
 import styles from './button.module.css';
 
 interface ButtonProps {
-  readonly kind?: 'main' | 'secondary' | 'destructive';
+  readonly kind?: 'main' | 'secondary' | 'destructive' | 'quiet';
   /** Left out, the button submits the form it is in. */
   readonly onPress?: () => void;
   /** What a screen reader says, when the words on the button do not say enough on their own. */

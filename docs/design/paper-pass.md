@@ -187,6 +187,15 @@ On a phone they get 2.6% of its width at each side of the word, 16 at most, so t
 - Bill row: title 15.5 / 700, a leader, amount in DM Mono, a 12.5 muted line under the title, and a stamp in a 64-wide column.
 - Notification: a 4px bar in the status color down the left edge, title 15.5 / 700, line 13 muted, a 9px round `#A33A1E` dot when unread.
 
+### Folders and what is open
+
+- Folder: a tab with the name at 15.5 / 700, a folder icon and a slanted right side, on a sheet with a 3px top rule in the color of the tab. Pine with white. The folder of what belongs to no estate has the idle tab color with ink.
+- Badge at the start of a row: a 36 circle. Tint with a Pine house when it has an HOA. A dashed circle in waiting blue with a link icon when it still needs one, and the line under the name says so in the same blue.
+- A row that opens something on the same page has only its arrow, and a few muted words before it.
+- What is open lies beside the list from 760px, and its row is tint with a 4px Pine left edge. On a phone it is a drawer from below: 12px top corners, a handle, at most 88% of the screen, with the page behind it under ink at 45%.
+- In it, one ink button for what comes first. Unlink or Delete comes last, as a row with a few words on what it does.
+- A quiet button is Pine words at 15 / 700 without an edge, for small additions at the end of a folder.
+
 ### Motion
 
 Mark chose this on December 30, 2026, from a page of samples. Everything behaves like paper on a desk: it slides, gets stamped and gets printed. The times and curves are tokens (`--time-…`, `--ease-…`). They are all 0 for people who ask their device for less motion, so never write a time in a component.
