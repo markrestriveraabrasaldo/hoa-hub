@@ -218,6 +218,27 @@ it('links a traced shape to a lot, and saves it by itself a moment later', async
   expect(localStorage).toHaveLength(0);
 });
 
+it('keeps the work while the backend starts again, and tries again', async () => {
+  const { sent, replies } = backend();
+  const save = replies[`PATCH ${EDITOR}`];
+  // Not from the backend, but from what stands before it.
+  replies[`PATCH ${EDITOR}`] = () => new Response('<h1>Bad gateway</h1>', { status: 502 });
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Trace lot' }));
+  draw(SQUARE);
+  await wait(2100);
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Not saved yet.');
+
+  if (save !== undefined) {
+    replies[`PATCH ${EDITOR}`] = save;
+  }
+  await wait(5100);
+
+  expect(await screen.findByText('All changes are saved.')).toBeVisible();
+  expect(sent[`PATCH ${EDITOR}`]).toHaveLength(2);
+});
+
 it('gives a pin its real shape, and keeps its lot and street', async () => {
   const { sent } = backend();
   const { user } = openApp('/map/edit');

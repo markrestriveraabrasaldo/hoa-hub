@@ -49,8 +49,13 @@ function Form({ message }: { readonly message: string }) {
 }
 
 describe('without a connection', () => {
+  const send = vi.fn<() => Promise<Response>>(() =>
+    Promise.reject(new TypeError('Failed to fetch')),
+  );
+
   beforeEach(() => {
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    send.mockClear();
+    vi.stubGlobal('fetch', send);
     onlineManager.setOnline(false);
   });
   afterEach(() => {
@@ -66,7 +71,7 @@ describe('without a connection', () => {
     );
   });
 
-  it('a button says so at once', async () => {
+  it('a button says so at once, and sends nothing when the connection returns', async () => {
     const scrolledTo = watchScrolling();
     render(<Pay />, { wrapper });
 
@@ -78,6 +83,22 @@ describe('without a connection', () => {
     await waitFor(() => {
       expect(scrolledTo).toHaveLength(1);
     });
+
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(send).toHaveBeenCalledOnce();
+  });
+});
+
+describe('when a page can’t be shown', () => {
+  it.each(['not_found', 'not_allowed'])('does not offer to try again: %s', async (code) => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(Response.json({ code, message: 'You can’t see this.' }, { status: 404 })),
+    );
+    render(<Bills />, { wrapper });
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
