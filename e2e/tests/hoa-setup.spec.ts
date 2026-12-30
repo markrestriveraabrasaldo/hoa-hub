@@ -23,10 +23,13 @@ test('a Product Owner sets up a village, creates its HOA and invites its first a
   await page.getByRole('button', { name: 'New village' }).click();
   await page.getByLabel('Village name').fill(village);
   await page.getByRole('button', { name: 'Create village' }).click();
+  await page.getByRole('button', { name: `Open ${village}` }).click();
   await page.getByRole('button', { name: `Add phase to ${village}` }).click();
   await page.getByLabel('Phase name').fill('Phase 1');
   await page.getByRole('button', { name: 'Create phase' }).click();
   await expect(page.getByRole('list', { name: `Phases of ${village}` })).toContainText('Phase 1');
+  // On a phone the open village lies over the tabs.
+  await page.keyboard.press('Escape');
 
   await page.getByRole('link', { name: 'HOAs' }).click();
   await page.getByRole('link', { name: 'Create HOA' }).click();

@@ -1,0 +1,53 @@
+.folder {
+  --folder: var(--color-brand);
+  --on-folder: var(--color-on-brand);
+
+  min-width: 0;
+}
+
+.loose {
+  --folder: var(--color-tab-idle);
+  --on-folder: var(--color-ink);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 32px 8px 14px;
+  border-radius: 7px 0 0;
+  background: var(--folder);
+  color: var(--on-folder);
+  font-size: var(--text-row-title-size);
+  font-weight: var(--text-row-title-weight);
+  line-height: var(--text-row-title-line);
+  overflow-wrap: anywhere;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 100%, 0 100%);
+}
+
+.tab span {
+  min-width: 0;
+}
+
+.tab svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 var(--size-panel-padding) 12px;
+  border-top: 3px solid var(--folder);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}

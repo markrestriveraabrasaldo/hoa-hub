@@ -1,0 +1,121 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.hint {
+  display: none;
+}
+
+/* Over the tabs, and under the slip that says something is done. */
+.shade {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  background: var(--color-ink);
+  opacity: 0.45;
+  animation: darken var(--time-move);
+}
+
+.drawer {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 88dvh;
+  padding: 8px 16px 16px;
+  border-radius: 12px 12px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  animation: rise var(--time-slide) var(--ease-out);
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inside:focus {
+  outline: none;
+}
+
+/* A handle, as on the sheet of More. */
+.drawer::before {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 10px;
+  border-radius: 2px;
+  background: var(--color-line);
+  content: '';
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes darken {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 760px) {
+  /* Where the two don't fit side by side, the open one is above the list. */
+  .both {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    gap: 20px;
+  }
+
+  .list {
+    flex: 1.3 1 380px;
+  }
+
+  .beside {
+    position: sticky;
+    z-index: 1;
+    top: 28px;
+    flex: 1 1 300px;
+    min-width: 0;
+  }
+
+  .hint {
+    display: block;
+    margin: 0;
+    padding: 24px var(--size-panel-padding);
+    border: 1.5px dashed var(--color-control-border);
+    color: var(--color-muted);
+    font-size: var(--text-body-small-size);
+  }
+
+  .shade,
+  .close,
+  .drawer::before {
+    display: none;
+  }
+
+  .drawer {
+    position: static;
+    max-height: calc(100dvh - 56px);
+    padding: var(--size-panel-padding);
+    border-radius: 0;
+    animation: settle var(--time-settle) var(--ease-out);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
