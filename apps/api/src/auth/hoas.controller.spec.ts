@@ -6,7 +6,14 @@ import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js'
 import { openTestDatabase } from '../../test/test-database.js';
 import type { LineShape } from '../map/geometry.js';
 import { mapRoads, mapVersions } from '../map/map.schema.js';
-import { areas, auditEntries, hoas, type MembershipRole, memberships } from './auth.schema.js';
+import {
+  areas,
+  auditEntries,
+  estates,
+  hoas,
+  type MembershipRole,
+  memberships,
+} from './auth.schema.js';
 
 // `beforeEach` makes its village first, so the id is always the first one.
 const NEW_HOA = { name: 'Greenfield Homes', adminEmail: 'ana.reyes@hoa-hub.test', areaId: 1 };
@@ -183,6 +190,35 @@ describe('setting up HOAs', () => {
     expect(JSON.stringify(all.body)).not.toContain('Liza');
     const found = await testApp.send('GET', 'hoas?search=green', { cookie: owner });
     expect(found.body).toMatchObject({ items: [{ name: 'Greenfield Village' }], total: 1 });
+  });
+
+  it('lists the estate of each HOA, for a village and for a phase in one', async () => {
+    await db.insert(estates).values({ name: 'Greenwoods Estate' });
+    const estateId = 1;
+    await db.insert(areas).values([
+      { kind: 'village', name: 'Aspen', estateId },
+      { kind: 'village', name: 'Maple Grove', estateId },
+    ]);
+    await db.insert(areas).values({ kind: 'phase', name: 'Phase 1', parentId: 3 });
+    for (const [name, areaId] of [
+      ['Aspen Homes', 2],
+      ['Greenfield Homes', 1],
+      ['Maple Homes', 4],
+    ]) {
+      await create({ ...NEW_HOA, name, areaId });
+    }
+
+    expect((await testApp.send('GET', 'hoas', { cookie: owner })).body).toMatchObject({
+      items: [
+        { name: 'Aspen Homes', estates: ['Greenwoods Estate'] },
+        { name: 'Greenfield Homes', estates: [] },
+        { name: 'Maple Homes', estates: ['Greenwoods Estate'] },
+      ],
+    });
+    // A page with nothing on it.
+    expect(
+      (await testApp.send('GET', 'hoas?search=nothing', { cookie: owner })).body,
+    ).toMatchObject({ items: [], total: 0 });
   });
 
   it('puts HOA 2 before HOA 10', async () => {

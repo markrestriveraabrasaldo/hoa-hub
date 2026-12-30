@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, ButtonLink } from '../../components/button.tsx';
+import { Letter } from '../../components/letter.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
@@ -71,10 +72,10 @@ function CheckYourEmail({ email }: { readonly email: string }) {
   return (
     <Screen title="Check your email" back={{ to: '/sign-in', name: 'sign in' }}>
       {/* The same words whether or not the email has an account. */}
-      <StateMessage kind="waiting" title="Open the link we sent">
+      <Letter kicker="On its way" title="Open the link we sent">
         If {email} has an account, we sent it a link. It works once and lasts 1 hour. Set your new
         password there. You can close this page.
-      </StateMessage>
+      </Letter>
       {warning === null ? null : <Warning>{warning}</Warning>}
       {again.isSuccess ? (
         <Confirmation>

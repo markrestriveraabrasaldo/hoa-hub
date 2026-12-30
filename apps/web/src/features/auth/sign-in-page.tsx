@@ -10,6 +10,7 @@ import { signIn, startGoogleSignIn } from './auth-api.ts';
 import styles from './auth.module.css';
 import { googleMessage } from './google-message.ts';
 import { meQuery } from './use-me.ts';
+import { Welcome } from './welcome.tsx';
 
 export function SignInPage() {
   const navigate = useNavigate();
@@ -43,7 +44,7 @@ export function SignInPage() {
     (password.isIdle && google.isIdle ? googleMessage(searchParams.get('google')) : null);
 
   return (
-    <Screen title="Sign in">
+    <Screen title="Sign in" top={<Welcome />}>
       {warning === null ? null : <Warning>{warning}</Warning>}
       <Button
         kind="secondary"
@@ -55,7 +56,7 @@ export function SignInPage() {
       >
         Sign in with Google
       </Button>
-      <div className={styles.divider}>or</div>
+      <div className={styles.divider}>or with your email</div>
       <form
         className={styles.form}
         noValidate
@@ -82,14 +83,14 @@ export function SignInPage() {
           placeholder="Your password"
           error={fieldError(password.error, 'password')}
         />
-        <Link to="/forgot-password" className={styles.link}>
-          Forgot password?
-        </Link>
         <p className={styles.helper}>
           After 5 wrong tries you’ll wait 15 minutes, and we’ll email you.
         </p>
         <ActionArea>
           <Button busy={password.isPending}>Sign in</Button>
+          <Link to="/forgot-password" className={`${styles.link} ${styles.middle}`}>
+            Forgot password?
+          </Link>
           <p className={`${styles.helper} ${styles.centered}`}>
             New here? Ask your HOA for its join link.
           </p>

@@ -34,17 +34,22 @@ test('a Product Owner sets up a village, creates its HOA and invites its first a
   await page.getByRole('link', { name: 'HOAs' }).click();
   await page.getByRole('link', { name: 'Create HOA' }).click();
   await page.getByLabel('HOA name').fill(name);
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByLabel('Find a village or phase').fill(village);
   await page.getByLabel(village, { exact: true }).check();
-  await page.getByLabel('Email').fill('new.admin@hoa-hub.test');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByLabel('Email of the first HOA Admin').fill('new.admin@hoa-hub.test');
   await page.getByRole('button', { name: 'Create HOA and send invite' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Areas it owns' })).toContainText(village);
-  await expect(page.getByText(/\/join\/[0-9a-f]{32}$/)).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Open invites' })).toContainText(
+  const opened = page.getByRole('region', { name });
+  await expect(opened.getByRole('list', { name: 'Open invites' })).toContainText(
     'new.admin@hoa-hub.test',
   );
+  await opened.getByRole('button', { name: 'Areas it owns' }).click();
+  await expect(page.getByRole('list', { name: 'Areas it owns' })).toContainText(village);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Join link' }).click();
+  await expect(page.getByText(/\/join\/[0-9a-f]{32}$/)).toBeVisible();
 });
 
 test('an HOA Admin adds a lot, finds it and removes it', async ({ page }, testInfo) => {

@@ -14,7 +14,6 @@ import {
 it.each([
   ['/forgot-password', notSignedIn, 'Back to sign in', '/sign-in'],
   ['/hoas/new', signedInAsProductOwner, 'Back to all HOAs', '/hoas'],
-  ['/hoas/3', signedInAsProductOwner, 'Back to all HOAs', '/hoas'],
   ['/hoas/3/support', signedInAsProductOwner, 'Back to the HOA', '/hoas/3'],
   ['/gate-passes/lots/14', signedInAsAdmin, 'Back to the lots', '/gate-passes/lots'],
   ['/gate-passes/lots/14/new', signedInAsAdmin, 'Back to the lot', '/gate-passes/lots/14'],

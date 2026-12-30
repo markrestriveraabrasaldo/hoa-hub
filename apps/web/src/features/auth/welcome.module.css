@@ -1,0 +1,40 @@
+.welcome {
+  --gate-back: transparent;
+  --gate-line: var(--color-on-brand);
+  --gate-post: var(--color-brand);
+
+  overflow: hidden;
+  padding: 26px var(--size-page-padding) 0;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.welcome svg {
+  height: 112px;
+  margin-top: 12px;
+  border: 0;
+}
+
+/* To the edge of the sheet of paper that the page is there. */
+@media (min-width: 760px) {
+  .welcome {
+    margin: -8px -8px 0;
+    padding-inline: 24px;
+  }
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-page-title-size);
+  font-weight: var(--text-page-title-weight);
+  line-height: var(--text-page-title-line);
+  letter-spacing: var(--text-page-title-tracking);
+}
+
+.title small {
+  display: block;
+  margin-top: 5px;
+  font-size: var(--text-body-small-size);
+  font-weight: 400;
+  letter-spacing: 0;
+}

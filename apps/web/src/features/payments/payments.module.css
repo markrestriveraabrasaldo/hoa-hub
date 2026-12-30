@@ -199,6 +199,31 @@
   }
 }
 
+/* With a stamp and a button on a line of their own. */
+.wraps {
+  flex-wrap: wrap;
+}
+
+.wraps .slipText {
+  flex-basis: 160px;
+}
+
+.slipEnd {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.slipEnd button {
+  width: auto;
+}
+
+.narrow {
+  max-width: 640px;
+}
+
 .slipText {
   flex: 1;
   min-width: 0;

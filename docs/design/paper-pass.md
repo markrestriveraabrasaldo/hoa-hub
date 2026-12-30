@@ -271,6 +271,15 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - Join request: the letter with the airmail edge, as an invite. The stamp says how long it has waited.
 - Payment to review: a slip with the lot at the left and the amount in DM Mono at the right.
 - Pass to approve: a gate stub, which opens as the ticket.
+- An invite and what the app says about an email it sent: a letter with the airmail edge, a Pine kicker, a title at 22 / 800 and a few lines.
+- In the support view a payment is the same slip, with its stamp under the text and nothing to press but the receipt.
+
+### Signing in, joining and the account
+
+- Signing in: Pine from the top edge with "Welcome home" and the drawing of the gate in white, standing on the sheet with the form. No name and no logo, because those are not decided.
+- Joining: the three steps of a long form. Once a lot is picked, its number plate stands above the search.
+- Account: the ID card, then the other facts as details, and the note last. A guard's card has their gates in the line under the name.
+- HOA of a Product Owner: a folder with its estate on the tab. Open, it is a list of rows with a badge, one for each thing to do. "No HOA Admin yet" is in waiting blue.
 
 ### Day bar and the way of a visitor
 

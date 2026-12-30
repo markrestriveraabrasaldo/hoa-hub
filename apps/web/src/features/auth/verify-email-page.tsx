@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { z } from 'zod';
 import { Button, ButtonLink } from '../../components/button.tsx';
+import { Letter } from '../../components/letter.tsx';
 import { Screen } from '../../components/screen.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
@@ -104,10 +105,10 @@ function CheckYourEmail({ email }: { readonly email: string }) {
 
   return (
     <Screen title="Check your email" back={{ to: '/sign-in', name: 'sign in' }}>
-      <StateMessage title="Verify your email">
+      <Letter kicker="Almost there" title="Verify your email">
         Your email must be verified before you can sign in. Open the link we sent to {email}. The
         link lasts 24 hours.
-      </StateMessage>
+      </Letter>
       <ResendResult error={resend.error} sent={resend.isSuccess} />
       <Button
         kind="secondary"

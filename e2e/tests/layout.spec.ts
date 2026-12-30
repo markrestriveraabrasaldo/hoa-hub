@@ -73,12 +73,14 @@ test('a row opens wherever it is pressed, and the page says how to go back', asy
   const list = page.getByRole('list', { name: 'HOAs' });
   const row = list.getByRole('listitem').filter({ hasText: 'WC-3A' });
   await row.click({ position: { x: 24, y: 24 } });
-  await expect(page.getByRole('heading', { level: 1, name: 'WC-3A' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'WC-3A' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Open support view' }).click();
+  await page.getByRole('link', { name: 'Support view' }).click();
   await page.getByRole('link', { name: 'Back to WC-3A' }).click();
-  await page.getByRole('link', { name: 'Back to all HOAs' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'HOAs' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'WC-3A' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: 'WC-3A' })).toBeHidden();
+  await expect(page).toHaveURL(/\/hoas$/);
 });
 
 test('the map keeps its room on a tablet held upright', async ({ page }, { project }) => {

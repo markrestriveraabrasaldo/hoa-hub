@@ -1,0 +1,31 @@
+.drawing {
+  display: block;
+  width: 100%;
+  height: 58px;
+  padding-top: 6px;
+  border-bottom: 3px solid var(--color-ink);
+  background: var(--gate-back, var(--color-side));
+  fill: none;
+  stroke: var(--gate-line, var(--color-brand));
+  stroke-width: 2.5;
+  transition: background var(--time-quick);
+}
+
+.post {
+  fill: var(--gate-post, var(--color-surface));
+}
+
+.left,
+.right {
+  transform: scaleX(calc(1 - 0.58 * var(--gate-open, 0)));
+  transform-box: fill-box;
+  transition: transform var(--time-slide) var(--ease-out);
+}
+
+.left {
+  transform-origin: left;
+}
+
+.right {
+  transform-origin: right;
+}

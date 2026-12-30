@@ -6,7 +6,7 @@ const PASSWORD = 'hoa-hub-local-only';
 
 test('a member signs in, stays signed in, and signs out', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome home' })).toBeVisible();
 
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
@@ -18,7 +18,7 @@ test('a member signs in, stays signed in, and signs out', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome home' })).toBeVisible();
   await page.goto('/');
   await expect(page).toHaveURL('/sign-in');
 });

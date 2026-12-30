@@ -7,12 +7,16 @@ import { CHOICES_SHOWN } from '../../components/search-picker.tsx';
 
 const hoaSummary = z.object({ id: z.number(), name: z.string(), adminCount: z.number() });
 export type HoaChoice = Pick<z.infer<typeof hoaSummary>, 'id' | 'name'>;
+/** With the estates that its villages and phases are in. */
+const hoaInList = hoaSummary.extend({ estates: z.array(z.string()) });
+export type HoaInList = z.infer<typeof hoaInList>;
 const hoaDetails = hoaSummary.extend({
   createdAt: z.coerce.date(),
   joinLink: z.string(),
   areas: z.array(area),
   adminInvites: z.array(openInvite),
 });
+export type HoaDetails = z.infer<typeof hoaDetails>;
 const createdHoa = z.object({ id: z.number(), emailSent: z.boolean() });
 export const lot = z.object({ id: z.number(), name: z.string() });
 export type Lot = z.infer<typeof lot>;
@@ -23,7 +27,7 @@ const adminLot = lot.extend({ area: place.nullable() });
 export type AdminLot = z.infer<typeof adminLot>;
 
 export function fetchHoas(page: number, signal: AbortSignal) {
-  return apiGet(listPath('hoas', page), pageOf(hoaSummary), signal);
+  return apiGet(listPath('hoas', page), pageOf(hoaInList), signal);
 }
 
 export function searchHoas(search: string, signal: AbortSignal) {

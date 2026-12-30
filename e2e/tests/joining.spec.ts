@@ -42,10 +42,12 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await page.getByLabel('Find your lot').fill('2 14');
   await page.getByRole('radio', { name: 'Phase 2, Lot 14' }).check();
   await page.getByRole('radio', { name: 'Tenant' }).check();
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByLabel('Full name').fill(name);
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Request to join' }).click();
+  await page.getByRole('button', { name: 'Ask to join' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
   await page.goto(await emailedLink(page, email));
@@ -74,7 +76,7 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
 
   // The page they still had open leads to the sign-in page, and that is as far as they get.
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome home' })).toBeVisible();
   await signIn(page, email);
   await expect(page.getByRole('alert')).toContainText('Your access has ended');
 
@@ -108,5 +110,5 @@ test('a join link that does not exist offers no form', async ({ page }) => {
   await page.goto('/join/no-such-link');
 
   await expect(page.getByRole('alert')).toContainText('This join link is not valid');
-  await expect(page.getByRole('button', { name: 'Request to join' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeHidden();
 });

@@ -38,3 +38,10 @@ export function statusOf(person: MemberInList, today: Date): string[] {
 export function personLine(person: MemberInList, today: Date): string {
   return [placeOf(person), ...statusOf(person, today)].join(' · ');
 }
+
+export function adminsOf(count: number): string {
+  if (count === 0) {
+    return 'No HOA Admin yet';
+  }
+  return count === 1 ? '1 HOA Admin' : `${String(count)} HOA Admins`;
+}

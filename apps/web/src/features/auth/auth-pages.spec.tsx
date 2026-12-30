@@ -42,7 +42,7 @@ describe('opening the app', () => {
 
     const { address } = openApp('/');
 
-    expect(await heading('Sign in')).toBeVisible();
+    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
     expect(address()).toBe('/sign-in');
   });
 
@@ -213,7 +213,7 @@ describe('signing in with Google', () => {
 
     openApp(`/sign-in?google=${word}`);
 
-    expect(await heading('Sign in')).toBeVisible();
+    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
@@ -265,7 +265,7 @@ describe('the forgot password page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Password changed' })).toBeVisible();
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
-    expect(await heading('Sign in')).toBeVisible();
+    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
   });
 });
 
@@ -426,7 +426,7 @@ describe('signing out', () => {
     replies['GET auth/me'] = notSignedIn;
     await user.click(button('Sign out'));
 
-    expect(await heading('Sign in')).toBeVisible();
+    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
     expect(address()).toBe('/sign-in');
     expect(sent['POST auth/sign-out']).toHaveLength(1);
   });
