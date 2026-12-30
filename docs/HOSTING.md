@@ -78,9 +78,24 @@ The examples use `hoa-test.example.com`. Use your own domain wherever it says `e
 
 If no email comes, look in the service's **Logs** for the line `first_product_owner`. `added` or `already_there` is right. `email_in_use` means the address already belongs to an account that is not a Product Owner.
 
+### 6. Google sign-in
+
+Optional. Without it the app says that Google sign-in is unavailable, and email and password keep working.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), make a project. Google asks for 2-Step Verification on this account first.
+2. Open the [Google Auth Platform](https://console.cloud.google.com/auth/overview) and choose **Get started**. Fill in the name of the app and an email for support, and pick **External**. Leave the logo out, because Google reviews it.
+3. Under **Clients**, choose **Create client**, then **Web application**. Under **Authorized redirect URIs**, add `https://hoa-test.example.com/api/auth/callback/google`.
+4. In Render, open the `hoa-hub` service, then **Environment**, and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in one go. The app does not start with only one of them. Google shows the secret once.
+5. Choose **Save and deploy**.
+
+Leave the app on **Testing** at Google. We ask for the name, email and profile only, so [everyone can use it](https://support.google.com/cloud/answer/15549945) without being on a list. Before the real launch, fill in the [Branding page](https://support.google.com/cloud/answer/15549049) with a home page, a privacy policy and terms of service, and publish it.
+
+Google deletes a client that nobody has used for 6 months, and emails 30 days before.
+
 ## Check it once it is live
 
 - [ ] Sign up, verify an email and approve the person.
+- [ ] Sign in with Google as someone who has an account, and as someone who has none.
 - [ ] Send a receipt photo and open it as the admin.
 - [ ] Open the map on a phone, with a plan image.
 - [ ] Scan a visitor's QR code with a phone's camera.
