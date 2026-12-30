@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, signInCookie } from '../../test/accounts.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
@@ -489,5 +489,52 @@ describe('estates and areas', () => {
     expect((await get('lots', liza)).body).toMatchObject({ items: [{ area: { name: 'WC-3A' } }] });
     // The next village gets an id of its own.
     expect((await post('villages', { name: 'Aspen', estateId: null })).status).toBe(201);
+  });
+
+  describe('in the lists of an HOA Admin', () => {
+    it('keeps the lots and the people of a phase together, after what still needs one', async () => {
+      const maple = await village('Maple Grove');
+      await link(maple, mapleHoa);
+      const phase10 = await phase(maple, 'Phase 10');
+      const phase2 = await phase(maple, 'Phase 2');
+      await post('lots', { name: 'Lot 3', areaId: phase10 }, maria);
+      await post('lots', { name: 'Lot 9', areaId: phase2 }, maria);
+      const [lot1] = mapleHoa.lotIds;
+      const [lot3, lot9] = await testDatabase.across((tx) =>
+        tx
+          .select({ id: lots.id })
+          .from(lots)
+          .where(and(eq(lots.hoaId, mapleHoa.hoaId), inArray(lots.name, ['Lot 3', 'Lot 9'])))
+          .orderBy(asc(lots.name)),
+      );
+      for (const [name, lot] of [
+        ['Ana Reyes', lot3?.id],
+        ['Ben Santos', lot9?.id],
+        ['Tess Garcia', lot1],
+      ] as const) {
+        await signedInAs(testDatabase, testApp.auth, {
+          name,
+          role: 'hoa_member',
+          hoaId: mapleHoa.hoaId,
+          lotId: lot ?? 0,
+        });
+      }
+
+      expect((await get('lots', maria)).body).toMatchObject({
+        items: [
+          { name: 'Lot 1', area: null },
+          { name: 'Lot 2', area: null },
+          { name: 'Lot 9', area: { name: 'Maple Grove, Phase 2' } },
+          { name: 'Lot 3', area: { name: 'Maple Grove, Phase 10' } },
+        ],
+      });
+      expect((await get('members', maria)).body).toMatchObject({
+        items: [
+          { name: 'Tess Garcia', area: null },
+          { name: 'Ben Santos', area: { name: 'Maple Grove, Phase 2' } },
+          { name: 'Ana Reyes', area: { name: 'Maple Grove, Phase 10' } },
+        ],
+      });
+    });
   });
 });

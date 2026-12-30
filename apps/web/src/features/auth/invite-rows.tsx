@@ -65,18 +65,18 @@ export function InviteRows({ invites, sendAgain, listKey }: InviteRowsProps) {
   );
 }
 
-function isWaiting(invite: OpenInvite): boolean {
+export function isWaiting(invite: OpenInvite): boolean {
   return invite.emailSent && !invite.expired;
 }
 
-function wordFor(invite: OpenInvite): string {
+export function wordFor(invite: OpenInvite): string {
   if (!invite.emailSent) {
     return 'Not sent';
   }
   return invite.expired ? 'Expired' : 'Invited';
 }
 
-function stateOf(invite: OpenInvite): string {
+export function stateOf(invite: OpenInvite): string {
   if (!invite.emailSent) {
     return 'the email could not be sent';
   }

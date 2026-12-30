@@ -84,12 +84,50 @@ test('one message when nothing on a page could load', async ({ page }) => {
   await page.goto('/members');
   await expect(page.getByText('This page could not load.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Residents' })).toBeHidden();
+  await expect(page.getByRole('list', { name: /^Residents, / })).toBeHidden();
 
   await page.unroute('**/api/members?*');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'Residents' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Residents' })).toBeVisible();
+  await expect(page.getByRole('list', { name: /^Residents, / }).first()).toBeVisible();
+});
+
+test('grey stubs stand where the passes will be, until they are there', async ({ page }) => {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill('juan.cruz@hoa-hub.test');
+  await page.getByLabel('Password').fill('hoa-hub-local-only');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  const waitingFor: (() => void)[] = [];
+  const held = new Promise<void>((resolve) => {
+    waitingFor.push(resolve);
+  });
+  await page.route('**/api/passes?*', async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto('/passes');
+  const waiting = page.getByRole('status').filter({ hasText: 'Loading…' });
+  const stubs = waiting.locator('> span:not(:first-child)');
+  await expect(stubs).toHaveCount(4);
+  // The page has come in. The shapes themselves go on breathing.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.effect?.getTiming().iterations === Infinity),
+  );
+  const place = await stubs.first().boundingBox();
+
+  for (const letGo of waitingFor) {
+    letGo();
+  }
+  const pass = page.getByRole('list', { name: 'Gate passes' }).getByRole('listitem').first();
+  await expect(pass).toBeVisible();
+  await expect(waiting).toBeHidden();
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  const box = await pass.boundingBox();
+  expect(Math.abs((box?.x ?? 0) - (place?.x ?? 0))).toBeLessThan(2);
+  expect(Math.abs((box?.y ?? 0) - (place?.y ?? 0))).toBeLessThan(8);
 });
 
 function colorsOf(element: Element): string[] {

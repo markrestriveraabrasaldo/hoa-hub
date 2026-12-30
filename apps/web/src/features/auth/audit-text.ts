@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/tab-icon.tsx';
 import { formatDay, formatMonth } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
 import type {
@@ -11,8 +12,6 @@ import type {
 } from './audit-api.ts';
 import { ROLE_NAMES } from './invite-rows.tsx';
 
-const WHEN = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
-
 /** What each action about people is, as a sentence and the part of the app it belongs to. */
 const WORDING: Readonly<
   Record<
@@ -24,7 +23,7 @@ const WORDING: Readonly<
   >
 > = {
   account_locked_out: {
-    area: '5 wrong passwords in a row',
+    area: 'Sign-in',
     say: (_, person) => `Password sign-in for ${person} was locked for 15 minutes`,
   },
   password_reset: { area: 'Sign-in', say: (_, person) => `${person} reset their password` },
@@ -237,10 +236,15 @@ function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
   );
 }
 
+/** Who did it. Most sentences start with these words. */
+export function actorOf({ actorName, actorIsSupport }: AuditEntry): string {
+  return `${actorName ?? 'Someone'}${actorIsSupport ? ' (HOA Hub support)' : ''}`;
+}
+
 /** `Maria Lim approved Ben Santos`. Someone whose details are erased is `a former resident of Lot 12`. */
 export function sentenceFor(entry: AuditEntry): string {
-  const { actorName, actorIsSupport, personName, personErased, lotName } = entry;
-  const who = `${actorName ?? 'Someone'}${actorIsSupport ? ' (HOA Hub support)' : ''}`;
+  const { personName, personErased, lotName } = entry;
+  const who = actorOf(entry);
   if (isAboutMap(entry)) {
     return mapSentence(who, entry);
   }
@@ -265,7 +269,7 @@ export function sentenceFor(entry: AuditEntry): string {
 }
 
 /** The part of the app an entry is about. */
-function areaOf(entry: AuditEntry): string {
+export function areaOf(entry: AuditEntry): string {
   if (entry.action.startsWith('support_')) {
     return 'Support view';
   }
@@ -284,16 +288,35 @@ function areaOf(entry: AuditEntry): string {
   return isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area;
 }
 
-/** `Join request · Lot 12 · Dec 28, 2026, 4:32 PM`. */
-export function lineFor(entry: AuditEntry): string {
-  const { role, lotName, personErased, at } = entry;
+/** What the sentence leaves out, such as `Security` or `Lot 12`. Empty when that is nothing. */
+export function detailOf(entry: AuditEntry): string {
+  const { action, role, lotName, personErased } = entry;
   return [
-    areaOf(entry),
+    action === 'account_locked_out' ? '5 wrong passwords in a row' : null,
     role === null || role === 'hoa_member' ? null : ROLE_NAMES[role],
     // For an erased person and for dues the sentence already says the lot.
     personErased || isAboutPayments(entry) ? null : lotName,
-    WHEN.format(at),
   ]
     .filter((part) => part !== null)
     .join(' · ');
+}
+
+const ICONS: Readonly<Record<string, IconName>> = {
+  'Sign-in': 'lock',
+  Invite: 'mail',
+  Map: 'map',
+  'Villages and phases': 'house',
+  Gates: 'gate',
+  'Gate passes': 'pass',
+  Dues: 'bill',
+};
+
+/** The icon of the part of the app. For the rest, which is about people, it is a person. */
+export function iconOf(entry: AuditEntry): IconName {
+  return ICONS[areaOf(entry)] ?? 'person';
+}
+
+/** Someone was kept out: a refusal at a gate, or a sign-in that was locked. */
+export function isKeptOut({ action }: AuditEntry): boolean {
+  return action === 'pass_refused' || action === 'account_locked_out';
 }

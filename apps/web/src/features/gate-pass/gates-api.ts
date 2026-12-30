@@ -61,11 +61,15 @@ export async function goOnDuty(gateId: number | undefined): Promise<void> {
 
 const LIST = new Intl.ListFormat('en');
 
-/** `Covers Phase 4 and Phase 5`. Names their village too when there is more than one. */
-export function coverageOf({ areas }: Gate): string {
-  if (areas.length === 0) {
-    return 'Covers nothing yet';
-  }
+/** The areas a gate covers. Names their village too when there is more than one. */
+export function coveredBy({ areas }: Gate): string[] {
   const isOneVillage = new Set(areas.map(({ villageName }) => villageName)).size === 1;
-  return `Covers ${LIST.format(areas.map(({ name, shortName }) => (isOneVillage ? shortName : name)))}`;
+  return areas.map(({ name, shortName }) => (isOneVillage ? shortName : name));
+}
+
+/** `Covers Phase 4 and Phase 5`. */
+export function coverageOf(covering: Gate): string {
+  return covering.areas.length === 0
+    ? 'Covers nothing yet'
+    : `Covers ${LIST.format(coveredBy(covering))}`;
 }

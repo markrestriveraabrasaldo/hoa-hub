@@ -68,7 +68,7 @@ describe('the audit trail page', () => {
     [
       { action: 'account_locked_out', actorName: null },
       'Password sign-in for Ben Santos was locked for 15 minutes',
-      '5 wrong passwords in a row · Lot 12 · ',
+      'Sign-in · 5 wrong passwords in a row · Lot 12 · ',
     ],
     [
       { action: 'password_reset', ...FORMER },
@@ -311,10 +311,70 @@ describe('the audit trail page', () => {
 
     openApp('/audit-trail');
 
-    const row = within(await screen.findByRole('listitem'));
-    expect(row.getByText(sentence)).toBeVisible();
-    expect(row.getByText((text) => text.startsWith(`${line}Dec 28, 2026`))).toBeVisible();
-    expect(row.queryByRole('button')).not.toBeInTheDocument();
+    const row = await screen.findByRole('listitem');
+    expect(row).toHaveTextContent(sentence);
+    const [part = '', ...details] = line.split(' · ').filter((text) => text !== '');
+    expect(within(row).getByText(part)).toBeVisible();
+    // Below the sentence, and nothing when the sentence has it all.
+    expect(row.textContent.endsWith(`${sentence}${details.join(' · ')}`)).toBe(true);
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('has a leaf for each day, with the newest first', async () => {
+    const now = new Date();
+    const daysAgo = (days: number, minute: number) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 0, minute).toISOString();
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [TRAIL]: answer({
+        items: [
+          { ...BY_MARIA, id: 4, at: daysAgo(0, 1) },
+          { ...BY_MARIA, id: 3, at: daysAgo(1, 2) },
+          { ...BY_MARIA, id: 2, at: daysAgo(1, 1) },
+          { ...BY_MARIA, id: 1, at: '2020-03-05T08:32:00.000Z' },
+        ],
+        total: 4,
+      }),
+    });
+
+    openApp('/audit-trail');
+
+    const lists = await screen.findAllByRole('list', { name: /^Audit trail, / });
+    expect(lists.map((list) => within(list).getAllByRole('listitem').length)).toEqual([1, 2, 1]);
+    const days = screen.getAllByRole('heading', { level: 2 }).map((day) => day.textContent);
+    expect(days[0]).toMatch(/ Today$/);
+    expect(days[1]).toMatch(/ Yesterday$/);
+    expect(days[2]).toBe('Mar 5 2020');
+  });
+
+  it('marks a refusal and a locked sign-in, and nothing else', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [TRAIL]: answer({
+        items: [
+          { ...BY_MARIA, id: 3 },
+          { ...BY_MARIA, id: 2, action: 'account_locked_out', actorName: null },
+          {
+            ...BY_MARIA,
+            ...NOBODY,
+            id: 1,
+            action: 'pass_refused',
+            actorName: 'Rico Santos',
+            details: { passId: 7, type: 'guest', gate: 'South Gate', reason: 'no_id' },
+          },
+        ],
+        total: 3,
+      }),
+    });
+
+    openApp('/audit-trail');
+
+    const entries = await screen.findAllByRole('listitem');
+    expect(entries.map(({ className }) => className.includes('alert'))).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('says so when nothing has happened yet', async () => {

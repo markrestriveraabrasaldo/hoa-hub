@@ -1,114 +1,147 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ChoiceField } from '../../components/choice-field.tsx';
+import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
+import { ChoiceField } from '../../components/choice-field.tsx';
+import { DeskPage } from '../../components/desk.tsx';
 import { useSayDone } from '../../components/done-slip.tsx';
-import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
+import { Drawer, DrawerHint, WithDrawer } from '../../components/drawer.tsx';
+import { Group } from '../../components/group.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { FormRow, Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
+import { RadioField } from '../../components/radio-field.tsx';
+import { Pager } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
+import { useOpened } from '../../hooks/use-opened.ts';
 import { useSettled } from '../../hooks/use-settled.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
-import { addLot, type AdminLot, changeLot, fetchLots, fetchPlaces, removeLot } from './hoa-api.ts';
+import { addLot, type AdminLot, changeLot, fetchLots, removeLot } from './hoa-api.ts';
+import { LotPlan, LotPlate } from './lot-plan.tsx';
+import { byPlace, LOTS_KEY, placesQuery, shortNameOf } from './places.ts';
 
-const LOTS_KEY = ['lots'];
+/** With this many places or fewer, all of them are in view to pick from. */
+const FEW = 3;
 
-const placesQuery = queryOptions({
-  queryKey: [...LOTS_KEY, 'areas'],
-  queryFn: ({ signal }) => fetchPlaces(signal),
-});
-
+/** The lots of an HOA, drawn phase by phase like a site plan. */
 export function LotsPage() {
   const [typed, setTyped] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<number | null>(null);
+  const opened = useOpened<number | 'new'>();
   const search = useSettled(typed.trim());
   const lots = useQuery({
     queryKey: [...LOTS_KEY, search, page],
-    queryFn: ({ signal }) => fetchLots(search, page, signal),
+    // Together, so that no lot moves to another heading while someone reaches for it.
+    queryFn: async ({ signal, client }) => {
+      const [list, places] = await Promise.all([
+        fetchLots(search, page, signal),
+        client.fetchQuery(placesQuery),
+      ]);
+      return { ...list, places: places.items };
+    },
     placeholderData: keepPreviousData,
   });
-
-  // With one village and no phases, saying so beside every lot tells nothing.
-  const hasChoice = (useQuery(placesQuery).data?.total ?? 0) > 1;
+  const places = lots.data?.places ?? [];
+  // With one village and no phases, there is nothing to tell apart.
+  const hasChoice = places.length > 1;
+  const titleOf = (place: AdminLot['area']): string => {
+    if (!hasChoice) {
+      return places[0]?.name ?? 'All lots';
+    }
+    return place === null ? 'Needs a phase' : shortNameOf(place, places);
+  };
+  const items = lots.data?.items ?? [];
+  const lot = items.find(({ id }) => id === opened.item);
 
   return (
-    <DeskPage title="Lots" summary="Residents pick their lot from this list when they sign up">
-      <Sheets>
-        <AddLot />
-        <Sheet title="Your HOA's lots">
-          <TextField
-            label="Search lots"
-            name="search"
-            type="search"
-            autoComplete="off"
-            placeholder="Lot number or phase"
-            onType={(text) => {
-              setTyped(text);
-              setPage(1);
+    <DeskPage
+      title="Lots"
+      summary="Residents pick their lot from this list when they sign up"
+      action={
+        <div className={styles.actions}>
+          <Button
+            onPress={(button) => {
+              opened.show('new', button);
             }}
-          />
-          <Loaded query={lots}>
-            {({ items, total }) => (
-              <>
-                {total > 0 ? null : (
-                  <p className={styles.intro}>
-                    {search === ''
-                      ? 'No lots yet. Residents cannot sign up until you add some.'
-                      : 'No lot matches your search.'}
-                  </p>
-                )}
-                <Rows label="Lots">
-                  {items.map((lot) =>
-                    lot.id === editing ? (
-                      <FormRow key={lot.id}>
-                        <EditLot
-                          lot={lot}
-                          onDone={() => {
-                            setEditing(null);
-                          }}
-                        />
-                      </FormRow>
-                    ) : (
-                      <Row
-                        key={lot.id}
-                        title={lot.name}
-                        {...(hasChoice && lot.area !== null ? { line: lot.area.name } : {})}
-                        end={
-                          <>
-                            {hasChoice && lot.area === null ? (
-                              <Stamp kind="waiting">Needs a phase</Stamp>
-                            ) : null}
-                            <Button
-                              kind="secondary"
-                              label={`Edit ${lot.name}`}
-                              onPress={() => {
-                                setEditing(lot.id);
-                              }}
-                            >
-                              Edit
-                            </Button>
-                          </>
-                        }
-                      />
-                    ),
-                  )}
-                </Rows>
-                <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
-              </>
-            )}
-          </Loaded>
-        </Sheet>
-      </Sheets>
+          >
+            Add lot
+          </Button>
+        </div>
+      }
+    >
+      <WithDrawer
+        beside={
+          opened.item === 'new' ? (
+            <Drawer label="Add a lot" onClose={opened.close}>
+              <AddLot />
+            </Drawer>
+          ) : lot !== undefined ? (
+            <Drawer label={lot.name} onClose={opened.close}>
+              <EditLot
+                key={lot.id}
+                lot={lot}
+                place={hasChoice ? titleOf(lot.area) : null}
+                onDone={opened.close}
+              />
+            </Drawer>
+          ) : items.length === 0 ? null : (
+            <DrawerHint>
+              {hasChoice
+                ? 'Press a lot to rename it, move it to another phase or remove it.'
+                : 'Press a lot to rename or remove it.'}
+            </DrawerHint>
+          )
+        }
+      >
+        <TextField
+          label="Search lots"
+          name="search"
+          type="search"
+          autoComplete="off"
+          placeholder="Lot number or phase"
+          onType={(text) => {
+            setTyped(text);
+            setPage(1);
+          }}
+        />
+        <Loaded query={lots}>
+          {({ items: shown, total }) => (
+            <div className={styles.groups}>
+              {total > 0 ? null : (
+                <p className={styles.intro}>
+                  {search === ''
+                    ? 'No lots yet. Residents cannot sign up until you add some.'
+                    : 'No lot matches your search.'}
+                </p>
+              )}
+              {(hasChoice || shown.length === 0
+                ? byPlace(shown)
+                : [{ place: null, items: shown }]
+              ).map((group) => {
+                const title = titleOf(group.place);
+                return (
+                  <Group
+                    key={group.place?.id ?? 0}
+                    title={title}
+                    look={hasChoice && group.place === null ? 'waiting' : 'normal'}
+                  >
+                    <LotPlan
+                      label={`Lots, ${title}`}
+                      lots={group.items}
+                      pickedId={typeof opened.item === 'number' ? opened.item : null}
+                      onPick={({ id }, button) => {
+                        opened.show(id, button);
+                      }}
+                    />
+                  </Group>
+                );
+              })}
+              <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+            </div>
+          )}
+        </Loaded>
+      </WithDrawer>
     </DeskPage>
   );
 }
@@ -124,7 +157,8 @@ function AddLot() {
   const warning = generalError(add.error, ['name', 'areaId']);
 
   return (
-    <Sheet title="Add a lot">
+    <>
+      <h2 className={styles.opened}>Add a lot</h2>
       <form
         className={styles.form}
         noValidate
@@ -160,11 +194,21 @@ function AddLot() {
         ) : null}
         <Button busy={add.isPending}>Add lot</Button>
       </form>
-    </Sheet>
+    </>
   );
 }
 
-function EditLot({ lot, onDone }: { readonly lot: AdminLot; readonly onDone: () => void }) {
+function EditLot({
+  lot,
+  place,
+  onDone,
+}: {
+  readonly lot: AdminLot;
+  /** The name of its phase. Left out when there is only one place. */
+  readonly place: string | null;
+  readonly onDone: () => void;
+}) {
+  const [isAsking, setIsAsking] = useState(false);
   const queryClient = useQueryClient();
   const sayDone = useSayDone();
   const finish = async (text: string): Promise<void> => {
@@ -185,46 +229,62 @@ function EditLot({ lot, onDone }: { readonly lot: AdminLot; readonly onDone: () 
   const warning = generalError(change.error, ['name', 'areaId']) ?? generalError(remove.error, []);
 
   return (
-    <form
-      className={styles.form}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        remove.reset();
-        change.mutate({
-          id: lot.id,
-          name: textOf(new FormData(event.currentTarget), 'name'),
-          areaId,
-        });
-      }}
-    >
-      <TextField
-        label="Lot name"
-        name="name"
-        type="text"
-        autoComplete="off"
-        defaultValue={lot.name}
-        error={fieldError(change.error, 'name')}
-      />
-      <PhaseField areaId={areaId} onPick={setAreaId} error={fieldError(change.error, 'areaId')} />
-      {warning === null ? null : <Warning>{warning}</Warning>}
-      <div className={styles.choices}>
-        <Button busy={busy}>Save</Button>
-        <Button kind="secondary" onPress={onDone}>
-          Cancel
-        </Button>
+    <>
+      <LotPlate lot={lot} place={place} />
+      <form
+        className={styles.form}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          remove.reset();
+          change.mutate({
+            id: lot.id,
+            name: textOf(new FormData(event.currentTarget), 'name'),
+            areaId,
+          });
+        }}
+      >
+        <TextField
+          label="Lot name"
+          name="name"
+          type="text"
+          autoComplete="off"
+          defaultValue={lot.name}
+          error={fieldError(change.error, 'name')}
+        />
+        <PhaseField areaId={areaId} onPick={setAreaId} error={fieldError(change.error, 'areaId')} />
+        {warning === null ? null : <Warning>{warning}</Warning>}
+        {isAsking ? null : <Button busy={busy}>Save</Button>}
+      </form>
+      {isAsking ? (
+        <AskFirst
+          question={`Remove ${lot.name} from the list? Residents can no longer pick it.`}
+          yes="Remove"
+          busy={busy}
+          onYes={() => {
+            change.reset();
+            remove.mutate(lot.id, {
+              onSettled: () => {
+                setIsAsking(false);
+              },
+            });
+          }}
+          onNo={() => {
+            setIsAsking(false);
+          }}
+        />
+      ) : (
         <Button
           kind="destructive"
           busy={busy}
           onPress={() => {
-            change.reset();
-            remove.mutate(lot.id);
+            setIsAsking(true);
           }}
         >
           Remove lot
         </Button>
-      </div>
-    </form>
+      )}
+    </>
   );
 }
 
@@ -241,6 +301,24 @@ function PhaseField({
   const places = useQuery(placesQuery).data?.items ?? [];
   if (places.length <= 1) {
     return null;
+  }
+  if (places.length <= FEW) {
+    return (
+      <RadioField
+        legend="Village or phase"
+        name="areaId"
+        look="tabs"
+        choices={places.map((place) => ({
+          value: String(place.id),
+          label: shortNameOf(place, places),
+        }))}
+        picked={areaId === undefined ? undefined : String(areaId)}
+        onPick={(value) => {
+          onPick(Number(value));
+        }}
+        error={error}
+      />
+    );
   }
   return (
     <ChoiceField

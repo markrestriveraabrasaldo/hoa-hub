@@ -61,13 +61,21 @@ export function IndexTabs({
   tabs,
 }: {
   readonly label: string;
-  readonly tabs: readonly { readonly to: string; readonly label: string }[];
+  readonly tabs: readonly {
+    readonly to: string;
+    readonly label: string;
+    /** How many things wait there. None shows nothing. */
+    readonly count?: number | undefined;
+  }[];
 }) {
   return (
     <nav aria-label={label} className={styles.index}>
       {tabs.map((tab) => (
         <NavLink key={tab.to} to={tab.to} end className={styles.indexTab}>
-          {tab.label}
+          {tab.label}{' '}
+          {tab.count === undefined || tab.count === 0 ? null : (
+            <span className={styles.count}>{tab.count}</span>
+          )}
         </NavLink>
       ))}
     </nav>

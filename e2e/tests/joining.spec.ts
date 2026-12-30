@@ -65,6 +65,7 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await expect(page.getByText(email)).toBeVisible();
 
   await openPage(admin, 'Members');
+  await admin.getByRole('button', { name: `Open ${name}` }).click();
   await admin.getByRole('button', { name: `Remove ${name}` }).click();
   await admin.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(admin.getByText(`${name} is removed and signed out everywhere`)).toBeVisible();
@@ -75,14 +76,19 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await signIn(page, email);
   await expect(page.getByRole('alert')).toContainText('Your access has ended');
 
+  await admin.getByRole('link', { name: 'Removed' }).click();
+  await admin.getByRole('button', { name: `Open ${name}` }).click();
   await admin.getByRole('button', { name: `Erase details of ${name}` }).click();
   await admin.getByRole('button', { name: 'Erase', exact: true }).click();
   await expect(admin.getByText('The name, email and phone are erased.')).toBeVisible();
-  await expect(admin.getByText('Former resident of Phase 2, Lot 14').first()).toBeVisible();
+  await expect(
+    admin.getByRole('region', { name: 'Former resident of Phase 2, Lot 14' }),
+  ).toBeVisible();
   await expect(admin.getByText(name)).toHaveCount(0);
 
   // The audit trail has it all, and no longer knows their name either. Other
   // tests write to the same HOA's trail, so the entry need not be the newest.
+  await admin.keyboard.press('Escape');
   await openPage(admin, 'Audit trail');
   await expect(
     admin

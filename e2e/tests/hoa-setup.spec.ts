@@ -52,18 +52,25 @@ test('an HOA Admin adds a lot, finds it and removes it', async ({ page }, testIn
   await signIn(page, 'maria.lim@hoa-hub.test');
   await openPage(page, 'Lots');
   await expect(page.getByRole('heading', { name: 'Lots', exact: true })).toBeVisible();
-  await expect(page.getByText('Phase 2, Lot 14')).toBeVisible();
+  const lot14 = page.getByRole('button', { name: 'Open Phase 2, Lot 14' });
+  await expect(lot14).toBeVisible();
   // A lot of the other seeded HOA.
-  await expect(page.getByText('Lot 9', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Open Lot 9', exact: true })).toBeHidden();
 
-  await page.getByLabel('Lot name').fill(lot);
-  await page.getByLabel('Village or phase').selectOption('Greenfield Village, Phase 2');
   await page.getByRole('button', { name: 'Add lot' }).click();
+  const adding = page.getByRole('region', { name: 'Add a lot' });
+  await adding.getByLabel('Lot name').fill(lot);
+  await adding.getByRole('radio', { name: 'Phase 2' }).check();
+  await adding.getByRole('button', { name: 'Add lot' }).click();
+  await expect(adding.getByText(`${lot} is on the list.`)).toBeVisible();
+  // On a phone it lies over the page.
+  await page.keyboard.press('Escape');
   await page.getByLabel('Search lots').fill(lot);
-  await expect(page.getByText('Phase 2, Lot 14')).toBeHidden();
+  await expect(lot14).toBeHidden();
 
-  await page.getByRole('button', { name: `Edit ${lot}` }).click();
+  await page.getByRole('button', { name: `Open ${lot}` }).click();
   await page.getByRole('button', { name: 'Remove lot' }).click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByText('No lot matches your search.')).toBeVisible();
 });
 
@@ -78,6 +85,8 @@ test('a member cannot open the pages of an admin or a Product Owner', async ({ p
     '/guards-and-admins',
     '/requests',
     '/members',
+    '/members/removed',
+    '/guards-and-admins/people',
   ]) {
     await page.goto(address);
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();

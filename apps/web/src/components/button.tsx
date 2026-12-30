@@ -6,7 +6,8 @@ import styles from './button.module.css';
 interface ButtonProps {
   readonly kind?: 'main' | 'secondary' | 'destructive' | 'quiet';
   /** Left out, the button submits the form it is in. */
-  readonly onPress?: () => void;
+  /** Gets the button, so that the keyboard can go back to it. */
+  readonly onPress?: (button: HTMLButtonElement) => void;
   /** What a screen reader says, when the words on the button do not say enough on their own. */
   readonly label?: string;
   /** While true a second press does nothing (WEB-9). It stays focusable, so the keyboard does not lose its place. */
@@ -35,7 +36,7 @@ export function Button({
           event.preventDefault();
           return;
         }
-        onPress?.();
+        onPress?.(event.currentTarget);
       }}
     >
       <span className={styles.face}>

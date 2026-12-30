@@ -17,7 +17,7 @@ const createdHoa = z.object({ id: z.number(), emailSent: z.boolean() });
 export const lot = z.object({ id: z.number(), name: z.string() });
 export type Lot = z.infer<typeof lot>;
 /** The village or phase a lot is in. */
-const place = z.object({ id: z.number(), name: z.string() });
+export const place = z.object({ id: z.number(), name: z.string() });
 /** A lot as an HOA Admin sees it. `area` is empty while the lot still needs one. */
 const adminLot = lot.extend({ area: place.nullable() });
 export type AdminLot = z.infer<typeof adminLot>;

@@ -1,0 +1,39 @@
+.group {
+  min-width: 0;
+  padding: 0 var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0 10px;
+  font-size: var(--text-row-title-size);
+  font-weight: 800;
+  line-height: var(--text-row-title-line);
+  overflow-wrap: anywhere;
+}
+
+.title::before {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--color-brand);
+  content: '';
+}
+
+.waiting .title {
+  color: var(--color-status-waiting);
+}
+
+.waiting .title::before {
+  border: 2px dashed currentColor;
+  background: none;
+}
+
+.closed .title::before {
+  background: var(--color-leader);
+}

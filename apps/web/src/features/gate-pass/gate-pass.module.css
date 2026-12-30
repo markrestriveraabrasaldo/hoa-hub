@@ -29,3 +29,13 @@
   line-height: var(--text-page-title-line);
   overflow-wrap: anywhere;
 }
+
+/* The name of what is open. */
+.opened {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: var(--text-page-title-phone-weight);
+  line-height: var(--text-page-title-phone-line);
+  letter-spacing: var(--text-page-title-phone-tracking);
+  overflow-wrap: anywhere;
+}
