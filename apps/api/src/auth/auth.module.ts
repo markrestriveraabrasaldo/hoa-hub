@@ -3,6 +3,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { AppConfig } from '../config/app-config.js';
 import { DATABASE, type Database } from '../database/database.js';
 import { AccessGuard } from './access.guard.js';
+import { AccountController } from './account.controller.js';
+import { AccountService } from './account.service.js';
 import { AreasController } from './areas.controller.js';
 import { AreasService } from './areas.service.js';
 import { AuditTrailController } from './audit-trail.controller.js';
@@ -46,6 +48,7 @@ import { SupportService } from './support.service.js';
 @Module({
   controllers: [
     SignInController,
+    AccountController,
     EmailVerificationController,
     PasswordResetController,
     PasswordChangeController,
@@ -73,6 +76,7 @@ import { SupportService } from './support.service.js';
     LinkTokens,
     EmailVerificationService,
     PasswordResetService,
+    AccountService,
     PasswordChangeService,
     GoogleSignInService,
     SessionLimits,

@@ -1,67 +1,168 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { DeskPage } from '../../components/desk.tsx';
+import { DrawerHint, WithDrawer } from '../../components/drawer.tsx';
+import { Group } from '../../components/group.tsx';
 import { IdCard } from '../../components/id-card.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Leaders } from '../../components/rows.tsx';
-import { Columns, Paper, Screen } from '../../components/screen.tsx';
+import { Leaders, Row, RowButton, Rows } from '../../components/rows.tsx';
+import { Screen } from '../../components/screen.tsx';
 import { Note } from '../../components/slip.tsx';
+import { TabIcon } from '../../components/tab-icon.tsx';
+import { useOpened } from '../../hooks/use-opened.ts';
+import styles from './account.module.css';
+import type { Me, OwnAccount } from './auth-api.ts';
+import { ROLE_NAMES } from './invite-rows.tsx';
 import { fetchOwnDetails, fetchOwnGates } from './member-api.ts';
+import { PasswordDrawer } from './password-drawer.tsx';
 import { placeOf } from './person-text.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { meQuery } from './use-me.ts';
+import { meQuery, ownAccountQuery } from './use-me.ts';
 
-/** What hoa-hub knows about the person who is signed in. */
+/** Who is signed in, and how: on a phone screen for a member or a guard, at the desk for the others. */
 export function AccountPage() {
   const { data: me } = useQuery(meQuery);
-  const hoaName = me?.membership?.hoaName;
-  const place = hoaName ?? me?.estate?.estateName;
-  const own = useQuery({
+  const role = me?.membership?.role ?? me?.estate?.role;
+  if (me === undefined || (role === undefined && !me.isProductOwner)) {
+    return <Navigate to="/" replace />;
+  }
+  if (role === 'hoa_member' || role === 'security') {
+    return (
+      <Screen title="Account">
+        <Account me={me}>
+          <Note>
+            {me.membership === null
+              ? 'Your estate’s admins can see your name, email and mobile, but not how you sign in. If something is wrong, tell your Estate Admin.'
+              : 'Your HOA’s admins can see your name, email and mobile, but not how you sign in. When support looks, it is recorded. If something is wrong, tell your HOA Admin.'}
+          </Note>
+          <SignOutButton />
+        </Account>
+      </Screen>
+    );
+  }
+  return (
+    <DeskPage title="Account" summary="Who you are signed in as">
+      <Account me={me}>
+        <div className={styles.phoneOnly}>
+          <SignOutButton />
+        </div>
+      </Account>
+    </DeskPage>
+  );
+}
+
+function Account({ me, children }: { readonly me: Me; readonly children: ReactNode }) {
+  const account = useQuery(ownAccountQuery);
+  const password = useOpened<'password'>();
+  const isOpen = password.item !== null;
+
+  return (
+    <WithDrawer
+      beside={
+        account.data === undefined ? null : isOpen ? (
+          <PasswordDrawer account={account.data} onClose={password.close} />
+        ) : (
+          <DrawerHint>
+            {account.data.signsInWith.password
+              ? 'Press Password to change it.'
+              : 'Press Password to add one.'}
+          </DrawerHint>
+        )
+      }
+    >
+      <Loaded query={account}>
+        {(own) => (
+          <>
+            <OwnCard me={me} account={own} />
+            <Group title="How you sign in">
+              <Rows label="How you sign in">
+                <Row
+                  title="Google"
+                  line={
+                    own.signsInWith.google ? own.email : `Not used yet. It works with ${own.email}.`
+                  }
+                  start={<Way icon="google" isOn={own.signsInWith.google} />}
+                  end={own.signsInWith.google ? <On /> : undefined}
+                />
+                <Row
+                  title="Password"
+                  line={
+                    own.signsInWith.password ? 'Press to change it' : 'Not set. Press to add one.'
+                  }
+                  start={<Way icon="key" isOn={own.signsInWith.password} />}
+                  isPicked={isOpen}
+                  end={
+                    <>
+                      {own.signsInWith.password ? <On /> : null}
+                      <RowButton
+                        label={own.signsInWith.password ? 'Change your password' : 'Add a password'}
+                        isOpen={isOpen}
+                        onPress={(button) => {
+                          password.show('password', button);
+                        }}
+                      />
+                    </>
+                  }
+                />
+              </Rows>
+            </Group>
+            <div className={styles.facts}>
+              <Leaders
+                items={[whereOf(me), { label: 'Mobile number', value: own.phone ?? 'None' }]}
+              />
+            </div>
+          </>
+        )}
+      </Loaded>
+      {children}
+    </WithDrawer>
+  );
+}
+
+/** The card someone would wear: a resident's says where they live, and a guard's which gates they work at. */
+function OwnCard({ me, account }: { readonly me: Me; readonly account: OwnAccount }) {
+  const role = me.membership?.role ?? me.estate?.role;
+  const home = useQuery({
     queryKey: ['own-details'],
     queryFn: ({ signal }) => fetchOwnDetails(signal),
-    enabled: place !== undefined,
+    enabled: role === 'hoa_member',
   });
-
   const gates = useQuery({
     queryKey: ['own-gates'],
     queryFn: ({ signal }) => fetchOwnGates(signal),
-    enabled: (me?.membership ?? me?.estate)?.role === 'security',
+    enabled: role === 'security',
   });
-
-  if (place === undefined) {
-    return <Navigate to="/" replace />;
-  }
-  return (
-    <Screen title="Account">
-      <Columns
-        first={
-          <Loaded query={own}>
-            {(person) => (
-              <>
-                <IdCard
-                  name={person.name}
-                  line={[placeOf(person), ...(gates.data ?? [])].join(' · ')}
-                  contact={person.email === null ? [] : [person.email]}
-                />
-                <Paper>
-                  <Leaders
-                    items={[
-                      { label: hoaName === undefined ? 'Estate' : 'HOA', value: place },
-                      { label: 'Mobile number', value: person.phone ?? 'None' },
-                    ]}
-                  />
-                </Paper>
-              </>
-            )}
-          </Loaded>
-        }
-      >
-        <Note>
-          {hoaName === undefined
-            ? 'Your estate’s admins can see this too. If something is wrong, tell your Estate Admin.'
-            : 'Your HOA’s admins can see this too. When support looks, it is recorded. If something is wrong, tell your HOA Admin.'}
-        </Note>
-        <SignOutButton />
-      </Columns>
-    </Screen>
+  const card = (line: string) => (
+    <IdCard name={account.name} line={line} contact={[account.email]} />
   );
+
+  if (role === undefined) {
+    return card('Product Owner');
+  }
+  if (role === 'hoa_member') {
+    return <Loaded query={home}>{(person) => card(placeOf(person))}</Loaded>;
+  }
+  return card([ROLE_NAMES[role], ...(gates.data ?? [])].join(' · '));
+}
+
+function whereOf({ membership, estate }: Me): { label: string; value: string } {
+  if (membership !== null) {
+    return { label: 'HOA', value: membership.hoaName };
+  }
+  return estate === null
+    ? { label: 'Role', value: 'Product Owner' }
+    : { label: 'Estate', value: estate.estateName };
+}
+
+function Way({ icon, isOn }: { readonly icon: 'google' | 'key'; readonly isOn: boolean }) {
+  return (
+    <span className={isOn ? styles.badge : `${styles.badge} ${styles.empty}`}>
+      <TabIcon name={icon} />
+    </span>
+  );
+}
+
+function On() {
+  return <span className={styles.on}>On</span>;
 }

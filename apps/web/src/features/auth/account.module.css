@@ -1,0 +1,46 @@
+.badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-brand);
+}
+
+/* Not set up, or not used yet. */
+.empty {
+  border: 2px dashed var(--color-leader);
+  background: none;
+  color: var(--color-muted);
+}
+
+.badge svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.on {
+  padding: 3px 8px;
+  border-radius: var(--radius-small);
+  background: var(--color-tint);
+  color: var(--color-brand);
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+}
+
+.facts {
+  padding: 12px var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* The side menu of a wide screen has Sign out already. */
+@media (min-width: 760px) {
+  .phoneOnly {
+    display: none;
+  }
+}

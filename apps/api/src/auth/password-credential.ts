@@ -4,7 +4,9 @@ import { accountCredentials } from './auth.schema.js';
 import type { Transaction } from './hoa-scope.js';
 
 /** How a password is marked in `account_credentials`. The auth library's own word. */
-const PASSWORD_CREDENTIAL = 'credential';
+export const PASSWORD_CREDENTIAL = 'credential';
+/** The same for a link to a Google account. */
+export const GOOGLE_CREDENTIAL = 'google';
 
 function passwordOf(accountId: number) {
   return and(

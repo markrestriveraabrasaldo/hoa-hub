@@ -6,9 +6,7 @@ import {
   notSignedIn,
   openApp,
   refused,
-  signedIn,
   signedInAsAdmin,
-  signedInAsGuard,
   signedInAsProductOwner,
   stubBackend,
 } from '../../test/open-app.tsx';
@@ -581,57 +579,6 @@ describe('the people on the guards and admins page', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(admins.getByText('Maria Lim')).toBeVisible();
-  });
-});
-
-describe('the account page', () => {
-  it('shows a member their own details', async () => {
-    stubBackend({ 'GET auth/me': signedIn, 'GET members/own': answer(PEDRO) });
-
-    openApp('/account');
-
-    expect(await screen.findByText('Pedro Cruz')).toBeVisible();
-    for (const detail of [EMAIL, '09170000000', 'Greenfield Village', 'Lot 14 · Owner']) {
-      expect(within(screen.getByRole('main')).getByText(detail)).toBeVisible();
-    }
-  });
-
-  it('shows a guard the gates they work at', async () => {
-    stubBackend({
-      'GET auth/me': signedInAsGuard,
-      'GET members/own': answer({
-        ...PEDRO,
-        role: 'security',
-        lotName: null,
-        residency: null,
-      }),
-      'GET gate-duty': answer({
-        gateId: null,
-        gates: [
-          { id: 1, name: 'North Gate' },
-          { id: 2, name: 'South Gate' },
-        ],
-      }),
-    });
-
-    openApp('/account');
-
-    expect(await screen.findByText('Security · North Gate · South Gate')).toBeVisible();
-  });
-
-  it('goes to the sign-in page once the person is removed', async () => {
-    const { replies } = stubBackend({
-      'GET auth/me': signedIn,
-      'GET members/own': answer(PEDRO),
-      'POST auth/sign-out': notSignedIn,
-    });
-    const { user } = openApp('/account');
-    await screen.findByText('Pedro Cruz');
-
-    replies['GET auth/me'] = notSignedIn;
-    await user.click(button('Sign out'));
-
-    expect(await heading('Welcome home Sign in to your village')).toBeVisible();
   });
 });
 

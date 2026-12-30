@@ -7,6 +7,7 @@ const ICONS = {
       <circle pathLength="1" cx="12" cy="12" r="2.5" />
     </>
   ),
+  google: <path pathLength="1" d="M20 12h-8M20 12a8 8 0 1 1-2.6-5.9" />,
   hat: <path pathLength="1" d="M3 17h18M5 17a7 7 0 0 1 14 0M10 10V6h4v4" />,
   tool: (
     <path
@@ -26,6 +27,12 @@ const ICONS = {
     <>
       <path pathLength="1" d="M4 21V5M20 21V5M4 9h16M4 16h16" />
       <path pathLength="1" d="M9.5 9v7M14.5 9v7" />
+    </>
+  ),
+  key: (
+    <>
+      <circle pathLength="1" cx="8" cy="12" r="4" />
+      <path pathLength="1" d="M12 12h9M17 12v4M21 12v3" />
     </>
   ),
   link: (
