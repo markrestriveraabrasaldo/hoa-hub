@@ -7,12 +7,18 @@ const STREET_MAP = 'https://tiles.openfreemap.org/**';
 // time, so each has its own HOA.
 const ADMINS = { phone: 'maria.lim@hoa-hub.test', desktop: 'liza.tan@hoa-hub.test' };
 
-/** Taps or clicks the map, at a part of its width and height. */
-async function touchMap(page: Page, across: number, down: number, hasTouch: boolean) {
+/** On a phone the map starts below the tools and their guide, so a person scrolls to it. */
+async function scrollToMap(page: Page) {
   const map = page.getByRole('region', { name: 'Map draft' });
   await map.evaluate((element) => {
     element.scrollIntoView({ block: 'center' });
   });
+  return map;
+}
+
+/** Taps or clicks the map, at a part of its width and height. */
+async function touchMap(page: Page, across: number, down: number, hasTouch: boolean) {
+  const map = await scrollToMap(page);
   const box = await map.boundingBox();
   if (box === null) {
     throw new Error('The map is not on the page.');
@@ -89,7 +95,7 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
 }) => {
   await openEditor(page, project.name);
   const notOnMap = page.getByRole('heading', { name: /^Not on map/ });
-  const before = await notOnMap.textContent();
+  const before = Number(/\d+/.exec((await notOnMap.textContent()) ?? '')?.[0]);
   const undo = page.getByRole('button', { name: 'Undo' });
   await expect(undo).toBeDisabled();
 
@@ -102,15 +108,22 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   ] as const) {
     await touchMap(page, across, down, hasTouch);
   }
-  // Only lots that are there, so the next run finds the lot list as it was.
-  await page.getByLabel('Number the lots').selectOption('In the order of the lot list');
+  await expect(page.getByLabel('Lots in each row')).toBeVisible();
+  // It asks how to number them only while the lot list has lots that are not on the map.
+  const numbering = page.getByLabel('Number the lots');
+  if (await numbering.isVisible()) {
+    await numbering.selectOption('By block and lot number');
+  }
+  await page.getByLabel('Block', { exact: true }).fill('Block 99');
+  await page.getByLabel('First lot number').fill('1');
   await page.getByRole('button', { name: 'Add 20 lots' }).click();
   await expect(page.getByText('All changes are saved.')).toBeVisible();
   await expect(undo).toBeEnabled();
 
   await undo.click();
   await expect(undo).toBeDisabled();
-  await expect(notOnMap).toHaveText(before ?? '');
+  // The new lots stay on the lot list. When this runs again, they are there from the start.
+  await expect(notOnMap).toHaveText(new RegExp(`\\((${String(before)}|${String(before + 20)})\\)`));
   await expect(page.getByText('All changes are saved.')).toBeVisible();
 });
 
@@ -195,6 +208,7 @@ test('the location button moves the map only, and tells hoa-hub nothing', async 
     sent.push(`${request.url()} ${request.postData() ?? ''}`);
   });
 
+  await scrollToMap(page);
   await page.getByRole('button', { name: 'Find my location' }).click();
 
   await expect(page.locator('.maplibregl-user-location-dot')).toBeInViewport();
