@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { asc, count, desc, eq, gt, sql } from 'drizzle-orm';
+import { asc, count, desc, eq, gt, type SQL, sql } from 'drizzle-orm';
 import type { Page } from '../auth/auth-input.js';
 import { lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
@@ -160,26 +160,31 @@ export class BillsService {
       const { currency, timeZone } = await billingBasics(data);
       const money = moneyByLot(data);
       const unpaid = unpaidByLot(data, dayIn(timeZone, now));
-      const rows = await data.tx
+      const overdue = sql`coalesce(${unpaid.overdue}, 0)`;
+      const notDue = sql`${money.balance} - ${overdue}`;
+      const [all] = await data.tx
         .select({
-          balance: money.balance,
-          overdue: sql`coalesce(${unpaid.overdue}, 0)`.mapWith(Number),
+          lots: count(),
+          overdue: owedTogether(overdue),
+          notDue: owedTogether(notDue),
         })
         .from(money)
         .leftJoin(unpaid, eq(unpaid.lotId, money.lotId));
-      return {
-        currency,
-        lots: rows.length,
-        overdue: together(rows.map(({ overdue }) => overdue)),
-        notDue: together(rows.map(({ balance, overdue }) => balance - overdue)),
-      };
+      if (all === undefined) {
+        throw new Error('The database did not add up the lots.');
+      }
+      return { currency, ...all };
     });
   }
 }
 
-function together(amounts: readonly Centavos[]): LotTotals['overdue'] {
-  const owed = amounts.filter((amount) => amount > 0);
-  return { amount: owed.reduce((sum, amount) => sum + amount, 0), lots: owed.length };
+/** What the lots that owe some of it owe together, and how many they are. */
+function owedTogether(amount: SQL) {
+  const owes = sql`FILTER (WHERE ${amount} > 0)`;
+  return {
+    amount: sql`coalesce(sum(${amount}) ${owes}, 0)`.mapWith(Number),
+    lots: sql`count(*) ${owes}`.mapWith(Number),
+  };
 }
 
 async function billsOf(

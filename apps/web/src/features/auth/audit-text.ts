@@ -56,6 +56,10 @@ const WORDING: Readonly<
     say: (who, person) => `${who} took over editing the map after ${person} was idle`,
   },
   map_edited_by_support: { area: 'Map', say: (who) => `${who} edited the map` },
+  contact_details_changed: {
+    area: 'Contact details',
+    say: (who) => `${who} changed how residents reach the HOA`,
+  },
 };
 
 function paymentSentence(who: string, entry: PaymentEntry): string {
@@ -309,6 +313,7 @@ const ICONS: Readonly<Record<string, IconName>> = {
   Gates: 'gate',
   'Gate passes': 'pass',
   Dues: 'bill',
+  'Contact details': 'phone',
 };
 
 /** The icon of the part of the app. For the rest, which is about people, it is a person. */

@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = {
   residencyChanged: 'residency_changed',
   memberRemoved: 'member_removed',
   detailsErased: 'details_erased',
+  contactDetailsChanged: 'contact_details_changed',
   supportMembersViewed: 'support_members_viewed',
   supportMemberViewed: 'support_member_viewed',
 } as const;

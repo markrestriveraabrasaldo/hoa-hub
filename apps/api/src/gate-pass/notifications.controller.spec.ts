@@ -5,7 +5,8 @@ import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { estates } from '../auth/auth.schema.js';
-import { gateEvents, gates, notifications, passes } from './gate-pass.schema.js';
+import { gateEvents, gates, passes } from './gate-pass.schema.js';
+import { notifications } from '../notifications/notifications.schema.js';
 
 type Person = Awaited<ReturnType<typeof signedInAs>>;
 
@@ -266,6 +267,39 @@ describe('notifications', () => {
         { kind: 'scans_paused', gate: 'East Outer Gate', guard: 'Rico Santos', passId: null },
       ],
     });
+  });
+
+  /** The hoa-news spec, "What is new". */
+  it('is new until the person looks, up to what they saw', async () => {
+    const countOf = async ({ cookie }: Person) =>
+      (await testApp.send('GET', 'notifications/new-count', { cookie })).body;
+    const see = ({ cookie }: Person, upToId: number) =>
+      testApp.send('POST', 'notifications/seen', { cookie, body: { upToId } });
+    const newOnes = async () =>
+      z
+        .object({ items: z.array(z.object({ isNew: z.boolean() })) })
+        .parse((await list(juan)).body)
+        .items.map(({ isNew }) => isNew);
+    expect(await countOf(juan)).toEqual({ count: 0 });
+    await decide(await create(), 'approve');
+    await decide(await create(), 'approve');
+    const [first, second] = await saved();
+    expect(await countOf(juan)).toEqual({ count: 2 });
+
+    // Somebody else's looking changes nothing.
+    expect((await see(ana, second?.id ?? 0)).status).toBe(204);
+    expect(await countOf(juan)).toEqual({ count: 2 });
+
+    // The second one came in after Juan opened the list.
+    await see(juan, first?.id ?? 0);
+    expect(await countOf(juan)).toEqual({ count: 1 });
+    expect(await newOnes()).toEqual([true, false]);
+    await see(juan, second?.id ?? 0);
+    expect(await countOf(juan)).toEqual({ count: 0 });
+    expect(
+      (await testApp.send('GET', 'notifications/new-count', { cookie: rico.cookie })).status,
+    ).toBe(403);
+    expect((await see(rico, 1)).status).toBe(403);
   });
 
   it('is not for a guard, or for anyone who is not signed in', async () => {

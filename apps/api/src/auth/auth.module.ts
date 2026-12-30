@@ -15,6 +15,8 @@ import { EmailVerificationController } from './email-verification.controller.js'
 import { EmailVerificationService } from './email-verification.service.js';
 import { GoogleSignInController } from './google-sign-in.controller.js';
 import { GoogleSignInService } from './google-sign-in.service.js';
+import { HoaContactController } from './hoa-contact.controller.js';
+import { HoaContactService } from './hoa-contact.service.js';
 import { HoaScope } from './hoa-scope.js';
 import { HoasController } from './hoas.controller.js';
 import { HoasService } from './hoas.service.js';
@@ -54,6 +56,7 @@ import { SupportService } from './support.service.js';
     PasswordChangeController,
     GoogleSignInController,
     HoasController,
+    HoaContactController,
     AreasController,
     InvitesController,
     LotsController,
@@ -82,6 +85,7 @@ import { SupportService } from './support.service.js';
     SessionLimits,
     SignInService,
     HoasService,
+    HoaContactService,
     AreasService,
     InvitesService,
     LotsService,

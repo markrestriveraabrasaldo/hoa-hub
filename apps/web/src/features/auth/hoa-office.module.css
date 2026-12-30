@@ -1,0 +1,201 @@
+.office {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-desk-name-size);
+  font-weight: var(--text-desk-name-weight);
+  line-height: var(--text-desk-name-line);
+}
+
+.label {
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
+}
+
+.place {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* What it opens takes the room, and Copy is as wide as its word. A message goes under both. */
+.way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.way > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+/* A link, which can also be held down to copy it, in the shape of a secondary button. */
+.reach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 14px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 1px var(--color-control-border),
+    0 2px 0 var(--color-control-border);
+  color: var(--color-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition:
+    transform var(--time-quick) var(--ease-out),
+    background var(--time-quick);
+}
+
+.reach:active {
+  transform: translateY(1px);
+  transition-duration: var(--time-press);
+}
+
+@media (hover: hover) {
+  .reach:hover {
+    background: var(--color-tint);
+  }
+}
+
+.reach svg {
+  flex: none;
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.verb {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  line-height: 1.3;
+}
+
+.reach b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* The page of the admin: what they write, and beside it what residents see. */
+.both {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+}
+
+.form,
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.days {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.days legend {
+  padding: 0;
+}
+
+.day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 64px;
+  padding: 8px 0;
+  border-bottom: var(--border-row);
+}
+
+.dayName {
+  font-weight: 700;
+}
+
+.closed {
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+}
+
+.times {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.times input {
+  flex: 1;
+  min-width: 0;
+  max-width: 144px;
+  height: var(--size-tap-min);
+  padding: 0;
+  border: 0;
+  border-bottom: var(--border-structure);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-body-size);
+}
+
+.times input[aria-invalid='true'] {
+  border-bottom-color: var(--color-status-overdue);
+}
+
+.error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-status-overdue);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  line-height: var(--text-caption-line);
+}
+
+.preview {
+  min-width: 0;
+}
+
+.preview > div,
+.preview > p {
+  padding: var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.preview > p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+@media (min-width: 760px) {
+  .both {
+    grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr);
+  }
+
+  .preview {
+    position: sticky;
+    top: 28px;
+  }
+}

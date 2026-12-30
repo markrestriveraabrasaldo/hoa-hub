@@ -8,7 +8,6 @@ import {
   foreignKey,
   index,
   integer,
-  jsonb,
   pgTable,
   text,
   timestamp,
@@ -505,46 +504,5 @@ export const wrongScans = pgTable(
   (table) => [
     index('wrong_scans_account_id_index').on(table.accountId),
     index('wrong_scans_created_at_index').on(table.createdAt),
-  ],
-);
-
-/** What a notification is about. Ids and no names of people, whose details can be erased later. */
-export type GateNews =
-  | { readonly kind: 'scans_paused'; readonly gateName: string; readonly guardAccountId: number }
-  | {
-      readonly kind: 'checked_in' | 'checked_out' | 'entry_refused';
-      readonly gateEventId: number;
-    }
-  | {
-      readonly kind: 'pass_approved' | 'pass_rejected' | 'pass_not_approved';
-      readonly passId: number;
-    };
-
-/**
- * A message in the app for one person (Decision 9), saved in the transaction
- * that it is about. It is also emailed, by a job that tries again.
- */
-export const notifications = pgTable(
-  'notifications',
-  {
-    id: id(),
-    ...owner(),
-    accountId: bigint({ mode: 'number' })
-      .notNull()
-      .references(() => accounts.id),
-    news: jsonb().$type<GateNews>().notNull(),
-    // When the job may send the email. Empty once there is nothing left to send.
-    emailAfter: timestamp({ withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    oneOwner('notifications', table),
-    index('notifications_hoa_id_index').on(table.hoaId),
-    index('notifications_estate_id_index').on(table.estateId),
-    index('notifications_account_id_created_at_index').on(table.accountId, table.createdAt),
-    index('notifications_email_after_index')
-      .on(table.emailAfter)
-      .where(sql`${table.emailAfter} IS NOT NULL`),
-    ownerRowSecurity('notifications_hoa_scope', table.hoaId, table.estateId),
   ],
 );

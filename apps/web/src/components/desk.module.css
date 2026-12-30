@@ -295,6 +295,13 @@
   text-decoration: none;
 }
 
+/* At the end of the line. */
+.rest .count {
+  position: static;
+  margin-left: auto;
+  box-shadow: none;
+}
+
 .rest .item:focus-visible {
   outline-offset: -3px;
 }
@@ -581,7 +588,8 @@
     position: static;
     flex: 1;
     flex-direction: column;
-    gap: 4px;
+    /* Eleven lines and Sign out fit in a low window. */
+    gap: 0;
     height: auto;
   }
 
@@ -600,7 +608,7 @@
     transition: none;
     display: flex;
     flex: 1;
-    gap: 4px;
+    gap: 0;
     max-height: none;
     padding: 0;
     overflow: visible;

@@ -45,6 +45,7 @@
 }
 
 .bell {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,6 +60,23 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* As on the bottom tabs of an admin. */
+.count {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-status-waiting);
+  box-shadow: 0 0 0 2px var(--color-bg);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
 }
 
 .main {

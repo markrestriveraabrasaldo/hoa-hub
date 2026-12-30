@@ -196,7 +196,11 @@ export class ReviewsService {
             details: { paymentId, ...amounts },
           },
         ]);
-        return saveNews(data, payment.lotId, { kind: 'payment_approved', ...amounts });
+        return saveNews(data, payment.lotId, {
+          kind: 'payment_approved',
+          paymentId,
+          ...amounts,
+        });
       }),
     );
     await this.mailer.send(news);
@@ -230,6 +234,7 @@ export class ReviewsService {
       ]);
       return saveNews(data, payment.lotId, {
         kind: 'payment_rejected',
+        paymentId,
         amount: claimed,
         currency,
         reason,

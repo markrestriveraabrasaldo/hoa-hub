@@ -1,12 +1,21 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Arrow } from '../../components/arrow.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager, Stamp } from '../../components/rows.tsx';
-import { formatDay, wallClock } from '../../lib/dates.ts';
+import { newNewsQuery } from '../../hooks/use-new-news.ts';
+import { formatDay, nearDay, wallClock } from '../../lib/dates.ts';
+import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
-import { fetchNews, type News } from './news-api.ts';
+import {
+  fetchNews,
+  isAboutMoney,
+  markNewsSeen,
+  type MoneyNews,
+  type News,
+  type PassNews,
+} from './news-api.ts';
 import styles from './news.module.css';
 import { timeOfDay } from './pass-times.ts';
 import { peopleText } from './pass-words.ts';
@@ -29,6 +38,18 @@ export function NewsList({
     queryFn: ({ signal }) => fetchNews(page, signal),
     placeholderData: keepPreviousData,
   });
+  const queryClient = useQueryClient();
+  const { mutate: markSeen } = useMutation({
+    mutationFn: markNewsSeen,
+    // Only the number. The list keeps its marks, because the person is reading it.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: newNewsQuery.queryKey }),
+  });
+  const newest = news.data?.items.find(({ isNew }) => isNew)?.id;
+  useEffect(() => {
+    if (newest !== undefined) {
+      markSeen(newest);
+    }
+  }, [newest, markSeen]);
   return (
     <Loaded query={news} shape="stubs">
       {({ items, total, timeZone }) => (
@@ -72,7 +93,7 @@ function byDay(items: readonly News[], now: Date, timeZone: string) {
   return days;
 }
 
-/** The time, who it was, and a stamp with what happened. */
+/** The time, who or what it was about, and a stamp with what happened. */
 function NewsStub({
   news,
   passesAt,
@@ -83,8 +104,14 @@ function NewsStub({
   readonly timeZone: string;
 }) {
   const [time = '', half] = timeOfDay(news.at, timeZone).split(' ');
-  const { stamp, look } = STAMPS[news.kind];
-  const className = [stubStyles.stub, look === 'problem' && styles.problem]
+  const { stamp, look, title, details, to, spoken } = isAboutMoney(news)
+    ? moneyWords(news)
+    : passWords(news, passesAt);
+  const className = [
+    stubStyles.stub,
+    look === 'problem' && styles.problem,
+    news.isNew && styles.new,
+  ]
     .filter(Boolean)
     .join(' ');
   const content = (
@@ -94,33 +121,97 @@ function NewsStub({
         <b>{time.includes(':') ? time : `${time}:00`}</b> {half}
       </time>{' '}
       <span className={stubStyles.who}>
-        <b>
-          {news.kind === 'scans_paused' ? 'Scanning paused' : (news.visitorName ?? 'Your visitor')}
-        </b>{' '}
-        {detailsOf(news).join(' · ')}
+        {news.isNew ? <span className={styles.newMark}>New </span> : null}
+        <b>{title}</b> {details.join(' · ')}
       </span>{' '}
       <span className={styles.end}>
         <Stamp kind={look}>{stamp}</Stamp>
-        {news.passId === null ? null : <Arrow points="on" />}
+        {to === null ? null : <Arrow points="on" />}
       </span>
     </>
   );
-  return news.passId === null ? (
+  return to === null ? (
     <div className={className}>{content}</div>
   ) : (
     <Link
-      to={`${passesAt}/${String(news.passId)}`}
+      to={to}
       // Read aloud, a sentence says more than a time, a name and a stamp.
-      aria-label={[
-        sentenceOf(news),
-        ...detailsOf(news).slice(1),
-        timeOfDay(news.at, timeZone),
-      ].join(', ')}
+      aria-label={[...(news.isNew ? ['New'] : []), ...spoken, timeOfDay(news.at, timeZone)].join(
+        ', ',
+      )}
       className={className}
     >
       {content}
     </Link>
   );
+}
+
+/** What a stub says, and where it leads. */
+interface Words {
+  readonly stamp: string;
+  readonly look: 'good' | 'closed' | 'problem';
+  readonly title: string;
+  readonly details: readonly string[];
+  readonly to: string | null;
+  readonly spoken: readonly string[];
+}
+
+function passWords(news: PassNews, passesAt: string): Words {
+  const details = detailsOf(news);
+  return {
+    ...STAMPS[news.kind],
+    title: news.kind === 'scans_paused' ? 'Scanning paused' : (news.visitorName ?? 'Your visitor'),
+    details,
+    to: news.passId === null ? null : `${passesAt}/${String(news.passId)}`,
+    spoken: [sentenceOf(news), ...details.slice(1)],
+  };
+}
+
+const PAYMENT_WORDS = {
+  payment_approved: { stamp: 'Approved', look: 'good', said: 'was approved' },
+  payment_rejected: { stamp: 'Rejected', look: 'problem', said: 'was rejected' },
+  payment_reversed: { stamp: 'Reversed', look: 'problem', said: 'was reversed' },
+} as const;
+
+/** Why a payment was rejected or reversed is on its own page. */
+function moneyWords(news: MoneyNews): Words {
+  const amount = formatAmount(news.amount, news.currency);
+  if (news.kind === 'bills_overdue') {
+    const title = news.bills === 1 ? 'Overdue bill' : `${String(news.bills)} overdue bills`;
+    const since = `was due ${nearDay(news.dueOn)}`;
+    return {
+      stamp: 'Overdue',
+      look: 'problem',
+      title,
+      details: [amount, news.bills === 1 ? since : `the first ${since}`],
+      to: '/bills',
+      spoken: [title, amount, since],
+    };
+  }
+  if (!('paymentId' in news)) {
+    const isSent = news.kind === 'refund_recorded';
+    return {
+      stamp: isSent ? 'Sent' : 'Reversed',
+      look: isSent ? 'good' : 'problem',
+      title: 'Refund',
+      details: [amount],
+      to: '/bills/payments',
+      spoken: [`Your refund of ${amount} was ${isSent ? 'sent' : 'reversed'}`],
+    };
+  }
+  const { stamp, look, said } = PAYMENT_WORDS[news.kind];
+  const sentIn =
+    news.kind === 'payment_approved' && news.claimed !== news.amount
+      ? [`you sent in ${formatAmount(news.claimed, news.currency)}`]
+      : [];
+  return {
+    stamp,
+    look,
+    title: 'Payment',
+    details: [amount, ...sentIn],
+    to: `/bills/payments/${String(news.paymentId)}`,
+    spoken: [`Your payment of ${amount} ${said}`, ...sentIn],
+  };
 }
 
 const STAMPS = {
@@ -133,7 +224,7 @@ const STAMPS = {
   scans_paused: { stamp: 'Paused', look: 'problem' },
 } as const;
 
-function sentenceOf({ kind, gate, visitorName }: News): string {
+function sentenceOf({ kind, gate, visitorName }: PassNews): string {
   const visitor = visitorName ?? 'Your visitor';
   const place = gate ?? 'the gate';
   switch (kind) {
@@ -156,7 +247,15 @@ function sentenceOf({ kind, gate, visitorName }: News): string {
 }
 
 /** Where it happened, or that it is about the pass, and what more there is to say. */
-function detailsOf({ kind, gate, people, guard, reason, note, rejectionReason }: News): string[] {
+function detailsOf({
+  kind,
+  gate,
+  people,
+  guard,
+  reason,
+  note,
+  rejectionReason,
+}: PassNews): string[] {
   const count = people === null ? null : peopleText({ people });
   const place = gate ?? 'The gate';
   const details = {

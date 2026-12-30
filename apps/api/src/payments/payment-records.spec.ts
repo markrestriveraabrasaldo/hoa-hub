@@ -163,6 +163,50 @@ describe('the trail that payments leave', () => {
       expect(await waitingEmails()).toBe(0);
     });
 
+    it('has the same news in the app, new until they look, without the reason', async () => {
+      const first = await submit();
+      await approve(first);
+      const second = await submit('GC-2');
+      await approve(second, '1000');
+      const third = await submit('GC-3');
+      await reject(third);
+      await reverse('payments', first);
+      await reverse('refunds', await refund());
+
+      const own = await testApp.send('GET', 'notifications', { cookie: ana.cookie });
+      const money = { isNew: true, currency: 'PHP' };
+      expect(own.body).toMatchObject({
+        total: 6,
+        items: [
+          { ...money, kind: 'refund_reversed', amount: 50_000 },
+          { ...money, kind: 'refund_recorded', amount: 50_000 },
+          { ...money, kind: 'payment_reversed', paymentId: first, amount: 150_000 },
+          { ...money, kind: 'payment_rejected', paymentId: third, amount: 150_000 },
+          {
+            ...money,
+            kind: 'payment_approved',
+            paymentId: second,
+            amount: 100_000,
+            claimed: 150_000,
+          },
+          {
+            ...money,
+            kind: 'payment_approved',
+            paymentId: first,
+            amount: 150_000,
+            claimed: 150_000,
+          },
+        ],
+      });
+      expect(JSON.stringify(own.body)).not.toMatch(/No matching transfer|Bank transfer|GC-/);
+      const others = await testApp.send('GET', 'notifications', { cookie: ben.cookie });
+      expect(others.body).toMatchObject({ total: 0 });
+      const housemate = await testApp.send('GET', 'notifications/new-count', {
+        cookie: leo.cookie,
+      });
+      expect(housemate.body).toEqual({ count: 6 });
+    });
+
     it('is sent later when the email service is down, and the decision stands', async () => {
       const id = await submit();
       testApp.emails.goDown();

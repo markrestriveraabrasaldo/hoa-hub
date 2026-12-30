@@ -83,7 +83,11 @@ describe('the first page after signing in', () => {
     expect(address()).toBe('/bills');
     // The page asks for its data just after it is drawn.
     await waitFor(() => {
-      expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET bills/own?page=1&pageSize=50']);
+      expect(Object.keys(sent).toSorted()).toEqual([
+        'GET auth/me',
+        'GET bills/own?page=1&pageSize=50',
+        'GET notifications/new-count',
+      ]);
     });
   });
 

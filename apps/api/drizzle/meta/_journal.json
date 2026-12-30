@@ -288,6 +288,13 @@
       "when": 1798565345582,
       "tag": "0040_delete_unused",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798658385178,
+      "tag": "0041_contact_and_seen_news",
+      "breakpoints": true
     }
   ]
 }

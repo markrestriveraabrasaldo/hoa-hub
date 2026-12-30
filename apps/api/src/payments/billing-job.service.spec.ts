@@ -320,6 +320,19 @@ describe('the billing job', () => {
       expect(email?.text).toContain('- March 2027 dues: PHP 1,500.00, was due Mar 15, 2027');
       expect(email?.text).toContain('http://localhost:5173/bills');
       expect(await bills()).toHaveLength(1);
+      const { body } = await testApp.send('GET', 'notifications', { cookie: ana.cookie });
+      expect(body).toMatchObject({
+        total: 1,
+        items: [
+          {
+            kind: 'bills_overdue',
+            bills: 1,
+            amount: 150_000,
+            currency: 'PHP',
+            dueOn: '2027-03-15',
+          },
+        ],
+      });
       expect(testApp.logged.join('\n')).not.toContain('@');
     });
 
@@ -375,6 +388,8 @@ describe('the billing job', () => {
       testApp.emails.comeBack();
       await runAt('2027-03-16T09:00:00');
       expect(testApp.emails.sentTo(ana.email)).toHaveLength(1);
+      const told = await testApp.send('GET', 'notifications', { cookie: ana.cookie });
+      expect(told.body).toMatchObject({ total: 1 });
       const [charge] = await testDatabase.across((tx) => tx.select().from(charges));
       expect(charge).toMatchObject({ remindersSent: 1, lastRemindedOn: '2027-03-16' });
     });

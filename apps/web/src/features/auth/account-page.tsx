@@ -13,6 +13,7 @@ import { TabIcon } from '../../components/tab-icon.tsx';
 import { useOpened } from '../../hooks/use-opened.ts';
 import styles from './account.module.css';
 import type { Me, OwnAccount } from './auth-api.ts';
+import { OfficeDrawer, OfficeRow } from './hoa-office.tsx';
 import { ROLE_NAMES } from './invite-rows.tsx';
 import { fetchOwnDetails, fetchOwnGates } from './member-api.ts';
 import { PasswordDrawer } from './password-drawer.tsx';
@@ -54,14 +55,16 @@ export function AccountPage() {
 
 function Account({ me, children }: { readonly me: Me; readonly children: ReactNode }) {
   const account = useQuery(ownAccountQuery);
-  const password = useOpened<'password'>();
-  const isOpen = password.item !== null;
+  const opened = useOpened<'password' | 'office'>();
+  const isOpen = opened.item === 'password';
 
   return (
     <WithDrawer
       beside={
-        account.data === undefined ? null : isOpen ? (
-          <PasswordDrawer account={account.data} onClose={password.close} />
+        opened.item === 'office' ? (
+          <OfficeDrawer onClose={opened.close} />
+        ) : account.data === undefined ? null : isOpen ? (
+          <PasswordDrawer account={account.data} onClose={opened.close} />
         ) : (
           <DrawerHint>
             {account.data.signsInWith.password
@@ -75,6 +78,15 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
         {(own) => (
           <>
             <OwnCard me={me} account={own} />
+            {me.membership === null || me.membership.role === 'hoa_admin' ? null : (
+              <OfficeRow
+                title="Need help?"
+                isOpen={opened.item === 'office'}
+                onOpen={(button) => {
+                  opened.show('office', button);
+                }}
+              />
+            )}
             <Group title="How you sign in">
               <Rows label="How you sign in">
                 <Row
@@ -99,7 +111,7 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
                         label={own.signsInWith.password ? 'Change your password' : 'Add a password'}
                         isOpen={isOpen}
                         onPress={(button) => {
-                          password.show('password', button);
+                          opened.show('password', button);
                         }}
                       />
                     </>

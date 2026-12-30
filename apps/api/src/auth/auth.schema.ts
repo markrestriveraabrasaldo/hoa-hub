@@ -57,6 +57,47 @@ export const hoas = pgTable(
   ],
 );
 
+const CLOCK_TIME = "'^([01][0-9]|2[0-3]):[0-5][0-9]$'";
+/** `08:00`. Opening and closing go together, and opening comes first. No times means closed. */
+const openHours = (name: string, opens: AnyPgColumn, closes: AnyPgColumn) =>
+  check(
+    `hoa_contacts_${name}_hours_valid`,
+    sql`num_nulls(${opens}, ${closes}) = 2 OR (num_nulls(${opens}, ${closes}) = 0 AND ${opens} ~ ${sql.raw(CLOCK_TIME)} AND ${closes} ~ ${sql.raw(CLOCK_TIME)} AND ${opens} < ${closes})`,
+  );
+
+/** How residents reach their HOA, as an HOA Admin wrote it (add-hoa-contact-and-payment-news). An HOA without a row has not said. */
+export const hoaContacts = pgTable(
+  'hoa_contacts',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      // It goes with an HOA that was never used.
+      .references(() => hoas.id, { onDelete: 'cascade' }),
+    phone: text(),
+    email: text(),
+    place: text(),
+    weekdaysOpen: text(),
+    weekdaysClose: text(),
+    saturdayOpen: text(),
+    saturdayClose: text(),
+    sundayOpen: text(),
+    sundayClose: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('hoa_contacts_hoa_id_unique').on(table.hoaId),
+    check('hoa_contacts_phone_length', sql`char_length(${table.phone}) BETWEEN 1 AND 20`),
+    check('hoa_contacts_email_length', sql`char_length(${table.email}) BETWEEN 1 AND 254`),
+    check('hoa_contacts_place_length', sql`char_length(${table.place}) BETWEEN 1 AND 200`),
+    openHours('weekdays', table.weekdaysOpen, table.weekdaysClose),
+    openHours('saturday', table.saturdayOpen, table.saturdayClose),
+    openHours('sunday', table.sundayOpen, table.sundayClose),
+    hoaRowSecurity('hoa_contacts_hoa_scope', table.hoaId),
+  ],
+);
+
 /** A group of villages inside one perimeter, such as `Greenwoods Estate`. A village needs none (add-gate-pass, Decision 1). */
 export const estates = pgTable(
   'estates',

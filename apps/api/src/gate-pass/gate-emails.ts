@@ -1,6 +1,6 @@
 import type { EmailMessage } from '../email/email-sender.js';
 import type { RefusalReason } from './gate-pass.schema.js';
-import type { News } from './news.js';
+import type { PassNews } from './news.js';
 
 const REFUSED_BECAUSE: Record<Exclude<RefusalReason, 'other'>, string> = {
   name_mismatch: 'The name on the ID did not match the name on the pass.',
@@ -18,7 +18,7 @@ interface Around {
 }
 
 /** The email that goes with a notification in the app. */
-export function newsEmail(to: string, news: News, around: Around): EmailMessage {
+export function newsEmail(to: string, news: PassNews, around: Around): EmailMessage {
   const { subject, lines } = wordsFor(news, around);
   const link =
     news.passId === null ? [] : ['', 'See the pass:', `${around.passPage}/${String(news.passId)}`];
@@ -26,7 +26,18 @@ export function newsEmail(to: string, news: News, around: Around): EmailMessage 
 }
 
 function wordsFor(
-  { kind, at, gate, guard, visitorName, lotName, startsAt, reason, note, rejectionReason }: News,
+  {
+    kind,
+    at,
+    gate,
+    guard,
+    visitorName,
+    lotName,
+    startsAt,
+    reason,
+    note,
+    rejectionReason,
+  }: PassNews,
   { ownerName, timeZone }: Around,
 ): { readonly subject: string; readonly lines: readonly string[] } {
   const visitor = visitorName ?? 'Your visitor';

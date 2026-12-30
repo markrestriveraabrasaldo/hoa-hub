@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet } from 'react-router';
 import { Desk, type MenuItem } from '../../components/desk.tsx';
 import { type Tab, WithTabs } from '../../components/tabs.tsx';
+import { useNewNews } from '../../hooks/use-new-news.ts';
 import type { Me, WaitingCounts } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
 import { meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
@@ -21,7 +22,7 @@ const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   { to: '/estates', label: 'Estates and areas', tab: { label: 'Estates', icon: 'map' } },
   { to: '/hoas', label: 'HOAs', tab: { label: 'HOAs', icon: 'house' } },
 ];
-const hoaAdminMenu = (waiting: WaitingCounts | undefined): readonly MenuItem[] => [
+const hoaAdminMenu = (waiting: WaitingCounts | undefined, news: number): readonly MenuItem[] => [
   {
     to: '/requests',
     label: 'Join requests',
@@ -45,13 +46,14 @@ const hoaAdminMenu = (waiting: WaitingCounts | undefined): readonly MenuItem[] =
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
   { to: GATES_PAGE, label: 'Guards and gates' },
-  { to: '/notifications', label: 'Notifications' },
+  { to: '/contact-details', label: 'Contact details' },
+  { to: '/notifications', label: 'Notifications', count: news },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
-const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
+const estateAdminMenu = (news: number): readonly MenuItem[] => [
   { to: GATES_PAGE, label: 'Gates and guards', tab: { label: 'Gates', icon: 'gate' } },
   { to: '/gate-log', label: 'Gate log', tab: { label: 'Gate log', icon: 'list' } },
-  { to: '/notifications', label: 'Notifications' },
+  { to: '/notifications', label: 'Notifications', count: news },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const MEMBER_TABS: readonly Tab[] = [
@@ -97,6 +99,9 @@ export function RequireRole({
     ...waitingCountsQuery,
     enabled: me?.membership?.role === 'hoa_admin',
   });
+  const news = useNewNews(
+    me?.membership?.role === 'hoa_admin' || me?.estate?.role === 'estate_admin',
+  );
   const person = { to: '/account', name: account?.name, email: account?.email };
   if (only === 'product_owner' && me?.isProductOwner === true) {
     return (
@@ -116,7 +121,7 @@ export function RequireRole({
       <Desk
         kicker="HOA Admin"
         organisation={me.membership.hoaName}
-        menu={hoaAdminMenu(waiting)}
+        menu={hoaAdminMenu(waiting, news)}
         person={person}
         foot={<SignOutButton />}
       >
@@ -129,7 +134,7 @@ export function RequireRole({
       <Desk
         kicker="Estate Admin"
         organisation={me.estate.estateName}
-        menu={ESTATE_ADMIN_MENU}
+        menu={estateAdminMenu(news)}
         note="You see only the estate’s gates. No HOA members, dues or maps."
         person={person}
         foot={<SignOutButton />}

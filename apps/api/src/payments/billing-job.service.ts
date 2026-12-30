@@ -17,6 +17,7 @@ import {
   monthOf,
 } from './hoa-calendar.js';
 import { applyCredit, paidByCharge } from './ledger.js';
+import { tellInApp } from './payment-mailer.service.js';
 import { billsOverdueEmail, noDuesAmountEmail, type OverdueBill } from './payment-emails.js';
 import { charges, duesSettings, lotDuesOverrides } from './payments.schema.js';
 
@@ -33,6 +34,7 @@ interface DueReminder {
   readonly hoaName: string;
   readonly currency: string;
   readonly emails: readonly string[];
+  readonly accountIds: readonly number[];
   readonly bills: readonly (OverdueBill & {
     readonly id: number;
     readonly remindersSent: number;
@@ -136,11 +138,21 @@ export class BillingJobService implements OnModuleInit {
 
   private async remind(hoaId: number, now: Date): Promise<void> {
     const due = await this.scope.run(hoaId, (data) => takeDueReminders(data, now));
-    for (const { emails, lotId, bills, ...about } of due) {
+    for (const { emails, accountIds, lotId, bills, ...about } of due) {
       const sent = await this.sendToAll(emails, (email) =>
         billsOverdueEmail(email, this.config.appUrl, { ...about, bills }),
       );
       if (sent) {
+        const [oldest] = bills;
+        await this.scope.run(hoaId, (data) =>
+          tellInApp(data, accountIds, {
+            kind: 'bills_overdue',
+            bills: bills.length,
+            amount: bills.reduce((sum, bill) => sum + bill.unpaid, 0),
+            currency: about.currency,
+            dueOn: oldest?.dueOn ?? '',
+          }),
+        );
         this.logger.event('overdue_reminder_sent', { hoaId, lotId, count: bills.length });
       } else {
         // Nobody was told, so it does not count and the next run tries again.
@@ -267,7 +279,7 @@ async function takeDueReminders(data: HoaData, now: Date): Promise<DueReminder[]
   }
 
   const members = await tx
-    .select({ lotId: memberships.lotId, email: accounts.email })
+    .select({ lotId: memberships.lotId, accountId: accounts.id, email: accounts.email })
     .from(memberships)
     .innerJoin(accounts, eq(accounts.id, memberships.accountId))
     .where(
@@ -311,6 +323,9 @@ async function takeDueReminders(data: HoaData, now: Date): Promise<DueReminder[]
       hoaName: hoa?.name ?? '',
       currency: settings.currency,
       emails: members.filter((member) => member.lotId === lotId).map(({ email }) => email),
+      accountIds: members
+        .filter((member) => member.lotId === lotId)
+        .map(({ accountId }) => accountId),
       bills: [],
     };
     byLot.set(lotId, { ...lot, bills: [...lot.bills, bill] });

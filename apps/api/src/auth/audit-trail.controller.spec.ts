@@ -129,6 +129,17 @@ describe('the audit trail', () => {
     await testApp.send('GET', `${members}/${await placeOf(pedro)}`, { cookie: sam });
     await post(`members/${await placeOf(pedro)}/remove`, maria.cookie);
     await post(`members/${await placeOf(pedro)}/erase`, maria.cookie);
+    await testApp.send('PUT', 'hoa-contact', {
+      cookie: maria.cookie,
+      body: {
+        phone: '0917 555 0100',
+        email: '',
+        place: '',
+        weekdays: null,
+        saturday: null,
+        sunday: null,
+      },
+    });
 
     const { items, total } = await trail();
 
@@ -137,6 +148,7 @@ describe('the audit trail', () => {
     // Pedro's details were erased in the end, so none of the entries names him.
     const former = { personName: 'Former resident', personErased: true, lotName: 'Lot 12' };
     expect(items).toMatchObject([
+      { action: 'contact_details_changed', ...byMaria, personName: null, lotName: null },
       { action: 'details_erased', ...byMaria, ...former },
       { action: 'member_removed', ...byMaria, ...former, role: 'hoa_member' },
       { action: 'support_member_viewed', ...bySam, ...former },
@@ -149,7 +161,7 @@ describe('the audit trail', () => {
       { action: 'member_rejected', ...byMaria, personName: 'Tess Garcia', lotName: 'Lot 12' },
       { action: 'member_approved', ...byMaria, personName: 'Ben Santos', lotName: 'Lot 12' },
     ]);
-    expect(total).toBe(11);
+    expect(total).toBe(12);
     // A new action must be added to this test and to the page's wording.
     expect(new Set(items.map(({ action }) => action))).toEqual(
       new Set(Object.values(AUDIT_ACTIONS)),

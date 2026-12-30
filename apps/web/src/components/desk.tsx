@@ -1,14 +1,12 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, useLocation } from 'react-router';
 import { initialsOf } from '../lib/initials.ts';
+import { shortCount } from '../lib/short-count.ts';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 import { PageProblem } from './page-problem.tsx';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import { useTabMotion } from './use-tab-motion.ts';
-
-/** What fits on a tab. */
-const MOST_SHOWN = 99;
 
 export interface MenuItem {
   readonly to: string;
@@ -18,7 +16,7 @@ export interface MenuItem {
    * the full label, short enough for a tab. Four at most, first in the menu.
    */
   readonly tab?: { readonly label: string; readonly icon: IconName };
-  /** How many things wait there. None shows nothing. */
+  /** How many things wait there, or are new on a page that is no tab. None shows nothing. */
   readonly count?: number | undefined;
 }
 
@@ -59,6 +57,7 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
   const restId = useId();
   const tabs = menu.filter(({ tab }) => tab !== undefined);
   const rest = menu.filter(({ tab }) => tab === undefined);
+  const restCount = rest.reduce((sum, { count = 0 }) => sum + count, 0);
   const isAt = ({ to }: MenuItem) => matchPath({ path: to, end: false }, pathname) !== null;
   const isAtPerson = matchPath(person.to, pathname) !== null;
   const isAtRest = isAtPerson || rest.some(isAt);
@@ -116,7 +115,7 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
               {count === 0 ? null : (
                 // A new number is a new element, so that it moves when it changes.
                 <span key={count} className={styles.count}>
-                  {count > MOST_SHOWN ? `${String(MOST_SHOWN)}+` : count}
+                  {shortCount(count)}
                 </span>
               )}
             </NavLink>
@@ -124,6 +123,7 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
           <button
             ref={more}
             type="button"
+            aria-label={restCount === 0 ? undefined : `More, ${String(restCount)} new`}
             aria-expanded={isOpen}
             aria-controls={restId}
             // The page it is at has no tab of its own.
@@ -136,6 +136,11 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
           >
             <TabIcon name="more" />
             More
+            {restCount === 0 ? null : (
+              <span key={restCount} className={styles.count}>
+                {shortCount(restCount)}
+              </span>
+            )}
           </button>
           {isOpen ? (
             // Takes the press beside the sheet, so that it does not reach the page under it.
@@ -149,10 +154,11 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
             />
           ) : null}
           <div id={restId} className={isOpen ? `${styles.rest} ${styles.open}` : styles.rest}>
-            {rest.map(({ to, label }) => (
+            {rest.map(({ to, label, count = 0 }) => (
               <NavLink
                 key={to}
                 to={to}
+                aria-label={count === 0 ? undefined : `${label}, ${String(count)} new`}
                 className={styles.item}
                 // Also for the page it is already at.
                 onClick={() => {
@@ -160,6 +166,11 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
                 }}
               >
                 {label}
+                {count === 0 ? null : (
+                  <span key={count} className={styles.count}>
+                    {shortCount(count)}
+                  </span>
+                )}
               </NavLink>
             ))}
             <div className={styles.foot}>

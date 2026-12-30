@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { accounts, lots, memberships } from '../auth/auth.schema.js';
 import type { Transaction } from '../auth/hoa-scope.js';
-import { gateEvents, gates, notifications, passes, visits } from '../gate-pass/gate-pass.schema.js';
+import { gateEvents, gates, passes, visits } from '../gate-pass/gate-pass.schema.js';
+import { notifications } from '../notifications/notifications.schema.js';
 import { SEED_PASSES } from './seed-data.js';
 
 const MINUTE = 60 * 1000;
