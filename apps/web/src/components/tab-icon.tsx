@@ -6,10 +6,17 @@ const ICONS = {
       <path pathLength="1" d="M9 8h6M9 12h6" />
     </>
   ),
+  folder: <path pathLength="1" d="M3 6h6l2 3h10v10H3z" />,
   gate: (
     <>
       <path pathLength="1" d="M4 21V5M20 21V5M4 9h16M4 16h16" />
       <path pathLength="1" d="M9.5 9v7M14.5 9v7" />
+    </>
+  ),
+  link: (
+    <>
+      <path pathLength="1" d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1 1" />
+      <path pathLength="1" d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1-1" />
     </>
   ),
   list: <path pathLength="1" d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
@@ -40,11 +47,12 @@ const ICONS = {
       <path pathLength="1" d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  trash: <path pathLength="1" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
-/** The icon over the word on a bottom tab. The word says the same, so a screen reader skips it. */
+/** An icon beside words that say the same, such as on a bottom tab, so a screen reader skips it. */
 export function TabIcon({ name }: { readonly name: IconName }) {
   return (
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">

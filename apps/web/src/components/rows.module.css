@@ -66,6 +66,21 @@
   text-decoration: none;
 }
 
+/* `.link` on a button. */
+.button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.about {
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+}
+
 /* Over the whole row, so that all of it can be pressed. */
 .link::after {
   position: absolute;
@@ -106,6 +121,14 @@
 
   .row:has(.link):hover .title > span:first-child {
     transform: translateX(5px);
+  }
+}
+
+/* What is open beside the list. A phone shows it over the list instead. */
+@media (min-width: 760px) {
+  .picked {
+    background: var(--color-tint);
+    box-shadow: inset 4px 0 0 var(--color-brand);
   }
 }
 
@@ -156,6 +179,15 @@
 .text {
   flex: 1 1 160px;
   min-width: 0;
+}
+
+.start {
+  flex: none;
+}
+
+/* With a badge, a narrow phone still has the end of the row on the same line. */
+.start + .text {
+  flex-basis: 100px;
 }
 
 .title,

@@ -9,13 +9,16 @@ import { AREAS_KEY } from './area-api.ts';
 /** Opens the question. Shown only for what can be deleted. */
 export function DeleteButton({
   name,
+  kind = 'destructive',
   onPress,
 }: {
   readonly name: string;
+  /** `quiet` among other quiet buttons. It asks before it deletes. */
+  readonly kind?: 'destructive' | 'quiet';
   readonly onPress: () => void;
 }) {
   return (
-    <Button kind="destructive" label={`Delete ${name}`} onPress={onPress}>
+    <Button kind={kind} label={`Delete ${name}`} onPress={onPress}>
       Delete
     </Button>
   );

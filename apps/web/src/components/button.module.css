@@ -58,6 +58,18 @@
   --words: var(--color-danger-text);
 }
 
+/* Words to press in a line of text. It has no edge, so it does not come up. */
+.quiet {
+  --face: transparent;
+  --edge: transparent;
+  --words: var(--color-brand);
+}
+
+.quiet .face {
+  padding: 0 10px;
+  font-weight: 700;
+}
+
 .button.off {
   --face: var(--color-tab-idle);
   --edge: var(--color-line);
@@ -82,6 +94,15 @@
       0 4px 0 var(--edge),
       var(--shadow-lifted);
     transform: translateY(-2px);
+  }
+
+  .quiet:not([aria-disabled='true']):hover {
+    --face: var(--color-tint);
+  }
+
+  .quiet:not([aria-disabled='true']):hover .face {
+    box-shadow: none;
+    transform: none;
   }
 
   .main:not([aria-disabled='true']):hover {
