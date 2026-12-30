@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createAccount, signInCookie, TEST_PASSWORD } from '../../test/accounts.js';
+import { createAccount, signInCookie, TEST_PASSWORD, trustBrowser } from '../../test/accounts.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import {
+  accounts,
   areas,
   auditEntries,
   type EstateRole,
@@ -291,6 +292,7 @@ describe('an estate, its admins, gates and guards', () => {
         isProductOwner: false,
         membership: null,
         estate: { estateName: 'Greenwoods Estate', role: 'estate_admin' },
+        codeStep: null,
       });
       expect((await send('GET', 'auth/me', liza)).body).toMatchObject({ estate: null });
     });
@@ -487,6 +489,10 @@ describe('an estate, its admins, gates and guards', () => {
 
       expect((await send('GET', 'estates', sam)).body).toMatchObject({
         items: [{}, { adminCount: 1, adminInvites: [] }],
+      });
+      await testDatabase.db.transaction(async (tx) => {
+        const [carlo] = await tx.select().from(accounts).where(eq(accounts.email, email));
+        await trustBrowser(tx, carlo?.id ?? 0);
       });
       const cookie = await signInCookie(testApp.auth, email);
       expect((await send('GET', 'gates/areas', cookie)).body).toMatchObject({

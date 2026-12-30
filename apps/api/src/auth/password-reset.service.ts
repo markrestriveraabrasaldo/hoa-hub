@@ -7,7 +7,7 @@ import { AppLogger } from '../logging/app-logger.js';
 import { AUDIT_ACTIONS, recordAccountEvent } from './audit.js';
 import { passwordResetEmail, RESET_LINK_HOURS } from './auth-emails.js';
 import { EmailSentRecentlyError } from './auth-errors.js';
-import { accounts, sessions } from './auth.schema.js';
+import { accounts, sessions, trustedBrowsers } from './auth.schema.js';
 import { HoaScope } from './hoa-scope.js';
 import { LinkTokens } from './link-tokens.js';
 import { savePasswordHash } from './password-credential.js';
@@ -91,6 +91,8 @@ export class PasswordResetService {
       await savePasswordHash(tx, id, passwordHash);
       // Signed out everywhere: whoever knew the old password is out too.
       await tx.delete(sessions).where(eq(sessions.accountId, id));
+      // The code is still asked for, and now on every browser again.
+      await tx.delete(trustedBrowsers).where(eq(trustedBrowsers.accountId, id));
       // The owner has proved who they are, so a lockout no longer protects anything.
       await tx
         .update(accounts)

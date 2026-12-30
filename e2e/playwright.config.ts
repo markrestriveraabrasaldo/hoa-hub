@@ -16,6 +16,22 @@ export default defineConfig({
     // Where the seeded HOAs are. The calendars go by the clock of the device, and CI runs on UTC.
     timezoneId: 'Asia/Manila',
     trace: 'on-first-retry',
+    // The browser that the seeded admins have told not to ask for a sign-in code (`SEED_BROWSER`).
+    storageState: {
+      cookies: [
+        {
+          name: 'hoa-hub.browser',
+          value: 'hoa-hub-local-only-browser',
+          domain: 'localhost',
+          path: '/api',
+          expires: -1,
+          httpOnly: true,
+          secure: false,
+          sameSite: 'Lax',
+        },
+      ],
+      origins: [],
+    },
   },
   // The app must work on a phone, so every test runs phone-sized first.
   projects: [

@@ -8,7 +8,8 @@ interface TextFieldProps {
   /** `amount` is money and `count` a whole number, both typed on a number keyboard. */
   readonly type: 'email' | 'password' | 'text' | 'search' | 'tel' | 'amount' | 'count' | 'time';
   /** Lets the phone and password managers fill it in. */
-  readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'tel' | 'off';
+  readonly autoComplete:
+    'username' | 'current-password' | 'new-password' | 'name' | 'tel' | 'one-time-code' | 'off';
   /** `code` for a few large letters, copied from somewhere else. */
   readonly look?: 'code';
   readonly defaultValue?: string;

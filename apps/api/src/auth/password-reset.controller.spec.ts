@@ -11,6 +11,7 @@ import {
   linkTokens,
   memberships,
   sessions,
+  trustedBrowsers,
 } from './auth.schema.js';
 
 const NEW_PASSWORD = 'another-made-up-password';
@@ -124,6 +125,8 @@ describe('resetting a forgotten password', () => {
       const answer = await reset(token);
 
       expect(answer.status).toBe(204);
+      // An admin is asked for their sign-in code on every browser again.
+      expect(await testDatabase.db.$count(trustedBrowsers)).toBe(0);
       expect((await signIn(ana.email, TEST_PASSWORD)).status).toBe(401);
       expect((await signIn(ana.email, NEW_PASSWORD)).status).toBe(204);
     });

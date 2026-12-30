@@ -5,7 +5,7 @@ import { type Tab, WithTabs } from '../../components/tabs.tsx';
 import { useNewNews } from '../../hooks/use-new-news.ts';
 import type { Me, WaitingCounts } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
+import { isAdminOf, meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
 
 // The Gates page of an admin, the same for an HOA and an estate.
 const GATES_PAGE = '/guards-and-admins';
@@ -94,7 +94,7 @@ export function RequireRole({
 }) {
   const { data: me } = useQuery(meQuery);
   // Its frame draws before this is there, and also without it.
-  const { data: account } = useQuery({ ...ownAccountQuery, enabled: hasDesk(me) });
+  const { data: account } = useQuery({ ...ownAccountQuery, enabled: isAdminOf(me) });
   const { data: waiting } = useQuery({
     ...waitingCountsQuery,
     enabled: me?.membership?.role === 'hoa_admin',
@@ -151,15 +151,6 @@ export function RequireRole({
   return <Navigate to="/" replace />;
 }
 
-/** Product Owners and admins have a side menu. The others have an Account tab, which loads this itself. */
-function hasDesk(me: Me | undefined): boolean {
-  return (
-    me?.isProductOwner === true ||
-    me?.membership?.role === 'hoa_admin' ||
-    me?.estate?.role === 'estate_admin'
-  );
-}
-
 /** The tabs or the side menu of a member or a guard, around the pages they lead to. Nobody else gets them. */
 export function MemberTabs({
   isSubPage = false,
@@ -205,7 +196,7 @@ export function DeskOfAdmins() {
   if (me?.isProductOwner === true) {
     return <RequireRole only="product_owner" />;
   }
-  return hasDesk(me) ? <RequireAdmin /> : <Outlet />;
+  return isAdminOf(me) ? <RequireAdmin /> : <Outlet />;
 }
 
 /** A page for whoever is told things: members, and the admins of an HOA and of an estate. */

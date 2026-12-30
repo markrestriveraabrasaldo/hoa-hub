@@ -19,6 +19,9 @@ const personEntry = common.extend({
   action: z.enum([
     'account_locked_out',
     'password_reset',
+    'sign_in_code_set_up',
+    'sign_in_code_locked',
+    'sign_in_code_turned_off',
     'invite_sent',
     'invite_accepted',
     'member_approved',

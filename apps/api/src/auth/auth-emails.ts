@@ -22,6 +22,50 @@ export function lockoutAlertEmail(to: string): EmailMessage {
   };
 }
 
+const NOT_YOU = 'If this was not you, change your password now and tell whoever runs the app.';
+
+/** Tells an admin that their sign-in code is set up, on a first or a new phone. */
+export function signInCodeSetUpEmail(to: string): EmailMessage {
+  return {
+    to,
+    subject: 'Your HOA Hub sign-in code is set up',
+    text: [
+      'An authenticator app was added to your HOA Hub account.',
+      'We ask for its code when you sign in. An authenticator app that you used before no longer works.',
+      '',
+      NOT_YOU,
+    ].join('\n'),
+  };
+}
+
+/** Whoever typed the wrong codes got past the password, or past Google, so the password may be known. */
+export function signInCodeLockedEmail(to: string): EmailMessage {
+  return {
+    to,
+    subject: 'Someone typed wrong sign-in codes for your HOA Hub account',
+    text: [
+      'Someone signed in to your HOA Hub account and then typed a wrong code 5 times in a row.',
+      'They did not get in. No code works for the next 15 minutes.',
+      '',
+      'If this was you, wait 15 minutes and try again.',
+      NOT_YOU,
+    ].join('\n'),
+  };
+}
+
+export function signInCodeTurnedOffEmail(to: string): EmailMessage {
+  return {
+    to,
+    subject: 'Your HOA Hub sign-in code was turned off',
+    text: [
+      'A Product Owner turned off the sign-in code of your HOA Hub account.',
+      'You were signed out everywhere. When you sign in again, the app helps you set up a new code.',
+      '',
+      'If you did not ask for this, tell whoever runs the app.',
+    ].join('\n'),
+  };
+}
+
 /** How long a verification link works (sign-in spec, "Email verification"). */
 export const VERIFICATION_LINK_HOURS = 24;
 

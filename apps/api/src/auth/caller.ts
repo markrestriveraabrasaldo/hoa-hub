@@ -48,6 +48,13 @@ export interface Caller {
   readonly estateMembership: CallerEstateMembership | undefined;
 }
 
+/** An HOA Admin, an Estate Admin or a Product Owner: the people who can open what belongs to others. */
+export function isAdmin({ isProductOwner, membership, estateMembership }: Caller): boolean {
+  return (
+    isProductOwner || membership?.role === 'hoa_admin' || estateMembership?.role === 'estate_admin'
+  );
+}
+
 /** The id of the caller's place, in whichever of the two it is. */
 export function placeIdOf({ membership, estateMembership }: Caller): number | undefined {
   return membership?.id ?? estateMembership?.id;

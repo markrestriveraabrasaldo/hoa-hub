@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { sessions } from './auth.schema.js';
-import type { Caller } from './caller.js';
+import { type Caller, isAdmin } from './caller.js';
 
 /** Every session ends this long after the sign-in (sign-in spec, "Session limits"). */
 export const SESSION_DAYS = 30;
@@ -42,7 +42,7 @@ export class SessionLimits {
    */
   async allow(session: LiveSession, caller: Caller): Promise<boolean> {
     const idleMs = Date.now() - session.updatedAt.getTime();
-    if (hasIdleLimit(caller) && idleMs > ADMIN_IDLE_MS) {
+    if (isAdmin(caller) && idleMs > ADMIN_IDLE_MS) {
       await this.db.delete(sessions).where(eq(sessions.id, session.id));
       this.logger.event('session_ended_idle', { accountId: caller.accountId });
       return false;
@@ -55,12 +55,4 @@ export class SessionLimits {
     }
     return true;
   }
-}
-
-function hasIdleLimit(caller: Caller): boolean {
-  return (
-    caller.isProductOwner ||
-    caller.membership?.role === 'hoa_admin' ||
-    caller.estateMembership?.role === 'estate_admin'
-  );
 }

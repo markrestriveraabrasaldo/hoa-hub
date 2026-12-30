@@ -3,6 +3,7 @@ import { asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { AUDIT_ACTIONS } from './audit.js';
+import { forgetSignInCode } from './sign-in-code.service.js';
 import { LastAdminError, NotRemovedError } from './auth-errors.js';
 import {
   accountCredentials,
@@ -81,6 +82,7 @@ export class LeavingService {
         .set({ status: 'removed', updatedAt: sql`now()` })
         .where(data.owns(memberships, eq(memberships.id, memberId)));
       await data.tx.delete(sessions).where(eq(sessions.accountId, person.accountId));
+      await forgetSignInCode(data.tx, person.accountId);
       if (data instanceof HoaData) {
         await this.steps.run(data, person.accountId);
       }

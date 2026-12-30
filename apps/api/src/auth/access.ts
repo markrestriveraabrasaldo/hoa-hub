@@ -32,8 +32,23 @@ export const Allow = (first: Access, ...others: Access[]): MethodDecorator & Cla
 export const Public = (): MethodDecorator & ClassDecorator =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, 'public');
 
+export const BEFORE_CODE = 'hoa-hub:before-code';
+
+/**
+ * Lets an admin call this route before they typed their sign-in code, such as
+ * the route that takes the code. Every other route waits for it.
+ */
+export const BeforeCode = (): MethodDecorator & ClassDecorator => SetMetadata(BEFORE_CODE, true);
+
+/** What an admin still has to do after signing in: set up a sign-in code, or type one. */
+export type CodeStep = 'set_up' | 'enter';
+
 /** A request after the guard has worked out who is calling. */
-export type RequestWithCaller = IncomingMessage & { caller?: Caller; sessionId?: number };
+export type RequestWithCaller = IncomingMessage & {
+  caller?: Caller;
+  sessionId?: number;
+  codeStep?: CodeStep | undefined;
+};
 
 /**
  * The signed-in caller, for a controller method:
@@ -58,4 +73,10 @@ export const CurrentSessionId = createParamDecorator(
     }
     return sessionId;
   },
+);
+
+/** What the caller still has to do about their sign-in code. Only a route with `@BeforeCode()` ever sees one. */
+export const CurrentCodeStep = createParamDecorator(
+  (_: unknown, context: ExecutionContext): CodeStep | undefined =>
+    context.switchToHttp().getRequest<RequestWithCaller>().codeStep,
 );

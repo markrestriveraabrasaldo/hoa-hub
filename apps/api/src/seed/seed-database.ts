@@ -1,5 +1,15 @@
-import { accountCredentials, accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import {
+  accountCredentials,
+  accounts,
+  hoas,
+  lots,
+  memberships,
+  signInCodes,
+  trustedBrowsers,
+} from '../auth/auth.schema.js';
 import { type Owner, runAcrossHoas } from '../auth/hoa-scope.js';
+import { hashLinkToken } from '../auth/link-tokens.js';
+import { CodeVault } from '../auth/one-time-codes.js';
 import { hashPassword } from '../auth/password-hashing.js';
 import type { Database } from '../database/database.js';
 import type { FileStorage } from '../files/file-storage.js';
@@ -8,6 +18,8 @@ import { seedAreas, seedGates, seedHoaArea } from './seed-gates.js';
 import { seedPasses } from './seed-passes.js';
 import { type PlanFile, seedMap } from './seed-map.js';
 import {
+  SEED_BROWSER,
+  SEED_CODE_KEY,
   SEED_ESTATES,
   SEED_HOAS,
   SEED_PASSWORD,
@@ -28,6 +40,8 @@ export interface SeedOptions {
   readonly hoas?: readonly SeedHoa[];
   /** Bills are for the months up to this moment. */
   readonly now?: Date;
+  /** The app's own, to keep the key of the admins' sign-in codes under. */
+  readonly authSecret: string;
 }
 
 export interface SeedSummary {
@@ -69,9 +83,10 @@ export function assertLocalDatabase(databaseUrl: string): void {
 export async function seedDatabase(
   db: Database,
   files: FileStorage,
-  { hoas: toAdd = SEED_HOAS, now = new Date() }: SeedOptions = {},
+  { hoas: toAdd = SEED_HOAS, now = new Date(), authSecret }: SeedOptions,
 ): Promise<SeedSummary> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
+  const vault = new CodeVault(authSecret);
 
   const plans: PlanFile[] = [];
   const everythingAdded = await runAcrossHoas(db, async (tx) => {
@@ -82,6 +97,20 @@ export async function seedDatabase(
         'This database already has data. The seed only fills an empty database.',
       );
     }
+
+    /** An admin or a Product Owner, whose code is set up already. */
+    const addAdmin = async (who: SeedPerson, isProductOwner = false): Promise<number> => {
+      const accountId = await addAccount(who, isProductOwner);
+      await tx
+        .insert(signInCodes)
+        .values({ accountId, secret: vault.seal(SEED_CODE_KEY, accountId) });
+      await tx.insert(trustedBrowsers).values({
+        accountId,
+        tokenHash: hashLinkToken(SEED_BROWSER),
+        expiresAt: new Date(Date.now() + YEAR),
+      });
+      return accountId;
+    };
 
     const addAccount = async (who: SeedPerson, isProductOwner = false): Promise<number> => {
       const [account] = await tx
@@ -108,7 +137,7 @@ export async function seedDatabase(
     ): Promise<Map<string, number>> => {
       const ids = new Map<string, number>();
       for (const who of people) {
-        const accountId = await addAccount(who);
+        const accountId = await (role === 'security' ? addAccount(who) : addAdmin(who));
         const [membership] = await tx
           .insert(memberships)
           .values({ ...owner, accountId, role, status: 'active' })
@@ -143,7 +172,7 @@ export async function seedDatabase(
 
       let adminId = 0;
       for (const admin of hoa.admins) {
-        const accountId = await addAccount(admin);
+        const accountId = await addAdmin(admin);
         adminId = accountId;
         await tx
           .insert(memberships)
@@ -199,7 +228,7 @@ export async function seedDatabase(
       maps: 0,
     };
     for (const owner of SEED_PRODUCT_OWNERS) {
-      await addAccount(owner, true);
+      await addAdmin(owner, true);
       summary.accounts += 1;
     }
     for (const hoa of toAdd) {

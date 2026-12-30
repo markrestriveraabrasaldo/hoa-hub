@@ -27,6 +27,15 @@ export const SEED_EMAIL_DOMAIN = 'hoa-hub.test';
  */
 export const SEED_PASSWORD = 'hoa-hub-local-only';
 
+/** The key of every seeded admin's sign-in code, to add to an authenticator app. Public, like the password. */
+export const SEED_CODE_KEY = 'HOAHUBLOCALONLYNOTASECRETKEY2345';
+
+/**
+ * The cookie of a browser that every seeded admin trusts, so that the
+ * end-to-end tests are not asked for a code each time.
+ */
+export const SEED_BROWSER = 'hoa-hub-local-only-browser';
+
 export interface SeedPerson {
   readonly name: string;
   readonly email: string;

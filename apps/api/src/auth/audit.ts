@@ -5,6 +5,9 @@ import type { Transaction } from './hoa-scope.js';
 /** The actions add-auth writes to the audit trail. */
 export const AUDIT_ACTIONS = {
   accountLockedOut: 'account_locked_out',
+  signInCodeSetUp: 'sign_in_code_set_up',
+  signInCodeLocked: 'sign_in_code_locked',
+  signInCodeTurnedOff: 'sign_in_code_turned_off',
   passwordReset: 'password_reset',
   inviteSent: 'invite_sent',
   inviteAccepted: 'invite_accepted',

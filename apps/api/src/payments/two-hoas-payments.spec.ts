@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { formOf, type FormFields } from '../../test/forms.js';
 import { addRefund } from '../../test/payments.js';
 import { receiptPng } from '../../test/receipts.js';
+import { TEST_AUTH_SECRET, TRUSTED_COOKIE } from '../../test/accounts.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { auditEntries, lots } from '../auth/auth.schema.js';
@@ -105,7 +106,10 @@ describe('the payments of two HOAs side by side', () => {
 
   beforeEach(async () => {
     await testDatabase.reset();
-    await seedDatabase(testDatabase.db, testApp.files, { hoas: TWO_SEED_HOAS });
+    await seedDatabase(testDatabase.db, testApp.files, {
+      hoas: TWO_SEED_HOAS,
+      authSecret: TEST_AUTH_SECRET,
+    });
     // The plans under the seeded maps, so that only receipts are counted.
     testApp.files.files.clear();
     ({ id: juansLot, hoaId: greenfieldId } = await lotNamed('Phase 2, Lot 14'));
@@ -129,7 +133,8 @@ describe('the payments of two HOAs side by side', () => {
   async function signedIn(email: string): Promise<string> {
     const answer = await post('auth/sign-in', '', { email, password: SEED_PASSWORD });
     expect(answer.status).toBe(204);
-    return answer.cookie;
+    // A browser that the seeded admins trust.
+    return `${answer.cookie}; ${TRUSTED_COOKIE}`;
   }
 
   const claim = (fields: FormFields, withPhoto = false): FormData =>

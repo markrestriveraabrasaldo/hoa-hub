@@ -280,6 +280,8 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - Joining: the three steps of a long form. Once a lot is picked, its number plate stands above the search.
 - Account: the ID card, then the other facts as details, and the note last. A guard's card has their gates in the line under the name.
 - How you sign in: under the card, a row for Google and one for the password. A way that is set up has a filled badge and the word "On" on tint. One that is not has a dashed badge and says so. Password opens a drawer.
+- Sign-in code of an admin: the QR code on a white sheet beside what to do with it, 160 wide on a phone and 200 on a computer, and the key to copy on a sheet of its own. The 8 backup codes stand in two columns in DM Mono. When the code is asked for, the gate stays at the top, as on the sign-in page. "I don’t have my phone" is an underlined link under Continue.
+- Sign-in code on the account page: a third row under Password, which says how many backup codes are left. A Product Owner also has a sheet "Help an admin".
 - Who is signed in (Product Owners and admins): on a phone, a white badge of 44 by 44 with the slot of the ID card and the person's initials, at the end of the top bar. On the account page it is Pine. The menu has their name and email above Sign out, and on a wide screen only the menu has it. Members and guards have an Account tab instead.
 - HOA of a Product Owner: a folder with its estate on the tab. Open, it is a list of rows with a badge, one for each thing to do. "No HOA Admin yet" is in waiting blue.
 

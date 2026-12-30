@@ -5,8 +5,8 @@ import { createAccount, signInCookie } from '../../test/accounts.js';
 import { createHoa, requestedBy, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { AUDIT_ACTIONS } from './audit.js';
-import { auditEntries, memberships } from './auth.schema.js';
+import { AUDIT_ACTIONS, recordAccountEvent } from './audit.js';
+import { accounts, auditEntries, memberships } from './auth.schema.js';
 
 interface Person {
   readonly accountId: number;
@@ -124,6 +124,24 @@ describe('the audit trail', () => {
       token: await tokenSentTo(ben.email, 'reset-password'),
       password: 'another-made-up-one',
     });
+    await testDatabase.across(async (tx) => {
+      const liza = await tx
+        .insert(accounts)
+        .values({ name: 'Liza Tan', email: 'liza@hoa-hub.test' })
+        .returning();
+      const accountId = liza[0]?.id ?? 0;
+      await tx
+        .insert(memberships)
+        .values({ accountId, hoaId, role: 'hoa_admin', status: 'active' });
+      // The sign-in-code spec has these happen for real.
+      for (const action of [
+        AUDIT_ACTIONS.signInCodeSetUp,
+        AUDIT_ACTIONS.signInCodeLocked,
+        AUDIT_ACTIONS.signInCodeTurnedOff,
+      ]) {
+        await recordAccountEvent(tx, { action, accountId, actorAccountId: null });
+      }
+    });
     const members = `hoas/${String(hoaId)}/members`;
     await testApp.send('GET', members, { cookie: sam });
     await testApp.send('GET', `${members}/${await placeOf(pedro)}`, { cookie: sam });
@@ -153,6 +171,9 @@ describe('the audit trail', () => {
       { action: 'member_removed', ...byMaria, ...former, role: 'hoa_member' },
       { action: 'support_member_viewed', ...bySam, ...former },
       { action: 'support_members_viewed', ...bySam, personName: null },
+      { action: 'sign_in_code_turned_off', personName: 'Liza Tan' },
+      { action: 'sign_in_code_locked', personName: 'Liza Tan' },
+      { action: 'sign_in_code_set_up', personName: 'Liza Tan' },
       { action: 'password_reset', personName: 'Ben Santos' },
       { action: 'account_locked_out', actorName: null, personName: 'Ben Santos' },
       { action: 'invite_accepted', actorName: 'Rico Santos', role: 'security', lotName: null },
@@ -161,7 +182,7 @@ describe('the audit trail', () => {
       { action: 'member_rejected', ...byMaria, personName: 'Tess Garcia', lotName: 'Lot 12' },
       { action: 'member_approved', ...byMaria, personName: 'Ben Santos', lotName: 'Lot 12' },
     ]);
-    expect(total).toBe(12);
+    expect(total).toBe(15);
     // A new action must be added to this test and to the page's wording.
     expect(new Set(items.map(({ action }) => action))).toEqual(
       new Set(Object.values(AUDIT_ACTIONS)),

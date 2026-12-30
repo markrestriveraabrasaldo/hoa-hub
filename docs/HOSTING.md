@@ -73,10 +73,23 @@ The examples use `hoa-test.example.com`. Use your own domain wherever it says `e
 ### 5. The first sign-in
 
 1. Choose **Forgot password** and type the first Product Owner's email.
-2. Set a password through the link in the email, then sign in.
+2. Set a password through the link in the email, then sign in. The app asks to set up a sign-in code. Have a free authenticator app ready on your phone, and keep the 8 backup codes somewhere else.
 3. Create a made-up HOA and invite its first HOA Admin.
 
 If no email comes, look in the service's **Logs** for the line `first_product_owner`. `added` or `already_there` is right. `email_in_use` means the address already belongs to an account that is not a Product Owner.
+
+#### If a sign-in code is lost
+
+A Product Owner turns off the code of an admin on their Account page, under **Help an admin**. If the only Product Owner has lost both the phone and the backup codes, clear their code in the database, with their email in place of the example:
+
+```sql
+WITH who AS (SELECT id FROM accounts WHERE email = 'owner@example.com'),
+  codes AS (DELETE FROM backup_codes WHERE account_id IN (SELECT id FROM who)),
+  browsers AS (DELETE FROM trusted_browsers WHERE account_id IN (SELECT id FROM who))
+DELETE FROM sign_in_codes WHERE account_id IN (SELECT id FROM who);
+```
+
+They set up a new one at the next sign-in. Changing `AUTH_SECRET` makes every sign-in code stop working, so do the same for everyone who has one after that.
 
 ### 6. Google sign-in
 
@@ -96,6 +109,7 @@ Google deletes a client that nobody has used for 6 months, and emails 30 days be
 
 - [ ] Sign up, verify an email and approve the person.
 - [ ] Sign in with Google as someone who has an account, and as someone who has none.
+- [ ] Sign in as an admin with a sign-in code, and once with a backup code.
 - [ ] Send a receipt photo and open it as the admin.
 - [ ] Open the map on a phone, with a plan image.
 - [ ] Scan a visitor's QR code with a phone's camera.

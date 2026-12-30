@@ -7,6 +7,7 @@ import { StatePage } from '../../components/state-page.tsx';
 import { Waiting } from '../../components/waiting.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { useOpenApp } from '../../lib/opening.ts';
+import { SignInCodePage } from './sign-in-code-page.tsx';
 import { meQuery } from './use-me.ts';
 
 /**
@@ -41,6 +42,9 @@ export function RequireSignIn() {
         <Waiting />
       </Screen>
     );
+  }
+  if (me.data.codeStep !== null) {
+    return <SignInCodePage step={me.data.codeStep} />;
   }
   return (
     <DoneSlips>

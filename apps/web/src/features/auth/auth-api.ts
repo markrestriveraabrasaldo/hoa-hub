@@ -14,6 +14,8 @@ const meSchema = z.object({
   estate: z
     .object({ estateName: z.string(), role: z.enum(['estate_admin', 'security']) })
     .nullable(),
+  /** What an admin has to do before anything else opens: set up a sign-in code, or type one. */
+  codeStep: z.enum(['set_up', 'enter']).nullable().default(null),
 });
 /** Who is signed in, as far as the app needs to know. */
 export type Me = z.infer<typeof meSchema>;

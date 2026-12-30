@@ -1,0 +1,69 @@
+.scan,
+.key {
+  padding: var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.scan {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.scan > :first-child {
+  flex: none;
+  width: 160px;
+  height: auto;
+}
+
+.scan p {
+  margin-top: 4px;
+}
+
+/* A computer screen is scanned from further away. */
+@media (min-width: 760px) {
+  .scan > :first-child {
+    width: 200px;
+  }
+}
+
+.key {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.letters,
+.codes {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-amount-mono-size);
+  font-weight: var(--text-amount-mono-weight);
+  user-select: all;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  list-style: none;
+  text-align: center;
+}
+
+/* Under the main button, to change how to sign in. */
+.other {
+  align-self: center;
+  min-height: var(--size-tap-min);
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-body-small-size);
+  text-decoration: underline;
+  cursor: pointer;
+}
