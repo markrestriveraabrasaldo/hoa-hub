@@ -67,6 +67,8 @@ interface RowProps {
   readonly title: string;
   /** An amount of money, joined to the title by dots. */
   readonly amount?: string;
+  /** There is nothing to do about the amount, so it does not stand out. */
+  readonly isQuiet?: boolean;
   readonly line?: string;
   /** More about the row, under the line. */
   readonly children?: ReactNode;
@@ -78,13 +80,26 @@ interface RowProps {
   readonly isOpen?: boolean;
 }
 
-export function Row({ title, amount, line, children, end, below, isOpen = false }: RowProps) {
+export function Row({
+  title,
+  amount,
+  isQuiet = false,
+  line,
+  children,
+  end,
+  below,
+  isOpen = false,
+}: RowProps) {
   return (
     <li className={isOpen ? `${styles.row} ${styles.open}` : styles.row}>
       <div className={styles.text}>
         <p className={amount === undefined ? styles.title : `${styles.title} ${styles.withAmount}`}>
           <span>{title}</span>
-          {amount === undefined ? null : <span className={styles.amount}>{amount}</span>}
+          {amount === undefined ? null : (
+            <span className={isQuiet ? `${styles.amount} ${styles.quiet}` : styles.amount}>
+              {amount}
+            </span>
+          )}
         </p>
         {line === undefined ? null : <p className={styles.line}>{line}</p>}
         {children}
@@ -104,7 +119,8 @@ export function RowLink({
   readonly to: string;
   /** What a screen reader says: every row has the same word on it. */
   readonly label: string;
-  readonly children: string;
+  /** Left out where the arrow is enough, because the whole row is about one thing. */
+  readonly children?: string;
 }) {
   return (
     <Link to={to} aria-label={label} className={styles.link}>

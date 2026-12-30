@@ -72,7 +72,11 @@ const rowsOf = (name: string) =>
     .getAllByRole('listitem')
     .map((row) => row.textContent);
 
-function openDues() {
+/** What each lot gets, while a charge is typed. */
+const preview = () =>
+  screen.getByRole('heading', { name: 'What each lot gets' }).parentElement?.textContent;
+
+function openDues(path: '/dues' | '/dues/monthly' | '/dues/charge' = '/dues') {
   const backend = stubBackend({
     'GET auth/me': signedInAsAdmin,
     'GET dues-settings': answer(SETTINGS),
@@ -80,7 +84,7 @@ function openDues() {
     'PATCH dues-settings': answer({ ...SETTINGS, monthlyAmount: 180_000 }),
     'POST charges': answer({ lots: 2 }),
   });
-  return { ...backend, ...openApp('/dues') };
+  return { ...backend, ...openApp(path) };
 }
 
 function openLot(custom: object[] = []) {
@@ -166,25 +170,73 @@ describe('the dues page of an HOA Admin', () => {
       'href',
       '/dues/lots/14',
     );
-    expect(rowsOf('Balances')).toEqual(['Lot 14₱3,300.00Bills', 'Lot 15₱0.00₱500.00 creditBills']);
+    expect(rowsOf('Balances')).toEqual([
+      'Lot 14₱3,300.00Still owes',
+      'Lot 15₱0.00₱500.00 creditNothing owed',
+    ]);
+  });
+
+  it('has a tab with its own address for each part', async () => {
+    const { user } = openDues();
+
+    await user.click(await screen.findByRole('link', { name: 'Monthly dues' }));
+    expect(await screen.findByText('Each lot pays')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Balances' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Description')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Charge every lot' }));
+    expect(screen.getByLabelText('Description')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Balances' }));
+    expect(await screen.findByRole('list', { name: 'Balances' })).toBeVisible();
+  });
+
+  it('shows the settings, and changes nothing before Save', async () => {
+    const { user, sent } = openDues('/dues/monthly');
+    const dues = within(await screen.findByRole('region', { name: 'Monthly dues' }));
+    for (const text of ['₱1,500.00', 'Allowed', 'PHP', 'Cash: admin office']) {
+      expect(dues.getByText(text)).toBeVisible();
+    }
+
+    await user.click(button('Change the monthly dues'));
+    await user.type(screen.getByLabelText('Amount for each lot'), '9');
+    await user.click(button('Cancel'));
+
+    expect(screen.getByText('₱1,500.00')).toBeVisible();
+    expect(sent['PATCH dues-settings']).toBeUndefined();
+  });
+
+  it('says that no bills are made while no amount is set', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET dues-settings': answer({ ...SETTINGS, monthlyAmount: null, paymentDetails: null }),
+    });
+    openApp('/dues/monthly');
+
+    expect(
+      await screen.findByText('No monthly bills are made until you set an amount.'),
+    ).toBeVisible();
+    expect(screen.getAllByText('Not set yet')).toHaveLength(2);
   });
 
   it('sends only the settings that were changed', async () => {
-    const { user, sent } = openDues();
-    const amount = await screen.findByLabelText('Amount for each lot');
+    const { user, sent } = openDues('/dues/monthly');
+    await user.click(await screen.findByRole('button', { name: 'Change the monthly dues' }));
+    const amount = screen.getByLabelText('Amount for each lot');
     expect(amount).toHaveValue('1500.00');
 
     await user.clear(amount);
     await user.type(amount, '1800');
     await user.click(button('Save'));
 
-    expect(await screen.findByText(/Saved\./)).toBeVisible();
+    expect(await screen.findByText('₱1,800.00')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('The monthly dues are saved.');
+    expect(screen.queryByLabelText('Amount for each lot')).not.toBeInTheDocument();
     expect(sent['PATCH dues-settings']).toEqual([{ monthlyAmount: '1800' }]);
   });
 
   it('turns partial payments off and changes where members pay', async () => {
-    const { user, sent } = openDues();
-    const details = await screen.findByLabelText('Where members pay');
+    const { user, sent } = openDues('/dues/monthly');
+    await user.click(await screen.findByRole('button', { name: 'Change the monthly dues' }));
+    const details = screen.getByLabelText('Where members pay');
 
     await user.click(screen.getByLabelText('Not allowed'));
     await user.type(details, ', Mon to Sat');
@@ -198,11 +250,12 @@ describe('the dues page of an HOA Admin', () => {
   });
 
   it('says what is wrong with an amount, beside it', async () => {
-    const { user, replies } = openDues();
+    const { user, replies } = openDues('/dues/monthly');
     replies['PATCH dues-settings'] = refused(400, 'invalid_input', 'Check the form.', [
       { field: 'monthlyAmount', message: 'Enter an amount above 0.' },
     ]);
-    const amount = await screen.findByLabelText('Amount for each lot');
+    await user.click(await screen.findByRole('button', { name: 'Change the monthly dues' }));
+    const amount = screen.getByLabelText('Amount for each lot');
 
     await user.clear(amount);
     await user.type(amount, '0');
@@ -215,7 +268,7 @@ describe('the dues page of an HOA Admin', () => {
   });
 
   it('asks before it charges every lot', async () => {
-    const { user, sent } = openDues();
+    const { user, sent } = openDues('/dues/charge');
     await user.type(await screen.findByLabelText('Description'), 'Road repair');
     await user.type(screen.getByLabelText('Amount'), '3000');
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-04-30' } });
@@ -236,8 +289,20 @@ describe('the dues page of an HOA Admin', () => {
     expect(screen.getByLabelText('Description')).toHaveValue('');
   });
 
+  it('shows what each lot gets while it is typed', async () => {
+    const { user } = openDues('/dues/charge');
+    await user.type(await screen.findByLabelText('Description'), 'Road repair');
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-04-30' } });
+    await user.type(screen.getByLabelText('Amount'), '3000');
+    expect(preview()).toBe('What each lot getsRoad repairDueApr 30, 2027To pay₱3,000.00');
+
+    await user.type(screen.getByLabelText('Amount'), ' pesos');
+
+    expect(preview()).toBe('What each lot getsRoad repairDueApr 30, 2027To pay–');
+  });
+
   it('does not ask when a field is empty, and shows what is missing', async () => {
-    const { user, replies } = openDues();
+    const { user, replies } = openDues('/dues/charge');
     replies['POST charges'] = refused(400, 'invalid_input', 'Check the form.', [
       { field: 'description', message: 'Say what the charge is for.' },
     ]);

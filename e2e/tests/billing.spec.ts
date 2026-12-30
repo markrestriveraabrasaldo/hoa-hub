@@ -54,9 +54,11 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
   const admin = await adminContext.newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
   await openPage(admin, 'Dues');
+  await admin.getByRole('link', { name: 'Monthly dues' }).click();
+  await admin.getByRole('button', { name: 'Change the monthly dues' }).click();
   await admin.getByLabel('Where members pay').fill('GCash: 0917 000 0000');
   await admin.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(admin.getByText('Saved')).toBeVisible();
+  await expect(admin.getByText('The monthly dues are saved.')).toBeVisible();
   await adminContext.close();
 
   await signIn(page, 'juan.cruz@hoa-hub.test');

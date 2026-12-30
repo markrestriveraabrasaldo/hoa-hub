@@ -1,46 +1,44 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from '../../components/button.tsx';
-import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
+import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { RadioField } from '../../components/radio-field.tsx';
 import { Pager, Row, RowLink, Rows } from '../../components/rows.tsx';
-import { Confirmation, Warning } from '../../components/slip.tsx';
-import { TextArea } from '../../components/text-area.tsx';
+import { IndexTabs } from '../../components/tabs.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { useSettled } from '../../hooks/use-settled.ts';
-import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { ChargeForm } from './charge-form.tsx';
+import { MonthlyDues } from './dues-settings.tsx';
+import ticket from './dues.module.css';
 import styles from './payments.module.css';
-import {
-  changeDuesSettings,
-  type DuesSettings,
-  type DuesSettingsChange,
-  fetchDuesSettings,
-  fetchLotBalances,
-} from './payments-api.ts';
+import { fetchDuesSettings, fetchLotBalances, SETTINGS_KEY } from './payments-api.ts';
 
-const SETTINGS_KEY = ['dues-settings'];
-const FIELDS = ['monthlyAmount', 'currency', 'paymentDetails'];
+const TABS = [
+  { to: '/dues', label: 'Balances' },
+  { to: '/dues/monthly', label: 'Monthly dues' },
+  { to: '/dues/charge', label: 'Charge every lot' },
+];
 
-/** What an HOA charges, and what each lot owes. */
-export function DuesPage() {
+/** What an HOA charges, and what each lot owes, one part at a time. */
+export function DuesPage({ part }: { readonly part: 'balances' | 'monthly' | 'charge' }) {
+  // Also for the preview of a charge, which needs the currency.
   const settings = useQuery({
     queryKey: SETTINGS_KEY,
     queryFn: ({ signal }) => fetchDuesSettings(signal),
+    enabled: part !== 'balances',
   });
 
   return (
     <DeskPage title="Dues" summary="What each lot pays, and what it still owes">
-      <Sheets>
-        <Balances />
-        <Sheet title="Monthly dues">
-          <Loaded query={settings}>{(loaded) => <SettingsForm loaded={loaded} />}</Loaded>
-        </Sheet>
-        <ChargeForm lot={null} />
-      </Sheets>
+      <IndexTabs label="Dues" tabs={TABS} />
+      {part === 'balances' ? <Balances /> : null}
+      {part === 'monthly' ? (
+        <Loaded query={settings}>{(loaded) => <MonthlyDues settings={loaded} />}</Loaded>
+      ) : null}
+      {part === 'charge' ? (
+        <ChargeForm lot={null} currency={settings.data?.currency ?? null} />
+      ) : null}
     </DeskPage>
   );
 }
@@ -82,13 +80,14 @@ function Balances() {
                   key={id}
                   title={name}
                   amount={formatAmount(balance, currency)}
+                  isQuiet={balance === 0}
                   {...(credit === 0 ? {} : { line: `${formatAmount(credit, currency)} credit` })}
-                  end={
-                    <RowLink to={`/dues/lots/${String(id)}`} label={`Bills of ${name}`}>
-                      Bills
-                    </RowLink>
-                  }
-                />
+                  end={<RowLink to={`/dues/lots/${String(id)}`} label={`Bills of ${name}`} />}
+                >
+                  <p className={balance > 0 ? ticket.owes : styles.helper}>
+                    {balance > 0 ? 'Still owes' : 'Nothing owed'}
+                  </p>
+                </Row>
               ))}
             </Rows>
             <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
@@ -97,87 +96,4 @@ function Balances() {
       </Loaded>
     </Sheet>
   );
-}
-
-function SettingsForm({ loaded }: { readonly loaded: DuesSettings }) {
-  const queryClient = useQueryClient();
-  // What the form started from. Only what differs from it is sent, so a form
-  // left open does not undo what another admin changed in the meantime.
-  const [before, setBefore] = useState(loaded);
-  const save = useMutation({
-    mutationFn: changeDuesSettings,
-    onSuccess: async (saved) => {
-      setBefore(saved);
-      queryClient.setQueryData(SETTINGS_KEY, saved);
-      await queryClient.invalidateQueries({ queryKey: ['audit-trail'] });
-    },
-  });
-  const warning = generalError(save.error, FIELDS);
-
-  return (
-    <form
-      className={styles.form}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate(changeIn(new FormData(event.currentTarget), before));
-      }}
-    >
-      <TextField
-        label="Amount for each lot"
-        name="monthlyAmount"
-        type="amount"
-        autoComplete="off"
-        placeholder="e.g. 1500.00"
-        defaultValue={typedAmount(before)}
-        hint="Applies from the next bill, made on the 1st. Bills already created don’t change."
-        error={fieldError(save.error, 'monthlyAmount')}
-      />
-      <TextField
-        label="Currency"
-        name="currency"
-        type="text"
-        autoComplete="off"
-        defaultValue={before.currency}
-        error={fieldError(save.error, 'currency')}
-      />
-      <RadioField
-        legend="Partial payments"
-        name="partialPaymentsAllowed"
-        look="tabs"
-        choices={[
-          { value: 'yes', label: 'Allowed' },
-          { value: 'no', label: 'Not allowed' },
-        ]}
-        initial={before.partialPaymentsAllowed ? 'yes' : 'no'}
-      />
-      <TextArea
-        label="Where members pay"
-        name="paymentDetails"
-        defaultValue={before.paymentDetails ?? ''}
-        hint="Your GCash number, bank account and office hours."
-        error={fieldError(save.error, 'paymentDetails')}
-      />
-      {warning === null ? null : <Warning>{warning}</Warning>}
-      {save.isSuccess ? <Confirmation>Saved.</Confirmation> : null}
-      <Button busy={save.isPending}>Save</Button>
-    </form>
-  );
-}
-
-function typedAmount({ monthlyAmount }: DuesSettings): string {
-  return monthlyAmount === null ? '' : (monthlyAmount / 100).toFixed(2);
-}
-
-function changeIn(form: FormData, before: DuesSettings): DuesSettingsChange {
-  const monthlyAmount = textOf(form, 'monthlyAmount').trim();
-  const currency = textOf(form, 'currency').trim();
-  const paymentDetails = textOf(form, 'paymentDetails').replaceAll('\r\n', '\n').trim();
-  const partialPaymentsAllowed = textOf(form, 'partialPaymentsAllowed') === 'yes';
-  return {
-    ...(monthlyAmount === typedAmount(before) ? {} : { monthlyAmount }),
-    ...(currency === before.currency ? {} : { currency }),
-    ...(paymentDetails === (before.paymentDetails ?? '') ? {} : { paymentDetails }),
-    ...(partialPaymentsAllowed === before.partialPaymentsAllowed ? {} : { partialPaymentsAllowed }),
-  };
 }

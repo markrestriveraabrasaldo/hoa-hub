@@ -2,11 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
-import { Sheet } from '../../components/desk.tsx';
+import { Sheet, Sheets } from '../../components/desk.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
+import { Statement } from '../../components/statement.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
+import { centavosIn, formatAmount } from '../../lib/money.ts';
 import styles from './payments.module.css';
 import { addCharge, type NewCharge } from './payments-api.ts';
 
@@ -15,17 +17,23 @@ const FIELDS = ['description', 'amount', 'dueOn'];
 interface ChargeFormProps {
   /** The lot to charge. `null` charges every lot. */
   readonly lot: { readonly id: number; readonly name: string } | null;
+  /** For the preview of a charge to every lot. `null` while it is not known. */
+  readonly currency?: string | null;
 }
 
+const NOTHING = { description: '', amount: '', dueOn: '' };
+
 /** Adds a one-off charge. It asks first, because a charge cannot be taken back. */
-export function ChargeForm({ lot }: ChargeFormProps) {
+export function ChargeForm({ lot, currency = null }: ChargeFormProps) {
   const queryClient = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
   const [asking, setAsking] = useState<NewCharge | null>(null);
+  const [typed, setTyped] = useState(NOTHING);
   const add = useMutation({
     mutationFn: addCharge,
     onSuccess: async () => {
       form.current?.reset();
+      setTyped(NOTHING);
       await Promise.all(
         ['bills', 'lot-balances', 'audit-trail'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -39,21 +47,18 @@ export function ChargeForm({ lot }: ChargeFormProps) {
   const warning = generalError(add.error, FIELDS);
   const whom = lot === null ? 'every lot' : lot.name;
 
-  return (
+  const sheet = (
     <Sheet title={lot === null ? 'Charge every lot' : 'Add a charge'}>
       <form
         ref={form}
         className={styles.form}
         noValidate
+        onChange={(event) => {
+          setTyped(typedIn(event.currentTarget));
+        }}
         onSubmit={(event) => {
           event.preventDefault();
-          const typed = new FormData(event.currentTarget);
-          const charge = {
-            lotId: lot?.id ?? null,
-            description: textOf(typed, 'description').trim(),
-            amount: textOf(typed, 'amount').trim(),
-            dueOn: textOf(typed, 'dueOn'),
-          };
+          const charge = { lotId: lot?.id ?? null, ...typedIn(event.currentTarget) };
           add.reset();
           // With an empty field there is nothing to ask about. The backend says what is missing.
           if (charge.description === '' || charge.amount === '' || charge.dueOn === '') {
@@ -106,6 +111,33 @@ export function ChargeForm({ lot }: ChargeFormProps) {
       </form>
     </Sheet>
   );
+  if (lot !== null) {
+    return sheet;
+  }
+  const centavos = centavosIn(typed.amount);
+  return (
+    <Sheets>
+      {sheet}
+      <Statement
+        title="What each lot gets"
+        name={typed.description === '' ? 'New charge' : typed.description}
+        lines={[{ label: 'Due', amount: typed.dueOn === '' ? '–' : formatDay(typed.dueOn) }]}
+        total={{
+          label: 'To pay',
+          amount: centavos === null || currency === null ? '–' : formatAmount(centavos, currency),
+        }}
+      />
+    </Sheets>
+  );
+}
+
+function typedIn(form: HTMLFormElement) {
+  const typed = new FormData(form);
+  return {
+    description: textOf(typed, 'description').trim(),
+    amount: textOf(typed, 'amount').trim(),
+    dueOn: textOf(typed, 'dueOn'),
+  };
 }
 
 function doneText(lots: number, lotName: string | undefined): string {

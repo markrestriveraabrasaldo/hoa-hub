@@ -58,7 +58,7 @@ const loadMapPage = () => import('./pages/map-page.tsx');
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage />, errorElement: <ProblemPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage />, errorElement: <ProblemPage /> },
-  // The three addresses below, `/requests`, `/bills` and `/dues` are in emails the backend sends. Do not rename them.
+  // The three addresses below, `/requests`, `/bills`, `/dues` and `/dues/monthly` are in emails the backend sends. Do not rename them.
   { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <ProblemPage /> },
   { path: '/verify-email', element: <VerifyEmailPage />, errorElement: <ProblemPage /> },
   { path: '/invite', element: <InvitePage />, errorElement: <ProblemPage /> },
@@ -148,7 +148,9 @@ export const routes: RouteObject[] = [
             path: '/map/edit',
             lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),
           },
-          { path: '/dues', element: <DuesPage /> },
+          { path: '/dues', element: <DuesPage part="balances" /> },
+          { path: '/dues/monthly', element: <DuesPage part="monthly" /> },
+          { path: '/dues/charge', element: <DuesPage part="charge" /> },
           { path: '/dues/lots/:id', element: <LotBillsPage /> },
         ],
       },

@@ -245,7 +245,7 @@ describe('the billing job', () => {
       expect(testApp.emails.sent[0]).toMatchObject({
         subject: 'Greenfield Homes has no monthly dues amount yet',
       });
-      expect(testApp.emails.sent[0]?.text).toContain('http://localhost:5173/dues');
+      expect(testApp.emails.sent[0]?.text).toContain('http://localhost:5173/dues/monthly');
 
       // Set on the 10th: the first bills are April's.
       const set = { cookie: maria.cookie, body: { monthlyAmount: '1500' } };
