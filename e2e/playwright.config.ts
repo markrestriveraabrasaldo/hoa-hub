@@ -13,6 +13,8 @@ export default defineConfig({
   reporter: IS_CI ? 'github' : 'list',
   use: {
     baseURL: 'http://localhost:5173',
+    // Where the seeded HOAs are. The calendars go by the clock of the device, and CI runs on UTC.
+    timezoneId: 'Asia/Manila',
     trace: 'on-first-retry',
   },
   // The app must work on a phone, so every test runs phone-sized first.
