@@ -82,7 +82,6 @@ export class LeavingService {
         .set({ status: 'removed', updatedAt: sql`now()` })
         .where(data.owns(memberships, eq(memberships.id, memberId)));
       await data.tx.delete(sessions).where(eq(sessions.accountId, person.accountId));
-      await forgetSignInCode(data.tx, person.accountId);
       if (data instanceof HoaData) {
         await this.steps.run(data, person.accountId);
       }
@@ -188,6 +187,7 @@ export class LeavingService {
     // The ways to sign in go too. A linked Google account names a person.
     await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
     await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
+    await forgetSignInCode(tx, accountId);
     await tx.insert(auditEntries).values({
       ...owner,
       actorAccountId: caller.accountId,

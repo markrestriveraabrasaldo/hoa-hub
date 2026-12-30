@@ -406,15 +406,26 @@ describe('the sign-in code of an admin', () => {
     });
   });
 
-  it('is forgotten when the admin is removed', async () => {
+  it('stays when the admin is removed, and goes when their details are erased', async () => {
     const { first } = await waiting();
     const liza = await person('Liza Tan', 'hoa_admin');
     await setUp(await signIn(liza));
     const [place] = await testDatabase.across((tx) =>
       tx.select().from(memberships).where(eq(memberships.accountId, liza.accountId)),
     );
-    expect((await post(`members/${String(place?.id)}/remove`, first)).status).toBe(204);
-    expect(await db.$count(signInCodes, eq(signInCodes.accountId, liza.accountId))).toBe(0);
-    expect(await db.$count(backupCodes, eq(backupCodes.accountId, liza.accountId))).toBe(0);
+    const act = async (what: 'remove' | 'erase') =>
+      (await post(`members/${String(place?.id)}/${what}`, first)).status;
+    const left = () =>
+      Promise.all([
+        db.$count(signInCodes, eq(signInCodes.accountId, liza.accountId)),
+        db.$count(backupCodes, eq(backupCodes.accountId, liza.accountId)),
+      ]);
+
+    // Someone with their password can't set up a new one when they come back.
+    expect(await act('remove')).toBe(204);
+    expect(await left()).toEqual([1, 8]);
+
+    expect(await act('erase')).toBe(204);
+    expect(await left()).toEqual([0, 0]);
   });
 });

@@ -95,3 +95,14 @@ A Product Owner SHALL be able to turn off the sign-in code of another admin, by 
 #### Scenario: Anyone else
 - **WHEN** an HOA Admin or an Estate Admin tries it
 - **THEN** it is refused
+
+### Requirement: When an admin leaves
+Removing an admin SHALL NOT turn off their sign-in code. Erasing their details SHALL delete it, with their other ways to sign in.
+
+#### Scenario: Removed and back again
+- **WHEN** a removed admin becomes an admin again
+- **THEN** the app asks for the code they had, and not to set up a new one
+
+#### Scenario: Erased
+- **WHEN** an HOA Admin erases the details of a removed admin
+- **THEN** nothing of the sign-in code is left
