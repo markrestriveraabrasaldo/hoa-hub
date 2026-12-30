@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/tab-icon.tsx';
 import type { Tool } from './editor-canvas.ts';
 import styles from './map-editor.module.css';
 
@@ -15,6 +16,7 @@ export interface Progress {
 interface ToolHelp {
   readonly tool: Tool;
   readonly label: string;
+  readonly icon: IconName;
   readonly title: string;
   readonly steps: readonly string[];
   /** Which step comes next, counted from 0. */
@@ -28,6 +30,7 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'select',
     label: 'Select',
+    icon: 'pointer',
     title: 'How to change something',
     steps: [
       'Tap a lot, a place or a road.',
@@ -39,10 +42,11 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'trace',
     label: 'Trace lot',
+    icon: 'corners',
     title: 'How to trace a lot',
     steps: [
       'Tap each corner of the lot, going around it.',
-      'Press Finish lot on the map.',
+      'Press Finish lot.',
       'Pick which lot it is in the form.',
     ],
     next: ({ points, hasOpenShape }) => (points >= 3 ? 1 : points === 0 && hasOpenShape ? 2 : 0),
@@ -51,6 +55,7 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'pin',
     label: 'Drop pin',
+    icon: 'pin',
     title: 'How to mark a lot with a pin',
     steps: ['Tap where the lot is.', 'Pick which lot it is in the form.'],
     next: ({ hasOpenShape }) => (hasOpenShape ? 1 : 0),
@@ -59,6 +64,7 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'place',
     label: 'Add place',
+    icon: 'house',
     title: 'How to add a gate, a pool or another place',
     steps: ['Tap where the place is.', 'Pick its type and type its name in the form.'],
     next: () => 0,
@@ -66,10 +72,11 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'road',
     label: 'Draw road',
+    icon: 'road',
     title: 'How to draw a road',
     steps: [
       'Tap where the road starts, then at each bend.',
-      'Press Finish road on the map.',
+      'Press Finish road.',
       'Type its name in the form.',
     ],
     next: ({ points, hasOpenShape }) => (points >= 2 ? 1 : points === 0 && hasOpenShape ? 2 : 0),
@@ -78,6 +85,7 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'block',
     label: 'Split block',
+    icon: 'split',
     title: 'How to split a block into lots',
     steps: [
       'Tap the corner of the block where the first lot is.',
@@ -90,6 +98,7 @@ export const TOOLS: readonly ToolHelp[] = [
   {
     tool: 'plan',
     label: 'Plan image',
+    icon: 'picture',
     title: 'How to trace over your plan',
     steps: [
       'Move the map to your subdivision, then add the plan in the form.',
@@ -100,7 +109,7 @@ export const TOOLS: readonly ToolHelp[] = [
   },
 ];
 
-/** What to do with the tool in hand, step by step, with the next step marked. */
+/** What to do next with the tool in hand: a note on the map, where the eyes are. */
 export function ToolGuide({
   tool,
   progress,
@@ -113,17 +122,17 @@ export function ToolGuide({
     return null;
   }
   const next = help.next(progress);
+  const step = help.steps[next];
   return (
     <section className={styles.guide} aria-label={help.title}>
-      <h2>{help.title}</h2>
-      <ol>
-        {help.steps.map((step, index) => (
-          <li key={step} aria-current={index === next ? 'step' : undefined}>
-            {step}
-          </li>
-        ))}
-      </ol>
-      {help.tip === undefined ? null : <p>{help.tip}</p>}
+      <p className={styles.count}>
+        Step {next + 1} of {help.steps.length}
+      </p>
+      {/* A new step comes in, so that one sees that it changed. */}
+      <p key={step} aria-live="polite" className={styles.step}>
+        {step}
+      </p>
+      {help.tip === undefined ? null : <p className={styles.tip}>{help.tip}</p>}
     </section>
   );
 }

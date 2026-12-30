@@ -3,99 +3,339 @@
   gap: 16px;
 }
 
-.tools {
+/* The map with everything that lies on it. */
+.work {
+  --tools-height: 116px;
+  /* While something is drawn its buttons lie over the tools, so the map stays free. */
+  --map-notes-bottom: calc(-1 * var(--tools-height));
+  --map-bar-position: absolute;
+  --map-bar-width: 100cqw;
+  --map-bar-height: var(--tools-height);
+
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex: 1;
+  flex-direction: column;
+}
+
+.canvas {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 260px;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+}
+
+/* The tools: two lines of four under the map, in reach of a thumb. */
+.tools {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 4px;
   border: 0;
+  background: var(--color-surface);
+  box-shadow: 0 -1px 0 var(--color-line);
 }
 
 .tools legend {
-  margin-bottom: 6px;
-  padding: 0;
-  color: var(--color-muted);
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  line-height: var(--text-label-line);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: var(--text-label-case);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The mark under the tool in hand. It slides, and nothing else moves. */
+.tools::before {
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 4);
+  height: calc((100% - 8px) / 2);
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--color-brand) padding-box;
+  transform: translate(calc(100% * var(--lit-in-line)), calc(100% * var(--lit-line)));
+  transition: transform var(--time-move) var(--ease-out);
+  content: '';
 }
 
 .tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: color var(--time-quick);
+}
+
+.tool svg,
+.small svg,
+.close svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool[aria-pressed='true'] {
+  color: var(--color-on-brand);
+}
+
+/* How many there are, at the corner of the icon. */
+.left {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 8px);
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--color-ink);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .tool:not([aria-pressed='true']):hover {
+    background: var(--color-tint);
+  }
+}
+
+/* A small button in the bar or on the map. */
+.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: var(--size-tap-min);
   padding: 0 12px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-small);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-button);
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-size: var(--text-body-small-size);
   font-weight: 600;
-  text-align: left;
   cursor: pointer;
 }
 
-.tool[aria-pressed='true'] {
-  border-color: var(--color-brand);
-  background: var(--color-tint);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-  color: var(--color-brand);
-}
-
-.tool:disabled {
+.small:disabled {
   border-style: dashed;
   background: none;
   color: var(--color-muted);
   cursor: not-allowed;
 }
 
-/* The hint, with undo at its end. */
-.over {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
+.toFix {
+  border-color: var(--color-status-overdue);
+  color: var(--color-status-overdue);
+  box-shadow: var(--shadow-slip);
 }
 
-/* What to do with the tool in hand. The next step stands out. */
-.guide {
-  padding: 12px 16px;
-  border: 1px solid var(--color-line);
+/* What is open: over the tools and the end of the map, which keeps its size. */
+.card {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  min-height: var(--tools-height);
+  max-height: 62%;
+  /* Not quite solid: Chrome can leave a hole in the map as large as a solid sheet that lies on it. */
+  opacity: 0.999;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--color-surface);
-  color: var(--color-muted);
+  box-shadow: 0 -3px 10px rgb(40 30 10 / 18%);
+  animation: rise var(--time-slide) var(--ease-out);
+}
+
+.card > section {
+  box-shadow: none;
+}
+
+.card > section + section {
+  border-top: var(--border-row);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* It stays at the top corner while the rest scrolls. */
+.close {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+}
+
+.close button {
+  flex: none;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+/* The note with the next step. */
+.guide {
+  padding: 8px 12px;
+  background: var(--color-note);
+  box-shadow: var(--shadow-slip);
   font-size: var(--text-body-small-size);
-  line-height: var(--text-body-small-line);
-}
-
-.guide h2 {
-  margin: 0 0 6px;
-  color: var(--color-ink);
-  font-size: var(--text-body-size);
-  font-weight: 600;
-}
-
-.guide ol {
-  margin: 0;
-  padding-left: 22px;
-}
-
-/* Not bold: longer lines would push the map down between two taps. */
-.guide li[aria-current] {
-  background: var(--color-tint);
-  box-shadow: -4px 0 0 var(--color-tint);
-  color: var(--color-ink);
-  text-decoration: underline;
+  line-height: 1.35;
+  transform: rotate(-0.4deg);
 }
 
 .guide p {
-  margin: 6px 0 0;
+  margin: 0;
+}
+
+.guide .count,
+.guide .tip {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.guide .step {
+  font-weight: 600;
+  animation: step var(--time-quick) var(--ease-out);
+}
+
+/* About a mouse and a keyboard. */
+.guide .tip {
+  display: none;
+}
+
+@keyframes step {
+  from {
+    opacity: 0.2;
+    translate: 0 5px;
+  }
+}
+
+.summary {
+  display: none;
+}
+
+@container (min-width: 760px) {
+  .work {
+    --map-notes-bottom: auto;
+    --map-bar-position: static;
+    --map-bar-width: auto;
+    --map-bar-height: 0;
+    --map-notes-left: 178px;
+    --map-notes-width: 340px;
+  }
+
+  .withCard {
+    --map-controls-right: 308px;
+  }
+
+  .canvas {
+    min-height: 460px;
+  }
+
+  .summary {
+    display: inline;
+  }
+
+  .guide .tip {
+    display: block;
+    margin-top: 4px;
+  }
+
+  /* On the map, one under the other. */
+  .tools {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 1;
+    width: 154px;
+    grid-template-columns: 100%;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgb(40 30 10 / 28%);
+  }
+
+  .tools::before {
+    width: calc(100% - 8px);
+    height: calc((100% - 8px) / 8);
+    transform: translateY(calc(100% * var(--lit)));
+  }
+
+  .tool {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 9px;
+    min-height: var(--size-tap-min);
+    padding: 0 9px;
+    font-size: 13px;
+  }
+
+  .left {
+    top: 2px;
+    left: auto;
+    right: 6px;
+    top: 13px;
+  }
+
+  .card {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+    width: 288px;
+    min-height: 0;
+    max-height: calc(100% - 52px);
+    box-shadow: 0 2px 8px rgb(40 30 10 / 28%);
+    animation-name: settle;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
 }
 
 .ready {
-  color: var(--color-ink);
+  padding: 6px 12px;
+  background: var(--color-brand);
+  box-shadow: var(--shadow-slip);
+  color: var(--color-on-brand);
+  font-size: var(--text-body-small-size);
   font-weight: 600;
 }
 
@@ -130,20 +370,12 @@
   font-weight: 600;
 }
 
-.middle {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
 .map {
   height: 60dvh;
   min-height: 320px;
   border: 1px solid var(--color-line);
 }
 
-.hint,
 .saved,
 .text {
   margin: 0;
@@ -242,11 +474,6 @@
     align-items: flex-start;
   }
 
-  .tools {
-    flex: 1 0 100%;
-  }
-
-  .middle,
   .workspace > .map {
     flex: 999 1 380px;
   }
@@ -260,31 +487,14 @@
   }
 }
 
-@media (min-width: 1200px) {
-  .workspace {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr) 280px;
-  }
-
-  .tools {
-    grid-column: auto;
-    flex-direction: column;
-  }
-
-  .workspace > .map:first-child {
-    grid-column: 1 / 3;
-  }
-}
-
-/* The button, and under it what was in the way. */
+/* The button stands in the bar, and what was in the way under it. */
 .publish {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 16px;
+  display: contents;
 }
 
+/* On a phone beside the way back, over Undo and Versions. */
 .publish > button {
-  width: max-content;
+  grid-area: 1 / 2 / auto / span 2;
+  justify-self: end;
+  width: auto;
 }

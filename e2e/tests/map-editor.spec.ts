@@ -7,19 +7,9 @@ const STREET_MAP = 'https://tiles.openfreemap.org/**';
 // time, so each has its own HOA.
 const ADMINS = { phone: 'maria.lim@hoa-hub.test', desktop: 'liza.tan@hoa-hub.test' };
 
-/** On a phone the map starts below the tools and their guide, so a person scrolls to it. */
-async function scrollToMap(page: Page) {
-  const map = page.getByRole('region', { name: 'Map draft' });
-  await map.evaluate((element) => {
-    element.scrollIntoView({ block: 'center' });
-  });
-  return map;
-}
-
 /** Taps or clicks the map, at a part of its width and height. */
 async function touchMap(page: Page, across: number, down: number, hasTouch: boolean) {
-  const map = await scrollToMap(page);
-  const box = await map.boundingBox();
+  const box = await page.getByRole('region', { name: 'Map draft' }).boundingBox();
   if (box === null) {
     throw new Error('The map is not on the page.');
   }
@@ -54,8 +44,15 @@ test('an admin draws on the map, and it is still there after opening it again', 
   const shapesWithoutALot = page.getByRole('button', { name: /^Shape \d+: pick its lot$/ });
   const saved = page.getByText('All changes are saved.');
 
+  // They are in the list that opens from the button on the map, which is there while there are any.
+  const toFix = page.getByRole('button', { name: /^\d+ to fix$/ });
+  const countToFix = async () => {
+    await expect(page.getByRole('button', { name: /^Not on map/ })).toBeVisible();
+    return (await toFix.isVisible()) ? Number.parseInt(await toFix.innerText(), 10) : 0;
+  };
+
   await openEditor(page, project.name);
-  const before = await shapesWithoutALot.count();
+  const before = await countToFix();
 
   await page.getByRole('button', { name: 'Trace lot' }).click();
   for (const [across, down] of [
@@ -71,7 +68,8 @@ test('an admin draws on the map, and it is still there after opening it again', 
   await page.getByRole('button', { name: 'Undo corner' }).click();
   await expect(page.getByText('4 corners')).toBeVisible();
   await page.getByRole('button', { name: 'Finish lot' }).click();
-  await expect(shapesWithoutALot).toHaveCount(before + 1);
+  await expect(toFix).toHaveText(`${String(before + 1)} to fix`);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('button', { name: 'Add place' }).click();
   await touchMap(page, 0.25, 0.75, hasTouch);
@@ -81,12 +79,13 @@ test('an admin draws on the map, and it is still there after opening it again', 
   await expect(saved).toBeVisible();
 
   await page.reload();
-  await expect(shapesWithoutALot).toHaveCount(before + 1);
+  await expect(toFix).toHaveText(`${String(before + 1)} to fix`);
+  await toFix.click();
 
   // Taking it off leaves the map as it was, for the next run.
   await shapesWithoutALot.last().click();
   await takeOffTheMap(page);
-  await expect(shapesWithoutALot).toHaveCount(before);
+  await expect.poll(countToFix).toBe(before);
   await expect(saved).toBeVisible();
 });
 
@@ -94,8 +93,8 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   project,
 }) => {
   await openEditor(page, project.name);
-  const notOnMap = page.getByRole('heading', { name: /^Not on map/ });
-  const before = Number(/\d+/.exec((await notOnMap.textContent()) ?? '')?.[0]);
+  const notOnMap = page.getByRole('button', { name: /^Not on map/ });
+  const before = Number(/\d+/.exec(await notOnMap.innerText())?.[0]);
   const undo = page.getByRole('button', { name: 'Undo' });
   await expect(undo).toBeDisabled();
 
@@ -130,7 +129,74 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   await undo.click();
   await expect(undo).toBeDisabled();
   // The new lots stay on the lot list. When this runs again, they are there from the start.
-  await expect(notOnMap).toHaveText(new RegExp(`\\((${String(before)}|${String(before + 20)})\\)`));
+  await expect(notOnMap).toHaveText(new RegExp(`(${String(before)}|${String(before + 20)})$`));
+  await expect(page.getByText('All changes are saved.')).toBeVisible();
+});
+
+test('the map fills the page and keeps its size, whatever is open', async ({ page }, {
+  project,
+}) => {
+  await openEditor(page, project.name);
+  const map = page.getByRole('region', { name: 'Map draft' });
+  const tools = page.getByRole('group', { name: 'Tools' });
+  const card = page.getByRole('button', { name: 'Close', exact: true }).locator('../..');
+  // The page slides in, and stands still after that.
+  let size = await map.boundingBox();
+  await expect(async () => {
+    const before = size;
+    size = await map.boundingBox();
+    expect(size).toEqual(before);
+  }).toPass({ intervals: [200] });
+  const window = page.viewportSize();
+  if (size === null || window === null) {
+    throw new Error('The map is not on the page.');
+  }
+  expect(size.width * size.height).toBeGreaterThan(window.width * window.height * 0.45);
+  // Nothing to scroll to: the map, the tools and the bar are all in view.
+  await expect(tools).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(() => [
+      document.documentElement.scrollHeight - innerHeight,
+      document.documentElement.scrollWidth - innerWidth,
+    ]),
+  ).toEqual([0, 0]);
+
+  // Another tool moves the mark, and brings nothing in again.
+  await tools.evaluate((element) => {
+    element.addEventListener('animationstart', () => {
+      element.dataset['came'] = 'again';
+    });
+  });
+  for (const name of ['Drop pin', 'Draw road', 'Trace lot']) {
+    await tools.getByRole('button', { name }).click();
+    await expect(tools.getByRole('button', { pressed: true })).toHaveText(name);
+    expect(await map.boundingBox()).toEqual(size);
+  }
+  await expect(tools).not.toHaveAttribute('data-came');
+
+  await tools.getByRole('button', { name: /^Not on map/ }).click();
+  await expect(card).toBeInViewport({ ratio: 1 });
+  expect(await map.boundingBox()).toEqual(size);
+});
+
+test('a lot that was just drawn is not hidden by its own form', async ({ page, hasTouch }, {
+  project,
+}) => {
+  await openEditor(page, project.name);
+  await page.getByRole('button', { name: 'Drop pin' }).click();
+  // Low on the map, where the form comes up on a phone.
+  await touchMap(page, 0.6, 0.8, hasTouch);
+  const form = page.getByRole('combobox', { name: 'Lot' });
+  await expect(form).toBeVisible();
+  if (project.name === 'phone') {
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Select' }).click();
+    // The map moved the lot up, out from under the form, so this place is empty now.
+    await touchMap(page, 0.6, 0.8, hasTouch);
+    await expect(page.getByText('Tap a lot, a place or a road.')).toBeVisible();
+  }
+  await expect(form).toBeVisible({ visible: project.name !== 'phone' });
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByText('All changes are saved.')).toBeVisible();
 });
 
@@ -144,6 +210,7 @@ test('an admin publishes the map, and brings the version before it back', async 
   await expect(published).toBeVisible();
   const number = Number(/\d+/.exec((await published.textContent()) ?? '')?.[0]);
   await page.getByRole('button', { name: 'Edit the map again' }).click();
+  await page.getByRole('button', { name: 'Versions' }).click();
   await expect(page.getByText(/Members see this one/)).toBeVisible();
 
   const earlier = `Restore version ${String(number - 1)}`;
@@ -215,7 +282,6 @@ test('the location button moves the map only, and tells hoa-hub nothing', async 
     sent.push(`${request.url()} ${request.postData() ?? ''}`);
   });
 
-  await scrollToMap(page);
   await page.getByRole('button', { name: 'Find my location' }).click();
 
   await expect(page.locator('.maplibregl-user-location-dot')).toBeInViewport();
@@ -297,6 +363,8 @@ test('a map from its first new lot to the people who use it, and nothing of it f
   await admin.goto('/map/edit');
   await expect(admin.getByText('Map details unavailable')).toBeVisible();
   // What a run that was cut short left on the map would be in the way.
+  await admin.getByRole('button', { name: 'Versions' }).click();
+  await expect(admin.getByText(/Members see this one/)).toBeVisible();
   const seeded = admin.getByRole('button', { name: 'Restore version 1', exact: true });
   if (await seeded.isVisible()) {
     await seeded.click();
@@ -365,6 +433,7 @@ test('a map from its first new lot to the people who use it, and nothing of it f
 
   // The admin brings back the map from before the new lot.
   await admin.goto('/map/edit');
+  await admin.getByRole('button', { name: 'Versions' }).click();
   await admin
     .getByRole('button', { name: `Restore version ${String(version - 1)}`, exact: true })
     .click();

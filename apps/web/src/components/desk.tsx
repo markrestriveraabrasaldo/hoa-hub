@@ -170,6 +170,41 @@ export function DeskPage({ title, summary, back, action, children }: DeskPagePro
   );
 }
 
+/**
+ * A page for one thing that takes all the room there is, such as a map. It has
+ * a bar at the top, and what is under it fills the window.
+ */
+export function FullPage({
+  title,
+  status,
+  back,
+  actions,
+  children,
+}: {
+  readonly title: string;
+  /** Under the title: whether the work is safe, for one. */
+  readonly status: ReactNode;
+  readonly back: BackTo;
+  /** Buttons, and what they have to say. Anything but a button gets a line of its own. */
+  readonly actions: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={styles.whole}>
+      <title>{`${title} · HOA Hub`}</title>
+      <div className={styles.bar}>
+        <BackLink {...back} />
+        <div className={styles.barName}>
+          <h1>{title}</h1>
+          {status}
+        </div>
+        {actions}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** Sheets side by side where there is room for them. */
 export function Sheets({ children }: { readonly children: ReactNode }) {
   return <div className={styles.sheets}>{children}</div>;

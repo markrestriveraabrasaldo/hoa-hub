@@ -22,7 +22,7 @@ const map = vi.hoisted((): { props?: MapProps } => ({}));
 vi.mock('./editor-map.tsx', () => ({
   EditorMap: (props: MapProps) => {
     map.props = props;
-    return <section aria-label={props.label} />;
+    return <section aria-label={props.label}>{props.children}</section>;
   },
 }));
 const drawnOn = () => {
@@ -160,6 +160,15 @@ function backend(more: Parameters<typeof stubBackend>[0] = {}) {
   });
 }
 
+type User = ReturnType<typeof openApp>['user'];
+/** The lots that are not on the map, and what has to be fixed. */
+const openList = async (user: User) => {
+  await user.click(await screen.findByRole('button', { name: /^Not on map/ }));
+};
+const openFixes = async (user: User) => {
+  await user.click(await screen.findByRole('button', { name: /^\d+ to fix$/ }));
+};
+
 /** Lets the time to gather changes, or to try again, go by. */
 const wait = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
 
@@ -175,14 +184,15 @@ afterEach(() => {
 
 it('opens the draft of the admin’s own HOA, with the lots that are not on it', async () => {
   backend();
-  openApp('/map/edit');
+  const { user } = openApp('/map/edit');
 
-  expect(await screen.findByRole('heading', { name: 'Not on map (2)' })).toBeVisible();
+  await openList(user);
+  expect(screen.getByRole('heading', { name: 'Not on map (2)' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Lot 2' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Lot 3' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   expect(
-    screen.getByText('Draft · members still see the version published Dec 9, 2026'),
+    screen.getByText(/^Draft · members still see the version published Dec 9, 2026\./),
   ).toBeVisible();
   expect(screen.getByRole('link', { name: 'Map' })).toHaveAttribute('aria-current', 'page');
 });
@@ -194,15 +204,15 @@ it('links a traced shape to a lot, and saves it by itself a moment later', async
   expect(drawnOn().tool).toBe('trace');
 
   draw(SQUARE);
-  expect(screen.getByRole('heading', { name: 'Shapes without a lot (1)' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '1 to fix' })).toBeVisible();
   const lots = screen.getByRole('combobox', { name: 'Lot' });
   // A lot that is on the map cannot be picked twice.
   expect(within(lots).queryByRole('option', { name: 'Lot 1' })).toBeNull();
   await user.selectOptions(lots, 'Lot 2');
   await user.type(screen.getByLabelText('Street name (optional)'), 'Narra Street');
 
-  expect(screen.queryByRole('heading', { name: /Shapes without a lot/ })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Not on map (1)' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /to fix$/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Not on map 1' })).toBeVisible();
   await wait(2100);
   await waitFor(() => {
     expect(screen.getByText('All changes are saved.')).toBeVisible();
@@ -326,6 +336,7 @@ it('flags a shape whose lot was removed from the lot list', async () => {
   });
   const { user } = openApp('/map/edit');
 
+  await openFixes(user);
   await user.click(
     await screen.findByRole('button', { name: 'Lot 40: removed from the lot list' }),
   );
@@ -635,6 +646,7 @@ it('brings a lot back that was taken off and drawn again, and never has it twice
   select(PINNED.key);
   await user.click(screen.getByRole('button', { name: 'Take off the map' }));
   await user.click(screen.getByRole('button', { name: 'Take it off' }));
+  await openList(user);
   await user.click(screen.getByRole('button', { name: 'Lot 1' }));
   draw(SQUARE);
   expect(drawnOn().shapes.lots).toMatchObject([{ name: 'Lot 1', shape: SQUARE }]);
@@ -697,12 +709,15 @@ it('cannot undo once someone else changed the map, also not after loading it', a
 it('draws the lots that are not on the map one after another', async () => {
   const { sent } = backend();
   const { user } = openApp('/map/edit');
-  await user.click(await screen.findByRole('button', { name: 'Lot 2' }));
+  await openList(user);
+  await user.click(screen.getByRole('button', { name: 'Lot 2' }));
   expect(drawnOn().tool).toBe('trace');
   expect(screen.getByText('Now drawing Lot 2.')).toBeVisible();
 
   draw(SQUARE);
   expect(screen.getByText('Now drawing Lot 3.')).toBeVisible();
+  // Its lot is known, so nothing lies over the map where the next one goes.
+  expect(screen.queryByRole('combobox', { name: 'Lot' })).toBeNull();
   // Undoing it makes that lot the next one again.
   await user.click(screen.getByRole('button', undo));
   expect(screen.getByText('Now drawing Lot 2.')).toBeVisible();
@@ -713,6 +728,7 @@ it('draws the lots that are not on the map one after another', async () => {
   // That was the last one.
   expect(screen.queryByText(/Now drawing/)).toBeNull();
   expect(drawnOn().tool).toBe('select');
+  await openList(user);
   expect(screen.getByText('Every lot is on the map.')).toBeVisible();
   await wait(2100);
   const lots = (sent[`PATCH ${EDITOR}`] ?? []).flatMap((save) => lotsOf(save));
@@ -731,12 +747,14 @@ function lotsOf(save: unknown): unknown[] {
 it('stops drawing lots in a row with the select tool', async () => {
   backend();
   const { user } = openApp('/map/edit');
-  await user.click(await screen.findByRole('button', { name: 'Lot 2' }));
+  await openList(user);
+  await user.click(screen.getByRole('button', { name: 'Lot 2' }));
   await user.click(screen.getByRole('button', { name: 'Select' }));
   expect(screen.queryByText(/Now drawing/)).toBeNull();
 
   await user.click(screen.getByRole('button', { name: 'Trace lot' }));
   draw(SQUARE);
+  await openFixes(user);
   expect(screen.getByRole('heading', { name: 'Shapes without a lot (1)' })).toBeVisible();
 });
 
@@ -760,6 +778,7 @@ it('shows a split block before it is added, and undoes all of it in one step', a
   expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
 
   await user.click(screen.getByRole('button', { name: 'Add 3 lots' }));
+  await openFixes(user);
   expect(screen.getByRole('heading', { name: 'Not on map (0)' })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Shapes without a lot (1)' })).toBeVisible();
   await wait(2100);
@@ -776,19 +795,24 @@ it('shows a split block before it is added, and undoes all of it in one step', a
   });
 });
 
+/** The steps the note on the map says. There is one, the next. */
 const nextStep = () =>
-  screen.getAllByRole('listitem', { current: 'step' }).map(({ textContent }) => textContent);
+  [...screen.getByRole('region', { name: /^How to/ }).querySelectorAll('[aria-live]')].map(
+    ({ textContent }) => textContent,
+  );
 
 it('says what to do with each tool, and marks the step that comes next', async () => {
   backend();
   const { user } = openApp('/map/edit');
   await user.click(await screen.findByRole('button', { name: 'Trace lot' }));
-  expect(screen.getByRole('heading', { name: 'How to trace a lot' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'How to trace a lot' })).toBeVisible();
+  expect(screen.getByText('Step 1 of 3')).toBeVisible();
   expect(nextStep()).toEqual(['Tap each corner of the lot, going around it.']);
   act(() => {
     drawnOn().onDrawing(3);
   });
-  expect(nextStep()).toEqual(['Press Finish lot on the map.']);
+  expect(nextStep()).toEqual(['Press Finish lot.']);
+  expect(screen.getByText('Step 2 of 3')).toBeVisible();
   act(() => {
     drawnOn().onDrawing(0);
   });
@@ -853,6 +877,7 @@ it('adds the lots of a new block to the lot list and the map together', async ()
 
   // They are the HOA's lots by now, so an undo only takes them off the map.
   await user.click(screen.getByRole('button', undo));
+  await openList(user);
   expect(screen.getByRole('heading', { name: 'Not on map (4)' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Block 1, Lot 2' })).toBeVisible();
 });
@@ -983,7 +1008,8 @@ it('marks what has to be fixed on the map, in words, and opens it when tapped', 
   });
   const { user } = openApp('/map/edit');
 
-  expect(await screen.findByRole('heading', { name: 'Fix before publishing (3)' })).toBeVisible();
+  await openFixes(user);
+  expect(screen.getByRole('heading', { name: 'Fix before publishing (3)' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Lot 1 overlaps Lot 2' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'The outline of Lot 2 crosses itself' })).toBeVisible();
   expect(drawnOn().shapes.lots.map(({ mark }) => mark)).toEqual(['problem', 'problem']);
@@ -998,6 +1024,8 @@ it('marks what has to be fixed on the map, in words, and opens it when tapped', 
   // What was taken off is no problem any more, also before that is saved.
   await user.click(screen.getByRole('button', { name: 'Take off the map' }));
   await user.click(screen.getByRole('button', { name: 'Take it off' }));
+  expect(screen.getByRole('button', { name: '2 to fix' })).toBeVisible();
+  // The list is there again for the next one.
   expect(screen.getByRole('heading', { name: 'Fix before publishing (2)' })).toBeVisible();
   expect(screen.queryByText(/Nothing was published/)).toBeNull();
 });
@@ -1012,7 +1040,7 @@ it('checks again after each save', async () => {
       })(),
   });
   openApp('/map/edit');
-  await screen.findByRole('heading', { name: 'Fix before publishing (1)' });
+  await screen.findByRole('button', { name: '1 to fix' });
 
   isFixed = true;
   act(() => {
@@ -1021,7 +1049,7 @@ it('checks again after each save', async () => {
   await wait(2100);
 
   await waitFor(() => {
-    expect(screen.queryByRole('heading', { name: /Fix before publishing/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /to fix$/ })).toBeNull();
   });
 });
 
@@ -1051,6 +1079,7 @@ it('asks before publishing something far from the rest', async () => {
 it('lists the versions, and publishes an earlier one again after asking', async () => {
   const { sent } = backend({ [`POST ${EDITOR}/versions/4/restore`]: answer({ published: 6 }) });
   const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Versions' }));
   const versions = within(await screen.findByRole('list', { name: 'Versions' }));
   expect(versions.getByText('Dec 9, 2026 by Ana Cruz · Members see this one')).toBeVisible();
   expect(versions.getByText('Dec 2, 2026 · Edited by hoa-hub support')).toBeVisible();
@@ -1106,4 +1135,75 @@ it('is not a page for a member', async () => {
 
   await screen.findByRole('heading', { level: 1 });
   expect(sent[`POST ${EDITOR}`]).toBeUndefined();
+});
+
+it('keeps the tools in place while one picks a tool, and says which one is in hand', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  const tools = await screen.findByRole('group', { name: 'Tools' });
+  const buttons = within(tools).getAllByRole('button');
+  for (const name of ['Trace lot', 'Drop pin', 'Plan image', 'Select']) {
+    await user.click(within(tools).getByRole('button', { name }));
+    expect(within(tools).getByRole('button', { pressed: true })).toHaveAccessibleName(name);
+  }
+
+  // The same buttons, so that nothing comes in again.
+  expect(screen.getByRole('group', { name: 'Tools' })).toBe(tools);
+  expect(within(tools).getAllByRole('button')).toEqual(buttons);
+});
+
+it('opens one thing at a time beside the map, and closes it', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  const close = { name: 'Close' };
+  const list = await screen.findByRole('button', { name: /^Not on map/ });
+  expect(screen.queryByRole('button', close)).toBeNull();
+
+  await user.click(list);
+  expect(list).toHaveAttribute('aria-expanded', 'true');
+  await user.click(screen.getByRole('button', { name: 'Versions' }));
+  expect(await screen.findByRole('list', { name: 'Versions' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: /^Not on map/ })).toBeNull();
+  select(PINNED.key);
+  expect(screen.getByRole('combobox', { name: 'Lot' })).toBeVisible();
+  expect(screen.queryByRole('list', { name: 'Versions' })).toBeNull();
+  await user.click(screen.getByRole('button', close));
+  expect(drawnOn().selected).toBeNull();
+  expect(screen.queryByRole('button', close)).toBeNull();
+
+  await user.click(list);
+  await user.click(screen.getByRole('button', close));
+  expect(screen.queryByRole('heading', { name: /^Not on map/ })).toBeNull();
+  expect(list).toHaveFocus();
+});
+
+it('shows the list again after what was opened from it is closed', async () => {
+  backend({
+    [`POST ${EDITOR}`]: opened({ shapes: { lots: [REMOVED], places: [], roads: [], plan: null } }),
+  });
+  const { user } = openApp('/map/edit');
+  await openFixes(user);
+  const inList = { name: 'Lot 40: removed from the lot list' };
+  await user.click(screen.getByRole('button', inList));
+  expect(screen.queryByRole('button', inList)).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.getByRole('button', inList)).toBeVisible();
+});
+
+it('leaves the map free while something is drawn', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Plan image' }));
+  expect(screen.getByLabelText('Add your plan')).toBeVisible();
+  // Closed, the plan stays the tool in hand, so that it can be lined up.
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+  expect(drawnOn().tool).toBe('plan');
+
+  await openList(user);
+  await user.click(screen.getByRole('button', { name: 'Trace lot' }));
+  act(() => {
+    drawnOn().onDrawing(1);
+  });
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
 });

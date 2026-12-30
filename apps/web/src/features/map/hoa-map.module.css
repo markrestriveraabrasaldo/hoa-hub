@@ -22,16 +22,35 @@
 .notes {
   position: absolute;
   top: 12px;
-  left: 12px;
+  /* A page that lays more over the map says where there is room. */
+  bottom: var(--map-notes-bottom, auto);
+  left: var(--map-notes-left, 12px);
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
-  max-width: calc(100% - 80px);
+  max-width: var(--map-notes-width, calc(100% - 80px));
+  /* A tap between them is for the map. */
+  pointer-events: none;
+}
+
+.notes > * {
+  pointer-events: auto;
+}
+
+.map :global(.maplibregl-ctrl-top-right) {
+  right: var(--map-controls-right, 0);
 }
 
 /* Lies on the map, so it is a strip of paper with its buttons. */
 .drawing {
+  /* At the end of the notes. A page can lay it over what is under the map instead. */
+  position: var(--map-bar-position, static);
+  bottom: 0;
+  left: -12px;
+  order: 1;
+  width: var(--map-bar-width, auto);
+  min-height: var(--map-bar-height, 0);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
