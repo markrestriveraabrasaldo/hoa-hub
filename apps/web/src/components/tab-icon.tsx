@@ -20,6 +20,18 @@ const ICONS = {
       <path pathLength="1" d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1-1" />
     </>
   ),
+  lock: (
+    <>
+      <rect pathLength="1" x="5" y="11" width="14" height="9" />
+      <path pathLength="1" d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  mail: (
+    <>
+      <path pathLength="1" d="M3 6h18v12H3z" />
+      <path pathLength="1" d="M3 7l9 7 9-7" />
+    </>
+  ),
   list: <path pathLength="1" d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
   house: <path pathLength="1" d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   map: (

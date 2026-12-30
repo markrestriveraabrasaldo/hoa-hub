@@ -41,8 +41,9 @@ export class LotsService {
 
   search(caller: Caller, query: LotSearch): Promise<Page<AdminLotView>> {
     return this.scope.runFor(caller, async (data) => {
-      const { items, total } = await searchLots(data, query);
-      const places = new Map((await placesForLots(data)).map((place) => [place.id, place]));
+      const inOrder = await placesForLots(data);
+      const { items, total } = await searchLots(data, query, ...byPlace(inOrder));
+      const places = new Map(inOrder.map((place) => [place.id, place]));
       const areaIds = await areaIdsOf(data, items);
       return {
         items: items.map((lot) => ({
@@ -188,10 +189,27 @@ async function areaIdsOf(
   return new Map(found.map(({ id, areaId }) => [id, areaId]));
 }
 
+/**
+ * Puts the lots of one village or phase together, in the order of `places`,
+ * after the lots that still need one. With one place there is nothing to order.
+ */
+export function byPlace(places: readonly Named[]): SQL[] {
+  if (places.length <= 1) {
+    return [];
+  }
+  const ids = sql.join(
+    places.map(({ id }) => sql`${id}::bigint`),
+    sql`, `,
+  );
+  return [sql`array_position(ARRAY[${ids}], ${lots.areaId}) NULLS FIRST`];
+}
+
 /** One page of the HOA's lots whose name holds the search text, in the order a person would list them. */
 export async function searchLots(
   data: HoaData,
   { search, page, pageSize }: LotSearch,
+  /** What comes before the name in the order. */
+  ...first: readonly SQL[]
 ): Promise<Page<LotView>> {
   const matching = data.owns(lots, nameContains(search));
   const items = await data.tx
@@ -199,7 +217,7 @@ export async function searchLots(
     .from(lots)
     .where(matching)
     // `natural_order` puts Lot 2 before Lot 14.
-    .orderBy(sql`${lots.name} COLLATE natural_order`, lots.id)
+    .orderBy(...first, sql`${lots.name} COLLATE natural_order`, lots.id)
     .limit(pageSize)
     .offset((page - 1) * pageSize);
   return { items, total: await data.tx.$count(lots, matching) };

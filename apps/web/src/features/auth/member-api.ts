@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { apiGet, apiPatch, apiPost, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
-import { lot } from './hoa-api.ts';
+import { lot, place } from './hoa-api.ts';
 import { CHOICES_SHOWN } from '../../components/search-picker.tsx';
 
 const residency = z.enum(['owner', 'tenant']);
@@ -55,7 +55,8 @@ const person = personInSupportList.extend({
   phone: z.string().nullable(),
 });
 export type Person = z.infer<typeof person>;
-const memberInList = person.extend({ isYou: z.boolean() });
+/** `area` is the village or phase of their lot. Empty while the lot still needs one, and without a lot. */
+const memberInList = person.extend({ isYou: z.boolean(), area: place.nullable() });
 export type MemberInList = z.infer<typeof memberInList>;
 /** The lists of people an admin can open. */
 export type MemberGroup = 'residents' | 'guards_and_admins' | 'removed';

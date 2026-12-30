@@ -154,7 +154,8 @@ export const routes: RouteObject[] = [
           { path: '/gate-passes/:id', element: <LotPassPage /> },
           { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
           { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
-          { path: '/members', element: <MembersPage /> },
+          { path: '/members', element: <MembersPage part="residents" /> },
+          { path: '/members/removed', element: <MembersPage part="removed" /> },
           { path: '/lots', element: <LotsPage /> },
           {
             path: '/map/edit',
@@ -177,7 +178,9 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAdmin />,
         children: inFrame([
-          { path: '/guards-and-admins', element: <GuardsAndGatesPage /> },
+          { path: '/guards-and-admins', element: <GuardsAndGatesPage part="gates" /> },
+          { path: '/guards-and-admins/people', element: <GuardsAndGatesPage part="people" /> },
+          { path: '/guards-and-admins/invites', element: <GuardsAndGatesPage part="invites" /> },
           { path: '/logbook', element: <LogbookPage /> },
           { path: '/audit-trail', element: <AuditTrailPage /> },
         ]),

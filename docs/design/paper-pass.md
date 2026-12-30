@@ -196,6 +196,20 @@ On a phone they get 2.6% of its width at each side of the word, 16 at most, so t
 - In it, one ink button for what comes first. Unlink or Delete comes last, as a row with a few words on what it does.
 - A quiet button is Pine words at 15 / 700 without an edge, for small additions at the end of a folder.
 
+### Lots, people, gates and the logbook
+
+Mark chose these on December 30, 2026, from a page of samples.
+
+- Group: a sheet with a name at 15.5 / 800 after a 12 square. Pine, a dashed square in waiting blue for what still needs something, or the leader color for what is over.
+- Lots: side by side with 2px ink lines that they share, at least 74 wide and 66 tall. "Lot" or the block in small capitals, and the number in DM Mono 20. One that goes by a name takes two places. What no lot covers is hatched. The one that is open is Pine with white.
+- Lot plate, when a lot is open: the number at 36 on Pine, and the phase and the name beside it, in a 2px ink frame.
+- Row of a person: the lot number in a 2px ink frame, or initials in a 36 circle for guards and admins. Owner is a filled Pine label and Tenant only an outline. They are labels and not stamps, so they stand straight.
+- ID card, when a person is open: Pine with 8px corners, a white slot at the top, initials on a white 54 by 62 photo, and contact in DM Mono under a dotted line. Muted instead of Pine for someone who was removed.
+- Gate: a 58 tall drawing of two leaves between two posts over a 3px ink line. They swing open under the mouse and while the gate is open. Under it the name, what it covers in small ink frames, and the guards.
+- Invite: a sheet with the striped edge of an airmail letter in Pine and blue, and gray stripes once it no longer works.
+- Logbook: a calendar leaf for each day at the left, which stays in view, and the entries on a sheet with a double red margin line. An entry has its icon and part of the app, the time in DM Mono at the right, and the sentence with who did it in bold. A refusal or a locked sign-in has a 3px red edge.
+- The count on an index tab: white on waiting blue, 10.5 / 800.
+
 ### Motion
 
 Mark chose this on December 30, 2026, from a page of samples. Everything behaves like paper on a desk: it slides, gets stamped and gets printed. The times and curves are tokens (`--time-…`, `--ease-…`). They are all 0 for people who ask their device for less motion, so never write a time in a component.

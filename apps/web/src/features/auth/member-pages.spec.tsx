@@ -13,6 +13,7 @@ import {
 } from '../../test/open-app.tsx';
 
 const EMAIL = 'pedro.cruz@hoa-hub.test';
+const PLACES = 'GET lots/areas?pageSize=100';
 const JOIN = 'GET join/abc123';
 const LOTS = 'GET join/abc123/lots?pageSize=6&search=';
 const SIGN_UP = 'POST join/abc123/sign-up';
@@ -342,6 +343,7 @@ const PEDRO = {
   erased: false,
   isBack: false,
   isYou: false,
+  area: null,
 };
 const people = (...items: object[]) => answer({ items, total: items.length });
 
@@ -350,27 +352,36 @@ describe('the members page', () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [MEMBERS]: people(PEDRO),
-      [REMOVED]: NONE,
+      [PLACES]: NONE,
       'PATCH members/9': done,
     });
     const { user } = openApp('/members');
-    expect(await screen.findByText('Lot 14 · Owner')).toBeVisible();
-    expect(screen.getByText(`${EMAIL} · 09170000000`)).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: 'Open Pedro Cruz' }));
+    expect(screen.getByRole('radio', { name: 'Owner' })).toBeChecked();
+    expect(screen.getByText(EMAIL)).toBeVisible();
+    expect(screen.getByText('09170000000')).toBeVisible();
 
     replies[MEMBERS] = people({ ...PEDRO, residency: 'tenant' });
-    await user.click(button('Change Pedro Cruz to tenant'));
+    await user.click(screen.getByRole('radio', { name: 'Tenant' }));
 
     expect(await screen.findByText('Lot 14 · Tenant')).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Tenant' })).toBeChecked();
     expect(screen.getByRole('status')).toHaveTextContent('Pedro Cruz is now marked as tenant.');
     expect(sent['PATCH members/9']).toEqual([{ residency: 'tenant' }]);
   });
 
   it('says so when there is nobody yet', async () => {
-    stubBackend({ 'GET auth/me': signedInAsAdmin, [MEMBERS]: NONE, [REMOVED]: NONE });
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [MEMBERS]: NONE,
+      [REMOVED]: NONE,
+      [PLACES]: NONE,
+    });
 
-    openApp('/members');
+    const { user } = openApp('/members');
 
     expect(await screen.findByText('No residents yet.')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Removed' }));
     expect(await screen.findByText('Nobody has been removed.')).toBeVisible();
   });
 
@@ -379,18 +390,22 @@ describe('the members page', () => {
       'GET auth/me': signedInAsAdmin,
       [MEMBERS]: people(PEDRO),
       [REMOVED]: NONE,
+      [PLACES]: NONE,
       'POST members/9/remove': done,
     });
     const { user } = openApp('/members');
 
-    await user.click(await screen.findByRole('button', { name: 'Remove Pedro Cruz' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Pedro Cruz' }));
+    await user.click(button('Remove Pedro Cruz'));
     expect(sent).not.toHaveProperty(['POST members/9/remove']);
     replies[MEMBERS] = NONE;
     replies[REMOVED] = people({ ...PEDRO, removedAt: '2026-12-28T04:00:00.000Z' });
     await user.click(button('Remove'));
 
     expect(await screen.findByText(/Pedro Cruz is removed and signed out/)).toBeVisible();
-    expect(await screen.findByText(/Lot 14 · Owner · removed Dec 28/)).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Removed' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Pedro Cruz' }));
+    expect(screen.getByText(/Lot 14 · Owner · removed Dec 28/)).toBeVisible();
     expect(sent['POST members/9/remove']).toHaveLength(1);
 
     // Erased straight after, the name is nowhere on the page, not even in what it said before.
@@ -398,20 +413,21 @@ describe('the members page', () => {
     replies[REMOVED] = people({ ...PEDRO, name: 'Former resident', email: null, erased: true });
     await user.click(button('Erase details of Pedro Cruz'));
     await user.click(button('Erase'));
-    expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Former resident of Lot 14' })).toBeVisible();
     expect(screen.queryByText(/Pedro Cruz/)).not.toBeInTheDocument();
   });
 
   it("asks before it erases a removed person's details", async () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
-      [MEMBERS]: NONE,
+      [PLACES]: NONE,
       [REMOVED]: people({ ...PEDRO, removedAt: '2026-12-28T04:00:00.000Z' }),
       'POST members/9/erase': done,
     });
-    const { user } = openApp('/members');
+    const { user } = openApp('/members/removed');
 
-    await user.click(await screen.findByRole('button', { name: 'Erase details of Pedro Cruz' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Pedro Cruz' }));
+    await user.click(button('Erase details of Pedro Cruz'));
     expect(screen.getByRole('group', { name: /cannot be undone/ })).toBeVisible();
     expect(sent).not.toHaveProperty(['POST members/9/erase']);
     replies[REMOVED] = people({
@@ -424,9 +440,75 @@ describe('the members page', () => {
     });
     await user.click(button('Erase'));
 
-    expect(await screen.findByText('Former resident of Lot 14')).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Former resident of Lot 14' })).toBeVisible();
     expect(screen.queryByText(/Pedro Cruz/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Erase/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('members of more than one phase', () => {
+  const PHASE_1 = { id: 5, name: 'Maple Grove, Phase 1' };
+  const PHASE_2 = { id: 6, name: 'Maple Grove, Phase 2' };
+  const removedAt = '2026-12-28T04:00:00.000Z';
+  const asAdmin = {
+    'GET auth/me': signedInAsAdmin,
+    [PLACES]: answer({ items: [PHASE_1, PHASE_2], total: 2 }),
+  };
+
+  it('stand under their phase, with those who have none first', async () => {
+    stubBackend({
+      ...asAdmin,
+      [MEMBERS]: people(
+        { ...PEDRO, id: 1, name: 'Ana Reyes', lotName: 'Corner lot' },
+        { ...PEDRO, id: 2, name: 'Tess Garcia', lotName: 'Phase 1, Lot 7', area: PHASE_1 },
+        { ...PEDRO, id: 3, lotName: 'Phase 2, Lot 14', residency: 'tenant', area: PHASE_2 },
+      ),
+    });
+    openApp('/members');
+
+    const phase2 = within(await screen.findByRole('list', { name: 'Residents, Phase 2' }));
+    expect(phase2.getByText('Lot 14')).toBeVisible();
+    expect(phase2.getByText('14')).toBeVisible();
+    expect(phase2.getByText('Tenant')).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((name) => name.textContent)).toEqual([
+      'No phase yet',
+      'Phase 1',
+      'Phase 2',
+    ]);
+  });
+
+  it('have the guards who were removed after them', async () => {
+    const guard = { role: 'security', lotName: null, residency: null, removedAt };
+    stubBackend({
+      ...asAdmin,
+      [REMOVED]: people(
+        { ...PEDRO, removedAt, area: PHASE_1 },
+        { ...PEDRO, ...guard, id: 4, name: 'Rico Santos' },
+      ),
+    });
+    openApp('/members/removed');
+
+    const guards = await screen.findByRole('list', { name: 'Removed, Guards and admins' });
+    expect(within(guards).getByText('Security · removed Dec 28')).toBeVisible();
+    const phase1 = screen.getByRole('list', { name: 'Removed, Phase 1' });
+    expect(within(phase1).getByText('Pedro Cruz')).toBeVisible();
+  });
+
+  it('forgets what it said about someone when another person is opened', async () => {
+    stubBackend({
+      ...asAdmin,
+      [MEMBERS]: people(PEDRO, { ...PEDRO, id: 2, name: 'Tess Garcia' }),
+      'PATCH members/9': refused(409, 'conflict', 'That did not work.'),
+    });
+    const { user } = openApp('/members');
+    await user.click(await screen.findByRole('button', { name: 'Open Pedro Cruz' }));
+    await user.click(screen.getByRole('radio', { name: 'Tenant' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Owner' })).toBeChecked();
+
+    await user.click(button('Open Tess Garcia'));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
@@ -434,13 +516,14 @@ describe('a removed person who is back', () => {
   it('stays in the removed list, with nothing to erase', async () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,
-      [MEMBERS]: people(PEDRO),
+      [PLACES]: NONE,
       [REMOVED]: people({ ...PEDRO, id: 8, removedAt: '2026-12-28T04:00:00.000Z', isBack: true }),
     });
 
-    openApp('/members');
+    const { user } = openApp('/members/removed');
 
     expect(await screen.findByText(/removed Dec 28 · came back/)).toBeVisible();
+    await user.click(button('Open Pedro Cruz'));
     expect(screen.queryByRole('button', { name: /Erase/ })).not.toBeInTheDocument();
   });
 });
@@ -462,14 +545,17 @@ describe('the people on the guards and admins page', () => {
       }),
       'POST members/9/remove': refused(409, 'last_admin', message),
     });
-    const { user } = openApp('/guards-and-admins');
-    expect(await screen.findByText('HOA Admin · you')).toBeVisible();
+    const { user } = openApp('/guards-and-admins/people');
+    const admins = within(await screen.findByRole('list', { name: 'HOA Admins' }));
+    expect(admins.getByText('you')).toBeVisible();
 
+    await user.click(button('Open Maria Lim'));
+    expect(screen.getByText('HOA Admin · you')).toBeVisible();
     await user.click(button('Remove Maria Lim'));
     await user.click(button('Remove'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(screen.getByText('Maria Lim')).toBeVisible();
+    expect(admins.getByText('Maria Lim')).toBeVisible();
   });
 });
 

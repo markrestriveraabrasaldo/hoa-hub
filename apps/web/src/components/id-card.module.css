@@ -1,0 +1,89 @@
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 26px 16px 16px;
+  border-radius: 8px;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+/* The slot for the cord. */
+.card::before {
+  position: absolute;
+  top: 9px;
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  content: '';
+}
+
+.over {
+  background: var(--color-muted);
+}
+
+.photo {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 62px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  font-size: var(--text-code-size);
+  font-weight: 800;
+}
+
+.over .photo {
+  color: var(--color-muted);
+}
+
+.who {
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: var(--text-page-title-phone-weight);
+  line-height: var(--text-page-title-phone-line);
+  letter-spacing: var(--text-page-title-phone-tracking);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  margin: 4px 0 0;
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+  overflow-wrap: anywhere;
+}
+
+.contact {
+  grid-column: 1 / -1;
+  padding-top: 12px;
+  border-top: 2px dotted currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+  overflow-wrap: anywhere;
+}
+
+.contact p {
+  margin: 0;
+}
+
+.initials {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-brand);
+  font-size: var(--text-caption-size);
+  font-weight: 800;
+}

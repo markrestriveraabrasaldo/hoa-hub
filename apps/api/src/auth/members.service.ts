@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { asc, desc, eq, ne, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import { NotFoundError } from '../errors/app-errors.js';
+import { type Named, placesForLots } from './areas.service.js';
 import { AUDIT_ACTIONS } from './audit.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, lots, memberships, type Residency } from './auth.schema.js';
 import { type Caller, type CallerMembership, placeIdOf } from './caller.js';
-import { HoaScope } from './hoa-scope.js';
+import { HoaData, HoaScope, type OwnerData } from './hoa-scope.js';
+import { byPlace } from './lots.service.js';
 import { peopleOf, type PersonView, selectPeople } from './people.js';
 
 /** The lists an HOA Admin can open. */
@@ -21,13 +23,23 @@ export interface NameAndLot {
 export interface MemberInList extends PersonView {
   /** True for the admin who is looking. */
   readonly isYou: boolean;
+  /** The village or phase of their lot. Empty for a lot that still needs one, and without a lot. */
+  readonly area: Named | null;
 }
 
 const IS_ACTIVE = eq(memberships.status, 'active');
 const IS_RESIDENT = eq(memberships.role, 'hoa_member');
 
 const GROUPS: Readonly<
-  Record<MemberGroup, { readonly where: readonly SQL[]; readonly order: readonly SQL[] }>
+  Record<
+    MemberGroup,
+    {
+      readonly where: readonly SQL[];
+      /** What comes before the village or phase in the order. */
+      readonly first?: SQL;
+      readonly order: readonly SQL[];
+    }
+  >
 > = {
   residents: {
     where: [IS_ACTIVE, IS_RESIDENT],
@@ -39,6 +51,8 @@ const GROUPS: Readonly<
   },
   removed: {
     where: [eq(memberships.status, 'removed')],
+    // Residents, and then those who had no lot.
+    first: sql`${memberships.role} <> 'hoa_member'`,
     order: [desc(memberships.updatedAt)],
   },
 };
@@ -54,14 +68,26 @@ export class MembersService {
     group: MemberGroup,
     { page, pageSize }: PageInput,
   ): Promise<Page<MemberInList>> {
-    const { where, order } = GROUPS[group];
+    const { where, first, order } = GROUPS[group];
     return this.scope.runForOwner(caller, async (data) => {
+      // An estate has no lots.
+      const places = data instanceof HoaData ? await placesForLots(data) : [];
       const people = await selectPeople(data, ...where)
-        .orderBy(...order, asc(memberships.id))
+        .orderBy(
+          ...(first === undefined ? [] : [first]),
+          ...byPlace(places),
+          ...order,
+          asc(memberships.id),
+        )
         .limit(pageSize)
         .offset((page - 1) * pageSize);
+      const areaIds = await areaIdsOf(data, people);
       return {
-        items: people.map((person) => ({ ...person, isYou: person.id === placeIdOf(caller) })),
+        items: people.map((person) => ({
+          ...person,
+          isYou: person.id === placeIdOf(caller),
+          area: places.find(({ id }) => id === areaIds.get(person.id)) ?? null,
+        })),
         total: await data.tx.$count(memberships, peopleOf(data, ...where)),
       };
     });
@@ -134,6 +160,20 @@ export class MembersService {
       });
     });
   }
+}
+
+/** The village or phase of each person's lot, by the id of the person. */
+async function areaIdsOf(
+  data: OwnerData,
+  people: readonly PersonView[],
+): Promise<ReadonlyMap<number, number | null>> {
+  const shown = people.map(({ id }) => id);
+  const found = await data.tx
+    .select({ id: memberships.id, areaId: lots.areaId })
+    .from(memberships)
+    .innerJoin(lots, and(eq(lots.id, memberships.lotId), eq(lots.hoaId, memberships.hoaId)))
+    .where(data.owns(memberships, inArray(memberships.id, shown)));
+  return new Map(found.map(({ id, areaId }) => [id, areaId]));
 }
 
 function membershipOf(caller: Caller): CallerMembership {

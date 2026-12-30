@@ -38,7 +38,7 @@ function act(action: PeopleAction): Promise<void> {
   return action.kind === 'remove' ? removeMember(action.person) : eraseMember(action.person);
 }
 
-/** How the last action went. */
+/** How the last action went. In the drawer while one is open, which covers the page on a phone. */
 export function PeopleActionResult({ actions }: { readonly actions: PeopleActions }) {
   const warning = generalError(actions.error, []);
   if (warning !== null) {

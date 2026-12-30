@@ -351,13 +351,15 @@ test('a map from its first new lot to the people who use it, and nothing of it f
   const published = admin.getByText(/^Members now see version \d+/);
 
   await admin.goto('/lots');
-  await admin.getByLabel('Lot name').fill(lot);
+  await admin.getByRole('button', { name: 'Add lot' }).click();
+  const adding = admin.getByRole('region', { name: 'Add a lot' });
+  await adding.getByLabel('Lot name').fill(lot);
   if (isPhone) {
     // Only this HOA's village has phases.
-    await admin.getByLabel('Village or phase').selectOption('Greenfield Village, Phase 2');
+    await adding.getByRole('radio', { name: 'Phase 2' }).check();
   }
-  await admin.getByRole('button', { name: 'Add lot' }).click();
-  await expect(admin.getByRole('button', { name: `Edit ${lot}` })).toBeVisible();
+  await adding.getByRole('button', { name: 'Add lot' }).click();
+  await expect(admin.getByRole('button', { name: `Open ${lot}` })).toBeVisible();
 
   // The admin traces the lot, and publishes.
   await admin.goto('/map/edit');

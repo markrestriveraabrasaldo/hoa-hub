@@ -108,3 +108,20 @@
   line-height: var(--text-caption-line);
   overflow-wrap: anywhere;
 }
+
+/* Sheets under each other, such as one for each phase. */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The name of what is open. */
+.opened {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: var(--text-page-title-phone-weight);
+  line-height: var(--text-page-title-phone-line);
+  letter-spacing: var(--text-page-title-phone-tracking);
+  overflow-wrap: anywhere;
+}

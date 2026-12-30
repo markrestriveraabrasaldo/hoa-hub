@@ -36,10 +36,10 @@ test('an admin puts a guard at a new gate, and the guard goes on duty there', as
   await expect(guard.getByText('On duty', { exact: true })).toBeVisible();
   await expect(guard.getByText(gate)).toBeVisible();
 
-  await admin.getByRole('button', { name: `Edit ${gate}` }).click();
+  await admin.getByRole('button', { name: `Open ${gate}` }).click();
   await admin.getByRole('checkbox', { name: 'Ben Aquino' }).uncheck();
   await admin.getByRole('button', { name: 'Save gate' }).click();
-  await expect(admin.getByRole('button', { name: `Edit ${gate}` })).toBeVisible();
+  await expect(admin.getByRole('button', { name: `Open ${gate}` })).toBeVisible();
   await guard.reload();
   await expect(guard.getByText('On duty', { exact: true })).toBeHidden();
   await expect(guard.getByText(gate)).toBeHidden();

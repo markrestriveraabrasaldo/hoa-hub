@@ -295,6 +295,12 @@
   gap: 12px;
 }
 
+/* A single button stays beside the title on a phone too. Two of them go under it. */
+.pageHead > :first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
 /* As wide as its words, beside the title. */
 .pageHead > a {
   width: auto;

@@ -40,6 +40,8 @@ const TWO_LOTS = answer({
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 const button = (name: string) => screen.getByRole('button', { name });
+const inDrawer = (drawer: string, name: string) =>
+  within(screen.getByRole('region', { name: drawer })).getByRole('button', { name });
 
 describe('the first page after signing in', () => {
   it.each([
@@ -92,11 +94,12 @@ describe('the first page after signing in', () => {
       [PLACES]: NONE,
     });
     const { user } = openApp('/lots');
-    await user.type(await screen.findByLabelText('Lot name'), 'Lot 3');
+    await user.click(await screen.findByRole('button', { name: 'Add lot' }));
+    await user.type(screen.getByLabelText('Lot name'), 'Lot 3');
 
     replies['GET auth/me'] = notSignedIn;
     replies['POST lots'] = notSignedIn;
-    await user.click(button('Add lot'));
+    await user.click(inDrawer('Add a lot', 'Add lot'));
 
     expect(await heading('Sign in')).toBeVisible();
   });
@@ -287,39 +290,34 @@ describe('the pages of a Product Owner', () => {
   });
 });
 
-describe('the guards and admins page', () => {
+describe('the invites of guards and admins', () => {
+  const asAdmin = { 'GET auth/me': signedInAsAdmin, [STAFF]: NONE, [GATES]: NONE };
+  const ADDRESS = '/guards-and-admins/invites';
+
   it('invites a guard and lists the invite', async () => {
-    const { sent, replies } = stubBackend({
-      'GET auth/me': signedInAsAdmin,
-      [STAFF]: NONE,
-      [GATES]: NONE,
-      [INVITES]: NONE,
-      'POST invites': done,
-    });
-    const { user } = openApp('/guards-and-admins');
+    const { sent, replies } = stubBackend({ ...asAdmin, [INVITES]: NONE, 'POST invites': done });
+    const { user } = openApp(ADDRESS);
     expect(await screen.findByText('No open invites.')).toBeVisible();
 
     replies[INVITES] = answer({ items: [OPEN_INVITE], total: 1 });
+    await user.click(button('Invite'));
     await user.type(screen.getByLabelText('Email'), EMAIL);
     await user.click(button('Send invite'));
 
     expect(await screen.findByRole('status')).toHaveTextContent(`We sent an invite to ${EMAIL}`);
     expect(await screen.findByText(/Security · expires Jan 4/)).toBeVisible();
+    // On the tab, for whoever is on another one.
+    expect(screen.getByRole('link', { name: 'Invites 1' })).toBeVisible();
     expect(sent['POST invites']).toEqual([{ email: EMAIL, role: 'security' }]);
   });
 
-  it('can invite another HOA Admin', async () => {
-    const { sent } = stubBackend({
-      'GET auth/me': signedInAsAdmin,
-      [STAFF]: NONE,
-      [GATES]: NONE,
-      [INVITES]: NONE,
-      'POST invites': done,
-    });
-    const { user } = openApp('/guards-and-admins');
+  it('can invite another HOA Admin, also from the list of people', async () => {
+    const { sent } = stubBackend({ ...asAdmin, [INVITES]: NONE, 'POST invites': done });
+    const { user } = openApp('/guards-and-admins/people');
 
-    await user.type(await screen.findByLabelText('Email'), EMAIL);
-    await user.selectOptions(screen.getByLabelText('Role'), 'HOA Admin');
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.click(screen.getByRole('radio', { name: 'HOA Admin' }));
     await user.click(button('Send invite'));
 
     await waitFor(() => {
@@ -329,9 +327,7 @@ describe('the guards and admins page', () => {
 
   it('says so when the email could not be sent, and still lists the invite', async () => {
     const { replies } = stubBackend({
-      'GET auth/me': signedInAsAdmin,
-      [STAFF]: NONE,
-      [GATES]: NONE,
+      ...asAdmin,
       [INVITES]: NONE,
       'POST invites': refused(
         503,
@@ -339,8 +335,9 @@ describe('the guards and admins page', () => {
         'The email could not be sent. Try again in a few minutes.',
       ),
     });
-    const { user } = openApp('/guards-and-admins');
-    await user.type(await screen.findByLabelText('Email'), EMAIL);
+    const { user } = openApp(ADDRESS);
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    await user.type(screen.getByLabelText('Email'), EMAIL);
 
     replies[INVITES] = answer({ items: [{ ...OPEN_INVITE, emailSent: false }], total: 1 });
     await user.click(button('Send invite'));
@@ -349,17 +346,25 @@ describe('the guards and admins page', () => {
     expect(await screen.findByText('Not sent')).toBeVisible();
   });
 
-  it('marks an expired invite', async () => {
-    stubBackend({
-      'GET auth/me': signedInAsAdmin,
-      [STAFF]: NONE,
-      [GATES]: NONE,
+  it('marks an expired invite, and sends it again', async () => {
+    const { sent, replies } = stubBackend({
+      ...asAdmin,
       [INVITES]: answer({ items: [{ ...OPEN_INVITE, expired: true }], total: 1 }),
+      'POST invites': done,
     });
-
-    openApp('/guards-and-admins');
-
+    const { user } = openApp(ADDRESS);
     expect(await screen.findByText('Expired')).toBeVisible();
+    // The tab says how many are open.
+    expect(screen.getByRole('link', { name: /^Invites\W*1/ })).toBeVisible();
+
+    await user.click(button(`Open the invite of ${EMAIL}`));
+    // A new invite, for the same person.
+    replies[INVITES] = answer({ items: [{ ...OPEN_INVITE, id: 8 }], total: 1 });
+    await user.click(button('Send again'));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The older link no longer works.');
+    expect(await screen.findByText('Invited')).toBeVisible();
+    expect(sent['POST invites']).toEqual([{ email: EMAIL, role: 'security' }]);
   });
 });
 
@@ -380,13 +385,14 @@ describe('the lots page', () => {
       'POST lots': answer({ id: 1, name: 'Lot 2', area: null }),
     });
     const { user } = openApp('/lots');
-    const field = await screen.findByLabelText('Lot name');
+    await user.click(await screen.findByRole('button', { name: 'Add lot' }));
+    const field = screen.getByLabelText('Lot name');
 
     replies[LOTS] = TWO_LOTS;
     await user.type(field, 'Lot 2{Enter}');
 
     expect(await screen.findByRole('status')).toHaveTextContent('Lot 2 is on the list.');
-    expect(await screen.findByText('Lot 14')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Open Lot 14' })).toBeVisible();
     expect(field).toHaveValue('');
     expect(sent['POST lots']).toEqual([{ name: 'Lot 2' }]);
   });
@@ -402,11 +408,34 @@ describe('the lots page', () => {
     });
     const { user } = openApp('/lots');
 
-    await user.type(await screen.findByLabelText('Lot name'), 'Lot 2{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Add lot' }));
+    await user.type(screen.getByLabelText('Lot name'), 'Lot 2{Enter}');
 
     expect(await screen.findByText(/already has a lot with this name/)).toBeVisible();
     expect(screen.getByLabelText('Lot name')).toHaveValue('Lot 2');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('has one group for a village without phases, with the whole name of a lot that has no number', async () => {
+    const village = { id: 5, name: 'Maple Grove' };
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [PLACES]: answer({ items: [village], total: 1 }),
+      [LOTS]: answer({
+        items: [
+          { id: 1, name: 'Corner lot', area: village },
+          { id: 2, name: 'Lot 14', area: village },
+        ],
+        total: 2,
+      }),
+    });
+
+    openApp('/lots');
+
+    const lots = await screen.findByRole('list', { name: 'Lots, Maple Grove' });
+    expect(within(lots).getAllByRole('button')).toHaveLength(2);
+    expect(within(lots).getByText('Corner lot')).toBeVisible();
+    expect(screen.queryByText('Needs a phase')).not.toBeInTheDocument();
   });
 
   it('searches once typing stops', async () => {
@@ -417,14 +446,14 @@ describe('the lots page', () => {
       [`${LOTS}14`]: answer({ items: [{ id: 2, name: 'Lot 14', area: null }], total: 1 }),
     });
     const { user } = openApp('/lots');
-    expect(await screen.findByText('Lot 2')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Open Lot 2' })).toBeVisible();
 
     await user.type(screen.getByLabelText('Search lots'), '14');
 
     await waitFor(() => {
-      expect(screen.queryByText('Lot 2')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Open Lot 2' })).not.toBeInTheDocument();
     });
-    expect(screen.getByText('Lot 14')).toBeVisible();
+    expect(button('Open Lot 14')).toBeVisible();
     expect(sent).not.toHaveProperty([`${LOTS}1`]);
   });
 
@@ -437,13 +466,15 @@ describe('the lots page', () => {
     });
     const { user } = openApp('/lots');
 
-    await user.click(await screen.findByRole('button', { name: 'Edit Lot 14' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Lot 14' }));
     const field = screen.getByDisplayValue('Lot 14');
     await user.clear(field);
     await user.type(field, 'Phase 2, Lot 14');
     await user.click(button('Save'));
 
-    expect(await screen.findByRole('button', { name: 'Edit Lot 14' })).toBeVisible();
+    expect(await screen.findByText('Phase 2, Lot 14 is saved.')).toBeVisible();
+    expect(screen.queryByLabelText('Lot name')).not.toBeInTheDocument();
+    expect(button('Open Lot 14')).toHaveFocus();
     expect(sent['PATCH lots/2']).toEqual([{ name: 'Phase 2, Lot 14', areaId: 5 }]);
   });
 
@@ -462,30 +493,32 @@ describe('the lots page', () => {
       'PATCH lots/1': done,
     });
     const { user } = openApp('/lots');
-    const list = within(await screen.findByRole('list', { name: 'Lots' }));
-    expect(await list.findByText('Maple Grove, Phase 1')).toBeVisible();
-    expect(list.getAllByText('Needs a phase')).toHaveLength(1);
+    const inPhase1 = await screen.findByRole('list', { name: 'Lots, Phase 1' });
+    expect(within(inPhase1).getAllByRole('button')).toEqual([button('Open Lot 14')]);
+    const without = screen.getByRole('list', { name: 'Lots, Needs a phase' });
+    expect(within(without).getAllByRole('button')).toEqual([button('Open Lot 2')]);
 
+    await user.click(button('Add lot'));
     await user.type(screen.getByLabelText('Lot name'), 'Lot 3{Enter}');
     expect(await screen.findByText('Pick the village or phase this lot is in.')).toBeVisible();
     replies['POST lots'] = answer({ id: 3, name: 'Lot 3', area: places[1] });
-    await user.selectOptions(screen.getByLabelText('Village or phase'), 'Maple Grove, Phase 2');
-    await user.click(button('Add lot'));
+    await user.click(screen.getByRole('radio', { name: 'Phase 2' }));
+    await user.click(inDrawer('Add a lot', 'Add lot'));
     expect(await screen.findByRole('status')).toHaveTextContent('Lot 3 is on the list.');
     // Ready for the next lot of the same phase.
-    expect(screen.getByLabelText('Village or phase')).toHaveValue('6');
+    expect(screen.getByRole('radio', { name: 'Phase 2' })).toBeChecked();
 
-    await user.click(button('Edit Lot 2'));
-    await user.selectOptions(list.getByLabelText('Village or phase'), 'Maple Grove, Phase 1');
+    await user.click(button('Open Lot 2'));
+    await user.click(screen.getByRole('radio', { name: 'Phase 1' }));
     await user.click(button('Save'));
 
-    expect(await screen.findByRole('button', { name: 'Edit Lot 2' })).toBeVisible();
+    expect(await screen.findByText('Lot 2 is saved.')).toBeVisible();
     expect(sent['POST lots']).toEqual([{ name: 'Lot 3' }, { name: 'Lot 3', areaId: 6 }]);
     expect(sent['PATCH lots/1']).toEqual([{ name: 'Lot 2', areaId: 5 }]);
   });
 
   it('says why a lot with people cannot be removed', async () => {
-    const { replies } = stubBackend({
+    const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
       [LOTS]: TWO_LOTS,
       [PLACES]: NONE,
@@ -497,8 +530,12 @@ describe('the lots page', () => {
     });
     const { user } = openApp('/lots');
 
-    await user.click(await screen.findByRole('button', { name: 'Edit Lot 14' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Lot 14' }));
     await user.click(button('Remove lot'));
+    // It asks first.
+    expect(screen.getByRole('group', { name: /Remove Lot 14 from the list\?/ })).toBeVisible();
+    expect(sent).not.toHaveProperty(['DELETE lots/2']);
+    await user.click(button('Remove'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'People or bills belong to this lot',
@@ -506,8 +543,23 @@ describe('the lots page', () => {
 
     replies['DELETE lots/2'] = done;
     await user.click(button('Remove lot'));
+    await user.click(button('Remove'));
 
     expect(await screen.findByText(/Lot 14 is off the list\./)).toBeVisible();
+  });
+
+  it('has a list to pick from when there are many phases', async () => {
+    const places = [1, 2, 3, 4].map((id) => ({ id, name: `Maple Grove, Phase ${String(id)}` }));
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [LOTS]: NONE,
+      [PLACES]: answer({ items: places, total: 4 }),
+    });
+    const { user } = openApp('/lots');
+
+    await user.click(await screen.findByRole('button', { name: 'Add lot' }));
+
+    expect(await screen.findByRole('combobox', { name: 'Village or phase' })).toBeVisible();
   });
 });
 

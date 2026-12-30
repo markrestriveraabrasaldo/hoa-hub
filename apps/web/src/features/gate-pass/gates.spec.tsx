@@ -49,10 +49,15 @@ describe('the gates of an HOA', () => {
 
     openApp('/guards-and-admins');
 
+    const covers = await screen.findByRole('list', { name: 'What North Gate covers' });
     expect(
-      await screen.findByText('Covers Phase 4 and Phase 5 · guards: Rico Santos'),
-    ).toBeVisible();
-    expect(screen.getByText('Covers nothing yet · no guards yet')).toBeVisible();
+      within(covers)
+        .getAllByRole('listitem')
+        .map((one) => one.textContent),
+    ).toEqual(['Phase 4', 'Phase 5']);
+    expect(screen.getByText('Rico Santos')).toBeVisible();
+    expect(screen.getByText('Covers nothing yet')).toBeVisible();
+    expect(screen.getByText('No guards yet')).toBeVisible();
   });
 
   it('names the villages when it covers more than one', async () => {
@@ -63,7 +68,8 @@ describe('the gates of an HOA', () => {
 
     openApp('/guards-and-admins');
 
-    expect(await screen.findByText(/Covers Maple Grove, Phase 4 and Aspen, Phase 6/)).toBeVisible();
+    const covers = await screen.findByRole('list', { name: 'What North Gate covers' });
+    expect(covers).toHaveTextContent('Maple Grove, Phase 4Aspen, Phase 6');
   });
 
   it('adds the first one, and says what is missing', async () => {
@@ -101,13 +107,55 @@ describe('the gates of an HOA', () => {
     const { sent } = stubBackend({ ...asAdmin, 'PUT gates/1': done });
     const { user } = openApp('/guards-and-admins');
 
-    await user.click(await screen.findByRole('button', { name: 'Edit North Gate' }));
+    await user.click(await screen.findByRole('button', { name: 'Open North Gate' }));
     await user.click(await screen.findByLabelText('Maple Grove, Phase 5'));
     await user.click(screen.getByLabelText('Rico Santos'));
     await user.click(button('Save gate'));
 
-    expect(await screen.findByRole('button', { name: 'Edit North Gate' })).toBeVisible();
+    expect(await screen.findByText('North Gate is saved.')).toBeVisible();
+    expect(screen.queryByLabelText('Gate name')).not.toBeInTheDocument();
+    expect(button('Open North Gate')).toHaveFocus();
     expect(sent['PUT gates/1']).toEqual([{ name: 'North Gate', areaIds: [4], guardIds: [] }]);
+  });
+});
+
+describe('the people of an HOA', () => {
+  it('have the gates they work at beside them', async () => {
+    const person = {
+      email: 'someone@hoa-hub.test',
+      phone: null,
+      role: 'security',
+      lotName: null,
+      residency: null,
+      removedAt: null,
+      erased: false,
+      isBack: false,
+      isYou: false,
+      area: null,
+    };
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      'GET members?page=1&pageSize=50&group=guards_and_admins': answer({
+        items: [
+          { ...person, ...RICO },
+          { ...person, id: 22, name: 'Lito Ramos' },
+        ],
+        total: 2,
+      }),
+      'GET invites?page=1&pageSize=50': NONE,
+      'GET gates?page=1&pageSize=50': answer({
+        items: [
+          { ...NORTH, guards: [RICO] },
+          { ...SOUTH, guards: [RICO] },
+        ],
+        total: 2,
+      }),
+    });
+    openApp('/guards-and-admins/people');
+
+    const guards = within(await screen.findByRole('list', { name: 'Guards' }));
+    expect(await guards.findByText('North Gate, South Gate')).toBeVisible();
+    expect(guards.getByText('No gate yet')).toBeVisible();
   });
 });
 
@@ -129,7 +177,10 @@ describe('the gates of an estate', () => {
 
     openApp('/');
 
-    expect(await screen.findByText('Outer gate · Covers Phase 4 · no guards yet')).toBeVisible();
+    expect(await screen.findByText('Outer gate')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'What East Gate covers' })).toHaveTextContent(
+      'Phase 4',
+    );
     expect(screen.getByText('Greenwoods Estate')).toBeVisible();
     const menu = within(screen.getByRole('navigation', { name: 'Main' }));
     for (const name of ['Gates and guards', 'Gate log', 'Notifications', 'Audit trail']) {
@@ -149,7 +200,7 @@ describe('the gates of an estate', () => {
     await user.click(screen.getByLabelText('Maple Grove, Phase 4'));
     await user.click(button('Save gate'));
 
-    expect(await screen.findByRole('button', { name: 'Add gate' })).toBeVisible();
+    expect(await screen.findByText('WC Shared Gate is saved.')).toBeVisible();
     expect(sent['POST gates']).toEqual([
       { name: 'WC Shared Gate', kind: 'village', areaIds: [4], guardIds: [] },
     ]);
@@ -157,11 +208,14 @@ describe('the gates of an estate', () => {
 
   it('come with an invite for a guard or an Estate Admin, never an HOA Admin', async () => {
     const { sent } = stubBackend({ ...asEstateAdmin, 'POST invites': done });
-    const { user } = openApp('/guards-and-admins');
+    const { user } = openApp('/guards-and-admins/invites');
 
-    await user.type(await screen.findByLabelText('Email'), 'nilo.garcia@hoa-hub.test');
-    expect(within(screen.getByLabelText('Role')).getAllByRole('option')).toHaveLength(2);
-    await user.selectOptions(screen.getByLabelText('Role'), 'Estate Admin');
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    await user.type(screen.getByLabelText('Email'), 'nilo.garcia@hoa-hub.test');
+    expect(within(screen.getByRole('group', { name: 'Role' })).getAllByRole('radio')).toHaveLength(
+      2,
+    );
+    await user.click(screen.getByRole('radio', { name: 'Estate Admin' }));
     await user.click(button('Send invite'));
 
     expect(await screen.findByText(/We sent an invite to nilo.garcia/)).toBeVisible();
@@ -184,15 +238,17 @@ describe('the gates of an estate', () => {
       erased: false,
       isBack: false,
       isYou: false,
+      area: null,
     };
     const { sent, replies } = stubBackend({
       ...asEstateAdmin,
       [REMOVED]: answer({ items: [nilo], total: 1 }),
       'POST members/7/erase': done,
     });
-    const { user } = openApp('/guards-and-admins');
+    const { user } = openApp('/guards-and-admins/people');
 
-    await user.click(await screen.findByRole('button', { name: 'Erase details of Nilo Garcia' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Nilo Garcia' }));
+    await user.click(button('Erase details of Nilo Garcia'));
     expect(screen.getByText(/This cannot be undone/)).toBeVisible();
     expect(sent['POST members/7/erase']).toBeUndefined();
     replies[REMOVED] = answer({
@@ -201,7 +257,7 @@ describe('the gates of an estate', () => {
     });
     await user.click(button('Erase'));
 
-    expect(await screen.findByText('Former guard')).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Former guard' })).toBeVisible();
     expect(screen.queryByText(/Nilo/)).not.toBeInTheDocument();
   });
 

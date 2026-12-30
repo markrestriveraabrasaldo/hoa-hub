@@ -41,7 +41,7 @@ test('an admin has tabs with More on a phone, and a side menu that stays on a wi
   const menu = page.getByRole('navigation', { name: 'Main' });
   const link = menu.getByRole('link', { name: 'Audit trail' });
   const signOut = page.getByRole('button', { name: 'Sign out' });
-  await expect(page.getByText('Newest first')).toBeVisible();
+  await expect(page.getByRole('list', { name: /^Audit trail, / }).first()).toBeVisible();
   // To the end of a page longer than the window.
   await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight);
@@ -91,21 +91,21 @@ test('the map keeps its room on a tablet held upright', async ({ page }, { proje
   expect((await map.boundingBox())?.width).toBeGreaterThan(400);
 });
 
-test('the three tabs of Dues fit beside each other on a narrow phone', async ({ page }, {
-  project,
-}) => {
+test('three tabs fit beside each other on a narrow phone', async ({ page }, { project }) => {
   test.skip(!isPhone(project.name), 'A wide screen has room.');
   await page.setViewportSize({ width: 340, height: 700 });
   await signIn(page, 'maria.lim@hoa-hub.test');
-  for (const [path, tab] of [
-    ['/dues', 'Balances'],
-    ['/dues/monthly', 'Monthly dues'],
-    ['/dues/charge', 'Charge every lot'],
+  for (const [path, name, tab] of [
+    ['/dues', 'Dues', 'Balances'],
+    ['/dues/monthly', 'Dues', 'Monthly dues'],
+    ['/dues/charge', 'Dues', 'Charge every lot'],
+    ['/guards-and-admins', 'Guards and gates', 'Gates'],
+    ['/guards-and-admins/invites', 'Guards and gates', 'Invites'],
   ] as const) {
     await page.goto(path);
-    const tabs = page.getByRole('navigation', { name: 'Dues' });
+    const tabs = page.getByRole('navigation', { name });
     await expect(tabs.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
-    await expect(tabs.getByRole('link', { name: 'Charge every lot' })).toBeInViewport({ ratio: 1 });
+    await expect(tabs.getByRole('link').last()).toBeInViewport({ ratio: 1 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       path,

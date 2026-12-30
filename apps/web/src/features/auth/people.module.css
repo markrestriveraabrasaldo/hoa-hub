@@ -1,0 +1,38 @@
+.number {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 42px;
+  padding: 0 4px;
+  border: var(--border-structure);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-leader-row-size);
+  font-weight: var(--text-code-weight);
+}
+
+.number svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Not a stamp: it says what someone is, and not how something went. */
+.tag {
+  padding: 4px 7px;
+  border: 1.5px solid var(--color-brand);
+  border-radius: var(--radius-small);
+  color: var(--color-brand);
+  font-size: var(--text-tag-size);
+  font-weight: var(--text-tag-weight);
+  line-height: var(--text-tag-line);
+  letter-spacing: var(--text-tag-tracking);
+  text-transform: var(--text-tag-case);
+}
+
+.owner {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
