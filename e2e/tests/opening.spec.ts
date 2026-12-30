@@ -103,7 +103,32 @@ test('grey stubs stand where the passes will be, until they are there', async ({
   });
   await page.route('**/api/passes?*', async (route) => {
     await held;
-    await route.continue();
+    // Its own pass, because a new database has none.
+    await route.fulfill({
+      json: {
+        lot: { id: 14, name: 'Phase 2, Lot 14' },
+        timeZone: 'Asia/Manila',
+        needsApproval: [],
+        activeCount: 1,
+        activeLimit: 20,
+        total: 1,
+        items: [
+          {
+            id: 1,
+            visitorName: 'Ben Santos',
+            type: 'guest',
+            note: null,
+            people: 1,
+            plateNumber: null,
+            multiDay: false,
+            startsAt: '2030-01-05T01:00:00.000Z',
+            endsAt: '2030-01-05T09:00:00.000Z',
+            status: 'active',
+            visits: [],
+          },
+        ],
+      },
+    });
   });
 
   await page.goto('/passes');
