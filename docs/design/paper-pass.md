@@ -211,7 +211,8 @@ Mark chose this on December 30, 2026, from a page of samples. Everything behaves
 | Large stamp | Falls from twice its size, in its own space, never over an amount. The sheet gives a little |
 | New pass | Comes out of an ink slot in steps, once. Then its QR code fills in from corner to corner |
 | Mistake | The field shakes once, 5 to the side. The message unfolds under it |
-| Loading | Soft lines, not sooner than `--time-patience`. Then the rows settle from 10 below |
+| Opening the app | A white gate on Pine opens and closes softly. When there is something to see, it opens and the two halves of the screen slide apart in 1 s, or fade when the app was there at once |
+| Loading | Grey shapes like what is coming, not sooner than `--time-patience`. Then rows, stubs and amounts fill in from left to right where the shapes were, one after the other |
 | Balance | Counts to the new amount in 0.8 s |
 
 ### Bottom tabs
@@ -237,6 +238,19 @@ A sheet with 24 16 18 padding, centered. A large stamp with the result, then one
 ### Full-screen state
 
 A round stamp: 96 circle, 3px border in the status color, a second 1.5px outline 4px outside it, `rotate(-8deg)`, opacity .9, icon 44. Then the title at 30 / 800, -.02em, centered.
+
+| When | Stamp | What it says |
+| --- | --- | --- |
+| No connection | Crossed-out signal, muted | No connection, with Try again |
+| The server is starting | Clock, waiting blue | Still starting up. It asks again by itself, so there is no button |
+| Wrong address | Pin with a question mark, waiting blue | Page not found, with a way to the first page |
+| A page broke | Triangle, overdue red | This page stopped working, with Open it again |
+
+Tabs and the side menu stay where they are, so there is always a way on. When nothing on a page could load, the page says it once under its title. When only a part could not, it is a warning slip in the place of that part.
+
+### Opening screen
+
+Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on their outer edge. No name and no letter, because the name of the app is not decided. After 5 seconds one line comes in near the bottom: "Still starting up. This can take a minute." It is drawn in `apps/web/index.html`, before anything else has loaded.
 
 ### Ticket (the pass)
 

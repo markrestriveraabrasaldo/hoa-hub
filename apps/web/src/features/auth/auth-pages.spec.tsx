@@ -59,7 +59,9 @@ describe('opening the app', () => {
       'GET auth/me': refused(500, 'unexpected', 'Something went wrong. Please try again.'),
     });
     const { user } = openApp('/');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This page could not load. Your information is safe.',
+    );
 
     replies['GET auth/me'] = signedIn;
     await user.click(button('Try again'));

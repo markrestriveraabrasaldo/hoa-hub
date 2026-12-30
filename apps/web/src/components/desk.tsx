@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { matchPath, NavLink, useLocation } from 'react-router';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
+import { PageProblem } from './page-problem.tsx';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import { useTabMotion } from './use-tab-motion.ts';
 
@@ -165,7 +166,7 @@ export function DeskPage({ title, summary, back, action, children }: DeskPagePro
         </div>
         {action}
       </div>
-      {children}
+      <PageProblem>{children}</PageProblem>
     </>
   );
 }

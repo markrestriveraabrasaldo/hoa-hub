@@ -1,14 +1,16 @@
 /* Not a box: what is in it stands where it would without it. */
-.settles {
-  --rows-settle: var(--time-settle);
-  --rows-stagger: calc(1.3 * var(--time-stagger));
+.fills {
+  --rows-fill: var(--time-slide);
+  --rows-stagger: calc(2 * var(--time-stagger));
   --enter-x: 0px;
   --enter-y: 10px;
 
   display: contents;
 }
 
-.settles > * {
+/* The rows of a list fill in by themselves, where their grey lines were. */
+
+.settles > :not(ul) {
   animation: settle var(--time-settle) var(--ease-out) backwards;
 }
 

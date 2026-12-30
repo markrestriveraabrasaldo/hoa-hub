@@ -57,6 +57,25 @@
   font-weight: var(--text-leader-row-weight);
 }
 
+/* As the rows of a list: filled in from left to right after loading. */
+.line {
+  animation: fill var(--rows-fill, 0s) var(--ease-out) backwards;
+}
+
+.total {
+  animation-delay: var(--rows-stagger, 0s);
+}
+
+@keyframes fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
 .line::before {
   flex: 1;
   order: 1;

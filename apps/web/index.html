@@ -8,9 +8,132 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>HOA Hub</title>
+    <!--
+      What shows until the app has loaded and knows who is signed in. It is written here because
+      nothing else has loaded yet. `src/lib/opening.ts` opens it. The colors and curves are those of
+      `docs/design/tokens/paper-pass.css`. No name and no letter: the app's name is not decided.
+    -->
+    <style>
+      #opening {
+        position: fixed;
+        z-index: 100;
+        inset: 0;
+        overflow: hidden;
+        color: #fff;
+        font:
+          15px/1.45 'Archivo',
+          system-ui,
+          sans-serif;
+      }
+      #opening div {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 50.2%;
+        background: #173b2d;
+      }
+      #opening div:nth-child(1) {
+        --side: 1;
+        left: 0;
+      }
+      #opening div:nth-child(2) {
+        --side: -1;
+        right: 0;
+      }
+      #opening svg {
+        position: absolute;
+        top: calc(50% - 72px);
+        right: 1px;
+        width: 72px;
+        height: 144px;
+        fill: none;
+        stroke: #fff;
+        stroke-width: 5.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        transform-origin: 20% 50%;
+      }
+      #opening div:nth-child(2) svg {
+        right: auto;
+        left: 1px;
+        transform-origin: 80% 50%;
+      }
+      #opening p {
+        position: absolute;
+        right: 24px;
+        bottom: 12%;
+        left: 24px;
+        margin: 0;
+        text-align: center;
+        /* Only when it takes long. Until then a screen reader does not find it either. */
+        animation: opening-note 0.6s 5s backwards;
+      }
+      @keyframes opening-note {
+        from {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
+      #opening.quick {
+        opacity: 0;
+        transition: opacity 0.22s;
+      }
+      #opening:is(.open, .quick) {
+        pointer-events: none;
+      }
+      #opening.open p {
+        display: none;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #opening svg {
+          animation:
+            opening-appear 0.4s 0.2s backwards,
+            opening-swing 2.8s 0.7s cubic-bezier(0.6, 0, 0.25, 1) infinite;
+        }
+        #opening.open svg {
+          animation: none;
+          transform: perspective(420px) rotateY(calc(var(--side) * 78deg));
+          transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #opening.open div {
+          transform: translateX(calc(var(--side) * -101%));
+          transition: transform 0.8s 0.2s cubic-bezier(0.75, 0, 0.2, 1);
+        }
+        @keyframes opening-appear {
+          from {
+            opacity: 0;
+          }
+        }
+        @keyframes opening-swing {
+          0%,
+          8%,
+          94%,
+          100% {
+            transform: perspective(420px) rotateY(0);
+          }
+          46%,
+          56% {
+            transform: perspective(420px) rotateY(calc(var(--side) * 52deg));
+          }
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="opening">
+      <div>
+        <svg aria-hidden="true" viewBox="0 0 60 120">
+          <path d="M57 104H14V58Q34 52 57 24zM28.5 103V54M42.5 103V44M14 82H57" />
+        </svg>
+      </div>
+      <div>
+        <svg aria-hidden="true" viewBox="0 0 60 120">
+          <path d="M3 104H46V58Q26 52 3 24zM31.5 103V54M17.5 103V44M46 82H3" />
+        </svg>
+      </div>
+      <p>Still starting up. This can take a minute.</p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

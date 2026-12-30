@@ -3,6 +3,9 @@ import { ApiError } from './api-client.ts';
 
 const MAX_RETRIES = 2;
 
+/** How often a page asks again while the backend starts. */
+const STARTING_MS = 5000;
+
 /** Where the cache keeps who is signed in. */
 export const ME_KEY = ['auth', 'me'] as const;
 
@@ -38,6 +41,13 @@ export function createQueryClient(): QueryClient {
         // Asking again helps when the connection dropped, not when the backend said no.
         retry: (failures, error) =>
           failures < MAX_RETRIES && error instanceof ApiError && error.code === 'no_connection',
+        // The page then opens by itself.
+        refetchInterval: ({ state }) =>
+          state.data === undefined &&
+          state.error instanceof ApiError &&
+          state.error.code === 'no_answer'
+            ? STARTING_MS
+            : false,
       },
     },
   });

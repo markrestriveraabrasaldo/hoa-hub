@@ -42,6 +42,42 @@
   transition: transform var(--time-quick) var(--ease-out);
 }
 
+/* After loading, the paper is there and what is on it fills in from left to right. */
+.stub > * {
+  animation: fill var(--rows-fill, 0s) var(--ease-out) backwards;
+  animation-delay: calc(var(--place, 5) * var(--rows-stagger, 0s));
+}
+
+.stubs > :nth-child(1) {
+  --place: 0;
+}
+
+.stubs > :nth-child(2) {
+  --place: 1;
+}
+
+.stubs > :nth-child(3) {
+  --place: 2;
+}
+
+.stubs > :nth-child(4) {
+  --place: 3;
+}
+
+.stubs > :nth-child(5) {
+  --place: 4;
+}
+
+@keyframes fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
 @media (hover: hover) {
   a.stub:hover {
     transform: translateY(-2px);

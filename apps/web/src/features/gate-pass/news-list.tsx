@@ -30,7 +30,7 @@ export function NewsList({
     placeholderData: keepPreviousData,
   });
   return (
-    <Loaded query={news}>
+    <Loaded query={news} shape="stubs">
       {({ items, total, timeZone }) => (
         <div className={styles.news}>
           {total === 0 ? <p className={styles.quiet}>Nothing yet.</p> : null}

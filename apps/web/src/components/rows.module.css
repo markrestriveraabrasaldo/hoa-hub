@@ -141,7 +141,7 @@
 
 /* After loading, one after the other. `Loaded` says how long that takes. */
 .row {
-  animation: settle var(--rows-settle, 0s) var(--ease-out) backwards;
+  animation: fill var(--rows-fill, 0s) var(--ease-out) backwards;
 }
 
 .row:nth-child(2) {
@@ -164,10 +164,14 @@
   animation-delay: calc(5 * var(--rows-stagger, 0s));
 }
 
-@keyframes settle {
+/* From left to right. The edges reach over the row, for the light and the outline of the keyboard. */
+@keyframes fill {
   from {
-    opacity: 0;
-    translate: 0 10px;
+    clip-path: inset(-4px 100% -4px -20px);
+  }
+
+  to {
+    clip-path: inset(-4px -20px);
   }
 }
 

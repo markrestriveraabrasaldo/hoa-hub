@@ -191,7 +191,7 @@ describe('the day of a guard', () => {
     await screen.findByRole('heading', { name: 'Choose your gate' });
     replies[TODAY] = refused(500, 'unexpected', 'Something went wrong.');
     await user.click(screen.getByRole('link', { name: 'Today' }));
-    expect(await screen.findByText('Something went wrong.')).toBeVisible();
+    expect(await screen.findByText(/This page could not load/)).toBeVisible();
     expect(screen.queryByText(/Ana Cruz/)).toBeNull();
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);

@@ -26,13 +26,19 @@
   color: var(--color-brand);
 }
 
-.waiting {
+.waiting,
+.lost {
   color: var(--color-status-waiting);
 }
 
 .refused,
-.offline {
+.broken {
   color: var(--color-status-overdue);
+}
+
+/* Nothing is wrong with what the person did, or with the app. */
+.offline {
+  color: var(--color-muted);
 }
 
 .stamp svg {
@@ -52,6 +58,8 @@
 }
 
 .text {
+  max-width: 34ch;
+  text-wrap: balance;
   margin: 0;
   color: var(--color-muted);
   overflow-wrap: anywhere;

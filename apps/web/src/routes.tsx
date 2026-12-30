@@ -48,32 +48,44 @@ import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotificationsPage } from './pages/notifications-page.tsx';
 import { NotFoundPage, ProblemPage } from './pages/problem-page.tsx';
+import { PublicPages } from './pages/public-pages.tsx';
 import { VisitorPage } from './pages/visitor-page.tsx';
 
 /** The map engine is large, so it loads with the pages that need it (WEB-13). */
 const loadMapPages = () => import('./pages/edit-map-page.tsx');
 const loadMapPage = () => import('./pages/map-page.tsx');
 
+/** A page that breaks leaves the tabs and the menu around it, so that there is a way on. */
+const inFrame = (pages: RouteObject[]): RouteObject[] => [
+  { errorElement: <ProblemPage />, children: pages },
+];
+
 /** Every page of the app. A page that needs a session goes under `RequireSignIn`. */
 export const routes: RouteObject[] = [
-  { path: '/sign-in', element: <SignInPage />, errorElement: <ProblemPage /> },
-  { path: '/forgot-password', element: <ForgotPasswordPage />, errorElement: <ProblemPage /> },
-  // The three addresses below, `/requests`, `/bills`, `/dues` and `/dues/monthly` are in emails the backend sends. Do not rename them.
-  { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <ProblemPage /> },
-  { path: '/verify-email', element: <VerifyEmailPage />, errorElement: <ProblemPage /> },
-  { path: '/invite', element: <InvitePage />, errorElement: <ProblemPage /> },
-  // On paper and in chats, wherever an HOA hands out its join link. Do not rename it.
-  { path: '/join/:joinCode', element: <JoinPage />, errorElement: <ProblemPage /> },
-  // For visitors, who have no account. The address is in the link and the QR code of every pass, with the token after the `#`. Do not rename it.
-  { path: '/visit', element: <VisitorPage />, errorElement: <ProblemPage /> },
+  {
+    element: <PublicPages />,
+    errorElement: <ProblemPage />,
+    children: [
+      { path: '/sign-in', element: <SignInPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      // The three addresses below, `/requests`, `/bills`, `/dues` and `/dues/monthly` are in emails the backend sends. Do not rename them.
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
+      { path: '/invite', element: <InvitePage /> },
+      // On paper and in chats, wherever an HOA hands out its join link. Do not rename it.
+      { path: '/join/:joinCode', element: <JoinPage /> },
+      // For visitors, who have no account. The address is in the link and the QR code of every pass, with the token after the `#`. Do not rename it.
+      { path: '/visit', element: <VisitorPage /> },
+    ],
+  },
   {
     element: <RequireSignIn />,
     errorElement: <ProblemPage />,
     children: [
-      { path: '/', element: <HomePage />, errorElement: <ProblemPage /> },
+      { path: '/', element: <HomePage /> },
       {
         element: <MemberTabs />,
-        children: [
+        children: inFrame([
           { path: '/account', element: <AccountPage /> },
           {
             element: <RequireRole only="hoa_member" />,
@@ -91,18 +103,18 @@ export const routes: RouteObject[] = [
               { path: '/today', element: <TodayPage /> },
             ],
           },
-        ],
+        ]),
       },
       {
         element: <RequireHoa />,
-        children: [
+        children: inFrame([
           // One page for both, so that the map stays where it is between the two.
           { path: '/map/dues?', lazy: async () => ({ Component: (await loadMapPage()).MapPage }) },
-        ],
+        ]),
       },
       {
         element: <MemberTabs isSubPage />,
-        children: [
+        children: inFrame([
           {
             element: <RequireRole only="hoa_member" />,
             children: [
@@ -113,11 +125,11 @@ export const routes: RouteObject[] = [
               { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
             ],
           },
-        ],
+        ]),
       },
       {
         element: <RequireRole only="product_owner" />,
-        children: [
+        children: inFrame([
           { path: '/hoas', element: <HoasPage /> },
           { path: '/estates', element: <EstatesPage /> },
           { path: '/hoas/new', element: <CreateHoaPage /> },
@@ -129,11 +141,11 @@ export const routes: RouteObject[] = [
             path: '/hoas/:id/map/edit',
             lazy: async () => ({ Component: (await loadMapPages()).SupportEditMapPage }),
           },
-        ],
+        ]),
       },
       {
         element: <RequireRole only="hoa_admin" />,
-        children: [
+        children: inFrame([
           { path: '/requests', element: <RequestsPage /> },
           { path: '/payments', element: <PaymentsToReviewPage /> },
           { path: '/payments/:id', element: <ReviewPage /> },
@@ -152,23 +164,23 @@ export const routes: RouteObject[] = [
           { path: '/dues/monthly', element: <DuesPage part="monthly" /> },
           { path: '/dues/charge', element: <DuesPage part="charge" /> },
           { path: '/dues/lots/:id', element: <LotBillsPage /> },
-        ],
+        ]),
       },
       {
         element: <RequireRole only="estate_admin" />,
-        children: [{ path: '/gate-log', element: <EstateGateLogPage /> }],
+        children: inFrame([{ path: '/gate-log', element: <EstateGateLogPage /> }]),
       },
       {
         element: <RequireNotified />,
-        children: [{ path: '/notifications', element: <NotificationsPage /> }],
+        children: inFrame([{ path: '/notifications', element: <NotificationsPage /> }]),
       },
       {
         element: <RequireAdmin />,
-        children: [
+        children: inFrame([
           { path: '/guards-and-admins', element: <GuardsAndGatesPage /> },
           { path: '/logbook', element: <LogbookPage /> },
           { path: '/audit-trail', element: <AuditTrailPage /> },
-        ],
+        ]),
       },
     ],
   },

@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet } from 'react-router';
-import { Button } from '../../components/button.tsx';
 import { DoneSlips } from '../../components/done-slip.tsx';
+import { Problem, useProblem } from '../../components/problem.tsx';
 import { Screen } from '../../components/screen.tsx';
-import { Warning } from '../../components/slip.tsx';
+import { StatePage } from '../../components/state-page.tsx';
 import { Waiting } from '../../components/waiting.tsx';
 import { ApiError } from '../../lib/api-client.ts';
-import { generalError } from '../../lib/form.ts';
+import { useOpenApp } from '../../lib/opening.ts';
 import { meQuery } from './use-me.ts';
 
 /**
@@ -15,25 +15,30 @@ import { meQuery } from './use-me.ts';
  */
 export function RequireSignIn() {
   const me = useQuery(meQuery);
+  const problem = useProblem(me);
+  useOpenApp(me.data !== undefined || problem !== null);
 
-  if (me.isPending) {
-    return (
-      <Screen title="HOA Hub">
-        <Waiting />
-      </Screen>
-    );
-  }
   // Checked before old data, so a session that ended leaves nothing on screen.
   if (me.error instanceof ApiError && me.error.code === 'not_signed_in') {
     return <Navigate to="/sign-in" replace />;
   }
+  if (problem !== null) {
+    return (
+      <StatePage title="HOA Hub">
+        <Problem
+          isWhole
+          isPage
+          error={problem}
+          busy={me.isFetching}
+          onRetry={() => void me.refetch()}
+        />
+      </StatePage>
+    );
+  }
   if (me.data === undefined) {
     return (
       <Screen title="HOA Hub">
-        <Warning>{generalError(me.error, [])}</Warning>
-        <Button kind="secondary" busy={me.isFetching} onPress={() => void me.refetch()}>
-          Try again
-        </Button>
+        <Waiting />
       </Screen>
     );
   }
