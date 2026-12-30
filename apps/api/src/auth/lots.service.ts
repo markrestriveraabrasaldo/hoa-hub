@@ -124,8 +124,10 @@ export async function lotsNamed(
   const wanted = data.owns(lots, inArray(lots.name, [...names]));
   const columns = { id: lots.id, name: lots.name };
   let found = await data.tx.select(columns).from(lots).where(wanted);
-  if (found.length < names.length) {
-    const area = await placeFor(data, areaId);
+  const hasNew = found.length < names.length;
+  // One that was sent is always checked. It has to be sent only for new lots.
+  const area = hasNew || areaId !== undefined ? await placeFor(data, areaId) : null;
+  if (hasNew) {
     await data.tx
       .insert(lots)
       .values(names.map((name) => ({ hoaId: data.hoaId, name, areaId: area?.id ?? null })))
