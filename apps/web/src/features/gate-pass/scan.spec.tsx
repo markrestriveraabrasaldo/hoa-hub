@@ -121,10 +121,17 @@ async function showCode(text = LINK): Promise<void> {
 }
 const expectStillIn = () => {
   expect(screen.getByText('Checked in 2:14 PM')).toBeVisible();
-  expect(screen.getByText('Maple Grove · Phase 6, Lot 14')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Phase 6, Lot 14' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Scan next' })).toBeVisible();
 };
 const button = (name: string) => screen.findByRole('button', { name });
+/** Presses a person of the visit, and then the ID they showed. */
+const pickId = async (user: ReturnType<typeof open>['user'], person: number, type: string) => {
+  await user.click(
+    await screen.findByRole('button', { name: new RegExp(`^Person ${String(person)}`) }),
+  );
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: type }));
+};
 
 beforeEach(() => {
   camera.isOn = false;
@@ -144,23 +151,28 @@ describe('checking a pass at the gate', () => {
     expect(await screen.findByText('Valid')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'South Gate' })).toBeVisible();
     expect(screen.getByText('Until Dec 11, 8 PM')).toBeVisible();
+    // Who it is for, and how many come along.
+    expect(screen.getByRole('heading', { name: 'Ana Cruz + 2' })).toBeVisible();
+    // Another gate is for when nobody waits at this one.
+    expect(screen.queryByRole('button', { name: 'Change gate' })).toBeNull();
     const rows = screen
       .getAllByRole('term')
       .map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent ?? ''}`);
     expect(rows).toEqual([
-      'Visitor: Ana Cruz',
-      'Purpose: Guest · Birthday visit',
-      'People: 3',
-      'Plate: NAB5521',
-      'Going to: Maple Grove · Phase 6, Lot 14',
+      'Going to: Phase 6, Lot 14, Maple Grove',
+      'Purpose: Guest',
       'Time: Dec 11, 2–8 PM',
+      'People: 3 people',
+      'Plate: NAB5521',
+      'Note: Birthday visit',
     ]);
     expect(sent[SCAN]).toEqual([{ code: 'made-up-token' }]);
     // The camera is off while the guard reads the answer.
     expect(camera.isOn).toBe(false);
 
     await user.click(await button('Scan next'));
-    expect(screen.queryByText('Ana Cruz')).toBeNull();
+    expect(screen.queryByText('Ana Cruz + 2')).toBeNull();
+    expect(await button('Change gate')).toBeVisible();
     expect(camera.isOn).toBe(true);
   });
 
@@ -188,7 +200,7 @@ describe('checking a pass at the gate', () => {
 
     expect(await screen.findByText(stamp)).toBeVisible();
     expect(screen.getByText(line)).toBeVisible();
-    expect(screen.getByText('Ana Cruz')).toBeVisible();
+    expect(screen.getByText('Ana Cruz + 2')).toBeVisible();
   });
 
   it('shows no visitor for a code of no pass', async () => {
@@ -196,7 +208,7 @@ describe('checking a pass at the gate', () => {
     await showCode();
 
     expect(await screen.findByText('Pass not found')).toBeVisible();
-    expect(screen.queryByText('Visitor')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Pass' })).toBeNull();
   });
 
   it.each(['a menu', 'https://example.com/menu', 'https://example.com/#table=4'])(
@@ -255,7 +267,7 @@ describe('checking a pass at the gate', () => {
     replies[DUTY] = answer({ gateId: null, gates: [] });
     await showCode();
 
-    expect(await screen.findByRole('heading', { name: 'Choose your gate' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Which gate are you at?' })).toBeVisible();
   });
 
   it.each([
@@ -276,10 +288,7 @@ describe('checking a pass at the gate', () => {
     type User = ReturnType<typeof open>['user'];
     const chooseIds = async (user: User, count: number) => {
       for (let person = 1; person <= count; person += 1) {
-        await user.selectOptions(
-          await screen.findByLabelText(`Person ${String(person)}: ID type`),
-          person === 1 ? 'Passport' : 'National ID',
-        );
+        await pickId(user, person, person === 1 ? 'Passport' : 'National ID');
       }
     };
     const tickName = (user: User) =>
@@ -290,25 +299,26 @@ describe('checking a pass at the gate', () => {
       replies[CHECK_IN] = CHECKED_IN;
       await showCode();
       await chooseIds(user, 2);
+      // The keyboard is back on the person after each answer.
+      expect(await button('Person 2 National ID')).toHaveFocus();
       await tickName(user);
-      expect(screen.getByText('2 of 3 done')).toBeVisible();
-      const notYet = screen.getByRole('button', { name: 'Check in · check every ID first' });
+      const notYet = await button('Check in: 1 ID left');
       expect(notYet).toHaveAttribute('aria-disabled', 'true');
       await user.click(notYet);
       expect(sent[CHECK_IN]).toBeUndefined();
       // One for each person on the pass, and no more.
-      expect(screen.getAllByRole('combobox')).toHaveLength(3);
+      expect(screen.getAllByRole('button', { name: /^Person/ })).toHaveLength(3);
       expect(screen.getByText(/Ask the resident to raise the number/)).toBeVisible();
 
       await chooseIds(user, 3);
       await tickName(user);
-      expect(screen.getByRole('button', { name: 'Check in · check every ID first' })).toBeVisible();
+      expect(await button('Check in: match the name')).toBeVisible();
       await tickName(user);
       await user.click(await button('Check in'));
 
       expect(await screen.findByText('Checked in 2:14 PM')).toBeVisible();
       expect(screen.getByText('Ana Cruz · 3 people, every ID checked')).toBeVisible();
-      expect(screen.getByText('Maple Grove · Phase 6, Lot 14')).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Phase 6, Lot 14' })).toBeVisible();
       expect(sent[CHECK_IN]).toEqual([
         {
           code: 'made-up-token',
@@ -325,9 +335,9 @@ describe('checking a pass at the gate', () => {
       open(found('valid'));
       await showCode();
 
-      const ids = within(await screen.findByRole('region', { name: 'ID check' }));
-      expect(ids.queryByRole('textbox')).toBeNull();
-      expect(ids.getByText(/never the number or a photo/)).toBeVisible();
+      expect(await screen.findByRole('region', { name: 'ID check' })).toBeVisible();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(screen.getByText(/never the number or a photo/)).toBeVisible();
     });
 
     it.each(['expired', 'already_used', 'wrong_gate', 'cancelled', 'not_yet_valid'])(
@@ -338,7 +348,7 @@ describe('checking a pass at the gate', () => {
 
         await button('Scan next');
         expect(screen.queryByRole('button', { name: /Check in/ })).toBeNull();
-        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Person/ })).toBeNull();
       },
     );
 
@@ -383,7 +393,7 @@ describe('checking a pass at the gate', () => {
       await user.click(await button('Check in'));
       expect(await screen.findByText('Already checked in')).toBeVisible();
       expect(screen.getByText('At North Gate.')).toBeVisible();
-      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Person/ })).toBeNull();
     });
   });
 
@@ -465,10 +475,10 @@ describe('checking a pass at the gate', () => {
       await showCode();
       await user.click(await button('Refuse entry'));
 
-      expect(screen.getByText('Ana Cruz')).toBeVisible();
+      expect(screen.getByText('Ana Cruz + 2')).toBeVisible();
       expect(screen.getAllByRole('radio')).toHaveLength(5);
       expect(screen.queryByRole('textbox')).toBeNull();
-      await user.click(await button('Refuse entry · pick a reason first'));
+      await user.click(await button('Pick a reason first'));
       expect(sent[REFUSE]).toBeUndefined();
 
       await user.click(screen.getByLabelText('Name doesn’t match the ID'));
@@ -509,12 +519,12 @@ describe('checking a pass at the gate', () => {
     it('goes back to the ID check, with the IDs that were picked', async () => {
       const { user } = open(found('valid'));
       await showCode();
-      await user.selectOptions(await screen.findByLabelText('Person 1: ID type'), 'Passport');
+      await pickId(user, 1, 'Passport');
       await user.click(await button('Refuse entry'));
       await user.click(await button('Go back'));
 
-      expect(screen.getByLabelText('Person 1: ID type')).toHaveValue('passport');
-      expect(screen.getByText('1 of 3 done')).toBeVisible();
+      expect(await button('Person 1 Passport')).toBeVisible();
+      expect(await button('Check in: 2 IDs left')).toBeVisible();
     });
 
     it('says that it was not saved, and tries again as the same refusal', async () => {
@@ -564,7 +574,7 @@ describe('checking a pass at the gate', () => {
       Object.assign(opened.replies, { [CHECK_IN]: CHECKED_IN, [WAY]: reply });
       const { user } = opened;
       await showCode();
-      await user.selectOptions(await screen.findByLabelText('Person 1: ID type'), 'Passport');
+      await pickId(user, 1, 'Passport');
       await user.click(screen.getByLabelText('The name on the ID is Ana Cruz'));
       await user.click(await button('Check in'));
       expect(await screen.findByText('Checked in 2:14 PM')).toBeVisible();
@@ -593,7 +603,7 @@ describe('checking a pass at the gate', () => {
       replies[WAY] = answer({ map: null });
       await user.click(await button('Scan next'));
       await showCode();
-      await user.selectOptions(await screen.findByLabelText('Person 1: ID type'), 'Passport');
+      await pickId(user, 1, 'Passport');
       await user.click(screen.getByLabelText('The name on the ID is Ana Cruz'));
       await user.click(await button('Check in'));
       expect(await screen.findByText('This lot is not on the map yet.')).toBeVisible();

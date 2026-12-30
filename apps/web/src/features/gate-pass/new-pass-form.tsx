@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { DateSpanField } from '../../components/date-span-field.tsx';
+import { focusStep, FormPart, FormParts, StepButtons } from '../../components/form-part.tsx';
 import { PeopleField } from '../../components/people-field.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea, Columns } from '../../components/screen.tsx';
@@ -120,8 +121,8 @@ export function NewPassForm({
           />
         }
       >
-        <div ref={parts} className={styles.parts}>
-          <Part label={STEPS[0]} isShown={step === 0}>
+        <FormParts ref={parts}>
+          <FormPart label={STEPS[0]} isShown={step === 0}>
             <TextField
               label="Visitor’s name"
               name="visitorName"
@@ -166,8 +167,8 @@ export function NewPassForm({
               onChange={setPeople}
               error={fieldError(error, 'people')}
             />
-          </Part>
-          <Part label={STEPS[1]} isShown={step === 1}>
+          </FormPart>
+          <FormPart label={STEPS[1]} isShown={step === 1}>
             <RadioField
               legend="Visit"
               name="visit"
@@ -191,8 +192,8 @@ export function NewPassForm({
             />
             <p className={styles.helper}>The guard lets them in only between these times.</p>
             {zone === undefined ? null : <p className={styles.helper}>{`Times are in ${zone}.`}</p>}
-          </Part>
-          <Part label={STEPS[2]} isShown={step === 2}>
+          </FormPart>
+          <FormPart label={STEPS[2]} isShown={step === 2}>
             <TextField
               label="Plate number (optional)"
               name="plateNumber"
@@ -210,12 +211,14 @@ export function NewPassForm({
               placeholder="e.g. Birthday visit"
               error={fieldError(error, 'note')}
             />
-          </Part>
-        </div>
+          </FormPart>
+        </FormParts>
         <ActionArea>
           {warning === null ? null : <Warning>{warning}</Warning>}
-          <div className={step === 0 ? undefined : styles.steps}>
-            {step === 0 ? null : (
+          {step === 0 ? (
+            <Button>Next</Button>
+          ) : (
+            <StepButtons>
               <Button
                 kind="secondary"
                 onPress={() => {
@@ -224,43 +227,15 @@ export function NewPassForm({
               >
                 Back
               </Button>
-            )}
-            {step === 1 && !hasTimes ? (
-              <Button isOff>Pick when it ends</Button>
-            ) : (
-              <Button busy={creating.isPending}>{step < LAST ? 'Next' : 'Create pass'}</Button>
-            )}
-          </div>
+              {step === 1 && !hasTimes ? (
+                <Button isOff>Pick when it ends</Button>
+              ) : (
+                <Button busy={creating.isPending}>{step < LAST ? 'Next' : 'Create pass'}</Button>
+              )}
+            </StepButtons>
+          )}
         </ActionArea>
       </Columns>
     </form>
   );
-}
-
-/** One step. The others stay in the form, so that they are sent and nothing typed is lost. */
-function Part({
-  label,
-  isShown,
-  children,
-}: {
-  readonly label: string | undefined;
-  readonly isShown: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <section aria-label={label} tabIndex={-1} hidden={!isShown} className={styles.part}>
-      {children}
-    </section>
-  );
-}
-
-/** The button that was pressed can be gone, so the keyboard goes to the new step. */
-function focusStep(parts: RefObject<HTMLDivElement | null>, step: number): void {
-  requestAnimationFrame(() => {
-    const part = parts.current?.children[step];
-    if (part instanceof HTMLElement) {
-      part.focus({ preventScroll: true });
-      window.scrollTo({ top: 0 });
-    }
-  });
 }

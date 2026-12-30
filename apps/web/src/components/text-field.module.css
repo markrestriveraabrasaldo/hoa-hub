@@ -33,6 +33,13 @@
   background-size: 100% 3px;
 }
 
+.code {
+  height: 56px;
+  font-size: var(--text-stamp-size);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .area {
   height: auto;
   padding: 8px 2px;

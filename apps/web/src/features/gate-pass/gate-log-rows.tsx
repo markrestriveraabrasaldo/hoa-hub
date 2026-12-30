@@ -1,9 +1,11 @@
-import { Row, Rows, Stamp } from '../../components/rows.tsx';
+import { Stamp } from '../../components/rows.tsx';
 import { wallClock } from '../../lib/dates.ts';
 import type { GateLog, LogEntry, LogEvent } from './gate-log-api.ts';
+import styles from './gate-log.module.css';
 import { dayAndTime, timeOfDay } from './pass-times.ts';
 import { typeName } from './pass-words.ts';
-import styles from './passes.module.css';
+import stubStyles from './passes.module.css';
+import { visitorsOf } from './scan-result.tsx';
 import { REFUSAL_REASONS } from './scans-api.ts';
 
 const EVENTS = { check_in: 'In', check_out: 'Out', refused: 'Refused' };
@@ -12,69 +14,121 @@ const STATUSES = {
   out: { kind: 'closed', word: 'Out' },
   no_check_out: { kind: 'problem', word: 'No check-out' },
 } as const;
+/** The parts of a guard's day, in the order they matter at the gate. */
+const PARTS = [
+  { title: 'Still inside', has: ({ status }: LogEntry) => status === 'in' },
+  { title: 'Went out', has: ({ status }: LogEntry) => status === 'out' },
+  { title: 'No check-out', has: ({ status }: LogEntry) => status === 'no_check_out' },
+  { title: 'Sent away', has: ({ kind }: LogEntry) => kind === 'refused' },
+  { title: 'From the paper logbook', has: ({ kind }: LogEntry) => kind === 'logbook' },
+];
 
-/** One row for each visitor, with what happened at each gate. */
-export function GateLogRows({
+const keyOf = ({ kind, id }: LogEntry): string => `${kind}-${String(id)}`;
+
+/** For an admin: a card for each visitor, with the way they went as a line with a stop at each gate. */
+export function VisitCards({
   log,
   withHoa,
-  withGate = true,
 }: {
   readonly log: GateLog;
   /** For whoever sees visitors to more than one HOA. */
   readonly withHoa: boolean;
-  /** Left out where the page is about one gate. */
-  readonly withGate?: boolean;
 }) {
   return (
-    <Rows label="Gate log">
+    <ul aria-label="Gate log" className={styles.visits}>
       {log.items.map((entry) => (
-        <LogRow
-          key={`${entry.kind}-${String(entry.id)}`}
-          entry={entry}
-          log={log}
-          withHoa={withHoa}
-          withGate={withGate}
-        />
+        <li key={keyOf(entry)} className={styles.visit}>
+          <div className={styles.head}>
+            <div className={styles.who}>
+              <h2 className={styles.name}>{nameOf(entry)}</h2>
+              <p className={styles.about}>{aboutOf(entry, withHoa)}</p>
+            </div>
+            <EntryStamp entry={entry} />
+          </div>
+          <ol aria-label={`The way of ${entry.visitorName}`} className={styles.way}>
+            {entry.events.map((event) => (
+              <li key={`${event.kind} ${event.at}`} className={styles[event.kind]}>
+                <span>
+                  {EVENTS[event.kind]} at {event.gate}
+                  {entry.kind === 'logbook' ? null : <small> {guardOf(event)}</small>}
+                </span>{' '}
+                <time dateTime={event.at}>{timeOf(event, log)}</time>
+              </li>
+            ))}
+          </ol>
+          <Why entry={entry} />
+        </li>
       ))}
-    </Rows>
+    </ul>
   );
 }
 
-function LogRow({
-  entry,
-  log,
-  withHoa,
-  withGate,
-}: {
-  readonly entry: LogEntry;
-  readonly log: GateLog;
-  readonly withHoa: boolean;
-  readonly withGate: boolean;
-}) {
-  const { visitorName, people, type, plateNumber, hoaName, lotName, events, reason, note } = entry;
-  const others = (people ?? 1) - 1;
-  const about = [
+/** For a guard: a stub for each visitor of today, those who are still inside first. */
+export function VisitStubs({ log }: { readonly log: GateLog }) {
+  return PARTS.map(({ title, has }) => ({ title, entries: log.items.filter(has) }))
+    .filter(({ entries }) => entries.length > 0)
+    .map(({ title, entries }) => (
+      <section key={title} className={stubStyles.group}>
+        <h2 className={stubStyles.divider}>{title}</h2>
+        <ul aria-label={title} className={stubStyles.stubs}>
+          {entries.map((entry) => (
+            <li key={keyOf(entry)}>
+              <Stub entry={entry} log={log} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    ));
+}
+
+function Stub({ entry, log }: { readonly entry: LogEntry; readonly log: GateLog }) {
+  const last = entry.events.at(-1);
+  return (
+    <div className={stubStyles.stub}>
+      <span className={stubStyles.when}>
+        {last === undefined ? null : (
+          <>
+            <span>{EVENTS[last.kind]}</span> <b>{timeOf(last, log).replaceAll(' ', '\u00A0')}</b>
+          </>
+        )}
+      </span>{' '}
+      <div className={stubStyles.who}>
+        <b>{nameOf(entry)}</b> <span>{aboutOf(entry, true)}</span>
+        {entry.kind === 'logbook'
+          ? null
+          : entry.events.map((event) => (
+              <span key={`${event.kind} ${event.at}`}>
+                {' '}
+                {EVENTS[event.kind]} {timeOf(event, log)} · {guardOf(event)}
+              </span>
+            ))}
+        <Why entry={entry} />
+      </div>
+    </div>
+  );
+}
+
+function nameOf({ visitorName, people }: LogEntry): string {
+  return visitorsOf({ visitorName, people: people ?? 1 });
+}
+
+function aboutOf({ type, hoaName, lotName, plateNumber }: LogEntry, withHoa: boolean): string {
+  return [
     type === null ? null : typeName({ type }),
     withHoa ? `${hoaName}, ${lotName}` : lotName,
     plateNumber === null ? null : `plate ${plateNumber}`,
-  ].filter((part) => part !== null);
-  const why = REFUSAL_REASONS.find(({ value }) => value === reason)?.label;
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
+}
 
-  return (
-    <Row
-      title={others === 0 ? visitorName : `${visitorName} + ${String(others)}`}
-      line={about.join(' · ')}
-      end={<EntryStamp entry={entry} />}
-    >
-      {events.map((event) => (
-        <p key={`${event.kind} ${event.at}`} className={styles.note}>
-          {eventText(event, entry, log, withGate)}
-        </p>
-      ))}
-      {why === undefined ? null : (
-        <p className={styles.note}>{note === null ? why : `${why}: ${note}`}</p>
-      )}
-    </Row>
+const guardOf = ({ guard }: LogEvent): string => guard ?? 'Former guard';
+
+/** Why a guard sent them away. */
+function Why({ entry: { reason, note } }: { readonly entry: LogEntry }) {
+  const why = REFUSAL_REASONS.find(({ value }) => value === reason)?.label;
+  return why === undefined ? null : (
+    <p className={styles.why}>{note === null ? why : `${why}: ${note}`}</p>
   );
 }
 
@@ -88,18 +142,8 @@ function EntryStamp({ entry: { kind, status } }: { readonly entry: LogEntry }) {
   return <Stamp kind={STATUSES[status].kind}>{STATUSES[status].word}</Stamp>;
 }
 
-/** `In 2:05 PM · South Gate · Rico Santos`. With the day, when that is another one than the log is about. */
-function eventText(
-  { kind, gate, at, guard }: LogEvent,
-  entry: LogEntry,
-  log: GateLog,
-  withGate: boolean,
-): string {
-  const { day, timeZone } = log;
+/** `2:05 PM`. With the day, when that is another one than the log is about. */
+function timeOf({ at }: LogEvent, { day, timeZone }: GateLog): string {
   const isThatDay = wallClock(new Date(at), timeZone).startsWith(day);
-  return [
-    `${EVENTS[kind]} ${isThatDay ? timeOfDay(at, timeZone) : dayAndTime(at, timeZone)}`,
-    ...(withGate ? [gate] : []),
-    ...(entry.kind === 'logbook' ? [] : [guard ?? 'Former guard']),
-  ].join(' · ');
+  return isThatDay ? timeOfDay(at, timeZone) : dayAndTime(at, timeZone);
 }

@@ -34,6 +34,7 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   const adminContext = await browser.newContext(testInfo.project.use);
   const admin = await adminContext.newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
+  await admin.getByRole('button', { name: 'Join link' }).click();
   const joinLink = await admin.getByText(/\/join\/[0-9a-f]{32}$/).innerText();
 
   await page.goto(joinLink);
@@ -54,9 +55,10 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
 
   await admin.reload();
   const request = admin.getByRole('listitem').filter({ hasText: name });
-  await expect(request).toContainText('Phase 2, Lot 14 · Tenant · today');
-  await expect(request).toContainText(/Lot already has \d+ members?/);
-  await admin.getByRole('button', { name: `Approve ${name}` }).click();
+  await expect(request).toContainText(/Phase 2, Lot 14 · Tenant.*today/);
+  await admin.getByRole('button', { name: `Open the request of ${name}` }).click();
+  await expect(admin.getByRole('region', { name })).toContainText(/Lot already has \d+ members?/);
+  await admin.getByRole('button', { name: 'Approve' }).click();
   await expect(admin.getByText(`${name} is approved`)).toBeVisible();
 
   await page.reload();

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ComponentType, useState } from 'react';
-import { Button } from '../../components/button.tsx';
+import { Arrow } from '../../components/arrow.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { RadioField } from '../../components/radio-field.tsx';
-import { ActionArea, Paper, Screen } from '../../components/screen.tsx';
+import { Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
-import { fieldError, generalError } from '../../lib/form.ts';
+import { generalError } from '../../lib/form.ts';
+import { GateDrawing } from './gate-drawing.tsx';
+import gateStyles from './gate-list.module.css';
 import styles from './gate-pass.module.css';
 import { coverageOf, DUTY_KEY, fetchDuty, type Gate, goOnDuty } from './gates-api.ts';
 import { ScanPage } from './scan-page.tsx';
@@ -33,21 +34,19 @@ export function GatePage({
     );
   }
   return (
-    <Screen title="Choose your gate">
+    <Screen title="Which gate are you at?">
       <Loaded query={duty}>
         {({ gates, gateId }) =>
           gates.length === 0 ? (
             <Note>Your admin has not put you at a gate yet. Ask them to.</Note>
           ) : (
-            <Paper>
-              <ChooseGate
-                gates={gates}
-                gateId={gateId}
-                onDone={() => {
-                  setIsChanging(false);
-                }}
-              />
-            </Paper>
+            <ChooseGate
+              gates={gates}
+              gateId={gateId}
+              onDone={() => {
+                setIsChanging(false);
+              }}
+            />
           )
         }
       </Loaded>
@@ -61,51 +60,56 @@ function ChooseGate({
   onDone,
 }: {
   readonly gates: readonly Gate[];
+  /** Where they are on duty now. */
   readonly gateId: number | null;
   readonly onDone: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [picked, setPicked] = useState(gateId ?? undefined);
   const start = useMutation({
     mutationFn: goOnDuty,
     // An admin may have changed the gates since, so load them again either way.
     onSettled: () => queryClient.invalidateQueries({ queryKey: DUTY_KEY }),
     onSuccess: onDone,
   });
-  const warning = generalError(start.error, ['gateId']);
+  const warning = generalError(start.error, []);
 
   return (
-    <form
-      className={styles.form}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        start.mutate(picked);
-      }}
-    >
-      <p className={styles.intro}>
-        Pick the gate you are on duty at. You can only scan passes there.
-      </p>
-      <RadioField
-        legend="Your gates"
-        name="gateId"
-        look="list"
-        choices={gates.map((gate) => ({
-          value: String(gate.id),
-          label: gate.name,
-          line: coverageOf(gate),
-        }))}
-        picked={picked === undefined ? undefined : String(picked)}
-        onPick={(value) => {
-          setPicked(Number(value));
-        }}
-        error={fieldError(start.error, 'gateId')}
-      />
-      <p className={styles.helper}>Only gates your admin put you at are listed.</p>
+    <>
+      <p className={styles.intro}>Press it to go on duty. You can only scan passes there.</p>
       {warning === null ? null : <Warning>{warning}</Warning>}
-      <ActionArea>
-        <Button busy={start.isPending}>Go on duty</Button>
-      </ActionArea>
-    </form>
+      <ul aria-label="Your gates" className={`${gateStyles.gates} ${gateStyles.choose}`}>
+        {gates.map((gate) => (
+          <li key={gate.id}>
+            <button
+              type="button"
+              aria-current={gate.id === gateId}
+              aria-disabled={start.isPending}
+              className={[
+                gateStyles.gate,
+                gateStyles.press,
+                gate.id === (start.isPending ? start.variables : gateId) && gateStyles.picked,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={() => {
+                if (!start.isPending) {
+                  start.mutate(gate.id);
+                }
+              }}
+            >
+              <GateDrawing />
+              <span className={gateStyles.about}>
+                <span className={gateStyles.head}>
+                  <span className={gateStyles.name}>{gate.name}</span>
+                  <Arrow points="on" />
+                </span>{' '}
+                <span className={gateStyles.line}>{coverageOf(gate)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className={styles.helper}>Only gates your admin put you at are listed.</p>
+    </>
   );
 }

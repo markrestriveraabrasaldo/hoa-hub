@@ -25,61 +25,87 @@ import {
   rejectPayment,
 } from './payments-api.ts';
 
-/** One payment, for an HOA Admin to check and decide on. */
-export function ReviewPage() {
-  const { id = '' } = useParams();
-  // Its stamp comes down once, right after Approve was pressed.
-  const [approvedId, setApprovedId] = useState<number | null>(null);
-  const review = useQuery({
+const summaryOf = (payment: PaymentReview | undefined): string =>
+  payment === undefined || payment.status === 'pending'
+    ? 'Check it against your own GCash or bank records before you approve.'
+    : 'What was recorded. It can’t be edited.';
+
+function useReview(id: string) {
+  return useQuery({
     queryKey: ['payments', 'review', id],
     queryFn: ({ signal }) => fetchReview(id, signal),
   });
+}
 
+/** One payment on a page of its own, such as from a notification or after it was decided. */
+export function ReviewPage() {
+  const { id = '' } = useParams();
+  const { data } = useReview(id);
   return (
     <DeskPage
-      title={review.data === undefined ? 'Payment' : `Payment from ${review.data.lot.name}`}
-      summary={
-        review.data === undefined || review.data.status === 'pending'
-          ? 'Check it against your own GCash or bank records before you approve.'
-          : 'What was recorded. It can’t be edited.'
-      }
+      title={data === undefined ? 'Payment' : `Payment from ${data.lot.name}`}
+      summary={summaryOf(data)}
       back={{ to: '/payments', name: 'payments to review' }}
     >
-      <Loaded query={review}>
-        {(payment) => (
-          <>
-            {payment.possiblyReused.map((earlier) => (
-              <Warning key={earlier.paymentId}>
-                {earlier.identical ? 'This is the same receipt as' : 'This receipt looks like'} one
-                used for a payment of {formatDay(earlier.paidOn)} from {earlier.lot.name}. Compare
-                them before you approve.{' '}
-                <Link to={`/payments/${String(earlier.paymentId)}`}>See that payment</Link>
-              </Warning>
-            ))}
-            <Sheets>
-              {payment.receiptType === null ? null : (
-                // A new payment on the same page must not show the last one's receipt.
-                <Receipt key={payment.id} id={payment.id} type={payment.receiptType} />
-              )}
-              <Details payment={payment} isJustApproved={payment.id === approvedId} />
-              {payment.status === 'pending' ? (
-                <Decide
-                  key={`${String(payment.id)}-decide`}
-                  payment={payment}
-                  onApproved={() => {
-                    setApprovedId(payment.id);
-                  }}
-                />
-              ) : null}
-              {payment.status === 'approved' && payment.reversalReason === null ? (
-                <ReverseSheet payment={payment} />
-              ) : null}
-              {payment.reversalReason === null ? null : <MoveSheet payment={payment} />}
-            </Sheets>
-          </>
-        )}
-      </Loaded>
+      <Review id={id} />
     </DeskPage>
+  );
+}
+
+/** The same in the drawer of the list. */
+export function ReviewInDrawer({ id }: { readonly id: number }) {
+  const { data } = useReview(String(id));
+  return (
+    <>
+      <h2 className={styles.opened}>
+        {data === undefined ? 'Payment' : `Payment from ${data.lot.name}`}
+      </h2>
+      <p className={styles.intro}>{summaryOf(data)}</p>
+      <Review id={String(id)} />
+    </>
+  );
+}
+
+/** One payment, for an HOA Admin to check and decide on. */
+function Review({ id }: { readonly id: string }) {
+  // Its stamp comes down once, right after Approve was pressed.
+  const [approvedId, setApprovedId] = useState<number | null>(null);
+  const review = useReview(id);
+  return (
+    <Loaded query={review}>
+      {(payment) => (
+        <>
+          {payment.possiblyReused.map((earlier) => (
+            <Warning key={earlier.paymentId}>
+              {earlier.identical ? 'This is the same receipt as' : 'This receipt looks like'} one
+              used for a payment of {formatDay(earlier.paidOn)} from {earlier.lot.name}. Compare
+              them before you approve.{' '}
+              <Link to={`/payments/${String(earlier.paymentId)}`}>See that payment</Link>
+            </Warning>
+          ))}
+          <Sheets>
+            {payment.receiptType === null ? null : (
+              // A new payment on the same page must not show the last one's receipt.
+              <Receipt key={payment.id} id={payment.id} type={payment.receiptType} />
+            )}
+            <Details payment={payment} isJustApproved={payment.id === approvedId} />
+            {payment.status === 'pending' ? (
+              <Decide
+                key={`${String(payment.id)}-decide`}
+                payment={payment}
+                onApproved={() => {
+                  setApprovedId(payment.id);
+                }}
+              />
+            ) : null}
+            {payment.status === 'approved' && payment.reversalReason === null ? (
+              <ReverseSheet payment={payment} />
+            ) : null}
+            {payment.reversalReason === null ? null : <MoveSheet payment={payment} />}
+          </Sheets>
+        </>
+      )}
+    </Loaded>
   );
 }
 

@@ -9,6 +9,8 @@ interface TextFieldProps {
   readonly type: 'email' | 'password' | 'text' | 'search' | 'tel' | 'amount' | 'count';
   /** Lets the phone and password managers fill it in. */
   readonly autoComplete: 'username' | 'current-password' | 'new-password' | 'name' | 'tel' | 'off';
+  /** `code` for a few large letters, copied from somewhere else. */
+  readonly look?: 'code';
   readonly defaultValue?: string;
   /** Called with the text as it is typed, for a field that acts at once, such as a search. */
   readonly onType?: (text: string) => void;
@@ -24,6 +26,7 @@ export function TextField({
   name,
   type,
   autoComplete,
+  look,
   defaultValue,
   onType,
   maxLength,
@@ -57,7 +60,8 @@ export function TextField({
         placeholder={placeholder}
         aria-invalid={error !== undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
-        className={styles.input}
+        autoCapitalize={look === 'code' ? 'characters' : undefined}
+        className={look === 'code' ? `${styles.input} ${styles.code}` : styles.input}
       />
       {error === undefined ? null : (
         <p id={errorId} className={styles.error}>

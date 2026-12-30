@@ -1,8 +1,9 @@
-import { Leaders } from '../../components/rows.tsx';
 import { dayAndTime, timesText } from './pass-times.ts';
-import { typeName } from './pass-words.ts';
+import { peopleText, typeName } from './pass-words.ts';
 import type { Scan } from './scans-api.ts';
 import styles from './scan.module.css';
+
+type ScannedPass = NonNullable<Scan['pass']>;
 
 const EITHER = new Intl.ListFormat('en', { type: 'disjunction' });
 
@@ -36,27 +37,30 @@ const LINES: Record<Scan['result'], (scan: Scan) => string> = {
   not_found: () => 'Check the code, or call the resident.',
 };
 
+/** `Ana Flores + 1`: who the pass is for, and how many come along. */
+export function visitorsOf({ visitorName, people }: Pick<ScannedPass, 'visitorName' | 'people'>) {
+  return people === 1 ? visitorName : `${visitorName} + ${String(people - 1)}`;
+}
+
 /** The answer to a scan, with what the guard has to know about the visit. */
 export function ScanResult({ scan }: { readonly scan: Scan }) {
   const { result, pass } = scan;
   return (
     <>
-      <BigStamp isGood={result === 'valid'} line={LINES[result](scan)}>
+      <Band isGood={result === 'valid'} line={LINES[result](scan)}>
         {WORDS[result]}
-      </BigStamp>
+      </Band>
       {pass === null ? null : (
         <section aria-label="Pass" className={styles.details}>
-          <Leaders
+          <h2 className={styles.visitor}>{visitorsOf(pass)}</h2>
+          <Facts
             items={[
-              { label: 'Visitor', value: pass.visitorName },
-              {
-                label: 'Purpose',
-                value: pass.note === null ? typeName(pass) : `${typeName(pass)} · ${pass.note}`,
-              },
-              { label: 'People', value: String(pass.people) },
-              ...(pass.plateNumber === null ? [] : [{ label: 'Plate', value: pass.plateNumber }]),
-              { label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` },
+              { label: 'Going to', value: `${pass.lotName}, ${pass.hoaName}` },
+              { label: 'Purpose', value: typeName(pass) },
               { label: 'Time', value: timesText(pass) },
+              { label: 'People', value: peopleText(pass) },
+              ...(pass.plateNumber === null ? [] : [{ label: 'Plate', value: pass.plateNumber }]),
+              ...(pass.note === null ? [] : [{ label: 'Note', value: pass.note }]),
             ]}
           />
         </section>
@@ -65,8 +69,26 @@ export function ScanResult({ scan }: { readonly scan: Scan }) {
   );
 }
 
-/** One large stamp, to be read from an arm's length, and a line under it. */
-export function BigStamp({
+/** A few facts, two beside each other. */
+export function Facts({
+  items,
+}: {
+  readonly items: readonly { readonly label: string; readonly value: string }[];
+}) {
+  return (
+    <dl className={styles.facts}>
+      {items.map(({ label, value }) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The answer in one word on a green or a red band, to be read from an arm's length, and a line under it. */
+export function Band({
   isGood,
   line,
   children,
@@ -76,9 +98,17 @@ export function BigStamp({
   readonly children: string;
 }) {
   return (
-    <section aria-label="Result" className={styles.result}>
-      <output className={`${styles.stamp} ${isGood ? styles.good : styles.bad}`}>{children}</output>
-      <p className={styles.line}>{line}</p>
+    <section
+      aria-label="Result"
+      className={isGood ? `${styles.band} ${styles.good}` : `${styles.band} ${styles.bad}`}
+    >
+      <svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24">
+        <path d={isGood ? 'M5 12l5 5 9-10' : 'M6 6l12 12M18 6L6 18'} />
+      </svg>
+      <div>
+        <output className={styles.word}>{children}</output>
+        <p className={styles.line}>{line}</p>
+      </div>
     </section>
   );
 }

@@ -79,8 +79,9 @@ export function Ticket({
   return isNew ? <div className={styles.printer}>{ticket}</div> : ticket;
 }
 
-/** The same ticket while it is filled in. It has no codes yet, so there is nothing to tear off. */
+/** The same ticket while it is filled in, or while an admin decides on it. It has no codes yet, so there is nothing to tear off. */
 export function DraftTicket({
+  label = 'The pass so far',
   visitorName,
   type,
   people,
@@ -92,9 +93,10 @@ export function DraftTicket({
   readonly people: number;
   readonly lotName: string;
   readonly times: Span;
+  readonly label?: string;
 }) {
   return (
-    <section aria-label="The pass so far" className={styles.ticket}>
+    <section aria-label={label} className={styles.ticket}>
       <div className={`${styles.front} ${styles.draft}`}>
         <p className={styles.head}>
           <span>Gate pass</span> <span>{lotName}</span>

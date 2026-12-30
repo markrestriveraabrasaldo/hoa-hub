@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { goOnDuty } from './at-the-gate.js';
 import { openPage } from './open-page.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
@@ -30,9 +31,8 @@ test('an admin puts a guard at a new gate, and the guard goes on duty there', as
 
   const guard = await (await browser.newContext(options)).newPage();
   await signIn(guard, 'ben.aquino@hoa-hub.test');
-  await expect(guard.getByRole('heading', { name: 'Choose your gate' })).toBeVisible();
-  await guard.getByLabel(gate).check();
-  await guard.getByRole('button', { name: 'Go on duty' }).click();
+  await expect(guard.getByRole('heading', { name: 'Which gate are you at?' })).toBeVisible();
+  await goOnDuty(guard, gate);
   await expect(guard.getByText('On duty', { exact: true })).toBeVisible();
   await expect(guard.getByText(gate)).toBeVisible();
 

@@ -35,7 +35,7 @@ export function LotPassesPage() {
     <DeskPage
       title={active.data?.lot.name ?? 'Gate passes'}
       summary="Gate passes for visitors to this lot"
-      back={{ to: '/gate-passes', name: 'all gate passes' }}
+      back={{ to: '/gate-passes/lots', name: 'the lots' }}
     >
       <Loaded query={active}>
         {({ lot, activeLimit }) => (
@@ -51,6 +51,44 @@ export function LotPassesPage() {
         )}
       </Loaded>
     </DeskPage>
+  );
+}
+
+/** The same for the drawer: the active passes, and the limit once it is asked for. */
+export function LotPasses({
+  lot,
+}: {
+  readonly lot: { readonly id: number; readonly name: string };
+}) {
+  const id = String(lot.id);
+  const [isRaising, setIsRaising] = useState(false);
+  const active = useLotPasses(id, 'active', 1);
+  return (
+    <>
+      <h2 className={styles.opened}>{lot.name}</h2>
+      <PassSheet lotId={id} group="active" />
+      {isRaising ? (
+        <Loaded query={active}>
+          {({ activeLimit }) => (
+            <Sheet title="Active pass limit">
+              <LimitForm lotId={lot.id} limit={activeLimit} />
+            </Sheet>
+          )}
+        </Loaded>
+      ) : (
+        <Button
+          kind="secondary"
+          onPress={() => {
+            setIsRaising(true);
+          }}
+        >
+          Raise the limit
+        </Button>
+      )}
+      <ButtonLink kind="secondary" to={`/gate-passes/lots/${id}`}>
+        History of this lot
+      </ButtonLink>
+    </>
   );
 }
 
@@ -87,9 +125,7 @@ function PassSheet({ lotId, group }: { readonly lotId: string; readonly group: P
                         <RowLink
                           to={`/gate-passes/${String(pass.id)}`}
                           label={`Open the pass of ${pass.visitorName}`}
-                        >
-                          Open
-                        </RowLink>
+                        />
                       </>
                     }
                   />

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { checkCode, goOnDuty, pickId } from './at-the-gate.js';
 import { cancelPass, finishPass } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
@@ -23,24 +24,18 @@ async function makePass(
   await finishPass(member, { startsIn });
 }
 
-async function goOnDuty(guard: Page, email: string, gate: RegExp): Promise<void> {
+async function startAt(guard: Page, email: string, gate: string): Promise<void> {
   await signIn(guard, email);
-  await guard.getByLabel(gate).check();
-  await guard.getByRole('button', { name: 'Go on duty' }).click();
-}
-
-async function checkCode(guard: Page, code: string): Promise<void> {
-  await guard.getByLabel('Backup code').fill(code);
-  await guard.getByRole('button', { name: 'Check code' }).click();
+  await goOnDuty(guard, gate);
 }
 
 /** Looks at the ID of each of the two people first. */
 async function checkIn(guard: Page, code: string, visitor: string): Promise<void> {
   await checkCode(guard, code);
   await expect(guard.getByText('Valid', { exact: true })).toBeVisible();
-  await guard.getByLabel('Person 1: ID type').selectOption('Passport');
-  await expect(guard.getByRole('button', { name: /check every ID first/ })).toBeVisible();
-  await guard.getByLabel('Person 2: ID type').selectOption('Company ID');
+  await pickId(guard, 1, 'Passport');
+  await expect(guard.getByRole('button', { name: 'Check in: 1 ID left' })).toBeVisible();
+  await pickId(guard, 2, 'Company ID');
   await guard.getByLabel(`The name on the ID is ${visitor}`).check();
   await guard.getByRole('button', { name: 'Check in', exact: true }).click();
   await expect(guard.getByText(/^Checked in \d/)).toBeVisible();
@@ -73,8 +68,9 @@ test('a visit from the new pass to the way out, and nothing of it for anyone els
   const admin = await someone();
   await signIn(admin, 'maria.lim@hoa-hub.test');
   await admin.getByRole('link', { name: 'Gate passes' }).click();
-  await admin.getByRole('button', { name: `Approve ${crew}` }).click();
-  await expect(admin.getByText(crew, { exact: true })).toBeHidden();
+  await admin.getByRole('button', { name: `Open the pass of ${crew}` }).click();
+  await admin.getByRole('button', { name: 'Approve' }).click();
+  await expect(admin.getByRole('button', { name: `Open the pass of ${crew}` })).toBeHidden();
   await member.reload();
   await expect(member.getByRole('heading', { name: 'Pass ready' })).toBeVisible();
   await makePass(member, guest, 'Guest', 0);
@@ -96,15 +92,15 @@ test('a visit from the new pass to the way out, and nothing of it for anyone els
 
   // In at the gate of the estate, sent away from the wrong gate of the village, and in at the right one.
   const outerGuard = await someone();
-  await goOnDuty(outerGuard, 'nilo.garcia@hoa-hub.test', /East Outer Gate/);
+  await startAt(outerGuard, 'nilo.garcia@hoa-hub.test', 'East Outer Gate');
   await checkIn(outerGuard, code, guest);
   const wrongGuard = await someone();
-  await goOnDuty(wrongGuard, 'rico.santos@hoa-hub.test', /South Gate/);
+  await startAt(wrongGuard, 'rico.santos@hoa-hub.test', 'South Gate');
   await checkCode(wrongGuard, code);
   await expect(wrongGuard.getByText('Wrong gate')).toBeVisible();
   await expect(wrongGuard.getByText('Use North Gate.')).toBeVisible();
   const guard = await someone();
-  await goOnDuty(guard, 'rico.santos@hoa-hub.test', /North Gate/);
+  await startAt(guard, 'rico.santos@hoa-hub.test', 'North Gate');
   await checkIn(guard, code, guest);
 
   // Out the same way.
@@ -126,14 +122,14 @@ test('a visit from the new pass to the way out, and nothing of it for anyone els
 
   // The admin of the HOA sees the whole trip, and the estate only what happened at its own gate.
   await admin.goto('/gate-passes/log');
-  const trip = admin.getByRole('listitem').filter({ hasText: guest });
+  const trip = admin.getByRole('list', { name: `The way of ${guest}` });
   await expect(trip).toHaveText(
     /In .*East Outer Gate.*In .*North Gate.*Out .*North Gate.*Out .*East Outer Gate/s,
   );
   const estateAdmin = await someone();
   await signIn(estateAdmin, 'rosa.garcia@hoa-hub.test');
   await estateAdmin.getByRole('link', { name: 'Gate log' }).click();
-  const outside = estateAdmin.getByRole('listitem').filter({ hasText: guest });
+  const outside = estateAdmin.getByRole('list', { name: `The way of ${guest}` });
   await expect(outside).toHaveText(/In .*East Outer Gate.*Out .*East Outer Gate/s);
   await expect(outside).not.toHaveText(/North Gate/);
 

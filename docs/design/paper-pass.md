@@ -253,7 +253,30 @@ A sheet with 16 16 14 padding. Count at 42 / 800, -.02em. Label 14 muted under i
 
 ### Result at the gate
 
-A sheet with 24 16 18 padding, centered. A large stamp with the result, then one line at 14.5 muted.
+Mark chose this and the four parts after it on December 30, 2026.
+
+- Band over the whole width: Pine-green for good and red for not, white words, an icon of 44 at the left, one or two words large and one line under them. To be read from an arm's length.
+- Under it a sheet with the visitor as "Ana Flores + 1", and the facts two beside each other: a 13 muted label over a bold value.
+- Each person is a row with their number in a 2px ink frame, which turns into a white tick on green once there is an ID.
+- Refuse and Check in stay in view at the bottom of a phone. The one that is not ready says what is missing.
+- Choosing a gate: a card for each, with the drawing of the gate. The one that was chosen last has a 2px Pine edge.
+- Today: two large numbers in DM Mono, then gate stubs in groups.
+
+### Chips
+
+A few short answers side by side, each in the same 1.5px frame as a button and 44 tall. The picked one is Pine with white. For the reason of a refusal and for the gates of a log.
+
+### Letters and slips
+
+- Join request: the letter with the airmail edge, as an invite. The stamp says how long it has waited.
+- Payment to review: a slip with the lot at the left and the amount in DM Mono at the right.
+- Pass to approve: a gate stub, which opens as the ticket.
+
+### Day bar and the way of a visitor
+
+- Day bar: a calendar leaf with the month and the day, the name of the day with the number of visits under it, and an arrow at each side. The leaf opens the calendar.
+- Way: a line down the left with a dot at each gate, open for in, filled for out, red for refused. The time is in DM Mono at the right.
+- A visit from paper is written on a sheet with the double red margin line of a logbook.
 
 ### Note, warning and done
 

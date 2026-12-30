@@ -53,8 +53,10 @@ test('a construction pass waits until an admin approves it', async ({ browser },
   const admin = await (await browser.newContext(options)).newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
   await admin.getByRole('link', { name: 'Gate passes' }).click();
-  await admin.getByRole('button', { name: `Approve ${crew}` }).click();
-  await expect(admin.getByText(crew, { exact: true })).toBeHidden();
+  await admin.getByRole('button', { name: `Open the pass of ${crew}` }).click();
+  await expect(admin.getByRole('region', { name: 'Gate pass' })).toContainText('Phase 2, Lot 14');
+  await admin.getByRole('button', { name: 'Approve' }).click();
+  await expect(admin.getByRole('button', { name: `Open the pass of ${crew}` })).toBeHidden();
 
   await member.reload();
   await expect(member.getByRole('heading', { name: 'Pass ready' })).toBeVisible();
@@ -84,8 +86,9 @@ test('a member changes a pass, and an admin cancels it', async ({ browser }, tes
   const admin = await (await browser.newContext(options)).newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
   await admin.getByRole('link', { name: 'Gate passes' }).click();
+  await admin.getByRole('link', { name: 'By lot' }).click();
   await admin.getByLabel('Search lots').fill('Lot 14');
-  await admin.getByRole('link', { name: 'Passes of Phase 2, Lot 14' }).click();
+  await admin.getByRole('button', { name: 'Passes of Phase 2, Lot 14' }).click();
   await admin.getByRole('link', { name: `Open the pass of ${visitor}` }).click();
   await cancelPass(admin);
 

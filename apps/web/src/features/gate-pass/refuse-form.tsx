@@ -2,13 +2,14 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
-import { Leaders } from '../../components/rows.tsx';
 import { ActionArea, Columns, Paper } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextArea } from '../../components/text-area.tsx';
 import { fieldError, textOf } from '../../lib/form.ts';
 import styles from './gate-pass.module.css';
 import { notSavedText } from './gate-problems.ts';
+import { typeName } from './pass-words.ts';
+import { Facts, visitorsOf } from './scan-result.tsx';
 import scanStyles from './scan.module.css';
 import { REFUSAL_REASONS, type Refusal, type Scan, sendRefusal } from './scans-api.ts';
 
@@ -50,10 +51,11 @@ export function RefuseForm({
       <Columns
         first={
           <section aria-label="Pass" className={scanStyles.details}>
-            <Leaders
+            <h2 className={scanStyles.visitor}>{visitorsOf(pass)}</h2>
+            <Facts
               items={[
-                { label: 'Visitor', value: pass.visitorName },
-                { label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` },
+                { label: 'Going to', value: `${pass.lotName}, ${pass.hoaName}` },
+                { label: 'Purpose', value: typeName(pass) },
               ]}
             />
           </section>
@@ -63,7 +65,7 @@ export function RefuseForm({
           <RadioField
             legend="Why can’t they come in?"
             name="reason"
-            look="list"
+            look="chips"
             choices={REFUSAL_REASONS}
             picked={picked}
             onPick={(value) => {
@@ -84,7 +86,7 @@ export function RefuseForm({
           ) : null}
           <ActionArea>
             <Button kind="destructive" isOff={picked === undefined} busy={refuse.isPending}>
-              {picked === undefined ? 'Refuse entry · pick a reason first' : 'Refuse entry'}
+              {picked === undefined ? 'Pick a reason first' : 'Refuse entry'}
             </Button>
             <Button kind="secondary" onPress={onBack}>
               Go back

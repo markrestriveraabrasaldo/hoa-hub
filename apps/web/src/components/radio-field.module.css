@@ -32,7 +32,7 @@
   overflow-y: auto;
 }
 
-.pills {
+.chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -48,7 +48,7 @@
 
 .tab,
 .tile,
-.pill,
+.chip,
 .option {
   position: relative;
   display: flex;
@@ -70,19 +70,19 @@
   color: var(--color-on-brand);
 }
 
-.pill {
-  padding: 0 14px;
-  border: 1px solid var(--color-control-border);
-  border-radius: 999px;
+.chip {
+  padding: 0 12px;
+  border: 1.5px solid var(--color-control-border);
+  border-radius: var(--radius-button);
   background: var(--color-surface);
   font-size: var(--text-body-small-size);
   font-weight: 600;
 }
 
-.pill:has(input:checked) {
-  border-color: var(--color-brand);
-  background: var(--color-tint);
-  color: var(--color-brand);
+.chip:has(input:checked) {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-on-brand);
 }
 
 .tile {
@@ -114,10 +114,10 @@
   stroke: currentColor;
 }
 
-/* Drawn by the tab, the tile or the pill around it, and still there for the keyboard and screen readers. */
+/* Drawn by the tab, the tile or the chip around it, and still there for the keyboard and screen readers. */
 .tab input,
 .tile input,
-.pill input {
+.chip input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -127,7 +127,7 @@
 
 .tab:has(input:focus-visible),
 .tile:has(input:focus-visible),
-.pill:has(input:focus-visible) {
+.chip:has(input:focus-visible) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }

@@ -10,13 +10,14 @@ test('an admin copies a visit from the paper logbook', async ({ page }, testInfo
   await page.getByLabel('Password').fill('hoa-hub-local-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('link', { name: 'Gate passes' }).click();
-  await page.getByRole('link', { name: 'Gate log' }).click();
+  await page.getByRole('link', { name: 'Log', exact: true }).click();
   await page.getByRole('link', { name: 'Add logbook visit' }).click();
 
   await page.getByLabel('Visitor’s name').fill(visitor);
   await page.getByLabel('Gate', { exact: true }).selectOption('South Gate');
   await page.getByLabel('Find the lot').fill('3 22');
   await page.getByLabel(/^Phase 3, Lot 22/).check();
+  await page.getByRole('button', { name: 'Next' }).click();
   // Eight days later is too late.
   const tooLate = inManila(-8 * 24).slice(0, 10);
   await openMonth(page, 'Came in', tooLate);
@@ -31,9 +32,15 @@ test('an admin copies a visit from the paper logbook', async ({ page }, testInfo
 
   // It is in the gate log of the day they came.
   await page.getByRole('link', { name: 'Gate passes' }).click();
-  await page.getByRole('link', { name: 'Gate log' }).click();
-  await pickDate(page, 'Day', inManila(-25).slice(0, 10));
-  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('link', { name: 'Log', exact: true }).click();
+  await page.getByRole('button', { name: /pick another day$/ }).click();
+  const day = dayName(inManila(-25).slice(0, 10));
+  const before = page.getByRole('button', { name: 'Month before' });
+  // On the first of a month, the day before is on another page of the calendar.
+  if (!(await page.getByRole('dialog').getByRole('button', { name: day }).isVisible())) {
+    await before.click();
+  }
+  await page.getByRole('dialog').getByRole('button', { name: day }).click();
   await expect(page.getByRole('listitem').filter({ hasText: visitor })).toContainText(
     'From logbook',
   );

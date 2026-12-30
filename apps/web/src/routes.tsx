@@ -28,7 +28,11 @@ import {
   HoaGateLogPage,
   SupportGateLogPage,
 } from './features/gate-pass/gate-log-page.tsx';
-import { GatePassesPage } from './features/gate-pass/gate-passes-page.tsx';
+import {
+  PassApprovalsPage,
+  PassLotsPage,
+  PassRulesPage,
+} from './features/gate-pass/gate-passes-page.tsx';
 import { LogbookPage } from './features/gate-pass/logbook-page.tsx';
 import { LotPassesPage } from './features/gate-pass/lot-passes-page.tsx';
 import { NewLotPassPage, NewPassPage } from './features/gate-pass/new-pass-page.tsx';
@@ -149,7 +153,9 @@ export const routes: RouteObject[] = [
           { path: '/requests', element: <RequestsPage /> },
           { path: '/payments', element: <PaymentsToReviewPage /> },
           { path: '/payments/:id', element: <ReviewPage /> },
-          { path: '/gate-passes', element: <GatePassesPage /> },
+          { path: '/gate-passes', element: <PassApprovalsPage /> },
+          { path: '/gate-passes/lots', element: <PassLotsPage /> },
+          { path: '/gate-passes/rules', element: <PassRulesPage /> },
           { path: '/gate-passes/log', element: <HoaGateLogPage /> },
           { path: '/gate-passes/:id', element: <LotPassPage /> },
           { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },

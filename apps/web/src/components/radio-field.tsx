@@ -13,8 +13,8 @@ interface RadioFieldProps {
     /** Before the label. Only on `tiles`. */
     readonly icon?: IconName;
   }[];
-  /** `tabs` for two or three short choices side by side, `tiles` for a few that have an icon, `pills` for a few more, `list` for many or long ones. */
-  readonly look: 'tabs' | 'tiles' | 'pills' | 'list';
+  /** `tabs` for two or three short choices side by side, `tiles` for a few that have an icon, `chips` for a few of different lengths, `list` for many or long ones. */
+  readonly look: 'tabs' | 'tiles' | 'chips' | 'list';
   /** The one that is picked. Left out, the form keeps track by itself. */
   readonly picked?: string | undefined;
   /** The one that is picked at first, when the form keeps track. */
@@ -23,7 +23,7 @@ interface RadioFieldProps {
   readonly error?: string | undefined;
 }
 
-const OPTIONS = { tabs: 'tab', tiles: 'tile', pills: 'pill', list: 'option' } as const;
+const OPTIONS = { tabs: 'tab', tiles: 'tile', chips: 'chip', list: 'option' } as const;
 
 /** One choice out of a few that are all in view. */
 export function RadioField({

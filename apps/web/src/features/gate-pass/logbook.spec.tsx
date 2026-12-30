@@ -46,6 +46,7 @@ async function fillIn(user: User): Promise<void> {
   await user.type(await screen.findByLabelText('Visitor’s name'), 'Lito Garcia');
   await user.selectOptions(screen.getByLabelText('Gate'), 'South Gate');
   await user.click(await screen.findByLabelText('Phase 6, Lot 14 · Maple Grove'));
+  await user.click(await button('Next'));
   await pickDate(user, 'Came in', '2026-12-10T09:30');
 }
 
@@ -82,6 +83,34 @@ describe('adding a visit from the paper logbook', () => {
     expect(await screen.findByLabelText('Visitor’s name')).toHaveValue('');
   });
 
+  it('asks who and where first, and says what is missing', async () => {
+    const { sent } = stubBackend(asAdmin);
+    const { user } = openApp('/logbook');
+    await user.click(await button('Next'));
+    expect(screen.getByText('Enter the name of the visitor.')).toBeVisible();
+    expect(screen.getByText('Pick the lot they visited.')).toBeVisible();
+    expect(screen.getByLabelText('Visitor’s name')).toHaveFocus();
+    expect(screen.getByText('Step 1 of 2')).toBeVisible();
+
+    await fillIn(user);
+    expect(screen.getByText('Step 2 of 2')).toBeVisible();
+    expect(sent).not.toHaveProperty([ADD]);
+  });
+
+  it('goes back to the step where something is wrong', async () => {
+    stubBackend({
+      ...asAdmin,
+      [ADD]: refused(400, 'invalid_input', 'Check the details and try again.', [
+        { field: 'visitorName', message: 'Use at most 100 letters.' },
+      ]),
+    });
+    const { user } = openApp('/logbook');
+    await fillIn(user);
+    await user.click(await button('Add visit'));
+    expect(await screen.findByText('Use at most 100 letters.')).toBeVisible();
+    expect(screen.getByText('Step 1 of 2')).toBeVisible();
+  });
+
   it('says what is wrong, and keeps what was typed', async () => {
     stubBackend({
       ...asAdmin,
@@ -106,14 +135,20 @@ describe('adding a visit from the paper logbook', () => {
     await user.click(await button('Add visit'));
     expect(await screen.findByText('Something went wrong.')).toBeVisible();
     await user.click(await button('Add visit'));
+    await user.click(await button('Back'));
     await user.type(screen.getByLabelText('Visitor’s name'), ' Jr');
+    await user.click(await button('Next'));
     replies[ADD] = answer({ ...VISIT, leftAt: null });
     await user.click(await button('Add visit'));
 
     expect(await screen.findByText('Not written')).toBeVisible();
     const [first, second, third] = sent[ADD] ?? [];
     expect(second).toEqual(first);
-    expect(third).toMatchObject({ visitorName: 'Lito Garcia Jr', leftAt: null });
+    expect(third).toMatchObject({
+      visitorName: 'Lito Garcia Jr',
+      cameInAt: '2026-12-10T09:30',
+      leftAt: null,
+    });
     expect(keyOf(third)).not.toBe(keyOf(first));
   });
 
@@ -135,7 +170,8 @@ describe('adding a visit from the paper logbook', () => {
   it('has only the days that can still be added', async () => {
     stubBackend(asAdmin);
     const { user } = openApp('/logbook');
-    await user.click(await button('Came in Pick a day and time'));
+    await fillIn(user);
+    await user.click(await button('Came in Thu, Dec 10 9:30 AM'));
 
     expect(await button('Thursday, December 3, 2026')).toBeDisabled();
     expect(await button('Friday, December 4, 2026')).toBeEnabled();
@@ -147,6 +183,7 @@ describe('adding a visit from the paper logbook', () => {
     stubBackend(asAdmin);
     const { user } = openApp('/logbook');
     await fillIn(user);
+    await user.click(await button('Back'));
     await user.selectOptions(screen.getByLabelText('Gate'), 'North Gate');
     expect(await screen.findByLabelText('Phase 6, Lot 14 · Maple Grove')).not.toBeChecked();
   });
@@ -164,6 +201,6 @@ describe('adding a visit from the paper logbook', () => {
       'GET gate-duty': answer({ gateId: null, gates: [] }),
     });
     openApp('/logbook');
-    expect(await screen.findByRole('heading', { name: 'Choose your gate' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Which gate are you at?' })).toBeVisible();
   });
 });

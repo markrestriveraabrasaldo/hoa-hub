@@ -221,7 +221,7 @@ describe('cancelling a pass', () => {
 
 describe('the passes of a lot, for an admin', () => {
   it('goes from a search to the lot and to one of its passes', async () => {
-    const { user, address } = open('/gate-passes', {
+    const { user, address } = open('/gate-passes/lots', {
       'GET passes/7': answer({
         ...PASS,
         createdBy: { name: 'Juan Cruz' },
@@ -230,7 +230,12 @@ describe('the passes of a lot, for an admin', () => {
       }),
     });
     await user.type(await screen.findByLabelText('Search lots'), '14');
-    await user.click(await screen.findByRole('link', { name: 'Passes of Phase 2, Lot 14' }));
+    await user.click(await button('Passes of Phase 2, Lot 14'));
+    const drawer = within(screen.getByRole('region', { name: 'Phase 2, Lot 14' }));
+    expect(drawer.getByRole('list', { name: 'Active passes' })).toBeVisible();
+    await user.click(drawer.getByRole('button', { name: 'Raise the limit' }));
+    expect(await drawer.findByLabelText('Active passes for each member')).toHaveValue('20');
+    await user.click(drawer.getByRole('link', { name: 'History of this lot' }));
 
     const active = within(await screen.findByRole('list', { name: 'Active passes' }));
     expect(active.getByText('Guest · Dec 11, 2–8 PM · 3 people · by Juan Cruz')).toBeVisible();

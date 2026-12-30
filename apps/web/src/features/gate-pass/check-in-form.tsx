@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Arrow } from '../../components/arrow.tsx';
 import { Button } from '../../components/button.tsx';
-import { ChoiceField } from '../../components/choice-field.tsx';
-import { ActionArea, Columns } from '../../components/screen.tsx';
+import { ChoiceSheet } from '../../components/choice-sheet.tsx';
+import { Columns } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { LeavingNote, useCheckOut } from './check-out.tsx';
 import { notSavedText } from './gate-problems.ts';
@@ -58,6 +59,9 @@ export function CheckInForm({
   const checkOut = useCheckOut(code, onDone);
   const idTypes = chosen.filter((type) => type !== undefined);
   const isReady = idTypes.length === people && isSameName;
+  const left = people - idTypes.length;
+  const missing =
+    left === 0 ? 'match the name' : left === 1 ? '1 ID left' : `${String(left)} IDs left`;
 
   if (isRefusing) {
     return (
@@ -81,68 +85,57 @@ export function CheckInForm({
       }
     >
       <section aria-label="ID check" className={styles.ids}>
-        <div className={styles.idsHead}>
-          <h2 className={styles.idsTitle}>ID check</h2>
-          <output>
-            {idTypes.length} of {people} done
-          </output>
-        </div>
-        {chosen.map((type, index) => {
-          const person = `Person ${String(index + 1)}`;
-          return (
-            // The people have no names here, only their place in the row.
-            <div key={index} className={styles.person}>
-              <ChoiceField
-                label={`${person}: ID type`}
-                name={`id-${String(index)}`}
-                choices={[{ value: '', label: 'Choose ID type' }, ...ID_TYPES]}
-                // What was picked is still there after going back from refusing.
-                initial={type ?? ''}
-                onPick={(value) => {
-                  setChosen(
-                    chosen.with(index, ID_TYPES.find((idType) => idType.value === value)?.value),
-                  );
-                }}
-              />
-              {index === 0 ? (
-                <label className={styles.tick}>
-                  <input
-                    type="checkbox"
-                    checked={isSameName}
-                    onChange={(event) => {
-                      setIsSameName(event.target.checked);
-                    }}
-                  />
-                  <span>The name on the ID is {visitorName}</span>
-                </label>
-              ) : null}
-            </div>
-          );
-        })}
-        <p className={styles.hint}>
-          We save the ID type only, never the number or a photo. More people than on the pass? Ask
-          the resident to raise the number, then scan again.
-        </p>
+        <h2 className={styles.idsTitle}>Check an ID for each person</h2>
+        {chosen.map((type, index) => (
+          // The people have no names here, only their place in the row.
+          <Person
+            key={index}
+            number={index + 1}
+            type={type}
+            onPick={(next) => {
+              setChosen(chosen.with(index, next));
+            }}
+          />
+        ))}
+        <label className={styles.tick}>
+          <input
+            type="checkbox"
+            checked={isSameName}
+            onChange={(event) => {
+              setIsSameName(event.target.checked);
+            }}
+          />
+          <span>The name on the ID is {visitorName}</span>
+        </label>
       </section>
+      <p className={styles.hint}>
+        We save the ID type only, never the number or a photo. More people than on the pass? Ask the
+        resident to raise the number, then scan again.
+      </p>
       {checkIn.isError ? <Warning>{notSavedText(checkIn.error)}</Warning> : null}
-      <ActionArea>
-        <Button
-          isOff={!isReady}
-          busy={checkIn.isPending}
-          onPress={() => {
-            checkIn.mutate({ code, idTypes, requestKey });
-          }}
-        >
-          {isReady ? 'Check in' : 'Check in · check every ID first'}
-        </Button>
-        <Button
-          kind="destructive"
-          onPress={() => {
-            setIsRefusing(true);
-          }}
-        >
-          Refuse entry
-        </Button>
+      <div className={styles.decide}>
+        <div className={styles.pair}>
+          <Button
+            kind="destructive"
+            label="Refuse entry"
+            onPress={() => {
+              setIsRefusing(true);
+            }}
+          >
+            Refuse
+          </Button>
+          <Button
+            isOff={!isReady}
+            busy={checkIn.isPending}
+            onPress={() => {
+              checkIn.mutate({ code, idTypes, requestKey });
+            }}
+          >
+            {isReady ? 'Check in' : `Check in: ${missing}`}
+          </Button>
+        </div>
+      </div>
+      <div className={styles.more}>
         {scan.inside === null ? null : (
           <Button kind="secondary" busy={checkOut.isPending} onPress={checkOut.send}>
             Check out
@@ -151,7 +144,65 @@ export function CheckInForm({
         <Button kind="secondary" onPress={onNext}>
           Scan next
         </Button>
-      </ActionArea>
+      </div>
     </Columns>
+  );
+}
+
+/** One person of the visit. Pressing it asks which ID they showed. */
+function Person({
+  number,
+  type,
+  onPick,
+}: {
+  readonly number: number;
+  readonly type: IdType | undefined;
+  readonly onPick: (type: IdType) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const label = ID_TYPES.find(({ value }) => value === type)?.label;
+  return (
+    <>
+      <button
+        ref={opener}
+        type="button"
+        aria-haspopup="dialog"
+        className={styles.person}
+        onClick={() => {
+          setIsOpen(true);
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className={label === undefined ? styles.number : `${styles.number} ${styles.checked}`}
+        >
+          {label === undefined ? (
+            number
+          ) : (
+            <svg width="22" height="22" viewBox="0 0 24 24">
+              <path d="M5 12l5 5 9-10" />
+            </svg>
+          )}
+        </span>
+        <span>
+          <b>Person {number}</b> <small>{label ?? 'Pick the ID they showed'}</small>
+        </span>
+        <Arrow points="on" />
+      </button>
+      {isOpen ? (
+        <ChoiceSheet
+          title={`Person ${String(number)}: which ID?`}
+          choices={ID_TYPES}
+          picked={type}
+          hint="We save only the type of ID, never the number or a photo."
+          by={opener}
+          onPick={onPick}
+          onClose={() => {
+            setIsOpen(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

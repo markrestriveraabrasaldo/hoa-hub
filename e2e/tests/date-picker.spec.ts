@@ -9,6 +9,9 @@ test('the calendar is in view, also after it grew', async ({ page, isMobile }) =
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await page.goto('/logbook');
+  await page.getByLabel('Visitor’s name').fill('Lito Garcia');
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Next' }).click();
   const field = page.getByRole('button', { name: /^Came in/ });
   await field.click();
   const sheet = page.getByRole('dialog');
