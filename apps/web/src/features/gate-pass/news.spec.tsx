@@ -116,6 +116,37 @@ describe('the notifications', () => {
     expect(screen.getByText('We also email you each of these.')).toBeVisible();
   });
 
+  it('mark in red only what went wrong, and have no name once it is erased', async () => {
+    const kinds = [
+      'checked_in',
+      'checked_out',
+      'pass_approved',
+      'entry_refused',
+      'pass_rejected',
+      'pass_not_approved',
+      'scans_paused',
+    ];
+    stubBackend({
+      'GET auth/me': signedIn,
+      [NEWS]: page(kinds.map((kind, id) => ({ ...ANA, id, kind, visitorName: null }))),
+    });
+    openApp('/notifications');
+
+    const list = await screen.findByRole('list', { name: 'Today' });
+    const stubs = within(list).getAllByRole('link');
+    expect(stubs.map(({ className }) => className.includes('problem'))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(stubs[0]).toHaveTextContent('Your visitor');
+    expect(stubs[0]).toHaveAccessibleName(/^Your visitor checked in/);
+  });
+
   it('open from the bell on the pages of a member', async () => {
     stubBackend({ 'GET auth/me': signedIn, [NEWS]: page([]) });
     for (const address of ['/passes', '/bills']) {
