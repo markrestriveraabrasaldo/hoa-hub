@@ -216,6 +216,28 @@ describe('the audit trail page', () => {
     [
       {
         ...NOBODY,
+        action: 'pass_paused',
+        details: { passId: 7, type: 'staff' },
+        actorName: 'Juan Cruz',
+        lotName: 'Lot 14',
+      },
+      'Juan Cruz paused a staff pass',
+      'Gate passes · Lot 14 · ',
+    ],
+    [
+      {
+        ...NOBODY,
+        action: 'pass_resumed',
+        details: { passId: 7, type: 'staff' },
+        actorName: 'Juan Cruz',
+        lotName: 'Lot 14',
+      },
+      'Juan Cruz turned on a staff pass',
+      'Gate passes · Lot 14 · ',
+    ],
+    [
+      {
+        ...NOBODY,
         action: 'pass_refused',
         details: { passId: 7, type: 'guest', gate: 'South Gate', reason: 'no_id' },
         actorName: 'Rico Santos',

@@ -44,6 +44,9 @@ export const PASS_AUDIT_ACTIONS = {
   approved: 'pass_approved',
   rejected: 'pass_rejected',
   cancelled: 'pass_cancelled',
+  /** Only of household staff, by the person who made the pass. */
+  paused: 'pass_paused',
+  resumed: 'pass_resumed',
   /** About the lot. `details` has how many active passes its members could have, as `from`, and now can, as `to`. */
   limitChanged: 'pass_limit_changed',
   /** About the HOA. `details` has the types that now need approval, as `added`, and those that no longer do, as `removed`. */

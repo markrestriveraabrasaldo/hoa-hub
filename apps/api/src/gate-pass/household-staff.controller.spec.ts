@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createHoa, signedInAs } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { areas, estates, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
+import { auditEntries, areas, estates, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
 import { notifications } from '../notifications/notifications.schema.js';
 import { clockIn, dayIn, daysBefore, monthsAfter, weekdayOf } from '../payments/hoa-calendar.js';
 import { gateCoverages, gates, guardAssignments, passes, visits } from './gate-pass.schema.js';
@@ -294,6 +294,39 @@ describe('a pass for household staff', () => {
       });
       expect(await checkOut(code)).toMatchObject(left);
       expect((await act(id, 'resume')).status).toBe(409);
+    });
+
+    it('is in the audit trail each time, whoever does it, and once when pressed twice', async () => {
+      const { id } = await approved();
+      const other = await approved();
+      for (const what of ['pause', 'pause', 'resume', 'resume', 'cancel'] as const) {
+        await act(id, what);
+      }
+      await act(other.id, 'cancel', maria);
+
+      const entries = await testDatabase.across((tx) =>
+        tx.select().from(auditEntries).orderBy(asc(auditEntries.id)),
+      );
+      expect(
+        entries
+          .filter(({ action }) => action !== 'pass_approved')
+          .map(({ action, actorAccountId, targetType, targetId, details }) => [
+            action,
+            actorAccountId,
+            `${targetType} ${String(targetId)}`,
+            details,
+          ]),
+      ).toEqual([
+        ['pass_paused', juan.accountId, `lot ${String(lot14)}`, { passId: id, type: 'staff' }],
+        ['pass_resumed', juan.accountId, `lot ${String(lot14)}`, { passId: id, type: 'staff' }],
+        ['pass_cancelled', juan.accountId, `lot ${String(lot14)}`, { passId: id, type: 'staff' }],
+        [
+          'pass_cancelled',
+          maria.accountId,
+          `lot ${String(lot14)}`,
+          { passId: other.id, type: 'staff' },
+        ],
+      ]);
     });
 
     it('is for the person who made it. An admin can only stop it', async () => {

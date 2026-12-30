@@ -90,10 +90,21 @@ export class PassChangesService {
       if (pass.type !== 'staff') {
         throw new NotFoundError();
       }
+      if (isPaused === (pass.pausedAt !== null)) {
+        // It is so already, after two presses or on another phone.
+        return;
+      }
       await data.tx
         .update(passes)
-        .set({ pausedAt: isPaused ? (pass.pausedAt ?? now) : null, updatedAt: now })
+        .set({ pausedAt: isPaused ? now : null, updatedAt: now })
         .where(data.owns(passes, eq(passes.id, passId)));
+      await recordPassEvent(
+        data,
+        caller,
+        isPaused ? PASS_AUDIT_ACTIONS.paused : PASS_AUDIT_ACTIONS.resumed,
+        { passId, type: pass.type },
+        pass.lotId,
+      );
     });
   }
 
@@ -108,7 +119,8 @@ export class PassChangesService {
         .update(passes)
         .set({ status: 'cancelled', updatedAt: now })
         .where(data.owns(passes, eq(passes.id, passId)));
-      if (caller.membership?.role === 'hoa_admin') {
+      // Of the other passes, only what an admin does is in the trail.
+      if (pass.type === 'staff' || caller.membership?.role === 'hoa_admin') {
         await recordPassEvent(
           data,
           caller,
