@@ -63,7 +63,7 @@
 }
 
 .menu > .item[aria-current='page'],
-.menu > .at {
+.menu > .more[aria-current='true'] {
   background: var(--color-brand);
   color: var(--color-on-brand);
   font-weight: 800;

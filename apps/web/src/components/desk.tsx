@@ -78,11 +78,9 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
             type="button"
             aria-expanded={isOpen}
             aria-controls={restId}
-            className={
-              isAtRest
-                ? `${styles.item} ${styles.more} ${styles.at}`
-                : `${styles.item} ${styles.more}`
-            }
+            // The page it is at has no tab of its own.
+            aria-current={isAtRest}
+            className={`${styles.item} ${styles.more}`}
             onClick={() => {
               setOpenedAt(isOpen ? null : pathname);
             }}

@@ -48,6 +48,21 @@ describe('More, on the bottom tabs of an admin', () => {
     expect(more()).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('is marked at a page without a tab, and so is that page', () => {
+    openAt('/lots');
+
+    expect(more()).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('link', { name: 'Lots' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Payments' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('is not marked at a page that has a tab', () => {
+    openAt('/payments');
+
+    expect(more()).toHaveAttribute('aria-current', 'false');
+    expect(screen.getByRole('link', { name: 'Payments' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('closes when the page it is already at is pressed', async () => {
     const { user } = openAt('/lots');
 
