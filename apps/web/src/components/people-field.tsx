@@ -10,6 +10,8 @@ interface PeopleFieldProps {
   /** Left out, it is 1. */
   readonly least?: number;
   readonly most: number;
+  /** Called with the number after each change. */
+  readonly onChange?: (people: number) => void;
   readonly error?: string | undefined;
 }
 
@@ -21,12 +23,15 @@ export function PeopleField({
   initial,
   least = 1,
   most,
+  onChange,
   error,
 }: PeopleFieldProps) {
   const id = useId();
   const [people, setPeople] = useState(initial);
   const step = (by: number) => {
-    setPeople(Math.min(most, Math.max(least, people + by)));
+    const next = Math.min(most, Math.max(least, people + by));
+    setPeople(next);
+    onChange?.(next);
   };
   return (
     <fieldset aria-labelledby={id} aria-describedby={`${id}-hint`} className={styles.field}>

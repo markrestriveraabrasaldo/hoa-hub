@@ -119,3 +119,8 @@ export function otherTimeZone(now: Date, timeZone: string): string | undefined {
     .formatToParts(now)
     .find(({ type }) => type === 'timeZoneName')?.value;
 }
+
+/** `2026-12-11T14:00` from a form as `Dec 11, 2 PM`. It is on the HOA's clock already. */
+export function draftTime(time: string): string {
+  return time === '' ? 'Not set' : dayAndTime(`${time}Z`, 'UTC');
+}

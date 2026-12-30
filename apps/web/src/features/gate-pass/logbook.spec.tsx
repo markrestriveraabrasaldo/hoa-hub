@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   answer,
@@ -10,6 +10,7 @@ import {
   signedInToEstate,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { pickDate } from '../../test/pick-date.ts';
 
 const ADD = 'POST logbook';
 const lotsAt = (gateId: number, search = '') =>
@@ -45,15 +46,23 @@ async function fillIn(user: User): Promise<void> {
   await user.type(await screen.findByLabelText('Visitor’s name'), 'Lito Garcia');
   await user.selectOptions(screen.getByLabelText('Gate'), 'South Gate');
   await user.click(await screen.findByLabelText('Phase 6, Lot 14 · Maple Grove'));
-  await user.type(screen.getByLabelText('Came in'), '2026-12-10T09:30');
+  await pickDate(user, 'Came in', '2026-12-10T09:30');
 }
 
 describe('adding a visit from the paper logbook', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-11T05:35:00Z'), shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('sends what the guard wrote, and marks it as from the logbook', async () => {
     const { sent } = stubBackend({ ...asAdmin, [ADD]: answer(VISIT) });
     const { user } = openApp('/logbook');
     await fillIn(user);
-    await user.type(screen.getByLabelText('Left (optional)'), '2026-12-10T11:00');
+    await pickDate(user, 'Went out', '2026-12-10T11:00');
     await user.click(await button('Add visit'));
 
     expect(await screen.findByText('From logbook')).toBeVisible();
@@ -106,6 +115,32 @@ describe('adding a visit from the paper logbook', () => {
     expect(second).toEqual(first);
     expect(third).toMatchObject({ visitorName: 'Lito Garcia Jr', leftAt: null });
     expect(keyOf(third)).not.toBe(keyOf(first));
+  });
+
+  it('says so when the guard did not write when they left', async () => {
+    const { sent } = stubBackend({ ...asAdmin, [ADD]: answer({ ...VISIT, leftAt: null }) });
+    const { user } = openApp('/logbook');
+    await fillIn(user);
+    await pickDate(user, 'Went out', '2026-12-10T11:00');
+    await user.click(await button('Went out Thu, Dec 10 11:00 AM'));
+    await user.click(await button('The guard did not write it'));
+    expect(await button('Went out Not written')).toHaveFocus();
+    await user.click(await button('Add visit'));
+
+    await waitFor(() => {
+      expect(sent[ADD]).toMatchObject([{ leftAt: null }]);
+    });
+  });
+
+  it('has only the days that can still be added', async () => {
+    stubBackend(asAdmin);
+    const { user } = openApp('/logbook');
+    await user.click(await button('Came in Pick a day and time'));
+
+    expect(await button('Thursday, December 3, 2026')).toBeDisabled();
+    expect(await button('Friday, December 4, 2026')).toBeEnabled();
+    expect(await button('Friday, December 11, 2026')).toBeEnabled();
+    expect(await button('Saturday, December 12, 2026')).toBeDisabled();
   });
 
   it('forgets the lot when another gate is picked', async () => {

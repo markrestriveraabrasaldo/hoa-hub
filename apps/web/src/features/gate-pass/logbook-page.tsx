@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
+import { DateSpanField } from '../../components/date-span-field.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders } from '../../components/rows.tsx';
 import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
+import { addDays, localToday, type Span } from '../../lib/calendar.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { meQuery } from '../auth/use-me.ts';
 import { fetchGateNames } from './gates-api.ts';
@@ -21,6 +23,8 @@ import {
 import { dayAndTime } from './pass-times.ts';
 import styles from './passes.module.css';
 
+/** How many days after a visit it can still be added. */
+const DAYS_LATE = 7;
 const FIELDS = ['gateId', 'lotId', 'visitorName', 'cameInAt', 'leftAt'];
 type GateName = Awaited<ReturnType<typeof fetchGateNames>>[number];
 
@@ -77,6 +81,10 @@ function LogbookForm({
   const queryClient = useQueryClient();
   const [gateId, setGateId] = useState(gates[0]?.id ?? 0);
   const [lot, setLot] = useState<LogbookLot | null>(null);
+  const [today] = useState(() => localToday());
+  // The full hour that has begun, because nothing that is still to come was written down.
+  const [startTime] = useState(() => `${String(new Date().getHours()).padStart(2, '0')}:00`);
+  const [times, setTimes] = useState<Span>({ start: '', end: '' });
   const [lastTry, setLastTry] = useState({ about: '', requestKey: '' });
   const add = useMutation({
     mutationFn: addLogbookVisit,
@@ -154,21 +162,19 @@ function LogbookForm({
         onPick={setLot}
         error={fieldError(add.error, 'lotId')}
       />
-      <TextField
-        label="Came in"
-        name="cameInAt"
-        type="datetime-local"
-        autoComplete="off"
-        error={fieldError(add.error, 'cameInAt')}
+      <DateSpanField
+        start={{ label: 'Came in', name: 'cameInAt', error: fieldError(add.error, 'cameInAt') }}
+        end={{ label: 'Went out', name: 'leftAt', error: fieldError(add.error, 'leftAt') }}
+        value={times}
+        onChange={setTimes}
+        today={today}
+        startTime={startTime}
+        first={addDays(today, -DAYS_LATE)}
+        last={today}
+        days={1}
+        noEnd={{ button: 'The guard did not write it', shown: 'Not written' }}
       />
-      <TextField
-        label="Left (optional)"
-        name="leftAt"
-        type="datetime-local"
-        autoComplete="off"
-        hint="Leave empty if the logbook doesn’t say"
-        error={fieldError(add.error, 'leftAt')}
-      />
+      <p className={styles.helper}>Leave Went out empty if the logbook doesn’t say.</p>
       {warning === null ? null : <Warning>{warning}</Warning>}
       <Button busy={add.isPending}>Add visit</Button>
     </form>

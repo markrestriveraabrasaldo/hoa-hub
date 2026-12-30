@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { formatMonth, nextMonths } from '../../lib/dates.ts';
 import {
@@ -11,6 +11,7 @@ import {
   signedInAsGuard,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { pickDate } from '../../test/pick-date.ts';
 
 const OWN = 'GET bills/own?page=1&pageSize=50';
 const LOT_BILLS = 'GET lots/14/bills?page=1&pageSize=50';
@@ -271,7 +272,7 @@ describe('the dues page of an HOA Admin', () => {
     const { user, sent } = openDues('/dues/charge');
     await user.type(await screen.findByLabelText('Description'), 'Road repair');
     await user.type(screen.getByLabelText('Amount'), '3000');
-    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-04-30' } });
+    await pickDate(user, 'Due date', '2027-04-30');
 
     await user.click(button('Add charge'));
     const question = /^Charge every lot 3000 for Road repair, due Apr 30, 2027\?/;
@@ -292,7 +293,7 @@ describe('the dues page of an HOA Admin', () => {
   it('shows what each lot gets while it is typed', async () => {
     const { user } = openDues('/dues/charge');
     await user.type(await screen.findByLabelText('Description'), 'Road repair');
-    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-04-30' } });
+    await pickDate(user, 'Due date', '2027-04-30');
     await user.type(screen.getByLabelText('Amount'), '3000');
     expect(preview()).toBe('What each lot getsRoad repairDueApr 30, 2027To pay₱3,000.00');
 
@@ -324,7 +325,7 @@ describe('the bills of one lot, for an HOA Admin', () => {
 
     await user.type(screen.getByLabelText('Description'), 'Penalty');
     await user.type(screen.getByLabelText('Amount'), '200');
-    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-01-31' } });
+    await pickDate(user, 'Due date', '2027-01-31');
     await user.click(button('Add charge'));
     await user.click(button('Yes, charge'));
 
@@ -385,7 +386,7 @@ describe('what an HOA Admin records for a lot', () => {
     const { user, sent, replies } = openLot();
     replies[RECORD] = answer({ id: 9 });
     await user.type(await screen.findByLabelText('Amount received'), '1500');
-    await user.type(screen.getByLabelText('Date paid'), '2026-12-11');
+    await pickDate(user, 'Date paid', '2026-12-11');
     await user.type(screen.getByLabelText('Reference number'), 'CASH');
     await user.type(screen.getByLabelText('Note'), 'Paid at the office');
     await press(user, 'Record as approved');

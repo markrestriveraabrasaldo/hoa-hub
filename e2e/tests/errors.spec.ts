@@ -12,7 +12,7 @@ async function signIn(page: Page): Promise<void> {
 test('a form goes to the first field that is wrong', async ({ page }) => {
   await signIn(page);
   await page.goto('/passes/new');
-  await page.getByRole('button', { name: 'Create pass' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
 
   await expect(page.getByLabel('Visitor’s name')).toBeFocused();
   await expect(page.getByText('Enter the name of your visitor.')).toBeInViewport();

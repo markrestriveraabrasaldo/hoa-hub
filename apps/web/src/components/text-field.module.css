@@ -42,7 +42,6 @@
 
 /* An example, or a list with nothing picked. Lighter than an answer, in color and in weight. */
 .input::placeholder,
-.empty,
 .input:has(> .none:checked) {
   color: var(--color-placeholder);
   font-weight: 300;

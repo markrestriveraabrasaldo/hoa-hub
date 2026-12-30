@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openPage } from './open-page.js';
+import { cancelPass, finishPass } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/sign-in');
@@ -37,7 +38,7 @@ test('a button that comes up still takes a press at its lowest edge', async ({ p
   await signIn(page, 'juan.cruz@hoa-hub.test');
   await expect(page.getByRole('heading', { name: 'Bills', exact: true })).toBeVisible();
   await page.goto('/passes/new');
-  const button = page.getByRole('button', { name: 'Create pass' });
+  const button = page.getByRole('button', { name: 'Next' });
   await button.scrollIntoViewIfNeeded();
   const { height } = (await button.boundingBox()) ?? { height: 0 };
   await button.click({ position: { x: 40, y: height - 1 } });
@@ -98,10 +99,7 @@ test('a new pass is printed once, and is just there when it is loaded again', as
   await expect(page.getByRole('heading', { name: 'Bills', exact: true })).toBeVisible();
   await page.goto('/passes/new');
   await page.getByLabel('Visitor’s name').fill(`Printed ${testInfo.project.name}`);
-  const starts = await page.getByLabel('Starts').inputValue();
-  const ends = new Date(new Date(`${starts}Z`).getTime() + 2 * 60 * 60 * 1000);
-  await page.getByLabel('Ends').fill(ends.toISOString().slice(0, 16));
-  await page.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(page);
   const ticket = page.getByRole('region', { name: 'Gate pass' });
   await expect(page.getByRole('heading', { name: 'Pass ready' })).toBeVisible();
   // The slot it comes out of.
@@ -116,10 +114,7 @@ test('a new pass is printed once, and is just there when it is loaded again', as
   await expect(ticket).toBeVisible();
   expect(await slot()).not.toBe('14px');
 
-  // Frees the place, because a member can have 20 active passes and the database is shared.
-  await page.getByRole('button', { name: 'Cancel pass' }).click();
-  await page.getByRole('button', { name: 'Cancel pass' }).click();
-  await expect(page.getByRole('heading', { name: 'Pass cancelled' })).toBeVisible();
+  await cancelPass(page);
 });
 
 test.describe('with less motion', () => {
@@ -145,7 +140,7 @@ test.describe('with less motion', () => {
     await page.getByRole('link', { name: 'Passes', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Gate passes' })).toBeVisible();
     await page.getByRole('link', { name: 'New pass' }).click();
-    await page.getByRole('button', { name: 'Create pass' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('Enter the name of your visitor.')).toBeVisible();
     expect(await page.evaluate('moved')).toEqual([]);
   });

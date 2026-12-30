@@ -1,0 +1,325 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.span {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.label {
+  color: var(--color-muted);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
+}
+
+/* The line of a text field, with something to press on it. */
+.input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--size-tap-min);
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: var(--border-structure);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-row-title-size);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+}
+
+.value span {
+  display: block;
+}
+
+.input svg {
+  flex-shrink: 0;
+  color: var(--color-brand);
+}
+
+.input svg,
+.turn svg,
+.step svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.empty .value {
+  color: var(--color-placeholder);
+  font-weight: 300;
+}
+
+.input[data-invalid='true'] {
+  border-bottom-color: var(--color-status-overdue);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-status-overdue);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  line-height: var(--text-caption-line);
+}
+
+/* From below, as wide as the phone. */
+.sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  max-height: 94dvh;
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  animation: rise var(--time-slide) var(--ease-out);
+}
+
+.sheet::backdrop {
+  background: var(--color-ink);
+  opacity: 0.45;
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (min-width: 760px) {
+  .sheet {
+    position: absolute;
+    right: auto;
+    bottom: auto;
+    width: 360px;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    overflow: visible;
+    box-shadow: var(--shadow-lifted);
+    animation: none;
+  }
+
+  /* The page stays in view around it. */
+  .sheet::backdrop {
+    opacity: 0;
+  }
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.side {
+  padding: 8px 12px;
+  border: 1px solid var(--color-line);
+  border-top-width: 4px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side[aria-pressed='true'] {
+  border-color: var(--color-brand);
+}
+
+.side:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.side span,
+.side b {
+  display: block;
+}
+
+.side span {
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+}
+
+.side b {
+  font-size: var(--text-leader-row-size);
+  font-weight: 800;
+}
+
+.side .time {
+  color: inherit;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.calendar {
+  border: 1px solid var(--color-line);
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.month p {
+  flex: 1;
+  margin: 0;
+  font-weight: 800;
+  text-align: center;
+}
+
+.turn {
+  display: grid;
+  place-items: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.turn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.turn[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 0 4px;
+}
+
+.weekdays {
+  padding-top: 8px;
+  color: var(--color-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Always six weeks high, so that the buttons under it stay where they are. */
+.days {
+  align-content: start;
+  min-height: calc(6 * var(--size-tap-min));
+  padding-bottom: 6px;
+}
+
+.day {
+  height: var(--size-tap-min);
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-button-size);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.day span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: var(--radius-button);
+  transition: background var(--time-quick);
+}
+
+.day[aria-current] span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* Lighter than what can be pressed. The month and the days around it say what is allowed. */
+.day:disabled {
+  color: var(--color-leader);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .day:not(:disabled, .edge, [aria-pressed='true']):hover span {
+    background: var(--color-tint);
+  }
+}
+
+.between span {
+  border-radius: 0;
+  background: var(--color-tint);
+}
+
+.edge span,
+.day[aria-pressed='true'] span {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clock .label {
+  flex: 1;
+}
+
+.clock .input {
+  justify-content: center;
+  width: 136px;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  padding: 0;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}

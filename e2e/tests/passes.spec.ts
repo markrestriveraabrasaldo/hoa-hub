@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { cancelPass, finishPass } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/sign-in');
@@ -6,18 +7,6 @@ async function signIn(page: Page, email: string): Promise<void> {
   // Made up by `pnpm db:seed`, for local use and CI only.
   await page.getByLabel('Password').fill('hoa-hub-local-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-}
-
-/** Frees the place, because a member can have 20 active passes and the database is shared. */
-async function cancelPass(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Cancel pass' }).click();
-  await page.getByRole('button', { name: 'Cancel pass' }).click();
-  await expect(page.getByRole('heading', { name: 'Pass cancelled' })).toBeVisible();
-}
-
-/** Two hours after a time in a form. */
-function twoHoursAfter(time: string): string {
-  return new Date(new Date(`${time}Z`).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
 
 test('a member makes a pass for a visitor and finds it back in the list', async ({
@@ -29,18 +18,13 @@ test('a member makes a pass for a visitor and finds it back in the list', async 
 
   await page.getByRole('link', { name: 'Passes', exact: true }).click();
   await page.getByRole('link', { name: 'New pass' }).click();
-  await page.getByRole('button', { name: 'Create pass' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Enter the name of your visitor.')).toBeVisible();
 
   await page.getByLabel('Visitor’s name').fill(visitor);
   await page.getByRole('radio', { name: 'Service' }).check();
   await page.getByRole('button', { name: 'One more' }).click();
-  await page.getByRole('radio', { name: 'Multi-day (up to 7)' }).check();
-  // Two days after the start that the form picked.
-  const starts = await page.getByLabel('Starts').inputValue();
-  const ends = new Date(new Date(`${starts}Z`).getTime() + 2 * 24 * 60 * 60 * 1000);
-  await page.getByLabel('Ends').fill(ends.toISOString().slice(0, 16));
-  await page.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(page, { hours: 48 });
 
   await expect(page.getByRole('heading', { name: 'Pass ready' })).toBeVisible();
   const ticket = page.getByRole('region', { name: 'Gate pass' });
@@ -63,9 +47,7 @@ test('a construction pass waits until an admin approves it', async ({ browser },
   await member.getByRole('link', { name: 'New pass' }).click();
   await member.getByLabel('Visitor’s name').fill(crew);
   await member.getByRole('radio', { name: 'Construction' }).check();
-  const starts = await member.getByLabel('Starts').inputValue();
-  await member.getByLabel('Ends').fill(twoHoursAfter(starts));
-  await member.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(member);
   await expect(member.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
 
   const admin = await (await browser.newContext(options)).newPage();
@@ -88,15 +70,15 @@ test('a member changes a pass, and an admin cancels it', async ({ browser }, tes
   await member.getByRole('link', { name: 'Passes', exact: true }).click();
   await member.getByRole('link', { name: 'New pass' }).click();
   await member.getByLabel('Visitor’s name').fill(visitor);
-  const starts = await member.getByLabel('Starts').inputValue();
-  await member.getByLabel('Ends').fill(twoHoursAfter(starts));
-  await member.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(member);
 
+  await member.getByRole('button', { name: 'Change or cancel' }).click();
   await member.getByRole('button', { name: 'Change pass' }).click();
   await member.getByRole('button', { name: 'One more' }).click();
   await member.getByLabel('Note (optional)').fill('Dinner');
   await member.getByRole('button', { name: 'Save' }).click();
   await expect(member.getByRole('heading', { name: `${visitor} + 1` })).toBeVisible();
+  await member.getByRole('button', { name: 'The visit' }).click();
   await expect(member.getByText('Dinner')).toBeVisible();
 
   const admin = await (await browser.newContext(options)).newPage();
@@ -109,7 +91,7 @@ test('a member changes a pass, and an admin cancels it', async ({ browser }, tes
 
   await member.reload();
   await expect(member.getByRole('heading', { name: 'Pass cancelled' })).toBeVisible();
-  await expect(member.getByRole('button', { name: 'Change pass' })).toBeHidden();
+  await expect(member.getByRole('button', { name: 'Change or cancel' })).toBeHidden();
 });
 
 test('a visitor opens the link of a pass, until the pass is cancelled', async ({
@@ -123,12 +105,10 @@ test('a visitor opens the link of a pass, until the pass is cancelled', async ({
   await member.getByRole('link', { name: 'Passes', exact: true }).click();
   await member.getByRole('link', { name: 'New pass' }).click();
   await member.getByLabel('Visitor’s name').fill(name);
-  const starts = await member.getByLabel('Starts').inputValue();
-  await member.getByLabel('Ends').fill(twoHoursAfter(starts));
-  await member.getByRole('button', { name: 'Create pass' }).click();
+  await finishPass(member);
   const code = await member.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
   await expect(member.getByRole('img', { name: 'QR code of this pass' })).toBeVisible();
-  const link = member.getByRole('link', { name: 'Preview what the visitor sees' });
+  const link = member.getByRole('link', { name: 'See what the visitor sees' });
   const address = (await link.getAttribute('href')) ?? '';
 
   // Someone else's phone, where nobody is signed in.
@@ -165,6 +145,7 @@ test('a member finds in the history when a visitor came in and left', async ({ p
   ).toBeVisible();
   await page.getByRole('link', { name: /Lola Remy.*In .*Out / }).click();
 
+  await page.getByRole('button', { name: 'The visit' }).click();
   await expect(page.getByText('In at East Outer Gate')).toBeVisible();
   await expect(page.getByText('In at North Gate')).toBeVisible();
   await expect(page.getByText('Out at North Gate')).toBeVisible();

@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
+import { DateField } from '../../components/date-field.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager } from '../../components/rows.tsx';
 import { LOAD_ONCE, SupportDesk } from '../../components/support-desk.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
-import { TextField } from '../../components/text-field.tsx';
+import { localToday } from '../../lib/calendar.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { textOf } from '../../lib/form.ts';
 import { fetchHoaName } from '../../lib/hoa-name.ts';
@@ -148,7 +149,7 @@ function LogSheet({
           onFilter({ day: textOf(form, 'day'), gateId: textOf(form, 'gateId') });
         }}
       >
-        <TextField label="Day (empty is today)" name="day" type="date" autoComplete="off" />
+        <DateField label="Day" name="day" empty="Today" last={localToday()} />
         {gates === undefined ? null : (
           <ChoiceField
             label="Gate"

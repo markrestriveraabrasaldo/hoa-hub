@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openPage } from './open-page.js';
+import { inManila, pickDate } from './pick-date.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
 const PASSWORD = 'hoa-hub-local-only';
@@ -27,7 +28,10 @@ test('an HOA Admin charges a lot, and its member sees the bill', async ({
 
   await admin.getByLabel('Description').fill(description);
   await admin.getByLabel('Amount', { exact: true }).fill('200.50');
-  await admin.getByLabel('Due date').fill('2099-01-31');
+  // More than a month away, so that the calendar has to turn.
+  const dueOn = inManila(40 * 24).slice(0, 10);
+  const due = new Date(dueOn).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+  await pickDate(admin, 'Due date', dueOn);
   await admin.getByRole('button', { name: 'Add charge' }).click();
   await admin.getByRole('button', { name: 'Yes, charge' }).click();
   await expect(admin.getByText('on the bills of Phase 2, Lot 14')).toBeVisible();
@@ -35,12 +39,12 @@ test('an HOA Admin charges a lot, and its member sees the bill', async ({
   await signIn(page, 'juan.cruz@hoa-hub.test');
   await expect(page.getByRole('heading', { level: 1, name: 'Bills' })).toBeVisible();
   const bill = page.getByRole('listitem').filter({ hasText: description });
-  await expect(bill).toContainText('one-off · due Jan 31, 2099');
+  await expect(bill).toContainText(`one-off · due ${due}`);
   await expect(bill).toContainText('200.50');
 
   await openPage(admin, 'Audit trail');
   await expect(
-    admin.getByText(/charged Phase 2, Lot 14 ₱200\.50, due Jan 31, 2099$/).first(),
+    admin.getByText(`charged Phase 2, Lot 14 ₱200.50, due ${due}`).first(),
   ).toBeVisible();
   await adminContext.close();
 });
@@ -65,9 +69,7 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
   await page.getByRole('link', { name: 'Submit a payment' }).click();
   await expect(page.getByText('GCash: 0917 000 0000')).toBeVisible();
   await page.getByLabel('Amount paid').fill('10000000');
-  await page
-    .getByLabel('Date paid')
-    .fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  await pickDate(page, 'Date paid', inManila(-24).slice(0, 10));
   await page.getByLabel('Reference number').fill(reference);
   await page.getByLabel('Add receipt photo').setInputFiles({
     name: 'receipt.png',
@@ -100,9 +102,7 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   await signIn(page, 'juan.cruz@hoa-hub.test');
   await page.getByRole('link', { name: 'Submit a payment' }).click();
   await page.getByLabel('Amount paid').fill(amount);
-  await page
-    .getByLabel('Date paid')
-    .fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  await pickDate(page, 'Date paid', inManila(-24).slice(0, 10));
   await page.getByLabel('Add receipt photo').setInputFiles({
     name: 'receipt.png',
     mimeType: 'image/png',

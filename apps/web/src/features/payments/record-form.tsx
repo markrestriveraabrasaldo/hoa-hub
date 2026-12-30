@@ -5,7 +5,9 @@ import { ChoiceField } from '../../components/choice-field.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextArea } from '../../components/text-area.tsx';
+import { DateField } from '../../components/date-field.tsx';
 import { TextField } from '../../components/text-field.tsx';
+import { localToday } from '../../lib/calendar.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { METHODS } from './payment-words.ts';
 import styles from './payments.module.css';
@@ -62,11 +64,10 @@ export function RecordForm({
           placeholder="e.g. 1500.00"
           error={fieldError(record.error, 'amount')}
         />
-        <TextField
+        <DateField
           label="Date paid"
           name="paidOn"
-          type="date"
-          autoComplete="off"
+          last={localToday()}
           error={fieldError(record.error, 'paidOn')}
         />
         <ChoiceField

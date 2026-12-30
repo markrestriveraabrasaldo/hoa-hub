@@ -10,6 +10,7 @@ import {
   signedInAsGuard,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { pickDate, sentDate } from '../../test/pick-date.ts';
 
 const OWN = 'GET bills/own?page=1&pageSize=50';
 const HISTORY = 'GET lots/14/payments?page=1&pageSize=50';
@@ -74,7 +75,7 @@ function open(address: string, replies: Parameters<typeof stubBackend>[0] = {}) 
 
 async function fillIn(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText('Amount paid'), '1500');
-  await user.type(screen.getByLabelText('Date paid'), '2026-12-11');
+  await pickDate(user, 'Date paid', '2026-12-11');
 }
 const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(screen.getByRole('button', { name }));
@@ -291,7 +292,7 @@ describe('one payment', () => {
 
     const amount = await screen.findByLabelText('Amount paid');
     expect(amount).toHaveValue('1500.00');
-    expect(screen.getByLabelText('Date paid')).toHaveValue('2026-12-11');
+    expect(sentDate('paidOn')).toBe('2026-12-11');
     expect(screen.getByLabelText('Reference number')).toHaveValue('1029 3847 5561');
     await user.clear(amount);
     await user.type(amount, '1400');
