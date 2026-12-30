@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { useParams } from 'react-router';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
@@ -56,9 +56,9 @@ export function EstateGateLogPage() {
 
 function LogbookLink() {
   return (
-    <Link to="/logbook" className={styles.link}>
+    <ButtonLink kind="secondary" to="/logbook">
       Add logbook visit
-    </Link>
+    </ButtonLink>
   );
 }
 

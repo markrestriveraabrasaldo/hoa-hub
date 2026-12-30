@@ -1,9 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager, Row, Rows } from '../../components/rows.tsx';
+import { Pager, Row, RowLink, Rows } from '../../components/rows.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
@@ -40,13 +39,12 @@ export function PaymentsToReviewPage() {
                     amount={formatAmount(amountClaimed, currency)}
                     line={`${methodName(method)} · paid ${formatDay(paidOn)}`}
                     end={
-                      <Link
+                      <RowLink
                         to={`/payments/${String(id)}`}
-                        aria-label={`Review ${formatAmount(amountClaimed, currency)} from ${lot.name}`}
-                        className={styles.link}
+                        label={`Review ${formatAmount(amountClaimed, currency)} from ${lot.name}`}
                       >
                         Review
-                      </Link>
+                      </RowLink>
                     }
                   />
                 ))}
@@ -83,13 +81,12 @@ function RefundsToSend() {
                   amount={formatAmount(credit, currency)}
                   line="A member asked for this credit back"
                   end={
-                    <Link
+                    <RowLink
                       to={`/dues/lots/${String(lot.id)}`}
-                      aria-label={`Record a refund for ${lot.name}`}
-                      className={styles.link}
+                      label={`Record a refund for ${lot.name}`}
                     >
                       Record refund
-                    </Link>
+                    </RowLink>
                   }
                 />
               ))}

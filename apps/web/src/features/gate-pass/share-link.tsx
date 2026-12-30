@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button } from '../../components/button.tsx';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { timesText } from './pass-times.ts';
 import type { PassDetails } from './passes-api.ts';
@@ -31,9 +31,9 @@ export function ShareLink({ pass, link }: { readonly pass: PassDetails; readonly
       <p className={styles.helper}>
         Send it by Messenger, Viber or SMS. The link shows the QR code and a map to your lot.
       </p>
-      <a href={link} target="_blank" rel="noreferrer" className={styles.link}>
+      <ButtonLink kind="secondary" to={link} inNewTab>
         Preview what the visitor sees
-      </a>
+      </ButtonLink>
     </div>
   );
 }

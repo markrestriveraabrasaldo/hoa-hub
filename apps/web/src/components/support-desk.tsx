@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { DeskPage } from './desk.tsx';
 import { Note } from './slip.tsx';
-import styles from './support-desk.module.css';
 import { IndexTabs } from './tabs.tsx';
 
 /**
@@ -26,11 +24,7 @@ export function SupportDesk({ hoaId, hoaName = '', children }: SupportDeskProps)
     <DeskPage
       title="Support view"
       summary={hoaName}
-      action={
-        <Link to={`/hoas/${hoaId}`} className={styles.link}>
-          Exit support view
-        </Link>
-      }
+      back={{ to: `/hoas/${hoaId}`, name: hoaName === '' ? 'the HOA' : hoaName }}
     >
       <Note>Read-only. Everything you open here is recorded in this HOA’s audit trail.</Note>
       <IndexTabs

@@ -1,7 +1,0 @@
-.link {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-end;
-  min-height: var(--size-tap-min);
-  font-size: var(--text-body-small-size);
-}

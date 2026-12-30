@@ -6,7 +6,7 @@ import { Button, ButtonLink } from '../../components/button.tsx';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders, Stamp } from '../../components/rows.tsx';
-import { ActionArea, Columns, Screen } from '../../components/screen.tsx';
+import { Columns, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { generalError } from '../../lib/form.ts';
@@ -31,7 +31,7 @@ export function PaymentPage() {
     queryFn: ({ signal }) => fetchPayment(id, signal),
   });
   return (
-    <Screen title={titleOf(payment.data)} backTo="/bills/payments">
+    <Screen title={titleOf(payment.data)} back={{ to: '/bills/payments', name: 'your payments' }}>
       <Loaded query={payment}>
         {(loaded) => (
           <Columns
@@ -51,11 +51,6 @@ export function PaymentPage() {
           </Columns>
         )}
       </Loaded>
-      <ActionArea>
-        <ButtonLink to="/bills" kind="secondary">
-          Back to bills
-        </ButtonLink>
-      </ActionArea>
     </Screen>
   );
 }

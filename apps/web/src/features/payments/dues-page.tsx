@@ -1,11 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
-import { Pager, Row, Rows } from '../../components/rows.tsx';
+import { Pager, Row, RowLink, Rows } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextArea } from '../../components/text-area.tsx';
 import { TextField } from '../../components/text-field.tsx';
@@ -85,13 +84,9 @@ function Balances() {
                   amount={formatAmount(balance, currency)}
                   {...(credit === 0 ? {} : { line: `${formatAmount(credit, currency)} credit` })}
                   end={
-                    <Link
-                      to={`/dues/lots/${String(id)}`}
-                      aria-label={`Bills of ${name}`}
-                      className={styles.link}
-                    >
+                    <RowLink to={`/dues/lots/${String(id)}`} label={`Bills of ${name}`}>
                       Bills
-                    </Link>
+                    </RowLink>
                   }
                 />
               ))}

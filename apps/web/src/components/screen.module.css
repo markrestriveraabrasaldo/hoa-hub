@@ -13,21 +13,7 @@
 }
 
 .back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-tap-min);
-  height: var(--size-tap-min);
-  margin-left: -10px;
-  color: var(--color-ink);
-}
-
-.back svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  padding: 14px var(--size-page-padding) 0;
 }
 
 .kicker {
@@ -125,6 +111,11 @@
 
   .full > * {
     max-width: none;
+  }
+
+  .framed .back,
+  .open .back {
+    padding: 0;
   }
 
   .framed .topBar,

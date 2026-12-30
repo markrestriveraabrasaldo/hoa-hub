@@ -9,7 +9,7 @@ export function NotificationsPage() {
   const { data: me } = useQuery(meQuery);
   if (me?.membership?.role === 'hoa_member') {
     return (
-      <Screen title="Notifications" backTo="/passes">
+      <Screen title="Notifications" back={{ to: '/passes', name: 'passes' }}>
         <NewsList passesAt="/passes" />
       </Screen>
     );

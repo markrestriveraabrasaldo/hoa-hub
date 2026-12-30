@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { Link } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders, Row, Rows, Stamp } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
@@ -107,7 +106,9 @@ export function LotDuesSheet({
           </>
         )}
       </Loaded>
-      <Link to={`/dues/lots/${String(lotId)}`}>Open this lot’s bills</Link>
+      <ButtonLink kind="secondary" to={`/dues/lots/${String(lotId)}`}>
+        Open this lot’s bills
+      </ButtonLink>
     </div>
   );
 }

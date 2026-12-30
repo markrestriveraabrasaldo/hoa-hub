@@ -82,7 +82,7 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
   await page.getByRole('button', { name: 'Cancel payment' }).click();
   await page.getByRole('button', { name: 'Yes, cancel it' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Payment cancelled' })).toBeVisible();
-  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to your payments' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: reference })).toContainText(
     'Cancelled',
   );
@@ -128,7 +128,7 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   await expect(page.getByRole('heading', { level: 1, name: 'Payment approved' })).toBeVisible();
 
   // The report has it.
-  await admin.getByRole('link', { name: 'All payments to review' }).click();
+  await admin.getByRole('link', { name: 'Back to payments to review' }).click();
   const [report] = await Promise.all([
     admin.waitForEvent('download'),
     admin.getByRole('button', { name: 'Download CSV' }).click(),

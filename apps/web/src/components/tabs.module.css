@@ -19,6 +19,7 @@
 
 .side {
   position: sticky;
+  z-index: 1;
   bottom: 0;
   order: 1;
 }

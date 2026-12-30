@@ -1,5 +1,5 @@
 import { type ReactNode, use } from 'react';
-import { Link } from 'react-router';
+import { type BackTo, BackLink } from './back-link.tsx';
 import { InFrame } from './in-frame.ts';
 import styles from './screen.module.css';
 
@@ -7,8 +7,8 @@ interface ScreenProps {
   readonly title: string;
   /** The line above the title, such as the lot it is about. */
   readonly kicker?: string | undefined;
-  /** Where Back goes. Left out on a screen that is a starting point. */
-  readonly backTo?: string;
+  /** The screen this one was opened from. Left out on a screen that is a starting point. */
+  readonly back?: BackTo;
   /** A button at the end of the top bar, such as the one that adds something. */
   readonly action?: ReactNode;
   /** What is on it fills the screen to its edges, over the tabs, such as a map. */
@@ -26,7 +26,7 @@ interface ScreenProps {
 export function Screen({
   title,
   kicker,
-  backTo,
+  back,
   action,
   isFull = false,
   isOpen = false,
@@ -38,14 +38,12 @@ export function Screen({
     <div className={[styles.screen, look, isFull ? styles.full : ''].join(' ')}>
       {/* React puts this in the page's head. */}
       <title>{`${title} · HOA Hub`}</title>
+      {back === undefined ? null : (
+        <div className={styles.back}>
+          <BackLink {...back} />
+        </div>
+      )}
       <header className={styles.topBar}>
-        {backTo === undefined ? null : (
-          <Link to={backTo} aria-label="Back" className={styles.back}>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </Link>
-        )}
         <div>
           {kicker === undefined ? null : <p className={styles.kicker}>{kicker}</p>}
           <h1 className={styles.title}>{title}</h1>

@@ -1,9 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { ButtonLink } from '../../components/button.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
+import { Pager, Row, RowLink, Rows, Stamp } from '../../components/rows.tsx';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
 import { fetchHoas } from './hoa-api.ts';
@@ -36,9 +37,9 @@ export function HoasPage() {
                     There are no HOAs yet. An HOA looks after a village or a phase, so set that up
                     first. Then create the HOA.
                   </p>
-                  <Link to="/estates" className={styles.link}>
+                  <ButtonLink kind="secondary" to="/estates">
                     Set up estates, villages and phases
-                  </Link>
+                  </ButtonLink>
                 </>
               ) : null}
               <Rows label="HOAs">
@@ -50,13 +51,9 @@ export function HoasPage() {
                     end={
                       <>
                         {hoa.adminCount === 0 ? <Stamp kind="waiting">Waiting</Stamp> : null}
-                        <Link
-                          to={`/hoas/${String(hoa.id)}`}
-                          aria-label={`Open ${hoa.name}`}
-                          className={styles.link}
-                        >
+                        <RowLink to={`/hoas/${String(hoa.id)}`} label={`Open ${hoa.name}`}>
                           Open
-                        </Link>
+                        </RowLink>
                       </>
                     }
                   />

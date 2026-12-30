@@ -47,7 +47,7 @@ test('a member makes a pass for a visitor and finds it back in the list', async 
   await expect(ticket.getByRole('heading', { name: `${visitor} + 1` })).toBeVisible();
   const code = await ticket.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText();
 
-  await page.getByRole('link', { name: 'Back' }).click();
+  await page.getByRole('link', { name: 'Back to passes' }).click();
   await page.getByRole('link', { name: visitor }).click();
   await expect(ticket.getByText(code)).toBeVisible();
   await cancelPass(page);

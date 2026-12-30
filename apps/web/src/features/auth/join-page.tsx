@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
@@ -49,9 +49,9 @@ export function JoinPage() {
           )
         }
       </Loaded>
-      <Link to="/sign-in" className={`${styles.link} ${styles.linkCentered}`}>
+      <ButtonLink kind="secondary" to="/sign-in">
         Already have an account? Sign in
-      </Link>
+      </ButtonLink>
     </Screen>
   );
 }

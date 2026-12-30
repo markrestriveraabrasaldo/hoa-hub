@@ -87,6 +87,11 @@
   gap: 12px;
 }
 
+/* As wide as its words, beside the title. */
+.pageHead > a {
+  width: auto;
+}
+
 .title {
   margin: 0;
   font-size: var(--text-page-title-phone-size);

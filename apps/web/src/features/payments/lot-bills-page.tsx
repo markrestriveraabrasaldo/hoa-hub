@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
@@ -42,11 +42,7 @@ export function LotBillsPage() {
     <DeskPage
       title={lotBills.data?.lot.name ?? 'Bills'}
       summary="Balance and credit are worked out from this lot’s history"
-      action={
-        <Link to="/dues" className={styles.link}>
-          All lots
-        </Link>
-      }
+      back={{ to: '/dues', name: 'all lots' }}
     >
       <Loaded query={lotBills}>
         {(bills) => (

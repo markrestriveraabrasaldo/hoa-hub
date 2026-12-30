@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useMatch } from 'react-router';
+import { useMatch } from 'react-router';
+import { ButtonLink } from '../components/button.tsx';
 import { DeskPage } from '../components/desk.tsx';
 import { Screen } from '../components/screen.tsx';
 import { IndexTabs } from '../components/tabs.tsx';
@@ -26,7 +27,11 @@ export function MapPage() {
       summary={
         isDuesView ? 'Colors refresh when you open or reload the map.' : 'The map your members see.'
       }
-      action={<Link to="/map/edit">Edit map</Link>}
+      action={
+        <ButtonLink kind="secondary" to="/map/edit">
+          Edit map
+        </ButtonLink>
+      }
     >
       <IndexTabs label="Views of the map" tabs={VIEWS} />
       <MapView hoaId={hoaId} role={role} isDuesView={isDuesView} />

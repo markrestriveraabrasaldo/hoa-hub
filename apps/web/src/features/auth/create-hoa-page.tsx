@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { useNavigate } from 'react-router';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { useSayDone } from '../../components/done-slip.tsx';
 import { DeskPage, Sheet } from '../../components/desk.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
@@ -33,7 +33,11 @@ export function CreateHoaPage() {
   const warning = generalError(create.error, ['name', 'adminEmail', 'areaId']);
 
   return (
-    <DeskPage title="Create an HOA" summary="Then invite its first HOA Admin">
+    <DeskPage
+      title="Create an HOA"
+      summary="Then invite its first HOA Admin"
+      back={{ to: '/hoas', name: 'all HOAs' }}
+    >
       <form
         className={`${styles.form} ${styles.deskForm}`}
         noValidate
@@ -82,9 +86,9 @@ export function CreateHoaPage() {
               </Note>
             }
           />
-          <Link to="/estates" className={styles.link}>
+          <ButtonLink kind="secondary" to="/estates">
             Set up estates, villages and phases
-          </Link>
+          </ButtonLink>
         </Sheet>
         <Sheet title="First HOA Admin">
           <TextField
@@ -99,9 +103,6 @@ export function CreateHoaPage() {
         </Sheet>
         {warning === null ? null : <Warning>{warning}</Warning>}
         <Button busy={create.isPending}>Create HOA and send invite</Button>
-        <Link to="/hoas" className={`${styles.link} ${styles.linkCentered}`}>
-          Cancel
-        </Link>
       </form>
     </DeskPage>
   );

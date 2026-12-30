@@ -9,6 +9,7 @@ import { isSearching, SearchPicker } from '../../components/search-picker.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
+import { meQuery } from '../auth/use-me.ts';
 import { fetchGateNames } from './gates-api.ts';
 import {
   addLogbookVisit,
@@ -26,6 +27,8 @@ type GateName = Awaited<ReturnType<typeof fetchGateNames>>[number];
 /** Where an admin copies a visit from the paper logbook, such as after the gate had no connection. */
 export function LogbookPage() {
   const [added, setAdded] = useState<LogbookVisit | null>(null);
+  const { data: me } = useQuery(meQuery);
+  const isEstate = me?.estate !== undefined && me.estate !== null;
   const gates = useQuery({
     queryKey: ['members', 'gates', 'names'],
     queryFn: ({ signal }) => fetchGateNames(signal),
@@ -34,6 +37,7 @@ export function LogbookPage() {
     <DeskPage
       title="Add logbook visit"
       summary="Copy a visit that the guard wrote on paper. You can do this up to 7 days after it."
+      back={{ to: isEstate ? '/gate-log' : '/gate-passes/log', name: 'the gate log' }}
     >
       <Sheets>
         <Sheet title={added === null ? 'From the paper logbook' : 'Visit added'}>

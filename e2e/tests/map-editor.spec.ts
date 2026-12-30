@@ -352,7 +352,7 @@ test('a map from its first new lot to the people who use it, and nothing of it f
   await touchMap(support, 0.25, 0.9, hasTouch);
   await support.getByLabel('Name', { exact: true }).fill('Garden');
   await expect(support.getByText('All changes are saved.')).toBeVisible();
-  await support.getByRole('link', { name: 'Exit' }).click();
+  await support.getByRole('link', { name: /^Back to / }).click();
   await admin.goto('/audit-trail');
   // Not always the newest line: other tests write to the same trail.
   await expect(

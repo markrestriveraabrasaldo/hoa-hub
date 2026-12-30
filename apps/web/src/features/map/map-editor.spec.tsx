@@ -1072,7 +1072,10 @@ it('lets a Product Owner edit the map of an HOA, and says that its admins will s
     await screen.findByRole('heading', { level: 1, name: 'Greenfield Village · Edit map' }),
   ).toBeVisible();
   expect(screen.getByText(/admins will see “edited by hoa-hub support”/)).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Exit' })).toHaveAttribute('href', '/hoas/1');
+  expect(screen.getByRole('link', { name: 'Back to Greenfield Village' })).toHaveAttribute(
+    'href',
+    '/hoas/1',
+  );
   expect(sent[`POST ${EDITOR}`]).toBeDefined();
 });
 

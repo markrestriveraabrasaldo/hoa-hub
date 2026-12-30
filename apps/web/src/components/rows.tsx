@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import { Arrow } from './arrow.tsx';
 import { Button } from './button.tsx';
 import styles from './rows.module.css';
 
@@ -24,7 +26,7 @@ interface RowProps {
   readonly line?: string;
   /** More about the row, under the line. */
   readonly children?: ReactNode;
-  /** A stamp or a button, at the end of the row. */
+  /** A stamp, a button or a `RowLink`, at the end of the row. */
   readonly end?: ReactNode;
   /** What belongs to the row, across its whole width: a form, or rows inside it. */
   readonly below?: ReactNode;
@@ -46,6 +48,25 @@ export function Row({ title, amount, line, children, end, below, isOpen = false 
       {end === undefined ? null : <div className={styles.end}>{end}</div>}
       {below === undefined ? null : <div className={styles.below}>{below}</div>}
     </li>
+  );
+}
+
+/** Opens what the row is about. Pressing anywhere on the row does it, so a row has one at most. */
+export function RowLink({
+  to,
+  label,
+  children,
+}: {
+  readonly to: string;
+  /** What a screen reader says: every row has the same word on it. */
+  readonly label: string;
+  readonly children: string;
+}) {
+  return (
+    <Link to={to} aria-label={label} className={styles.link}>
+      {children}
+      <Arrow points="on" />
+    </Link>
   );
 }
 
