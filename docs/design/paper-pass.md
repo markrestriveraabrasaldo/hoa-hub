@@ -178,6 +178,8 @@ It reads as a line to write on.
 
 A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top corners, 14 / 800. Selected: ink background, white text. Not selected: `#DDD6C2` background, ink text.
 
+On a phone they get 2.6% of its width at each side of the word, 16 at most, so that three fit on a narrow one. A word that has no room goes to a second line.
+
 ### List rows
 
 - Simple row: title 15.5 / 700, second line 13 muted, optional stamp at the right, 12 padding, dotted rule on top.

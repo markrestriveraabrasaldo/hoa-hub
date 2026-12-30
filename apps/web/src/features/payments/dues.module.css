@@ -1,0 +1,79 @@
+.narrow {
+  width: 100%;
+  max-width: 480px;
+}
+
+/* As the pass: Pine at the top, and white under the perforation. */
+.ticket {
+  filter: var(--shadow-ticket);
+}
+
+.top {
+  padding: 16px 18px;
+  border-radius: var(--radius-ticket) var(--radius-ticket) 0 0;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.top p {
+  margin: 0;
+}
+
+.top .label {
+  color: var(--color-gold);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
+}
+
+.top .amount {
+  margin: 4px 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-page-title-size);
+  font-weight: 500;
+  line-height: var(--text-page-title-line);
+  letter-spacing: var(--text-page-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+}
+
+.stub {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 18px 16px;
+  border-top: var(--border-perforation);
+  border-radius: 0 0 var(--radius-ticket) var(--radius-ticket);
+  background: var(--color-surface);
+}
+
+/* Typed by an admin in a box, so its lines are kept. */
+.typed {
+  white-space: pre-line;
+}
+
+.sheet {
+  padding: var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.owes {
+  margin: 0;
+  color: var(--color-status-overdue);
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+  line-height: var(--text-caption-line);
+}

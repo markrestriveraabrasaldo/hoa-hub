@@ -90,3 +90,25 @@ test('the map keeps its room on a tablet held upright', async ({ page }, { proje
   await expect(map).toBeVisible();
   expect((await map.boundingBox())?.width).toBeGreaterThan(400);
 });
+
+test('the three tabs of Dues fit beside each other on a narrow phone', async ({ page }, {
+  project,
+}) => {
+  test.skip(!isPhone(project.name), 'A wide screen has room.');
+  await page.setViewportSize({ width: 340, height: 700 });
+  await signIn(page, 'maria.lim@hoa-hub.test');
+  for (const [path, tab] of [
+    ['/dues', 'Balances'],
+    ['/dues/monthly', 'Monthly dues'],
+    ['/dues/charge', 'Charge every lot'],
+  ] as const) {
+    await page.goto(path);
+    const tabs = page.getByRole('navigation', { name: 'Dues' });
+    await expect(tabs.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'Charge every lot' })).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      path,
+    ).toBeLessThanOrEqual(0);
+  }
+});

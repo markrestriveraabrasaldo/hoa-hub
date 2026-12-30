@@ -140,7 +140,8 @@
   display: flex;
   align-items: center;
   min-height: var(--size-tap-min);
-  padding: 0 var(--size-page-padding);
+  /* Three of them fit on a narrow phone. */
+  padding: 0 min(var(--size-page-padding), 2.6vw);
   border-radius: var(--radius-index-tab);
   background: var(--color-tab-idle);
   color: var(--color-ink);

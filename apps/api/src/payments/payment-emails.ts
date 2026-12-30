@@ -59,7 +59,7 @@ export function noDuesAmountEmail(
       `No bills were made for ${monthName(month)}, because ${hoaName} has no monthly dues amount.`,
       '',
       'Set the amount, and bills start on the next 1st of the month:',
-      `${appUrl}/dues`,
+      `${appUrl}/dues/monthly`,
     ].join('\n'),
   };
 }

@@ -34,6 +34,14 @@
   text-transform: var(--text-label-case);
 }
 
+.name {
+  margin: 0;
+  font-size: var(--text-total-row-size);
+  font-weight: var(--text-total-row-weight);
+  line-height: var(--text-total-row-line);
+  overflow-wrap: anywhere;
+}
+
 .lines {
   display: flex;
   flex-direction: column;
@@ -59,6 +67,8 @@
 
 .line dd {
   order: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--font-mono);
   font-weight: var(--text-amount-mono-weight);

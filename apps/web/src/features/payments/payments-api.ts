@@ -50,6 +50,8 @@ const duesSettings = z.object({
   paymentDetails: z.string().nullable(),
 });
 export type DuesSettings = z.infer<typeof duesSettings>;
+export const SETTINGS_KEY = ['dues-settings'];
+
 export interface DuesSettingsChange {
   readonly monthlyAmount?: string;
   readonly currency?: string;
