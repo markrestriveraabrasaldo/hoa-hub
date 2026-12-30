@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
+import { ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Stamp } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
@@ -130,9 +131,12 @@ function Published({ hoaId, map, homeKey, role, isDuesView }: PublishedProps) {
           <LotSheet lot={lot} isHome={lot.key === homeKey} hasBills={role === 'hoa_member'}>
             {goal === null ? null : <RouteNote query={route.query} />}
             {goal === null && canFindLots ? (
-              <Link to={{ search: new URLSearchParams({ lot: lot.key }).toString() }}>
+              <ButtonLink
+                kind="secondary"
+                to={`?${new URLSearchParams({ lot: lot.key }).toString()}`}
+              >
                 Show the route
-              </Link>
+              </ButtonLink>
             ) : null}
           </LotSheet>
         )}
@@ -169,7 +173,11 @@ function LotSheet({
         {isHome ? <Stamp kind="good">Your home</Stamp> : null}
       </div>
       {lot.street === null ? null : <p className={styles.line}>{lot.street}</p>}
-      {isHome && hasBills ? <Link to="/bills">View my bills</Link> : null}
+      {isHome && hasBills ? (
+        <ButtonLink kind="secondary" to="/bills">
+          View my bills
+        </ButtonLink>
+      ) : null}
       {children}
     </div>
   );

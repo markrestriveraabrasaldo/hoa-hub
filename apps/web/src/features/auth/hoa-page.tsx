@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/button.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
@@ -27,11 +27,7 @@ export function HoaPage() {
     <DeskPage
       title={hoa.data?.name ?? 'HOA'}
       summary={hoa.data === undefined ? '' : `Created ${DATE.format(hoa.data.createdAt)}`}
-      action={
-        <Link to="/hoas" className={styles.link}>
-          All HOAs
-        </Link>
-      }
+      back={{ to: '/hoas', name: 'all HOAs' }}
     >
       <Loaded query={hoa}>
         {({ name, adminCount, adminInvites, areas, joinLink }) => (
@@ -68,9 +64,9 @@ export function HoaPage() {
                   ))}
                 </Rows>
               )}
-              <Link to="/estates" className={styles.link}>
+              <ButtonLink kind="secondary" to="/estates">
                 Edit in Estates and areas
-              </Link>
+              </ButtonLink>
             </Sheet>
             <Sheet title="People, payments and gate log">
               <p className={styles.intro}>

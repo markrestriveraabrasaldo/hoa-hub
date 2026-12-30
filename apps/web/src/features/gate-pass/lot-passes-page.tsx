@@ -1,10 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/button.tsx';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
+import { Pager, Row, RowLink, Rows, Stamp } from '../../components/rows.tsx';
 import { Confirmation, Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
@@ -35,11 +35,7 @@ export function LotPassesPage() {
     <DeskPage
       title={active.data?.lot.name ?? 'Gate passes'}
       summary="Gate passes for visitors to this lot"
-      action={
-        <Link to="/gate-passes" className={styles.link}>
-          All gate passes
-        </Link>
-      }
+      back={{ to: '/gate-passes', name: 'all gate passes' }}
     >
       <Loaded query={active}>
         {({ lot, activeLimit }) => (
@@ -88,13 +84,12 @@ function PassSheet({ lotId, group }: { readonly lotId: string; readonly group: P
                     end={
                       <>
                         <Stamp kind={look}>{word}</Stamp>
-                        <Link
+                        <RowLink
                           to={`/gate-passes/${String(pass.id)}`}
-                          aria-label={`Open the pass of ${pass.visitorName}`}
-                          className={styles.link}
+                          label={`Open the pass of ${pass.visitorName}`}
                         >
                           Open
-                        </Link>
+                        </RowLink>
                       </>
                     }
                   />

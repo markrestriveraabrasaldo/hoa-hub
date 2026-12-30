@@ -34,7 +34,7 @@ export function ForgotPasswordPage() {
   }
   const warning = generalError(request.error, ['email']);
   return (
-    <Screen title="Forgot password" backTo="/sign-in">
+    <Screen title="Forgot password" back={{ to: '/sign-in', name: 'sign in' }}>
       <p className={styles.intro}>
         Type the email you signed up with. We’ll send a link to set a new password.
       </p>
@@ -69,7 +69,7 @@ function CheckYourEmail({ email }: { readonly email: string }) {
   const warning = generalError(again.error, []);
 
   return (
-    <Screen title="Check your email" backTo="/sign-in">
+    <Screen title="Check your email" back={{ to: '/sign-in', name: 'sign in' }}>
       {/* The same words whether or not the email has an account. */}
       <StateMessage kind="waiting" title="Open the link we sent">
         If {email} has an account, we sent it a link. It works once and lasts 1 hour. Set your new

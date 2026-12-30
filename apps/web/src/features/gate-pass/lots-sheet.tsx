@@ -1,9 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Row, Rows } from '../../components/rows.tsx';
+import { Row, RowLink, Rows } from '../../components/rows.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { useSettled } from '../../hooks/use-settled.ts';
 import { fetchLotChoices } from './passes-api.ts';
@@ -42,13 +41,9 @@ export function LotsSheet() {
                     key={id}
                     title={name}
                     end={
-                      <Link
-                        to={`/gate-passes/lots/${String(id)}`}
-                        aria-label={`Passes of ${name}`}
-                        className={styles.link}
-                      >
+                      <RowLink to={`/gate-passes/lots/${String(id)}`} label={`Passes of ${name}`}>
                         Passes
-                      </Link>
+                      </RowLink>
                     }
                   />
                 ))}

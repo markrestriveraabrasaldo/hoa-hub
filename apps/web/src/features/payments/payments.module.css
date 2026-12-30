@@ -16,14 +16,6 @@
   line-height: var(--text-caption-line);
 }
 
-.link {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: var(--size-tap-min);
-  font-size: var(--text-body-small-size);
-}
-
 .payment {
   display: flex;
   flex: 1;

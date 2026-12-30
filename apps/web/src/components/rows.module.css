@@ -5,6 +5,7 @@
 }
 
 .row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -25,6 +26,50 @@
 
 .open + .row {
   border-top-color: transparent;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--size-tap-min);
+  color: var(--color-brand);
+  font-size: var(--text-button-size);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Over the whole row, so that all of it can be pressed. */
+.link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* Another button in the row stays above it. */
+.row :is(a, button):not(.link) {
+  position: relative;
+  z-index: 1;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 3px solid var(--color-brand);
+  outline-offset: -3px;
+}
+
+/* From edge to edge of the sheet, like an open row. */
+.row:has(.link) {
+  margin: 0 calc(-1 * var(--size-panel-padding));
+  padding-right: var(--size-panel-padding);
+  padding-left: var(--size-panel-padding);
+}
+
+.row:has(.link):hover {
+  background: var(--color-tint);
 }
 
 .formRow {

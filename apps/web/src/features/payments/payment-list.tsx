@@ -1,9 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
-import { Pager, Row, Rows, Stamp } from '../../components/rows.tsx';
+import { Pager, Row, RowLink, Rows, Stamp } from '../../components/rows.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
@@ -66,13 +65,12 @@ function PaymentRow({
       line={[`paid ${paidOn}`, payment.referenceNumber].filter(Boolean).join(' · ')}
       end={<Stamp kind={kind}>{payment.status === 'pending' ? 'Waiting' : word}</Stamp>}
     >
-      <Link
+      <RowLink
         to={`${detailsAt}/${String(payment.id)}`}
-        aria-label={`Details of ${amount} paid ${paidOn}`}
-        className={styles.link}
+        label={`Details of ${amount} paid ${paidOn}`}
       >
         Details
-      </Link>
+      </RowLink>
     </Row>
   );
 }

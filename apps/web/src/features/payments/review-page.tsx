@@ -41,11 +41,7 @@ export function ReviewPage() {
           ? 'Check it against your own GCash or bank records before you approve.'
           : 'What was recorded. It can’t be edited.'
       }
-      action={
-        <Link to="/payments" className={styles.link}>
-          All payments to review
-        </Link>
-      }
+      back={{ to: '/payments', name: 'payments to review' }}
     >
       <Loaded query={review}>
         {(payment) => (

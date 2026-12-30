@@ -103,7 +103,7 @@ function CheckYourEmail({ email }: { readonly email: string }) {
   const resend = useMutation({ mutationFn: resendVerification });
 
   return (
-    <Screen title="Check your email" backTo="/sign-in">
+    <Screen title="Check your email" back={{ to: '/sign-in', name: 'sign in' }}>
       <StateMessage title="Verify your email">
         Your email must be verified before you can sign in. Open the link we sent to {email}. The
         link lasts 24 hours.
@@ -127,7 +127,7 @@ function AskForLink({ warning }: { readonly warning?: string }) {
   const resend = useMutation({ mutationFn: resendVerification });
 
   return (
-    <Screen title="Verify your email" backTo="/sign-in">
+    <Screen title="Verify your email" back={{ to: '/sign-in', name: 'sign in' }}>
       {warning === undefined || !resend.isIdle ? null : <Warning>{warning}</Warning>}
       <p className={styles.intro}>
         Type the email you signed up with. We’ll send a new link to verify it.

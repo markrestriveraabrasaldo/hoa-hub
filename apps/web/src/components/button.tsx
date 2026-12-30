@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Arrow } from './arrow.tsx';
 import styles from './button.module.css';
 
 interface ButtonProps {
@@ -42,19 +43,29 @@ export function Button({
   );
 }
 
-/** A link that looks like a button, for the one thing to do next. */
+/**
+ * A link that looks like a button. The secondary one has an arrow, which says
+ * that it leads to another page and changes nothing.
+ */
 export function ButtonLink({
   to,
   kind = 'main',
+  inNewTab = false,
   children,
 }: {
   readonly to: string;
   readonly kind?: 'main' | 'secondary';
+  readonly inNewTab?: boolean;
   readonly children: string;
 }) {
   return (
-    <Link to={to} className={`${styles.button} ${styles[kind]}`}>
+    <Link
+      to={to}
+      className={`${styles.button} ${styles[kind]}`}
+      {...(inNewTab ? { target: '_blank', rel: 'noreferrer' } : {})}
+    >
       {children}
+      {kind === 'secondary' ? <Arrow points="on" /> : null}
     </Link>
   );
 }

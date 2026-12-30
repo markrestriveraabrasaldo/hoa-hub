@@ -16,7 +16,7 @@ export function NewPassPage() {
     <Screen
       title="New gate pass"
       kicker={about.data === undefined ? undefined : `For ${about.data.lot.name}`}
-      backTo="/passes"
+      back={{ to: '/passes', name: 'passes' }}
     >
       <Loaded query={about}>
         {(loaded) => (
@@ -40,6 +40,10 @@ export function NewLotPassPage() {
     <DeskPage
       title="New gate pass"
       summary={about.data === undefined ? 'For a visitor' : `For ${about.data.lot.name}`}
+      back={{
+        to: `/gate-passes/lots/${id}`,
+        name: about.data === undefined ? 'the lot' : `passes for ${about.data.lot.name}`,
+      }}
     >
       <Sheets>
         <Sheet title="Visitor">

@@ -29,7 +29,11 @@ function usePaymentPage() {
 export function PayPage() {
   const about = usePaymentPage();
   return (
-    <Screen title="Submit payment" kicker={about.data?.lot.name} backTo="/bills">
+    <Screen
+      title="Submit payment"
+      kicker={about.data?.lot.name}
+      back={{ to: '/bills', name: 'bills' }}
+    >
       <Loaded query={about}>
         {(loaded) =>
           loaded.paymentDetails === null ? (
@@ -83,7 +87,11 @@ export function EditPaymentPage() {
     queryFn: ({ signal }) => fetchPayment(id, signal),
   });
   return (
-    <Screen title="Edit payment" kicker={about.data?.lot.name} backTo={`/bills/payments/${id}`}>
+    <Screen
+      title="Edit payment"
+      kicker={about.data?.lot.name}
+      back={{ to: `/bills/payments/${id}`, name: 'the payment' }}
+    >
       <Loaded query={payment}>
         {(old) => (
           <Loaded query={about}>

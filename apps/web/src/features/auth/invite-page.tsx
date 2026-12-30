@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router';
-import { Button } from '../../components/button.tsx';
+import { useLocation } from 'react-router';
+import { Button, ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
@@ -31,9 +31,9 @@ function NotValid() {
   return (
     <Screen title="Your invite">
       <Warning>{NOT_VALID}</Warning>
-      <Link to="/sign-in" className={`${styles.link} ${styles.linkCentered}`}>
+      <ButtonLink kind="secondary" to="/sign-in">
         Go to sign in
-      </Link>
+      </ButtonLink>
     </Screen>
   );
 }
@@ -52,9 +52,9 @@ function Invitation({ token }: { readonly token: string }) {
     return (
       <Screen title="Your invite">
         <StateMessage title="Account created">You can sign in now.</StateMessage>
-        <Link to="/sign-in" className={`${styles.link} ${styles.linkCentered}`}>
+        <ButtonLink kind="secondary" to="/sign-in">
           Go to sign in
-        </Link>
+        </ButtonLink>
       </Screen>
     );
   }

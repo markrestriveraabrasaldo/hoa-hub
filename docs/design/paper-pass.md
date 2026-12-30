@@ -115,7 +115,7 @@ Sizes are in px. "Ink" is `#1B211D`, "muted" is `#5E5A4C`, "manila" is `#EDE6D3`
 - At least 72 tall, padding 14 16 10, manila background, no rule below.
 - Kicker above the title (the sub line): 10.5 / 800, uppercase, .14em, Pine.
 - Title: 28 / 800, letter spacing -.02em, line height 1.08, ink.
-- Back: `back` icon 24 in a 44 × 44 area.
+- The way back is a button of its own, above the top bar. See Ways to another page.
 - Guard screens: ink background, white title, gold `#E3BE62` kicker.
 - Home is different: kicker with the HOA name, then today's date at 36 / 800, then name and lot at 15 muted.
 
@@ -139,6 +139,15 @@ White background, sheet shadow, square, no border, 16 padding, 8 gap. On Home an
 All: at least 48 tall (52 for the one main action on Home, 40 in wide-screen page actions and table rows), padding 0 16, 4px corners, 15 / 600, icon 20 with an 8 gap. The action area at the bottom of a phone screen is manila, with no white bar and no rule.
 
 Inline action link: 16 / 800, Pine, 2.5px bottom border in the same color. Quiet version: 16 / 600 muted with a 2px `#CFC8B4` bottom border. Destructive version in `#A33A1E`.
+
+### Ways to another page
+
+Mark chose this on December 30, 2026, because small underlined links were hard to find.
+
+- Back: above the title, at the left. A secondary button as wide as its words, at least 44 tall, with a `back` arrow 20 before them. It names the page: "Back to all HOAs". Every page that is opened from another page has one, on a phone and on a wide screen. A page in the menu has none.
+- On to another page: a secondary button with an arrow 20 after its words. A black main button has no arrow.
+- A row that opens something: the whole row can be pressed, and it turns `#E2E8DC` under the pointer. At its end stand a word such as "Open" in 15 / 700 Pine and an arrow 20.
+- An underlined link stays only inside a sentence, and for "Forgot password?" on the sign-in screen, which must not stand out more than Sign in.
 
 ### Stamp (status)
 

@@ -227,10 +227,9 @@ describe('the passes of a lot, for an admin', () => {
     expect(await screen.findByText('Juan Cruz')).toBeVisible();
     expect(address()).toBe('/gate-passes/7');
     expect(await button('Cancel pass')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Passes for Phase 2, Lot 14' })).toHaveAttribute(
-      'href',
-      '/gate-passes/lots/14',
-    );
+    expect(
+      screen.getByRole('link', { name: 'Back to passes for Phase 2, Lot 14' }),
+    ).toHaveAttribute('href', '/gate-passes/lots/14');
   });
 
   it('makes a pass for the lot', async () => {

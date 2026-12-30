@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { matchPath, NavLink, useLocation } from 'react-router';
+import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 
 export interface MenuItem {
@@ -64,15 +65,18 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
 interface DeskPageProps {
   readonly title: string;
   readonly summary: string;
+  /** The page this one was opened from. Left out on a page in the side menu. */
+  readonly back?: BackTo;
   /** The page's main action, at the top right. */
   readonly action?: ReactNode;
   readonly children: ReactNode;
 }
 
-export function DeskPage({ title, summary, action, children }: DeskPageProps) {
+export function DeskPage({ title, summary, back, action, children }: DeskPageProps) {
   return (
     <>
       <title>{`${title} · HOA Hub`}</title>
+      {back === undefined ? null : <BackLink {...back} />}
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.title}>{title}</h1>

@@ -41,6 +41,21 @@ test('the menu of an admin shows the page they are at, also on a phone', async (
   await expect(link).toBeInViewport({ ratio: 0.9 });
 });
 
+test('a row opens wherever it is pressed, and the page says how to go back', async ({ page }) => {
+  await signIn(page, 'sam.navarro@hoa-hub.test');
+  await page.getByRole('link', { name: 'HOAs' }).click();
+  // On the name, far from the word "Open" at the end of the row.
+  const list = page.getByRole('list', { name: 'HOAs' });
+  const row = list.getByRole('listitem').filter({ hasText: 'WC-3A' });
+  await row.click({ position: { x: 24, y: 24 } });
+  await expect(page.getByRole('heading', { level: 1, name: 'WC-3A' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Open support view' }).click();
+  await page.getByRole('link', { name: 'Back to WC-3A' }).click();
+  await page.getByRole('link', { name: 'Back to all HOAs' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'HOAs' })).toBeVisible();
+});
+
 test('the map keeps its room on a tablet held upright', async ({ page }, { project }) => {
   test.skip(isPhone(project.name), 'The size is the same in both projects.');
   await signIn(page, 'juan.cruz@hoa-hub.test');

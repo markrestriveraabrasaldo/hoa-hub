@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { ButtonLink } from '../components/button.tsx';
 import { Screen } from '../components/screen.tsx';
 import { Warning } from '../components/slip.tsx';
 
@@ -16,7 +16,9 @@ export function NotFoundPage() {
   return (
     <Screen title="Page not found">
       <p>There is no page at this address.</p>
-      <Link to="/">Go to HOA Hub</Link>
+      <ButtonLink kind="secondary" to="/">
+        Go to HOA Hub
+      </ButtonLink>
     </Screen>
   );
 }

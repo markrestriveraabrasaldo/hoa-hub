@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Button, ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
@@ -37,11 +37,11 @@ export function ResetPasswordPage() {
 
 function LinkNotValid() {
   return (
-    <Screen title="Set a new password" backTo="/sign-in">
+    <Screen title="Set a new password" back={{ to: '/sign-in', name: 'sign in' }}>
       <Warning>This link has expired or was already used. Ask for a new one.</Warning>
-      <Link to="/forgot-password" className={`${styles.link} ${styles.linkCentered}`}>
+      <ButtonLink kind="secondary" to="/forgot-password">
         Send a new link
-      </Link>
+      </ButtonLink>
     </Screen>
   );
 }
@@ -63,7 +63,7 @@ function OpenedLink({ token }: { readonly token: string }) {
   }
   if (!link.isSuccess) {
     return (
-      <Screen title="Set a new password" backTo="/sign-in">
+      <Screen title="Set a new password" back={{ to: '/sign-in', name: 'sign in' }}>
         <Loaded query={link}>{() => null}</Loaded>
       </Screen>
     );
@@ -94,7 +94,7 @@ function NewPasswordForm({ token }: { readonly token: string }) {
   }
   const warning = generalError(reset.error, ['password']);
   return (
-    <Screen title="Set a new password" backTo="/sign-in">
+    <Screen title="Set a new password" back={{ to: '/sign-in', name: 'sign in' }}>
       <form
         className={styles.form}
         noValidate

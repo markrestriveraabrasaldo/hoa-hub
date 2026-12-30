@@ -45,10 +45,6 @@
   font-size: var(--text-body-small-size);
 }
 
-.linkCentered {
-  align-self: center;
-}
-
 /* A link that is the page's main action, drawn as the main button. */
 .buttonLink {
   display: inline-flex;

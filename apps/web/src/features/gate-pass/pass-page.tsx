@@ -31,7 +31,7 @@ export function PassPage() {
     <Screen
       title={pass.data === undefined ? 'Gate pass' : visitedStatusOf(pass.data).title}
       kicker={pass.data === undefined ? undefined : `${typeName(pass.data)} · ${pass.data.lotName}`}
-      backTo="/passes"
+      back={{ to: '/passes', name: 'passes' }}
     >
       <Loaded query={pass}>
         {(loaded) => (
@@ -69,13 +69,14 @@ export function LotPassPage() {
     <DeskPage
       title={pass.data === undefined ? 'Gate pass' : visitedStatusOf(pass.data).title}
       summary={pass.data === undefined ? '' : `${typeName(pass.data)} · ${pass.data.lotName}`}
-      action={
-        pass.data === undefined ? null : (
-          <Link to={`/gate-passes/lots/${String(pass.data.lotId)}`} className={styles.link}>
-            {`Passes for ${pass.data.lotName}`}
-          </Link>
-        )
-      }
+      {...(pass.data === undefined
+        ? {}
+        : {
+            back: {
+              to: `/gate-passes/lots/${String(pass.data.lotId)}`,
+              name: `passes for ${pass.data.lotName}`,
+            },
+          })}
     >
       <Loaded query={pass}>
         {(loaded) => (

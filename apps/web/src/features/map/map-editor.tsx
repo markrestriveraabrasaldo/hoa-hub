@@ -67,12 +67,10 @@ interface MapEditorProps {
   readonly hoaId: number;
   /** A Product Owner, who edits as hoa-hub support. */
   readonly asSupport: boolean;
-  /** The way out, for someone whose menu does not lead there. */
-  readonly exit?: ReactNode;
 }
 
 /** The map editor of one HOA (add-map, editing). */
-export function MapEditor({ hoaId, asSupport, exit }: MapEditorProps) {
+export function MapEditor({ hoaId, asSupport }: MapEditorProps) {
   const opened = useQuery({
     queryKey: ['map', 'editor', hoaId],
     queryFn: () => openEditor(hoaId),
@@ -99,7 +97,11 @@ export function MapEditor({ hoaId, asSupport, exit }: MapEditorProps) {
     <DeskPage
       title={asSupport && data !== undefined ? `${data.hoaName} · Edit map` : 'Edit map'}
       summary={summary}
-      action={exit}
+      back={
+        asSupport
+          ? { to: `/hoas/${String(hoaId)}`, name: data?.hoaName ?? 'the HOA' }
+          : { to: '/map', name: 'the map' }
+      }
     >
       {asSupport && data !== undefined ? (
         <Note>

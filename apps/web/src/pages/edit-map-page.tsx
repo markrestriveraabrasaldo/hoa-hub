@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { meQuery } from '../features/auth/use-me.ts';
 import { MapEditor } from '../features/map/map-editor.tsx';
 import { NotFoundPage } from './problem-page.tsx';
@@ -16,7 +16,7 @@ export function SupportEditMapPage() {
   const { id = '' } = useParams();
   const hoaId = Number(id);
   return Number.isSafeInteger(hoaId) && hoaId > 0 ? (
-    <MapEditor hoaId={hoaId} asSupport exit={<Link to={`/hoas/${id}`}>Exit</Link>} />
+    <MapEditor hoaId={hoaId} asSupport />
   ) : (
     <NotFoundPage />
   );
