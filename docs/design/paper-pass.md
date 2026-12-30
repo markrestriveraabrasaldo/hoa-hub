@@ -341,6 +341,16 @@ Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on th
 - Under the finished ticket, a row for each thing to open: The visit, See what the visitor sees, Change or cancel. The share button is the only button on the page.
 - In the list, the pass that comes next is a small ticket under "Next to come", or "Here now" once the visitor is in. The others are gate stubs under "Later".
 
+### A pass for household staff
+
+- Type tile over the whole width of the grid, with a line under the label at the size of a caption.
+- Two steps: "The person", "The days". No people, plate number or note.
+- Days: seven boxes of the same width, 4 apart, the height of a button, `Sun` to `Sat` at 700 in the size of a caption. Picked: Pine with white. From and To beside each other. How long: three tabs.
+- On the ticket: seven letters in boxes of 28 above the times. A work day is a white box with a Pine letter. The words beside it say the same, such as "Mon to Sat".
+- At the gate the same boxes on white, work days in Pine, with a line under today.
+- Its page has "Days they came" and "Pause or stop". Stop asks first. Pause does not, because it can be turned on again.
+- In the list they come after the visitors, and are never "Next to come".
+
 ### Map
 
 Ground `#E4DCC6`, roads white, lots white with a 1px `#8C8672` outline, your lot Pine with a white number, route a dotted Pine line (4 wide, round dots 7 apart), places `#E2E8DC` with a Pine outline.

@@ -444,7 +444,7 @@ describe('visitor passes', () => {
       expect((await get('pass-form', juan)).body).toEqual({
         lot: { id: lot14, name: 'Lot 14' },
         timeZone: 'Asia/Manila',
-        needsApproval: ['construction'],
+        needsApproval: ['construction', 'staff'],
       });
     });
   });
@@ -452,19 +452,27 @@ describe('visitor passes', () => {
 
 describe('what a pass is at a moment', () => {
   const now = new Date('2026-12-29T14:00:00Z');
+  const type = 'guest';
   const startsAt = now;
   const endsAt = now;
   const later = new Date(now.getTime() + 1);
 
   it('ends exactly at its end, and is not approved exactly at its start', () => {
-    expect(statusAt({ status: 'active', startsAt, endsAt }, now)).toBe('ended');
-    expect(statusAt({ status: 'active', startsAt, endsAt: later }, now)).toBe('active');
-    expect(statusAt({ status: 'waiting_approval', startsAt, endsAt: later }, now)).toBe(
+    expect(statusAt({ type, status: 'active', startsAt, endsAt }, now)).toBe('ended');
+    expect(statusAt({ type, status: 'active', startsAt, endsAt: later }, now)).toBe('active');
+    expect(statusAt({ type, status: 'waiting_approval', startsAt, endsAt: later }, now)).toBe(
       'not_approved',
     );
-    expect(statusAt({ status: 'waiting_approval', startsAt: later, endsAt: later }, now)).toBe(
-      'waiting_approval',
+    expect(
+      statusAt({ type, status: 'waiting_approval', startsAt: later, endsAt: later }, now),
+    ).toBe('waiting_approval');
+    // One for household staff goes on for months, so it can still be approved.
+    expect(
+      statusAt({ type: 'staff', status: 'waiting_approval', startsAt, endsAt: later }, now),
+    ).toBe('waiting_approval');
+    expect(statusAt({ type: 'staff', status: 'waiting_approval', startsAt, endsAt }, now)).toBe(
+      'not_approved',
     );
-    expect(statusAt({ status: 'cancelled', startsAt, endsAt }, now)).toBe('cancelled');
+    expect(statusAt({ type, status: 'cancelled', startsAt, endsAt }, now)).toBe('cancelled');
   });
 });

@@ -54,7 +54,10 @@ export async function saveCheckIn(
     idTypes,
     requestKey,
   }: Omit<Request, 'passId'> & {
-    readonly pass: Pick<typeof passes.$inferSelect, 'id' | 'multiDay' | 'createdByAccountId'>;
+    readonly pass: Pick<
+      typeof passes.$inferSelect,
+      'id' | 'type' | 'multiDay' | 'createdByAccountId'
+    >;
     readonly today: string;
     readonly gate: DutyGate;
     readonly idTypes: readonly IdType[];
@@ -95,9 +98,12 @@ export async function saveCheckIn(
   await tx
     .insert(idChecks)
     .values(idTypes.map((idType) => ({ hoaId, gateEventId: event.id, idType })));
-  const alerts = await notifyMaker(data, pass.createdByAccountId, {
-    kind: 'checked_in',
-    gateEventId: event.id,
-  });
+  const alerts = await notifyMaker(
+    data,
+    pass.createdByAccountId,
+    { kind: 'checked_in', gateEventId: event.id },
+    // Two emails on every work day are too many.
+    { byEmail: pass.type !== 'staff' },
+  );
   return { at: event.at, alerts };
 }

@@ -96,3 +96,14 @@ export class PassCheckedInError extends AppError {
     super('The visitor has checked in. Now you can only raise the number of people.');
   }
 }
+
+/** What an admin approved for household staff stays as it is (household-staff spec, "Pause or stop"). */
+export class StaffPassFixedError extends AppError {
+  override readonly name = 'StaffPassFixedError';
+  readonly status = 409;
+  readonly code = 'staff_pass_fixed';
+
+  constructor() {
+    super('This pass can’t be changed. Stop it, and make a new one with the right days.');
+  }
+}

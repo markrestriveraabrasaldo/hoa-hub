@@ -68,7 +68,9 @@ export function NewsList({
             </section>
           ))}
           <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
-          <p className={styles.quiet}>We also email you each of these.</p>
+          <p className={styles.quiet}>
+            We also email you, except when household staff come and go.
+          </p>
         </div>
       )}
     </Loaded>

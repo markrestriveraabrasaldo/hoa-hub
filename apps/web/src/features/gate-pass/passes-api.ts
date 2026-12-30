@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiGet, apiPatch, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
 import { listPath, pageOf } from '../../lib/paging.ts';
 
-export const passType = z.enum(['guest', 'delivery', 'service', 'construction']);
+export const passType = z.enum(['guest', 'delivery', 'service', 'construction', 'staff']);
 export type PassType = z.infer<typeof passType>;
 
 /** What a member's form needs: the lot it is for, and the time zone of its times. */
@@ -14,6 +14,14 @@ const passForm = z.object({
 });
 export type PassForm = z.infer<typeof passForm>;
 
+/** When household staff come. Every other pass has none of it. */
+export const workFields = {
+  /** Only of household staff: the days of the week, from Sunday as 0, and from when to when. */
+  workDays: z.array(z.number()).nullable().default(null),
+  workFrom: z.string().nullable().default(null),
+  workTo: z.string().nullable().default(null),
+};
+
 const pass = z.object({
   id: z.number(),
   visitorName: z.string(),
@@ -23,6 +31,9 @@ const pass = z.object({
   plateNumber: z.string().nullable(),
   /** One entry a day, instead of one entry. */
   multiDay: z.boolean(),
+  ...workFields,
+  /** Since when it is paused. Only for household staff. */
+  pausedAt: z.iso.datetime().nullable().default(null),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
   status: z.enum(['waiting_approval', 'active', 'rejected', 'not_approved', 'cancelled', 'ended']),
@@ -58,7 +69,7 @@ const passDetails = visitedPass.extend({
   /** An admin approved it for the times it has. */
   isApproved: z.boolean(),
   /** What the person looking can change. `all` is also cancelling, and `people` only a higher number. */
-  changes: z.enum(['all', 'people', 'none']),
+  changes: z.enum(['all', 'people', 'pause_or_stop', 'stop', 'none']),
   /** Both only for the person who made the pass, while it can still be used. */
   backupCode: z.string().nullable(),
   linkToken: z.string().nullable(),
@@ -67,7 +78,18 @@ export type PassDetails = z.infer<typeof passDetails>;
 
 /** What a visitor sees of their pass: nothing about the people who live there. */
 const visitorPass = pass
-  .pick({ visitorName: true, type: true, people: true, startsAt: true, endsAt: true, status: true })
+  .pick({
+    visitorName: true,
+    type: true,
+    people: true,
+    workDays: true,
+    workFrom: true,
+    workTo: true,
+    pausedAt: true,
+    startsAt: true,
+    endsAt: true,
+    status: true,
+  })
   .extend({
     hoaName: z.string(),
     lotName: z.string(),
@@ -127,6 +149,23 @@ export async function openVisitorPass(token: string): Promise<VisitorPass> {
 
 export async function createPass(lotId: number, input: NewPass) {
   return newPass.parse(await readJson(await apiPost(`lots/${String(lotId)}/passes`, input)));
+}
+
+export interface NewStaffPass {
+  readonly visitorName: string;
+  readonly workDays: readonly number[];
+  /** Such as `07:00`. */
+  readonly workFrom: string;
+  readonly workTo: string;
+  readonly months: number;
+}
+
+export async function createStaffPass(lotId: number, input: NewStaffPass) {
+  return newPass.parse(await readJson(await apiPost(`lots/${String(lotId)}/staff-passes`, input)));
+}
+
+export async function pausePass(id: number, isPaused: boolean): Promise<void> {
+  await apiPost(`passes/${String(id)}/${isPaused ? 'pause' : 'resume'}`);
 }
 
 /** What to change about a pass. What is left out stays as it is. */

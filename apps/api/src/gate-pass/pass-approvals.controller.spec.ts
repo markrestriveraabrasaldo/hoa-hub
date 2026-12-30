@@ -233,7 +233,9 @@ describe('approving passes', () => {
 
   describe('the types that need approval', () => {
     it('is only construction at first', async () => {
-      expect((await get('pass-settings', maria)).body).toEqual({ needsApproval: ['construction'] });
+      expect((await get('pass-settings', maria)).body).toEqual({
+        needsApproval: ['construction', 'staff'],
+      });
       expect(await statusOf(await create(crew({ type: 'service' })))).toBe('active');
     });
 
@@ -246,9 +248,11 @@ describe('approving passes', () => {
       expect(await statusOf(await create(crew({ type: 'guest' })))).toBe('active');
       expect(await statusOf(before)).toBe('active');
       expect((await get('pass-form', juan)).body).toMatchObject({
-        needsApproval: ['service', 'construction'],
+        needsApproval: ['service', 'construction', 'staff'],
       });
-      expect((await get('pass-settings', liza)).body).toEqual({ needsApproval: ['construction'] });
+      expect((await get('pass-settings', liza)).body).toEqual({
+        needsApproval: ['construction', 'staff'],
+      });
     });
 
     it('records what changed, and nothing when nothing did', async () => {
@@ -273,7 +277,9 @@ describe('approving passes', () => {
         status: 400,
         body: { fields: [{ message: 'Construction passes always need approval.' }] },
       });
-      expect((await get('pass-settings', maria)).body).toEqual({ needsApproval: ['construction'] });
+      expect((await get('pass-settings', maria)).body).toEqual({
+        needsApproval: ['construction', 'staff'],
+      });
     });
 
     it('is not for a member or a guard', async () => {

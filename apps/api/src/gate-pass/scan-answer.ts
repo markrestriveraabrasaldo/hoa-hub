@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import type { HoaData } from '../auth/hoa-scope.js';
-import { dayIn } from '../payments/hoa-calendar.js';
+import { clockIn, dayIn, weekdayOf } from '../payments/hoa-calendar.js';
 import { checkGate } from './gate-coverage.js';
 import type { DutyGate } from './gate-duty.service.js';
 import { gateEvents, gates, type passes, visits } from './gate-pass.schema.js';
@@ -11,6 +11,10 @@ export type ScanResult =
   | 'not_yet_valid'
   | 'expired'
   | 'cancelled'
+  /** These three only for household staff. */
+  | 'paused'
+  | 'not_a_work_day'
+  | 'outside_work_hours'
   | 'not_approved'
   | 'already_used'
   | 'checked_in_elsewhere'
@@ -67,6 +71,9 @@ export async function answerFor({ data, pass, gate }: Found, now: Date): Promise
   if (status !== 'active') {
     return { ...only(CLOSED[status]), inside };
   }
+  if (pass.pausedAt !== null) {
+    return { ...only('paused'), inside };
+  }
   if (!place.valid) {
     return { ...only('wrong_gate'), otherGates: place.rightGates.map(({ name }) => name) };
   }
@@ -85,8 +92,23 @@ export async function answerFor({ data, pass, gate }: Found, now: Date): Promise
   }
   const [elsewhere] = sameKind;
   return elsewhere === undefined
-    ? { ...only('valid'), inside }
+    ? { ...only(workAnswer(pass, now)), inside }
     : { result: 'checked_in_elsewhere', otherGates: [elsewhere.gate], inside };
+}
+
+/** Household staff come in on their days, between their hours. Any other pass has none. */
+function workAnswer(
+  { workDays, workFrom, workTo, timeZone }: Found['pass'],
+  now: Date,
+): 'valid' | 'not_a_work_day' | 'outside_work_hours' {
+  if (workDays === null || workFrom === null || workTo === null) {
+    return 'valid';
+  }
+  if (!workDays.includes(weekdayOf(dayIn(timeZone, now)))) {
+    return 'not_a_work_day';
+  }
+  const time = clockIn(timeZone, now);
+  return time >= workFrom && time < workTo ? 'valid' : 'outside_work_hours';
 }
 
 type VisitEvent = Awaited<ReturnType<typeof eventsOf>>[number];

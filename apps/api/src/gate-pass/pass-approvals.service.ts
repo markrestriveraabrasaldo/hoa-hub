@@ -12,7 +12,7 @@ import { PASS_AUDIT_ACTIONS, recordPassEvent } from './gate-pass-audit.js';
 import { PassNotWaitingError } from './gate-pass-errors.js';
 import { passes } from './gate-pass.schema.js';
 import { NotificationsService, notifyMaker } from './notifications.service.js';
-import { statusAt } from './pass-status.js';
+import { approvableUntil, statusAt } from './pass-status.js';
 import { passColumns, type PassView } from './passes.service.js';
 
 export interface WaitingPass extends PassView {
@@ -108,7 +108,7 @@ export class PassApprovalsService {
 
 /** One that has started was not approved in time, so it does not wait any more. */
 export function waitingPasses(data: HoaData, now: Date) {
-  return data.owns(passes, eq(passes.status, 'waiting_approval'), gt(passes.startsAt, now));
+  return data.owns(passes, eq(passes.status, 'waiting_approval'), gt(approvableUntil, now));
 }
 
 /** The pass, locked, if it still waits. Of two admins who decide at once, only the first does. */

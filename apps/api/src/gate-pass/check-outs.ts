@@ -20,7 +20,7 @@ export async function saveCheckOut(
     requestKey,
     now,
   }: {
-    readonly pass: Pick<typeof passes.$inferSelect, 'id' | 'createdByAccountId'>;
+    readonly pass: Pick<typeof passes.$inferSelect, 'id' | 'type' | 'createdByAccountId'>;
     readonly visitId: number;
     readonly gate: DutyGate;
     readonly caller: Caller;
@@ -48,9 +48,11 @@ export async function saveCheckOut(
   if (event === undefined) {
     throw new Error('The database did not return the new check-out.');
   }
-  const alerts = await notifyMaker(data, pass.createdByAccountId, {
-    kind: 'checked_out',
-    gateEventId: event.id,
-  });
+  const alerts = await notifyMaker(
+    data,
+    pass.createdByAccountId,
+    { kind: 'checked_out', gateEventId: event.id },
+    { byEmail: pass.type !== 'staff' },
+  );
   return { at: event.at, alerts };
 }

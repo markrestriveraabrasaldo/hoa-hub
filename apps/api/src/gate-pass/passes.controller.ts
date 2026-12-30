@@ -19,6 +19,8 @@ import {
   type PassInput,
   type PassList,
   PassesService,
+  STAFF_MONTHS,
+  type StaffPassInput,
 } from './passes.service.js';
 
 const PEOPLE_MESSAGE = `The number of people must be 1 to ${String(MAX_PEOPLE)}.`;
@@ -39,23 +41,52 @@ const note = z
 const startsAt = clockTime('Pick when the visit starts.');
 const endsAt = clockTime('Pick when the visit ends.');
 
+const plateNumber = z
+  .string()
+  .max(50, 'Use at most 10 letters and numbers.')
+  .default('')
+  // `abc 1234` and `ABC-1234` are one car.
+  .transform((typed) => typed.replaceAll(/[\s-]/g, '').toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9]{0,10}$/, 'Use at most 10 letters and numbers.'))
+  .transform((plate) => (plate === '' ? null : plate));
+
+const visitorName = nameSchema('Enter the name of your visitor.');
+
 const passSchema = z.strictObject({
-  visitorName: nameSchema('Enter the name of your visitor.'),
-  type: z.enum(PASS_TYPES, 'Pick what the visit is for.'),
+  visitorName,
+  // Household staff have a pass of their own kind.
+  type: z.enum(PASS_TYPES, 'Pick what the visit is for.').exclude(['staff']),
   note: note.default(null),
   people,
-  plateNumber: z
-    .string()
-    .max(50, 'Use at most 10 letters and numbers.')
-    .default('')
-    // `abc 1234` and `ABC-1234` are one car.
-    .transform((typed) => typed.replaceAll(/[\s-]/g, '').toUpperCase())
-    .pipe(z.string().regex(/^[A-Z0-9]{0,10}$/, 'Use at most 10 letters and numbers.'))
-    .transform((plate) => (plate === '' ? null : plate)),
+  plateNumber,
   multiDay: z.boolean(),
   startsAt,
   endsAt,
 });
+
+const DAYS_MESSAGE = 'Pick the days they come.';
+const workTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a time.');
+
+const staffPassSchema = z
+  .strictObject({
+    visitorName,
+    workDays: z
+      .array(z.number().int().min(0).max(6))
+      .min(1, DAYS_MESSAGE)
+      .max(7, DAYS_MESSAGE)
+      .refine((days) => new Set(days).size === days.length, DAYS_MESSAGE)
+      .transform((days) => days.toSorted((one, other) => one - other)),
+    workFrom: workTime,
+    workTo: workTime,
+    months: z.union(
+      STAFF_MONTHS.map((months) => z.literal(months)),
+      'Pick how long they work for you.',
+    ),
+  })
+  .refine(({ workFrom, workTo }) => workFrom < workTo, {
+    path: ['workTo'],
+    message: 'Pick a time after the start. A pass can’t go past midnight.',
+  });
 
 /** What is left out stays as it is. */
 const changeSchema = z.strictObject({ startsAt, endsAt, people, note }).partial();
@@ -103,6 +134,37 @@ export class PassesController {
     @Body({ schema: passSchema }) body: PassInput,
   ): Promise<{ readonly id: number }> {
     return this.passes.create(caller, id, body);
+  }
+
+  @Allow('hoa_admin', 'hoa_member')
+  @Post('lots/:id/staff-passes')
+  createForStaff(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+    @Body({ schema: staffPassSchema }) body: StaffPassInput,
+  ): Promise<{ readonly id: number }> {
+    return this.passes.createForStaff(caller, id, body);
+  }
+
+  /** For a day off or a vacation. Only the person who made it does this. */
+  @Allow('hoa_admin', 'hoa_member')
+  @Post('passes/:id/pause')
+  @HttpCode(204)
+  pause(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    return this.changes.pause(caller, id, true);
+  }
+
+  @Allow('hoa_admin', 'hoa_member')
+  @Post('passes/:id/resume')
+  @HttpCode(204)
+  resume(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: idParamSchema }) { id }: IdParam,
+  ): Promise<void> {
+    return this.changes.pause(caller, id, false);
   }
 
   @Allow('hoa_admin', 'hoa_member')

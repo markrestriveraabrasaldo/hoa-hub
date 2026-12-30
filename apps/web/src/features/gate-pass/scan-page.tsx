@@ -222,7 +222,8 @@ function Outcome({
           </Band>
         }
       >
-        <Note>The resident who made the pass gets an email.</Note>
+        {/* Household staff leave every day, which the resident sees in the app. */}
+        {pass.type === 'staff' ? null : <Note>The resident who made the pass gets an email.</Note>}
         <NextButton onNext={onNext} />
       </Columns>
     );

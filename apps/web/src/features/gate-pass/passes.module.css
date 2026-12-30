@@ -597,3 +597,103 @@ a.stub:active {
     transform: translateY(2%);
   }
 }
+
+/* The days of household staff, on the ticket. */
+.week {
+  display: flex;
+  gap: 5px;
+  margin-top: 14px;
+}
+
+.week span {
+  width: 28px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-button);
+  font-size: var(--text-caption-size);
+  line-height: 25px;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.week .works {
+  border-color: var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  font-weight: 800;
+  opacity: 1;
+}
+
+/* On white, for the guard. A line under today. */
+.onSheet {
+  margin-top: 0;
+}
+
+.week.onSheet .works {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.week .today {
+  box-shadow:
+    0 3px 0 var(--color-surface),
+    0 6px 0 currentColor;
+  opacity: 1;
+}
+
+.week.onSheet .works.today {
+  box-shadow:
+    0 3px 0 var(--color-surface),
+    0 6px 0 var(--color-brand);
+}
+
+/* Picking them: seven buttons that fit on the narrowest phone. */
+.days {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dayChoices {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.dayChoices label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--size-button-height);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dayChoices label:has(:checked) {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.dayChoices label:has(:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.dayChoices input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}

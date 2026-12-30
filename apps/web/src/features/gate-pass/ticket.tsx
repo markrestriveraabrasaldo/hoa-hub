@@ -1,9 +1,11 @@
 import { QrCode } from '../../components/qr-code.tsx';
 import { type Span } from '../../lib/calendar.ts';
+import { formatDay } from '../../lib/dates.ts';
 import { draftTime, ticketTimes } from './pass-times.ts';
-import { peopleText, statusOf, typeName } from './pass-words.ts';
+import { aboutText, statusOf, typeName } from './pass-words.ts';
 import type { PassType, VisitorPass } from './passes-api.ts';
 import styles from './passes.module.css';
+import { DAY_NAMES, daysText, hoursText, type Work } from './work-days.ts';
 
 const OVER = 'This pass can’t be used any more.';
 /** Why there are no codes on the ticket. */
@@ -44,15 +46,17 @@ export function Ticket({
         <p className={styles.going}>
           {typeName(pass)} · going to {pass.lotName}
         </p>
+        {pass.workDays === null ? null : <WorkDays days={pass.workDays} />}
         <dl className={styles.fields}>
-          {[...ticketTimes(pass), { label: 'People', value: String(people) }].map(
-            ({ label, value }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ),
-          )}
+          {[
+            ...ticketTimes(pass),
+            ...(pass.workDays === null ? [{ label: 'People', value: String(people) }] : []),
+          ].map(({ label, value }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
         </dl>
       </div>
       <div className={styles.back}>
@@ -87,12 +91,15 @@ export function DraftTicket({
   people,
   lotName,
   times,
+  work,
 }: {
   readonly visitorName: string;
   readonly type: PassType;
   readonly people: number;
   readonly lotName: string;
   readonly times: Span;
+  /** For household staff, instead of the times. `until` is their last day. */
+  readonly work?: (Work & { readonly until: string }) | undefined;
   readonly label?: string;
 }) {
   return (
@@ -104,18 +111,53 @@ export function DraftTicket({
         <p className={visitorName === '' ? `${styles.visitor} ${styles.missing}` : styles.visitor}>
           {visitorName === '' ? 'Visitor’s name' : visitorName}
         </p>
-        <p className={styles.going}>{`${typeName({ type })} · ${peopleText({ people })}`}</p>
+        <p className={styles.going}>{aboutText({ type, people })}</p>
+        {work === undefined ? null : <WorkDays days={work.workDays} />}
         <dl className={styles.fields}>
-          <div>
-            <dt>Starts</dt>
-            <dd>{draftTime(times.start)}</dd>
-          </div>
-          <div>
-            <dt>Ends</dt>
-            <dd>{draftTime(times.end)}</dd>
-          </div>
+          {(work === undefined
+            ? [
+                { label: 'Starts', value: draftTime(times.start) },
+                { label: 'Ends', value: draftTime(times.end) },
+              ]
+            : [
+                { label: daysText(work.workDays), value: hoursText(work) },
+                { label: 'Until', value: formatDay(work.until) },
+              ]
+          ).map(({ label: name, value }) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
         </dl>
       </div>
     </section>
+  );
+}
+
+/** The seven days of the week, with those they come filled in. The words beside it say the same. */
+export function WorkDays({
+  days,
+  today,
+}: {
+  readonly days: readonly number[];
+  readonly today?: number;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={today === undefined ? styles.week : `${styles.week} ${styles.onSheet}`}
+    >
+      {DAY_NAMES.map((name, day) => (
+        <span
+          key={name}
+          className={[days.includes(day) && styles.works, day === today && styles.today]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {name.charAt(0)}
+        </span>
+      ))}
+    </div>
   );
 }

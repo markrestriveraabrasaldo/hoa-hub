@@ -114,6 +114,19 @@
   stroke: currentColor;
 }
 
+.wide {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+}
+
+.wide .line {
+  font-weight: 400;
+}
+
+.wide:has(input:checked) .line {
+  color: inherit;
+}
+
 /* Drawn by the tab, the tile or the chip around it, and still there for the keyboard and screen readers. */
 .tab input,
 .tile input,

@@ -48,13 +48,19 @@ function OpenedLink({ token }: { readonly token: string }) {
                   <Note>
                     An admin has to approve this pass first. Open this link again before you go.
                   </Note>
-                ) : null}
+                ) : loaded.pausedAt === null ? null : (
+                  <Note>
+                    This pass is paused. Ask the person who sent it to turn it on before you go.
+                  </Note>
+                )}
                 <Ticket pass={loaded} link={visitorLink(token)} />
                 <Note>Bring a valid ID for every person. The guard checks each one.</Note>
               </>
             }
           >
-            {isWaiting ? null : <HowToGetThere token={token} gates={loaded.gates} />}
+            {isWaiting || loaded.pausedAt !== null ? null : (
+              <HowToGetThere token={token} gates={loaded.gates} />
+            )}
           </Columns>
         )}
       </Loaded>

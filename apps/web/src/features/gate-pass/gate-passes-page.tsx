@@ -16,7 +16,7 @@ import { PAGE_SIZE } from '../../lib/paging.ts';
 import { LotsWithPasses } from './lots-sheet.tsx';
 import { PassTabs, useWaitingPasses, WAITING_KEY } from './pass-tabs.tsx';
 import { stubTimes } from './pass-times.ts';
-import { peopleText, TYPES, typeName } from './pass-words.ts';
+import { aboutText, TYPES } from './pass-words.ts';
 import {
   approvePass,
   changePassSettings,
@@ -27,6 +27,7 @@ import {
 } from './passes-api.ts';
 import styles from './passes.module.css';
 import { DraftTicket } from './ticket.tsx';
+import { workOf } from './work-days.ts';
 
 const SETTINGS_KEY = ['pass-settings'];
 
@@ -101,11 +102,7 @@ function WaitingStub({
         <span>{day}</span> <b>{hours.replaceAll(' ', '\u00A0')}</b>
       </span>{' '}
       <span className={styles.who}>
-        <b>{pass.visitorName}</b>{' '}
-        <span>
-          {typeName(pass)} · {peopleText(pass)}
-        </span>{' '}
-        <span>{pass.lot.name}</span>
+        <b>{pass.visitorName}</b> <span>{aboutText(pass)}</span> <span>{pass.lot.name}</span>
       </span>{' '}
       <span className={styles.opens}>
         <RowButton
@@ -154,6 +151,7 @@ function Decide({
   });
   const warning = generalError(approve.error, []);
   const clock = (at: string) => wallClock(new Date(at), timeZone);
+  const work = workOf(pass);
   const optional = [
     { label: 'Plate', value: pass.plateNumber },
     { label: 'Note', value: pass.note },
@@ -169,10 +167,17 @@ function Decide({
         people={pass.people}
         lotName={pass.lot.name}
         times={{ start: clock(pass.startsAt), end: clock(pass.endsAt) }}
+        work={work === null ? undefined : { ...work, until: clock(pass.endsAt).slice(0, 10) }}
       />
       <Leaders
         items={[{ label: 'Asked by', value: pass.createdBy ?? 'Former resident' }, ...optional]}
       />
+      {work === null ? null : (
+        <p className={styles.helper}>
+          You approve it once. The guard still checks an ID every day, and the pass stops when the
+          resident leaves the HOA.
+        </p>
+      )}
       {rejecting ? (
         <ReasonForm
           sendWord="Reject pass"
@@ -227,6 +232,9 @@ export function PassLotsPage() {
   );
 }
 
+/** An admin has to approve these in every HOA. */
+const ALWAYS = ['construction', 'staff'];
+
 /** Which types of passes have to wait for an HOA Admin. */
 export function PassRulesPage() {
   const settings = useQuery({
@@ -234,7 +242,10 @@ export function PassRulesPage() {
     queryFn: ({ signal }) => fetchPassSettings(signal),
   });
   return (
-    <DeskPage title="Gate passes" summary="Construction passes always wait for you.">
+    <DeskPage
+      title="Gate passes"
+      summary="Construction and household staff passes always wait for you."
+    >
       <PassTabs />
       <Sheets>
         <Sheet title="Gate pass approval">
@@ -264,14 +275,14 @@ function SettingsForm({ loaded }: { readonly loaded: PassSettings }) {
       onSubmit={(event) => {
         event.preventDefault();
         const ticked = new FormData(event.currentTarget).getAll('needsApproval');
-        save.mutate(['construction', ...ticked.map(String)]);
+        save.mutate([...ALWAYS, ...ticked.map(String)]);
       }}
     >
       <CheckList
         legend="Pass types that wait for your approval"
         name="needsApproval"
         choices={TYPES.toReversed().map(({ value, label }) =>
-          value === 'construction'
+          ALWAYS.some((always) => always === value)
             ? { value, label: `${label} (always on)`, isFixed: true }
             : { value, label },
         )}

@@ -15,18 +15,19 @@ import { wallClock } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { nextQuarter, otherTimeZone } from './pass-times.ts';
 import { approvalText, longestDays, MAX_PEOPLE, TYPES } from './pass-words.ts';
-import { createPass, type PassForm, type PassType } from './passes-api.ts';
+import { createPass, createStaffPass, type PassForm, type PassType } from './passes-api.ts';
 import styles from './passes.module.css';
+import { lastDayOf, StaffDays, USUAL_PLAN } from './staff-days.tsx';
 import { DraftTicket } from './ticket.tsx';
 
-const STEPS = ['The visitor', 'The visit', 'Anything else'];
+const VISITOR_STEPS = ['The visitor', 'The visit', 'Anything else'];
+const STAFF_STEPS = ['The person', 'The days'];
 /** The fields of each step, to go back to the one with a problem. */
 const FIELDS = [
   ['visitorName', 'type', 'people'],
-  ['startsAt', 'endsAt'],
+  ['startsAt', 'endsAt', 'workDays', 'workFrom', 'workTo', 'months'],
   ['plateNumber', 'note'],
 ];
-const LAST = STEPS.length - 1;
 const VISITS = [
   { value: 'one', label: 'One visit' },
   { value: 'multi', label: 'Multi-day (up to 7)' },
@@ -56,19 +57,27 @@ export function NewPassForm({
     start: nextQuarter(openedAt, timeZone),
     end: '',
   }));
+  const [plan, setPlan] = useState(USUAL_PLAN);
+  const isStaff = type === 'staff';
+  const steps = isStaff ? STAFF_STEPS : VISITOR_STEPS;
+  const last = steps.length - 1;
+  const today = wallClock(openedAt, timeZone).slice(0, 10);
   const parts = useRef<HTMLDivElement>(null);
   const creating = useMutation({
     mutationFn: async (form: FormData) => {
-      const { id } = await createPass(lot.id, {
-        visitorName: textOf(form, 'visitorName'),
-        type: textOf(form, 'type'),
-        note: textOf(form, 'note'),
-        people: Number(textOf(form, 'people')),
-        plateNumber: textOf(form, 'plateNumber'),
-        multiDay: textOf(form, 'visit') === 'multi',
-        startsAt: textOf(form, 'startsAt'),
-        endsAt: textOf(form, 'endsAt'),
-      });
+      const visitorName = textOf(form, 'visitorName');
+      const { id } = await (isStaff
+        ? createStaffPass(lot.id, { visitorName, ...plan })
+        : createPass(lot.id, {
+            visitorName,
+            type: textOf(form, 'type'),
+            note: textOf(form, 'note'),
+            people: Number(textOf(form, 'people')),
+            plateNumber: textOf(form, 'plateNumber'),
+            multiDay: textOf(form, 'visit') === 'multi',
+            startsAt: textOf(form, 'startsAt'),
+            endsAt: textOf(form, 'endsAt'),
+          }));
       await queryClient.invalidateQueries({ queryKey: ['passes'] });
       await navigate(`${detailsAt}/${String(id)}`, { replace: true, state: { isNew: true } });
     },
@@ -102,27 +111,28 @@ export function NewPassForm({
         if (step === 0 && visitor.trim() === '') {
           setHasNoName(true);
           event.currentTarget.querySelector<HTMLElement>('[name="visitorName"]')?.focus();
-        } else if (step < LAST) {
+        } else if (step < last) {
           goTo(step + 1);
         } else {
           creating.mutate(new FormData(event.currentTarget));
         }
       }}
     >
-      <Steps names={STEPS} at={step} />
+      <Steps names={steps} at={step} />
       <Columns
         first={
           <DraftTicket
             visitorName={visitor}
             type={type}
-            people={people}
+            people={isStaff ? 1 : people}
             lotName={lot.name}
             times={times}
+            work={isStaff ? { ...plan, until: lastDayOf(today, plan.months) } : undefined}
           />
         }
       >
         <FormParts ref={parts}>
-          <FormPart label={STEPS[0]} isShown={step === 0}>
+          <FormPart label={steps[0]} isShown={step === 0}>
             <TextField
               label="Visitor’s name"
               name="visitorName"
@@ -150,7 +160,9 @@ export function NewPassForm({
                 }}
                 error={fieldError(error, 'type')}
               />
-              {waits ? (
+              {isStaff ? (
+                <Note>{`${isMine ? 'Your HOA' : 'An'} Admin approves this pass once. After that it works on every work day.`}</Note>
+              ) : waits ? (
                 <Note>{`${isMine ? 'Your HOA' : 'An'} Admin has to approve this pass before it starts.`}</Note>
               ) : (
                 <p className={styles.helper}>
@@ -158,60 +170,74 @@ export function NewPassForm({
                 </p>
               )}
             </div>
-            <PeopleField
-              label="Number of people"
-              name="people"
-              hint="Guards check an ID for each one"
-              initial={1}
-              most={MAX_PEOPLE}
-              onChange={setPeople}
-              error={fieldError(error, 'people')}
-            />
+            {isStaff ? null : (
+              <PeopleField
+                label="Number of people"
+                name="people"
+                hint="Guards check an ID for each one"
+                initial={1}
+                most={MAX_PEOPLE}
+                onChange={setPeople}
+                error={fieldError(error, 'people')}
+              />
+            )}
           </FormPart>
-          <FormPart label={STEPS[1]} isShown={step === 1}>
-            <RadioField
-              legend="Visit"
-              name="visit"
-              look="tabs"
-              choices={VISITS}
-              picked={visit}
-              onPick={(next) => {
-                setVisit(next);
-                setTimes(fitEnd(times, longestDays(next === 'multi')));
-              }}
-            />
-            <DateSpanField
-              start={{ label: 'Starts', name: 'startsAt', error: fieldError(error, 'startsAt') }}
-              end={{ label: 'Ends', name: 'endsAt', error: fieldError(error, 'endsAt') }}
-              value={times}
-              onChange={setTimes}
-              today={wallClock(openedAt, timeZone).slice(0, 10)}
-              startTime={times.start.slice(11)}
-              first={wallClock(openedAt, timeZone).slice(0, 10)}
-              days={longestDays(visit === 'multi')}
-            />
-            <p className={styles.helper}>The guard lets them in only between these times.</p>
+          <FormPart label={steps[1]} isShown={step === 1}>
+            {isStaff ? (
+              <StaffDays plan={plan} onChange={setPlan} error={error} />
+            ) : (
+              <>
+                <RadioField
+                  legend="Visit"
+                  name="visit"
+                  look="tabs"
+                  choices={VISITS}
+                  picked={visit}
+                  onPick={(next) => {
+                    setVisit(next);
+                    setTimes(fitEnd(times, longestDays(next === 'multi')));
+                  }}
+                />
+                <DateSpanField
+                  start={{
+                    label: 'Starts',
+                    name: 'startsAt',
+                    error: fieldError(error, 'startsAt'),
+                  }}
+                  end={{ label: 'Ends', name: 'endsAt', error: fieldError(error, 'endsAt') }}
+                  value={times}
+                  onChange={setTimes}
+                  today={today}
+                  startTime={times.start.slice(11)}
+                  first={today}
+                  days={longestDays(visit === 'multi')}
+                />
+                <p className={styles.helper}>The guard lets them in only between these times.</p>
+              </>
+            )}
             {zone === undefined ? null : <p className={styles.helper}>{`Times are in ${zone}.`}</p>}
           </FormPart>
-          <FormPart label={STEPS[2]} isShown={step === 2}>
-            <TextField
-              label="Plate number (optional)"
-              name="plateNumber"
-              type="text"
-              autoComplete="off"
-              placeholder="ABC 1234"
-              error={fieldError(error, 'plateNumber')}
-            />
-            <TextField
-              label="Note (optional)"
-              name="note"
-              type="text"
-              autoComplete="off"
-              maxLength={200}
-              placeholder="e.g. Birthday visit"
-              error={fieldError(error, 'note')}
-            />
-          </FormPart>
+          {isStaff ? null : (
+            <FormPart label={steps[2]} isShown={step === 2}>
+              <TextField
+                label="Plate number (optional)"
+                name="plateNumber"
+                type="text"
+                autoComplete="off"
+                placeholder="ABC 1234"
+                error={fieldError(error, 'plateNumber')}
+              />
+              <TextField
+                label="Note (optional)"
+                name="note"
+                type="text"
+                autoComplete="off"
+                maxLength={200}
+                placeholder="e.g. Birthday visit"
+                error={fieldError(error, 'note')}
+              />
+            </FormPart>
+          )}
         </FormParts>
         <ActionArea>
           {warning === null ? null : <Warning>{warning}</Warning>}
@@ -227,10 +253,12 @@ export function NewPassForm({
               >
                 Back
               </Button>
-              {step === 1 && !hasTimes ? (
-                <Button isOff>Pick when it ends</Button>
+              {step === 1 && (isStaff ? plan.workDays.length === 0 : !hasTimes) ? (
+                <Button isOff>{isStaff ? 'Pick the days' : 'Pick when it ends'}</Button>
               ) : (
-                <Button busy={creating.isPending}>{step < LAST ? 'Next' : 'Create pass'}</Button>
+                <Button busy={creating.isPending}>
+                  {step < last ? 'Next' : isStaff ? 'Send for approval' : 'Create pass'}
+                </Button>
               )}
             </StepButtons>
           )}

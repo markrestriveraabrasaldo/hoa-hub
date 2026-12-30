@@ -9,6 +9,7 @@ import { sinceTheyJoined } from '../auth/since-joined.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
+import { dayIn, monthsAfter } from '../payments/hoa-calendar.js';
 import { submittedBy } from '../payments/payments.service.js';
 import { type PassStatus, type PassType, passes, visits } from './gate-pass.schema.js';
 import { isUsable, statusAt } from './pass-status.js';
@@ -30,6 +31,17 @@ export interface PassInput {
   readonly endsAt: string;
 }
 
+/** How long a pass for household staff can last, in months. */
+export const STAFF_MONTHS = [1, 3, 6] as const;
+
+export interface StaffPassInput {
+  readonly visitorName: string;
+  readonly workDays: readonly number[];
+  readonly workFrom: string;
+  readonly workTo: string;
+  readonly months: (typeof STAFF_MONTHS)[number];
+}
+
 /** What a member needs before they fill in a pass. */
 export interface PassForm {
   readonly lot: Named;
@@ -47,6 +59,12 @@ export interface PassView {
   readonly people: number;
   readonly plateNumber: string | null;
   readonly multiDay: boolean;
+  /** Only of household staff: the days of the week, from Sunday as 0, and from when to when. */
+  readonly workDays: readonly number[] | null;
+  readonly workFrom: string | null;
+  readonly workTo: string | null;
+  /** Since when the guard lets nobody in with it. Only for household staff. */
+  readonly pausedAt: Date | null;
   readonly startsAt: Date;
   readonly endsAt: Date;
   readonly status: PassStatus;
@@ -69,8 +87,12 @@ export interface PassDetails extends VisitedPass {
   readonly createdBy: { readonly name: string | null } | null;
   /** An admin approved it for the times it has. Other times need approval again, unless an admin picks them. */
   readonly isApproved: boolean;
-  /** What the caller can still change about it. `all` is also cancelling it, and `people` only a higher number. */
-  readonly changes: 'all' | 'people' | 'none';
+  /**
+   * What the caller can still change about it. `all` is also cancelling it, and
+   * `people` only a higher number. A pass for household staff can only be
+   * paused and stopped by the person who made it, and stopped by an admin.
+   */
+  readonly changes: 'all' | 'people' | 'pause_or_stop' | 'stop' | 'none';
   /** Both only for the person who made the pass, and only while it can still be used. */
   readonly backupCode: string | null;
   /** What the visitor's link ends in, and so what the QR code holds. */
@@ -103,6 +125,10 @@ export const passColumns = {
   people: passes.people,
   plateNumber: passes.plateNumber,
   multiDay: passes.multiDay,
+  workDays: passes.workDays,
+  workFrom: passes.workFrom,
+  workTo: passes.workTo,
+  pausedAt: passes.pausedAt,
   startsAt: passes.startsAt,
   endsAt: passes.endsAt,
   status: passes.status,
@@ -122,11 +148,64 @@ export class PassesService {
   }
 
   /** A member makes a pass for their own lot, and an HOA Admin for any lot of their HOA. */
-  async create(
+  create(
     caller: Caller,
     lotId: number,
     input: PassInput,
     now = new Date(),
+  ): Promise<{ readonly id: number }> {
+    return this.save(caller, lotId, now, async (data) => {
+      const waits = (await typesToApprove(data)).includes(input.type);
+      const times = checkedTimes(
+        {
+          startsAt: await instantOf(data, input.startsAt),
+          endsAt: await instantOf(data, input.endsAt),
+        },
+        { multiDay: input.multiDay, waits },
+        now,
+      );
+      return { ...input, ...times, status: waits ? 'waiting_approval' : 'active' };
+    });
+  }
+
+  /**
+   * One pass for months, for someone who comes every week (household-staff
+   * spec). It starts now, and an admin approves it once.
+   */
+  createForStaff(
+    caller: Caller,
+    lotId: number,
+    { months, ...input }: StaffPassInput,
+    now = new Date(),
+  ): Promise<{ readonly id: number }> {
+    return this.save(caller, lotId, now, async (data) => {
+      const { timeZone } = await billingBasics(data);
+      const lastDay = monthsAfter(dayIn(timeZone, now), months);
+      return {
+        ...input,
+        workDays: [...input.workDays],
+        type: 'staff',
+        people: 1,
+        multiDay: true,
+        startsAt: now,
+        endsAt: await instantOf(data, `${lastDay}T${input.workTo}`),
+        status: 'waiting_approval',
+      };
+    });
+  }
+
+  private async save(
+    caller: Caller,
+    lotId: number,
+    now: Date,
+    valuesOf: (
+      data: HoaData,
+    ) => Promise<
+      Omit<
+        typeof passes.$inferInsert,
+        'hoaId' | 'lotId' | 'createdByAccountId' | 'codeSeed' | 'linkTokenHash' | 'backupCodeHash'
+      >
+    >,
   ): Promise<{ readonly id: number }> {
     const { membership } = caller;
     const created = await this.scope.runFor(caller, async (data) => {
@@ -138,31 +217,16 @@ export class PassesService {
       if (membership.role === 'hoa_member') {
         await keepToLimit(data, caller, lotId, now);
       }
-      const waits = (await typesToApprove(data)).includes(input.type);
-      const times = checkedTimes(
-        {
-          startsAt: await instantOf(data, input.startsAt),
-          endsAt: await instantOf(data, input.endsAt),
-        },
-        { multiDay: input.multiDay, waits },
-        now,
-      );
+      const values = await valuesOf(data);
       const seed = this.codes.newSeed();
       const { linkToken, backupCode } = this.codes.codesFor(seed);
       const [pass] = await data.tx
         .insert(passes)
         .values({
+          ...values,
           hoaId: data.hoaId,
           lotId,
           createdByAccountId: caller.accountId,
-          visitorName: input.visitorName,
-          type: input.type,
-          note: input.note,
-          people: input.people,
-          plateNumber: input.plateNumber,
-          multiDay: input.multiDay,
-          ...times,
-          status: waits ? 'waiting_approval' : 'active',
           codeSeed: seed,
           linkTokenHash: this.codes.hash(linkToken),
           backupCodeHash: this.codes.hash(backupCode),
@@ -248,13 +312,20 @@ export class PassesService {
         timeZone: (await billingBasics(data)).timeZone,
         isApproved: status === 'active' && reviewedAt !== null,
         createdBy: isAdmin ? { name: creatorName } : null,
-        changes: isOpen && (isMine || isAdmin) ? (isIn ? 'people' : 'all') : 'none',
+        changes: isOpen && (isMine || isAdmin) ? changesOf(pass.type, isMine, isIn) : 'none',
         ...(isOpen && isMine
           ? this.codes.codesFor(codeSeed)
           : { backupCode: null, linkToken: null }),
       };
     });
   }
+}
+
+function changesOf(type: PassType, isMine: boolean, isIn: boolean): PassDetails['changes'] {
+  if (type === 'staff') {
+    return isMine ? 'pause_or_stop' : 'stop';
+  }
+  return isIn ? 'people' : 'all';
 }
 
 /**
@@ -298,7 +369,8 @@ async function listed(
     .where(shown)
     .orderBy(
       ...(group === 'active'
-        ? [asc(passes.startsAt), asc(passes.id)]
+        ? // Household staff come nearly every day, so they are not what someone looks for first.
+          [asc(eq(passes.type, 'staff')), asc(passes.startsAt), asc(passes.id)]
         : [desc(passes.startsAt), desc(passes.id)]),
     )
     .limit(pageSize)

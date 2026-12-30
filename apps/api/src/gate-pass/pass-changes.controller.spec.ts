@@ -455,7 +455,7 @@ describe('passes after they were made', () => {
       expect((await get(`lots/${String(lot14)}/passes`, maria)).body).toEqual({
         lot: { id: lot14, name: 'Lot 14' },
         timeZone: 'Asia/Manila',
-        needsApproval: ['construction'],
+        needsApproval: ['construction', 'staff'],
         activeLimit: 60,
         total: 1,
         items: [

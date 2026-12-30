@@ -13,6 +13,12 @@ export const TYPES = [
   { value: 'delivery', label: 'Delivery', icon: 'box' },
   { value: 'service', label: 'Service', icon: 'tool' },
   { value: 'construction', label: 'Construction', icon: 'hat' },
+  {
+    value: 'staff',
+    label: 'Household staff',
+    icon: 'house',
+    line: 'A helper, driver or nanny who comes often',
+  },
 ] as const;
 
 type Look = 'good' | 'waiting' | 'problem' | 'closed';
@@ -33,8 +39,13 @@ const STATUSES: Record<
   ended: { look: 'closed', word: 'Ended', title: 'Pass ended' },
 };
 
-export function statusOf({ status }: Pick<Pass, 'status'>) {
-  return STATUSES[status];
+const PAUSED = { look: 'closed' as const, word: 'Paused', title: 'Pass paused' };
+
+export function statusOf({
+  status,
+  pausedAt,
+}: Pick<Pass, 'status'> & Partial<Pick<Pass, 'pausedAt'>>) {
+  return status === 'active' && (pausedAt ?? null) !== null ? PAUSED : STATUSES[status];
 }
 
 /** The same, and where the visitor of a pass is. */
@@ -79,20 +90,26 @@ export function peopleText({ people }: Pick<Pass, 'people'>): string {
   return people === 1 ? '1 person' : `${String(people)} people`;
 }
 
+/** `Guest · 3 people`. Household staff are always one person. */
+export function aboutText(pass: Pick<Pass, 'type' | 'people'>): string {
+  return pass.type === 'staff' ? typeName(pass) : `${typeName(pass)} · ${peopleText(pass)}`;
+}
+
 const LIST = new Intl.ListFormat('en');
 
 /** `Service and construction passes`. */
 function passesOf(types: readonly PassType[]): string {
-  const names = LIST.format(types);
+  const names = LIST.format(types.map((type) => typeName({ type }).toLowerCase()));
   return `${names.charAt(0).toUpperCase()}${names.slice(1)} passes`;
 }
 
-/** Which passes wait for an admin, and which do not. */
+/** Which passes for visitors wait for an admin, and which do not. Those for household staff always do, and their form says so. */
 export function approvalText(
   needsApproval: readonly PassType[],
   whose: 'your admin’s' | 'an admin’s' = 'your admin’s',
 ): string {
-  const others = TYPES.map(({ value }) => value).filter((type) => !needsApproval.includes(type));
-  const waiting = `${passesOf(needsApproval)} wait for ${whose} approval.`;
+  const visitors = TYPES.map(({ value }) => value).filter((type) => type !== 'staff');
+  const others = visitors.filter((type) => !needsApproval.includes(type));
+  const waiting = `${passesOf(needsApproval.filter((type) => type !== 'staff'))} wait for ${whose} approval.`;
   return others.length === 0 ? waiting : `${waiting} ${passesOf(others)} work right away.`;
 }

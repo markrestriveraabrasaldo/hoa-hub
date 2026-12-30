@@ -8,7 +8,7 @@ interface RadioFieldProps {
   readonly choices: readonly {
     readonly value: string;
     readonly label: string;
-    /** More about the choice, under its label. Only in a `list`. */
+    /** More about the choice, under its label. Only in a `list`, and on a tile that takes the whole width. */
     readonly line?: string;
     /** Before the label. Only on `tiles`. */
     readonly icon?: IconName;
@@ -46,7 +46,15 @@ export function RadioField({
       <legend className={styles.legend}>{legend}</legend>
       <div className={styles[look]}>
         {choices.map(({ value, label, line, icon }) => (
-          <label key={value} className={styles[OPTIONS[look]]}>
+          <label
+            key={value}
+            className={[
+              styles[OPTIONS[look]],
+              line !== undefined && look === 'tiles' && styles.wide,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
             <input
               type="radio"
               name={name}

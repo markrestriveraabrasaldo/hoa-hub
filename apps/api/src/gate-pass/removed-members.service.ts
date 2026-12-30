@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { eq, not } from 'drizzle-orm';
+import { eq, not, or } from 'drizzle-orm';
 import type { HoaData } from '../auth/hoa-scope.js';
 import { RemovalSteps } from '../auth/removal-steps.js';
 import { passes } from './gate-pass.schema.js';
@@ -8,8 +8,8 @@ import { hasCheckedIn } from './passes.service.js';
 
 /**
  * Cancels the passes of someone who is removed, whose visitors have not come
- * in yet (passes spec, "Removed members' passes"). A visitor who is inside can
- * still check out.
+ * in yet (passes spec, "Removed members' passes"), and those of their household
+ * staff. A visitor who is inside can still check out.
  */
 @Injectable()
 export class RemovedMembersService implements OnModuleInit {
@@ -26,6 +26,6 @@ export class RemovedMembersService implements OnModuleInit {
     await data.tx
       .update(passes)
       .set({ status: 'cancelled', updatedAt: now })
-      .where(data.owns(passes, theirs, not(hasCheckedIn(data))));
+      .where(data.owns(passes, theirs, or(not(hasCheckedIn(data)), eq(passes.type, 'staff'))));
   }
 }

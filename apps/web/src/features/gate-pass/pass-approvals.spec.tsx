@@ -116,6 +116,6 @@ describe('the types that need approval', () => {
     await user.click(await button('Save'));
 
     expect(await screen.findByText(/Saved/)).toBeVisible();
-    expect(sent[SETTINGS]).toEqual([{ needsApproval: ['construction', 'service'] }]);
+    expect(sent[SETTINGS]).toEqual([{ needsApproval: ['construction', 'staff', 'service'] }]);
   });
 });
