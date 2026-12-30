@@ -45,7 +45,8 @@ test('a row opens wherever it is pressed, and the page says how to go back', asy
   await signIn(page, 'sam.navarro@hoa-hub.test');
   await page.getByRole('link', { name: 'HOAs' }).click();
   // On the name, far from the word "Open" at the end of the row.
-  const row = page.getByRole('listitem').filter({ hasText: 'WC-3A' });
+  const list = page.getByRole('list', { name: 'HOAs' });
+  const row = list.getByRole('listitem').filter({ hasText: 'WC-3A' });
   await row.click({ position: { x: 24, y: 24 } });
   await expect(page.getByRole('heading', { level: 1, name: 'WC-3A' })).toBeVisible();
 
