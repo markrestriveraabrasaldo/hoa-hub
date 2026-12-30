@@ -36,6 +36,9 @@
 }
 
 .inside {
+  --sheet-padding: 0;
+  --sheet-shadow: none;
+
   display: flex;
   flex-direction: column;
   gap: 12px;

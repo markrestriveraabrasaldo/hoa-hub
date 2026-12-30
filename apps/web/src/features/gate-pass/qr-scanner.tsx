@@ -34,8 +34,10 @@ export function QrScanner({ onCode }: { readonly onCode: (text: string) => void 
   return problem === null ? (
     <div className={styles.camera}>
       <video ref={video} muted playsInline aria-label="Camera" className={styles.video} />
-      <span className={styles.frame} />
-      <p className={styles.aim}>Point at the visitor’s QR code</p>
+      <svg aria-hidden="true" viewBox="0 0 200 200" className={styles.frame}>
+        <path d="M3 45V3h42M155 3h42v42M197 155v42h-42M45 197H3v-42" />
+      </svg>
+      <p className={styles.aim}>Hold the QR code in the frame</p>
     </div>
   ) : (
     <Note>{PROBLEMS[problem]}</Note>

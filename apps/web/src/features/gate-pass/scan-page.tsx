@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ComponentType, useEffect, useState } from 'react';
 import { Button } from '../../components/button.tsx';
-import { Leaders } from '../../components/rows.tsx';
 import { ActionArea, Columns, Paper, Screen } from '../../components/screen.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
 import { StateMessage } from '../../components/state-message.tsx';
@@ -16,7 +15,7 @@ import { peopleText } from './pass-words.ts';
 import { QrScanner } from './qr-scanner.tsx';
 import { timeOfDay } from './pass-times.ts';
 import scanStyles from './scan.module.css';
-import { BigStamp, ScanResult } from './scan-result.tsx';
+import { Band, ScanResult } from './scan-result.tsx';
 import {
   checkCode,
   type CheckIn,
@@ -59,9 +58,20 @@ export function ScanPage({
     setDecision(null);
   };
   const codeError = fieldError(scan.error, 'code');
+  const isAtCamera = scan.isIdle || codeError !== undefined;
 
   return (
-    <Screen title={gate.name} kicker="On duty">
+    <Screen
+      title={gate.name}
+      kicker="On duty"
+      action={
+        isAtCamera ? (
+          <Button kind="secondary" onPress={onChangeGate}>
+            Change gate
+          </Button>
+        ) : null
+      }
+    >
       {scan.isPending ? <output>Checking…</output> : null}
       {scan.isSuccess ? (
         <Outcome
@@ -104,7 +114,7 @@ export function ScanPage({
           </ActionArea>
         </Paper>
       ) : null}
-      {scan.isIdle || codeError !== undefined ? (
+      {isAtCamera ? (
         <Columns
           first={
             <QrScanner
@@ -114,6 +124,7 @@ export function ScanPage({
             />
           }
         >
+          <p className={scanStyles.or}>no QR code?</p>
           <Paper>
             <CodeForm
               error={codeError}
@@ -122,11 +133,6 @@ export function ScanPage({
               }}
             />
           </Paper>
-          <ActionArea>
-            <Button kind="secondary" onPress={onChangeGate}>
-              Change gate
-            </Button>
-          </ActionArea>
         </Columns>
       ) : null}
     </Screen>
@@ -162,9 +168,9 @@ function Outcome({
     return (
       <Columns
         first={
-          <BigStamp isGood={false} line={`${pass.visitorName} · ${reason}`}>
+          <Band isGood={false} line={`${pass.visitorName} · ${reason}`}>
             Entry refused
-          </BigStamp>
+          </Band>
         }
       >
         <Note>
@@ -185,14 +191,14 @@ function Outcome({
       <Columns
         first={
           <>
-            <BigStamp isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
+            <Band isGood line={`${pass.visitorName} · ${peopleText(pass)}, every ID checked`}>
               {/* The time stays in one piece when it takes a second line. */}
               {`Checked in ${timeOfDay(decision.checkedInAt, pass.timeZone).replace(' ', '\u00A0')}`}
-            </BigStamp>
+            </Band>
             <section aria-label="Going to" className={scanStyles.details}>
-              <Leaders
-                items={[{ label: 'Going to', value: `${pass.hoaName} · ${pass.lotName}` }]}
-              />
+              <p className={scanStyles.idsTitle}>Tell them the way</p>
+              <h2 className={scanStyles.visitor}>{pass.lotName}</h2>
+              <p className={scanStyles.hint}>{pass.hoaName}</p>
             </section>
           </>
         }
@@ -211,9 +217,9 @@ function Outcome({
     return (
       <Columns
         first={
-          <BigStamp isGood line={`${pass.visitorName} · ${pass.hoaName}, ${pass.lotName}`}>
+          <Band isGood line={`${pass.visitorName} · ${pass.hoaName}, ${pass.lotName}`}>
             {`Checked out ${timeOfDay(decision.checkedOutAt, pass.timeZone).replace(' ', '\u00A0')}`}
-          </BigStamp>
+          </Band>
         }
       >
         <Note>The resident who made the pass gets an email.</Note>
@@ -264,6 +270,8 @@ function CodeForm({
         type="text"
         autoComplete="off"
         maxLength={20}
+        look="code"
+        placeholder="RMPT UN2U"
         hint="The 8 letters and numbers beside the QR code."
         error={error}
       />

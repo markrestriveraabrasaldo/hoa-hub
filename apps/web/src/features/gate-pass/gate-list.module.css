@@ -143,3 +143,33 @@
 .faces > * {
   box-shadow: 0 0 0 2px var(--color-surface);
 }
+
+/* The whole card is one button, for a guard who goes on duty there. */
+.press {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--color-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.press .about {
+  gap: 2px;
+  padding-top: 12px;
+}
+
+.press .line {
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+}
+
+/* On a phone the gates are as wide as the screen, and beside each other where there is room. */
+@media (min-width: 760px) {
+  .choose {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}

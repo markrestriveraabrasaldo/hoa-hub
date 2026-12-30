@@ -144,7 +144,7 @@ describe('the bills page of a member', () => {
     const { sent } = stubBackend({ 'GET auth/me': signedInAsGuard });
     const { address } = openApp('/bills');
 
-    expect(await heading('Choose your gate')).toBeVisible();
+    expect(await heading('Which gate are you at?')).toBeVisible();
     expect(address()).toBe('/gate');
     expect(screen.queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
     expect(Object.keys(sent)).not.toContain(OWN);

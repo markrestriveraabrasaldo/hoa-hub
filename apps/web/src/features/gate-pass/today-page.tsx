@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Loaded } from '../../components/loaded.tsx';
 import { Pager } from '../../components/rows.tsx';
-import { Paper, Screen } from '../../components/screen.tsx';
+import { Screen } from '../../components/screen.tsx';
 import { Note } from '../../components/slip.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import { fetchGateToday } from './gate-log-api.ts';
-import { GateLogRows } from './gate-log-rows.tsx';
-import styles from './gate-pass.module.css';
+import { VisitStubs } from './gate-log-rows.tsx';
+import styles from './gate-log.module.css';
 
 /** For a guard: who came, left or was sent away today at the gate where they are on duty. */
 export function TodayPage() {
@@ -31,19 +31,22 @@ export function TodayPage() {
           Choose the gate you are on duty at first, on the <Link to="/gate">Gate</Link> page.
         </Note>
       ) : (
-        <Loaded query={today}>
+        <Loaded query={today} shape="stubs">
           {(log) => (
             <>
-              <p className={styles.intro}>
-                {`Checked in ${String(log.checkedIn)} · Checked out ${String(log.checkedOut)}`}
-              </p>
+              <dl className={styles.tally}>
+                <div>
+                  <dt>checked in</dt>
+                  <dd>{log.checkedIn}</dd>
+                </div>
+                <div>
+                  <dt>checked out</dt>
+                  <dd>{log.checkedOut}</dd>
+                </div>
+              </dl>
               {log.total === 0 ? <Note>No visitors at this gate yet today.</Note> : null}
-              {log.total === 0 ? null : (
-                <Paper isWide>
-                  <GateLogRows log={log} withHoa withGate={false} />
-                  <Pager page={page} pageSize={PAGE_SIZE} total={log.total} onPage={setPage} />
-                </Paper>
-              )}
+              <VisitStubs log={log} />
+              <Pager page={page} pageSize={PAGE_SIZE} total={log.total} onPage={setPage} />
             </>
           )}
         </Loaded>

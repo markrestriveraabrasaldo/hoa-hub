@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { checkCode, goOnDuty, pickId } from './at-the-gate.js';
 import { cancelPass, finishPass } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
@@ -66,12 +67,11 @@ test('a guard scans the QR code of a visitor with the camera', async ({
   try {
     const guard = await (await phone.newContext({ baseURL })).newPage();
     await signIn(guard, 'rico.santos@hoa-hub.test');
-    await guard.getByLabel(/North Gate/).check();
-    await guard.getByRole('button', { name: 'Go on duty' }).click();
+    await goOnDuty(guard, 'North Gate');
     // The camera sees the code at once. The pass starts a little later.
     await expect(guard.getByText('Not yet valid')).toBeVisible();
     await expect(guard.getByText(visitor)).toBeVisible();
-    await expect(guard.getByText('Greenfield Village · Phase 2, Lot 14')).toBeVisible();
+    await expect(guard.getByText('Phase 2, Lot 14, Greenfield Village')).toBeVisible();
     await expect(guard.getByText('Juan Cruz')).toBeHidden();
   } finally {
     await phone.close();
@@ -80,8 +80,7 @@ test('a guard scans the QR code of a visitor with the camera', async ({
   // Another phone, which has no camera, at a gate that does not cover the lot.
   const guard = await (await browser.newContext({ baseURL })).newPage();
   await signIn(guard, 'rico.santos@hoa-hub.test');
-  await guard.getByLabel(/South Gate/).check();
-  await guard.getByRole('button', { name: 'Go on duty' }).click();
+  await goOnDuty(guard, 'South Gate');
   await guard.getByLabel('Backup code').fill(code.toLowerCase());
   await guard.getByRole('button', { name: 'Check code' }).click();
   await expect(guard.getByText('Wrong gate')).toBeVisible();
@@ -89,8 +88,7 @@ test('a guard scans the QR code of a visitor with the camera', async ({
 
   await cancelPass(page);
   await guard.getByRole('button', { name: 'Scan next' }).click();
-  await guard.getByLabel('Backup code').fill(code);
-  await guard.getByRole('button', { name: 'Check code' }).click();
+  await checkCode(guard, code);
   await expect(guard.getByText('Cancelled', { exact: true })).toBeVisible();
 });
 
@@ -110,10 +108,8 @@ test('a guard checks the IDs and lets the visitor in, once, and out again', asyn
   const { baseURL = '' } = testInfo.project.use;
   const guard = await (await browser.newContext({ baseURL })).newPage();
   await signIn(guard, 'rico.santos@hoa-hub.test');
-  await guard.getByLabel(/North Gate/).check();
-  await guard.getByRole('button', { name: 'Go on duty' }).click();
-  await guard.getByLabel('Backup code').fill(code);
-  await guard.getByRole('button', { name: 'Check code' }).click();
+  await goOnDuty(guard, 'North Gate');
+  await checkCode(guard, code);
   await expect(guard.getByText('Valid', { exact: true })).toBeVisible();
   // The guard sends them away first. That is no visit, so the pass still works.
   await guard.getByRole('button', { name: 'Refuse entry' }).click();
@@ -121,11 +117,10 @@ test('a guard checks the IDs and lets the visitor in, once, and out again', asyn
   await guard.getByRole('button', { name: 'Refuse entry' }).click();
   await expect(guard.getByText('Entry refused')).toBeVisible();
   await guard.getByRole('button', { name: 'Scan next' }).click();
-  await guard.getByLabel('Backup code').fill(code);
-  await guard.getByRole('button', { name: 'Check code' }).click();
-  await guard.getByLabel('Person 1: ID type').selectOption('Passport');
-  await expect(guard.getByRole('button', { name: /check every ID first/ })).toBeVisible();
-  await guard.getByLabel('Person 2: ID type').selectOption('Company ID');
+  await checkCode(guard, code);
+  await pickId(guard, 1, 'Passport');
+  await expect(guard.getByRole('button', { name: 'Check in: 1 ID left' })).toBeVisible();
+  await pickId(guard, 2, 'Company ID');
   await guard.getByLabel(`The name on the ID is ${visitor}`).check();
   await guard.getByRole('button', { name: 'Check in', exact: true }).click();
   await expect(guard.getByText(/^Checked in \d/)).toBeVisible();
@@ -135,8 +130,7 @@ test('a guard checks the IDs and lets the visitor in, once, and out again', asyn
 
   // The same code again, such as a screenshot that someone passed on.
   await guard.getByRole('button', { name: 'Scan next' }).click();
-  await guard.getByLabel('Backup code').fill(code);
-  await guard.getByRole('button', { name: 'Check code' }).click();
+  await checkCode(guard, code);
   await expect(guard.getByText('Already used')).toBeVisible();
 
   await page.reload();

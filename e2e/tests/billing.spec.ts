@@ -116,7 +116,7 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   const admin = await adminContext.newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
   await admin.getByRole('link', { name: 'Payments', exact: true }).click();
-  await admin.getByRole('link', { name: `Review ₱${typed} from Phase 2, Lot 14` }).click();
+  await admin.getByRole('button', { name: `Review ₱${typed} from Phase 2, Lot 14` }).click();
   const receipt = admin.getByRole('img', { name: 'Receipt from the member' });
   // The photo itself came from the storage, and not only its link.
   await expect
@@ -137,20 +137,19 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Payment approved' })).toBeVisible();
 
-  // The report has it.
-  await admin.getByRole('link', { name: 'Back to payments to review' }).click();
-  const [report] = await Promise.all([
-    admin.waitForEvent('download'),
-    admin.getByRole('button', { name: 'Download CSV' }).click(),
-  ]);
-  expect(report.suggestedFilename()).toBe('payments.csv');
-  await admin.goBack();
-
   // It turns out the money was returned.
   await admin.getByRole('button', { name: 'Reverse' }).click();
   await admin.getByLabel('Reason').fill('Bank transfer was returned');
   await admin.getByRole('button', { name: 'Reverse payment' }).click();
   await expect(admin.getByText('Reversed', { exact: true })).toBeVisible();
+
+  // The report has it.
+  await admin.keyboard.press('Escape');
+  const [report] = await Promise.all([
+    admin.waitForEvent('download'),
+    admin.getByRole('button', { name: 'Download CSV' }).click(),
+  ]);
+  expect(report.suggestedFilename()).toBe('payments.csv');
   await adminContext.close();
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Payment reversed' })).toBeVisible();

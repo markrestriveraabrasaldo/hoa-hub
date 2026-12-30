@@ -19,15 +19,18 @@
   object-fit: cover;
 }
 
+/* Four corners, to hold the code between. */
 .frame {
   position: absolute;
   inset: 0;
   width: 200px;
   height: 200px;
   margin: auto;
-  border: 3px solid var(--color-on-brand);
+  fill: none;
+  stroke: var(--color-on-brand);
+  stroke-width: 5;
   /* Seen on a white picture too. */
-  outline: 1px solid rgb(0 0 0 / 70%);
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 90%));
 }
 
 .aim {
@@ -44,90 +47,190 @@
   text-align: center;
 }
 
-.result {
-  padding: 24px var(--size-panel-padding);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
-  text-align: center;
+/* From edge to edge of a phone, so that it can't be missed. */
+.band {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 calc(-1 * var(--size-page-padding));
+  padding: 18px var(--size-page-padding);
+  color: var(--color-on-brand);
 }
 
-.stamp {
-  display: inline-block;
-  padding: 8px 16px;
-  border: 4px solid currentColor;
-  border-radius: 7px;
-  font-size: var(--text-stamp-size);
-  font-weight: var(--text-stamp-weight);
-  letter-spacing: var(--text-stamp-tracking);
-  line-height: var(--text-stamp-line);
-  text-transform: var(--text-stamp-case);
-  opacity: 0.92;
-  transform: rotate(-4deg);
+.band svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (min-width: 760px) {
+  .band {
+    margin: 0;
+  }
 }
 
 .good {
-  color: var(--color-status-paid);
+  background: var(--color-status-paid);
 }
 
 .bad {
-  color: var(--color-status-overdue);
+  background: var(--color-status-overdue);
+}
+
+.word {
+  font-size: var(--text-bar-title-size);
+  font-weight: var(--text-bar-title-weight);
+  line-height: var(--text-bar-title-line);
+  letter-spacing: var(--text-bar-title-tracking);
 }
 
 .line {
-  margin: var(--size-stack-gap) 0 0;
-  color: var(--color-muted);
+  margin: 4px 0 0;
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
   overflow-wrap: anywhere;
 }
 
-.details {
+.details,
+.ids {
+  display: flex;
+  flex-direction: column;
   padding: var(--size-panel-padding);
   background: var(--color-surface);
   box-shadow: var(--shadow-sheet);
 }
 
-.ids {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-stack-gap);
+.details {
+  gap: 12px;
 }
 
-.idsHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+.visitor {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: var(--text-page-title-phone-weight);
+  line-height: var(--text-page-title-phone-line);
+  letter-spacing: var(--text-page-title-phone-tracking);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.facts dt {
   color: var(--color-muted);
-  font-size: var(--text-body-small-size);
+  font-size: var(--text-caption-size);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--text-row-title-size);
+  font-weight: var(--text-row-title-weight);
+  line-height: var(--text-row-title-line);
+  overflow-wrap: anywhere;
 }
 
 .idsTitle {
-  margin: 0;
+  margin: 0 0 8px;
+  color: var(--color-muted);
   font-size: var(--text-label-size);
   font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
   letter-spacing: var(--text-label-tracking);
   text-transform: var(--text-label-case);
 }
 
+/* One person, whose ID is picked by pressing the row. */
 .person {
-  padding: var(--size-panel-padding);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  border-top: var(--border-row);
+  background: none;
+  color: var(--color-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.person b {
+  display: block;
+  font-size: var(--text-row-title-size);
+  font-weight: var(--text-row-title-weight);
+  line-height: var(--text-row-title-line);
+}
+
+.person small {
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+}
+
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: var(--border-structure);
+  font-family: var(--font-mono);
+  font-size: var(--text-amount-mono-size);
+  font-weight: var(--text-amount-mono-weight);
+}
+
+.checked {
+  border-color: var(--color-status-paid);
+  background: var(--color-status-paid);
+  color: var(--color-on-brand);
+}
+
+.checked svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .person:hover {
+    --arrow-grown: 1;
+
+    background: var(--color-tint);
+  }
 }
 
 .tick {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: var(--size-tap-min);
-  margin-top: 8px;
+  gap: 12px;
+  min-height: 56px;
+  border-top: var(--border-row);
+  font-weight: 600;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .tick input {
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--color-brand);
+  width: 24px;
+  height: 24px;
+  margin: 0 7px;
+  accent-color: var(--color-status-paid);
 }
 
 .hint {
@@ -135,4 +238,58 @@
   color: var(--color-muted);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+}
+
+/* On a phone the decision stays in reach, over the tabs, while the guard goes through the people. */
+.decide {
+  position: sticky;
+  z-index: 1;
+  bottom: var(--size-tabs-height);
+  margin: auto calc(-1 * var(--size-page-padding)) 0;
+  padding: 10px var(--size-page-padding);
+  background: var(--color-surface);
+  box-shadow: 0 -3px 10px rgb(40 30 10 / 10%);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 760px) {
+  .decide {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .decide,
+  .more {
+    max-width: 420px;
+  }
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+}
+
+.or::before,
+.or::after {
+  flex: 1;
+  border-top: var(--border-row);
+  content: '';
 }

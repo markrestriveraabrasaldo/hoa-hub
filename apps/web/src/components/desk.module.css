@@ -302,7 +302,7 @@
 }
 
 /* As wide as its words, beside the title. */
-.pageHead > a {
+.pageHead > :is(a, button) {
   width: auto;
 }
 
@@ -402,9 +402,10 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding: var(--size-panel-padding);
+  /* What is open is a sheet already, so one inside it is only a part of it. */
+  padding: var(--sheet-padding, var(--size-panel-padding));
   background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+  box-shadow: var(--sheet-shadow, var(--shadow-sheet));
 }
 
 .sheetTitle {

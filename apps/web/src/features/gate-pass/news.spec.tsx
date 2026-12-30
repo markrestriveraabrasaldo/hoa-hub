@@ -186,6 +186,6 @@ describe('the notifications', () => {
       'GET gate-duty': answer({ gateId: null, gates: [] }),
     });
     openApp('/notifications');
-    expect(await screen.findByRole('heading', { name: 'Choose your gate' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Which gate are you at?' })).toBeVisible();
   });
 });

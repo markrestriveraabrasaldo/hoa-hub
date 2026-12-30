@@ -78,7 +78,22 @@
   }
 }
 
+/* What is open beside the list. */
+.picked {
+  outline: 2px solid var(--color-brand);
+}
+
+.opens {
+  display: flex;
+  align-items: center;
+  padding-right: 12px;
+}
+
 @media (hover: hover) {
+  .stub:has(button):hover {
+    --arrow-grown: 1;
+  }
+
   a.stub:hover {
     transform: translateY(-2px);
   }
@@ -354,12 +369,10 @@ a.stub:active {
   margin: var(--size-stack-gap) 0;
 }
 
-/* Fields and their button on one line where there is room. */
-.filter {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  align-items: end;
-  gap: var(--size-stack-gap);
+/* The page of a paper logbook, with its red margin line. */
+.lined {
+  padding-left: 14px;
+  border-left: 3px double var(--color-status-overdue);
 }
 
 .group {
@@ -515,28 +528,6 @@ a.stub:active {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.parts,
-.part {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-stack-gap);
-}
-
-.part[hidden] {
-  display: none;
-}
-
-.part:focus {
-  outline: none;
-}
-
-/* Back is as wide as its word, and the way on takes the rest. */
-.steps {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
 }
 
 /* A notch at each lower corner, where the part with the codes will be. */

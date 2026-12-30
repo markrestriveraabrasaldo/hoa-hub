@@ -58,21 +58,28 @@ const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => 
 };
 
 describe('the payments to review', () => {
-  it('lead from the list to one payment', async () => {
-    const { user, address } = open('/payments');
+  it('open one payment beside the list', async () => {
+    const { user, address, sent, replies } = open('/payments');
 
     const list = await screen.findByRole('list', { name: 'Payments to review' });
     expect(within(list).getByRole('listitem')).toHaveTextContent(
-      'Lot 14₱1,500.00GCash · paid Dec 11, 2026Review',
+      'Lot 14GCash · paid Dec 11, 2026 ₱1,500.00',
     );
-    await user.click(screen.getByRole('link', { name: 'Review ₱1,500.00 from Lot 14' }));
+    await press(user, 'Review ₱1,500.00 from Lot 14');
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Payment from Lot 14' }),
-    ).toBeVisible();
-    expect(address()).toBe('/payments/7');
-    expect(screen.getByText('Submitted by').parentElement).toHaveTextContent('Ana Reyes');
-    expect(screen.getByText('Lot owes now').parentElement).toHaveTextContent('₱3,300.00');
+    const drawer = within(screen.getByRole('region', { name: 'Payment' }));
+    const by = await drawer.findByText('Submitted by');
+    expect(by.parentElement).toHaveTextContent('Ana Reyes');
+    expect(drawer.getByText('Lot owes now').parentElement).toHaveTextContent('₱3,300.00');
+    expect(address()).toBe('/payments');
+
+    // The next one can be decided from the same page.
+    replies[QUEUE] = answer({ total: 0, items: [] });
+    replies[REVIEW] = answer({ ...PAYMENT, status: 'approved', amountReceived: 150_000 });
+    await press(user, 'Approve');
+    expect(await drawer.findByText('Approved')).toBeVisible();
+    expect(await screen.findByText('No payments are waiting.')).toBeVisible();
+    expect(sent[APPROVE]).toHaveLength(1);
   });
 
   it('can be empty', async () => {

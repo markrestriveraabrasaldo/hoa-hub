@@ -29,7 +29,7 @@ const CREW = {
 const NONE = answer({ total: 0, items: [], timeZone: 'Asia/Manila' });
 const button = (name: string) => screen.findByRole('button', { name });
 
-function open(replies: Parameters<typeof stubBackend>[0] = {}) {
+function open(replies: Parameters<typeof stubBackend>[0] = {}, page = '/gate-passes') {
   const backend = stubBackend({
     'GET auth/me': signedInAsAdmin,
     [WAITING]: answer({ total: 1, items: [CREW], timeZone: 'Asia/Manila' }),
@@ -39,7 +39,7 @@ function open(replies: Parameters<typeof stubBackend>[0] = {}) {
     [SETTINGS]: done,
     ...replies,
   });
-  return { ...backend, ...openApp('/gate-passes') };
+  return { ...backend, ...openApp(page) };
 }
 
 describe('the passes that wait for an admin', () => {
@@ -47,15 +47,20 @@ describe('the passes that wait for an admin', () => {
     const { user, sent, replies } = open();
 
     const list = within(await screen.findByRole('list', { name: 'Passes to approve' }));
-    expect(
-      list.getByText(
-        'Construction · Phase 2, Lot 14 · Juan Cruz · Dec 12, 8 AM to Dec 16, 5 PM · one entry a day · 4 people · plate NAB5521',
-      ),
-    ).toBeVisible();
-    expect(list.getByText('Kitchen renovation')).toBeVisible();
+    expect(list.getByRole('listitem')).toHaveTextContent(
+      /BuildRight crew Construction · 4 people Phase 2, Lot 14/,
+    );
+    expect(screen.getByRole('link', { name: /^To approve/ })).toHaveTextContent('1');
+
+    await user.click(await button('Open the pass of BuildRight crew'));
+    const pass = within(screen.getByRole('region', { name: 'The pass of BuildRight crew' }));
+    for (const fact of ['Juan Cruz', 'NAB5521', 'Kitchen renovation', 'Once a day']) {
+      expect(pass.getByText(fact)).toBeVisible();
+    }
+    expect(pass.getByRole('region', { name: 'Gate pass' })).toHaveTextContent(/Dec 12.*Dec 16/);
 
     replies[WAITING] = NONE;
-    await user.click(await button('Approve BuildRight crew'));
+    await user.click(await button('Approve'));
 
     expect(await screen.findByText('No passes are waiting.')).toBeVisible();
     expect(sent['POST passes/8/approve']).toHaveLength(1);
@@ -64,7 +69,8 @@ describe('the passes that wait for an admin', () => {
 
   it('asks why before it rejects', async () => {
     const { user, sent, replies } = open();
-    await user.click(await button('Reject BuildRight crew'));
+    await user.click(await button('Open the pass of BuildRight crew'));
+    await user.click(await button('Reject'));
     expect(sent['POST passes/8/reject']).toBeUndefined();
 
     await user.type(screen.getByLabelText('Reason'), 'No work permit yet');
@@ -78,10 +84,16 @@ describe('the passes that wait for an admin', () => {
 
   it('says so when it can’t be approved any more', async () => {
     const message = 'This pass no longer waits for approval. Nothing was changed.';
-    const { user } = open({ 'POST passes/8/approve': refused(409, 'pass_not_waiting', message) });
-    await user.click(await button('Approve BuildRight crew'));
+    const { user, replies } = open({
+      'POST passes/8/approve': refused(409, 'pass_not_waiting', message),
+    });
+    await user.click(await button('Open the pass of BuildRight crew'));
+    // Another admin was first, so it is not in the list any more.
+    replies[WAITING] = NONE;
+    await user.click(await button('Approve'));
 
-    expect(await screen.findByText(message, { exact: false })).toBeVisible();
+    expect(await screen.findByText('No passes are waiting.')).toBeVisible();
+    expect(screen.getByText(message, { exact: false })).toBeVisible();
   });
 
   it('is not for a member', async () => {
@@ -95,7 +107,7 @@ describe('the passes that wait for an admin', () => {
 
 describe('the types that need approval', () => {
   it('saves more of them, always with construction', async () => {
-    const { user, sent } = open();
+    const { user, sent } = open({}, '/gate-passes/rules');
     const always = await screen.findByRole('checkbox', { name: 'Construction (always on)' });
     expect(always).toBeChecked();
     expect(always).toBeDisabled();

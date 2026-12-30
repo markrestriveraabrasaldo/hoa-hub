@@ -285,17 +285,20 @@ describe("a guard's gate", () => {
     const { sent, replies } = stubBackend({ ...asGuard, 'PUT gate-duty': done });
     const { user } = openApp('/');
 
-    await user.click(await screen.findByLabelText(/North Gate/));
-    expect(screen.getByText('Covers Phase 4 and Phase 5')).toBeVisible();
+    const north = await screen.findByRole('button', { name: /^North Gate/ });
+    expect(north).toHaveTextContent('Covers Phase 4 and Phase 5');
     replies[DUTY] = answer({ gateId: 1, gates: [NORTH, SOUTH] });
-    await user.click(button('Go on duty'));
+    await user.click(north);
 
     expect(await screen.findByText('On duty')).toBeVisible();
     expect(screen.getByText('North Gate')).toBeVisible();
     await user.click(button('Change gate'));
-    await user.click(screen.getByLabelText(/South Gate/));
+    expect(screen.getByRole('button', { name: /^North Gate/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     replies[DUTY] = answer({ gateId: 2, gates: [NORTH, SOUTH] });
-    await user.click(button('Go on duty'));
+    await user.click(screen.getByRole('button', { name: /^South Gate/ }));
 
     expect(await screen.findByText('South Gate')).toBeVisible();
     expect(sent['PUT gate-duty']).toEqual([{ gateId: 1 }, { gateId: 2 }]);
@@ -312,13 +315,13 @@ describe("a guard's gate", () => {
     });
     const { user } = openApp('/gate');
 
-    await user.click(await screen.findByLabelText(/North Gate/));
+    const north = await screen.findByRole('button', { name: /^North Gate/ });
     replies[DUTY] = answer({ gateId: null, gates: [SOUTH] });
-    await user.click(button('Go on duty'));
+    await user.click(north);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('You are not assigned');
     await waitFor(() => {
-      expect(screen.queryByLabelText(/North Gate/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^North Gate/ })).not.toBeInTheDocument();
     });
   });
 

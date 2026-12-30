@@ -215,6 +215,8 @@ describe('the page of someone with no access yet', () => {
 });
 
 describe('the join requests page', () => {
+  const OPEN = 'Open the request of Pedro Cruz';
+
   it('shows what an admin needs to decide, and approves', async () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
@@ -224,16 +226,18 @@ describe('the join requests page', () => {
     });
     const { user } = openApp('/requests');
     const list = within(await screen.findByRole('list', { name: 'Join requests' }));
-    expect(list.getByText(EMAIL)).toBeVisible();
     expect(list.getByText(/Lot 14 · Tenant/)).toBeVisible();
-    expect(list.getByText('Lot already has 2 members')).toBeVisible();
-    expect(list.getByText('Reminder sent')).toBeVisible();
+    await user.click(button('Open the request of Pedro Cruz'));
+    const drawer = within(screen.getByRole('region', { name: 'Pedro Cruz' }));
+    expect(drawer.getByText(EMAIL)).toBeVisible();
+    expect(drawer.getByText('Lot already has 2 members')).toBeVisible();
+    expect(drawer.getByText('Reminder sent')).toBeVisible();
 
     replies[REQUESTS] = NONE;
-    await user.click(button('Approve Pedro Cruz'));
+    await user.click(button('Approve'));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Pedro Cruz is approved');
-    expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+    expect(await screen.findByText(/^Nobody is waiting/)).toBeVisible();
     expect(sent['POST member-requests/5/approve']).toHaveLength(1);
   });
 
@@ -244,9 +248,10 @@ describe('the join requests page', () => {
       [REQUESTS]: withRequest({ removedBefore: true }),
     });
 
-    openApp('/requests');
+    const { user } = openApp('/requests');
+    await user.click(await screen.findByRole('button', { name: OPEN }));
 
-    expect(await screen.findByText('Removed before')).toBeVisible();
+    expect(screen.getByText('Removed before')).toBeVisible();
   });
 
   it('asks before it rejects', async () => {
@@ -258,17 +263,18 @@ describe('the join requests page', () => {
     });
     const { user } = openApp('/requests');
 
-    await user.click(await screen.findByRole('button', { name: 'Reject Pedro Cruz' }));
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    await user.click(button('Reject'));
     expect(screen.getByRole('group', { name: /Reject Pedro Cruz\?/ })).toHaveFocus();
     await user.click(button('Cancel'));
     expect(sent).not.toHaveProperty(['POST member-requests/5/reject']);
 
-    await user.click(button('Reject Pedro Cruz'));
+    await user.click(button('Reject'));
     replies[REQUESTS] = NONE;
     await user.click(button('Reject'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not email them');
-    expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+    expect(await screen.findByText(/^Nobody is waiting/)).toBeVisible();
   });
 
   it('says so when another admin was first, and loads the list again', async () => {
@@ -283,13 +289,13 @@ describe('the join requests page', () => {
       ),
     });
     const { user } = openApp('/requests');
-    const approve = await screen.findByRole('button', { name: 'Approve Pedro Cruz' });
+    await user.click(await screen.findByRole('button', { name: OPEN }));
 
     replies[REQUESTS] = NONE;
-    await user.click(approve);
+    await user.click(button('Approve'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('already handled');
-    expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+    expect(await screen.findByText(/^Nobody is waiting/)).toBeVisible();
   });
 
   describe('its join link', () => {
@@ -306,6 +312,7 @@ describe('the join requests page', () => {
       });
       const { user } = openApp('/requests');
 
+      await user.click(await screen.findByRole('button', { name: 'Join link' }));
       await user.click(await screen.findByRole('button', { name: 'Copy link' }));
       expect(await screen.findByText(/The link is copied/)).toBeVisible();
       await expect(navigator.clipboard.readText()).resolves.toBe(

@@ -160,3 +160,70 @@
     transform: translateY(-1px) rotate(0.15deg);
   }
 }
+
+/* A payment as the slip from a till, with its torn edge. The shadow follows the teeth. */
+.slips {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slips:empty {
+  display: none;
+}
+
+.slip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--size-panel-padding) 20px;
+  background: var(--color-surface);
+  mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% /
+    12px 100%;
+  transition: background var(--time-quick);
+}
+
+.slip.picked {
+  background: var(--color-tint);
+}
+
+@media (hover: hover) {
+  .slip:hover {
+    --arrow-grown: 1;
+
+    background: var(--color-tint);
+  }
+}
+
+.slipText {
+  flex: 1;
+  min-width: 0;
+}
+
+.slipName {
+  margin: 0;
+  font-size: var(--text-row-title-size);
+  font-weight: 800;
+  line-height: var(--text-row-title-line);
+  overflow-wrap: anywhere;
+}
+
+.slipAmount {
+  font-family: var(--font-mono);
+  font-size: var(--text-total-row-size);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.opened {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: var(--text-page-title-phone-weight);
+  line-height: var(--text-page-title-phone-line);
+  letter-spacing: var(--text-page-title-phone-tracking);
+  overflow-wrap: anywhere;
+}
