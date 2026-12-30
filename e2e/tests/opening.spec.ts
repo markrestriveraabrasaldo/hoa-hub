@@ -146,10 +146,12 @@ test('grey stubs stand where the passes will be, until they are there', async ({
   for (const letGo of waitingFor) {
     letGo();
   }
-  const pass = page.getByRole('list', { name: 'Gate passes' }).getByRole('listitem').first();
+  // Who comes next is on top, as a ticket under its own small title.
+  const pass = page.getByRole('region', { name: 'Next to come' });
   await expect(pass).toBeVisible();
   await expect(waiting).toBeHidden();
   await page.waitForFunction(() => document.getAnimations().length === 0);
+  await expect(pass.getByRole('link', { name: /Ben Santos/ })).toBeVisible();
   const box = await pass.boundingBox();
   expect(Math.abs((box?.x ?? 0) - (place?.x ?? 0))).toBeLessThan(2);
   expect(Math.abs((box?.y ?? 0) - (place?.y ?? 0))).toBeLessThan(8);
