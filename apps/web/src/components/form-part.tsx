@@ -42,7 +42,8 @@ export function StepButtons({ children }: { readonly children: ReactNode }) {
 export function focusStep(parts: RefObject<HTMLDivElement | null>, step: number): void {
   requestAnimationFrame(() => {
     const part = parts.current?.children[step];
-    if (part instanceof HTMLElement) {
+    // Someone quick may be typing in it already.
+    if (part instanceof HTMLElement && !part.contains(document.activeElement)) {
       part.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
     }
