@@ -52,4 +52,5 @@ None.
 
 - **The page has no tab of its own.** More is marked, and the page is marked inside it.
 - **A low window.** The side menu and the sheet scroll by themselves.
+- **Something is brought into view**, such as a field reached with Tab. It stops above the tabs, not under them.
 - **A keyboard or a screen reader.** More says whether it is open, its pages come right after it, and Escape closes it.
