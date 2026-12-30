@@ -303,7 +303,7 @@ describe('the bills of one lot, for an HOA Admin', () => {
 
     openApp('/dues/lots/99');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not found.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('It may have been removed');
   });
 });
 

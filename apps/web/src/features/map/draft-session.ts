@@ -12,6 +12,8 @@ const SAY_ACTIVE_EVERY_MS = 60_000;
 // The backend takes requests of up to 100 KB. A shape is at most a few.
 const MAX_SAVE_CHARACTERS = 60_000;
 const MAX_SAVE_CHANGES = 400;
+/** The codes for when no answer came from the backend, or it broke. */
+const DOWN = ['no_connection', 'no_answer', 'unexpected'];
 
 export type SaveState =
   | { readonly kind: 'saved' | 'saving' | 'not_saved' }
@@ -280,7 +282,7 @@ export class DraftSession {
 
   /** Trying again helps when the connection or the backend is down, not when the backend said no. */
   private handle(error: unknown, whenDown: () => void): void {
-    if (error instanceof ApiError && !['no_connection', 'unexpected'].includes(error.code)) {
+    if (error instanceof ApiError && !DOWN.includes(error.code)) {
       this.stop(error.message);
     } else {
       whenDown();

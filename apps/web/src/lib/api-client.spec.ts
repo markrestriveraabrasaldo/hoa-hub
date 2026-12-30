@@ -53,8 +53,8 @@ describe('the API client', () => {
     stubFetch(() => Promise.resolve(new Response('<h1>Bad gateway</h1>', { status: 502 })));
 
     await expect(apiPost('things')).rejects.toMatchObject({
-      code: 'unexpected',
-      message: 'Something went wrong. Please try again.',
+      code: 'no_answer',
+      message: 'HOA Hub is not answering. Wait a minute and try again.',
     });
   });
 

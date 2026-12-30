@@ -50,7 +50,8 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   const body = errorBody.safeParse(await readJson(response));
   throw body.success
     ? new ApiError(body.data.code, body.data.message, body.data.fields)
-    : new ApiError('unexpected', 'Something went wrong. Please try again.');
+    : // Not an answer of the backend, such as while it starts again.
+      new ApiError('no_answer', 'HOA Hub is not answering. Wait a minute and try again.');
 }
 
 /** Loads data and checks it has the shape the caller expects. */

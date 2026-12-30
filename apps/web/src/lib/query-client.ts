@@ -17,10 +17,7 @@ export function createQueryClient(): QueryClient {
   };
   const onMutationError = (error: Error): void => {
     noticeSessionEnd(error);
-    if (error instanceof ApiError && error.fields.length > 0) {
-      // Once the page has drawn what is wrong.
-      setTimeout(focusFirstProblem);
-    }
+    showProblem();
   };
   const client = new QueryClient({
     queryCache: new QueryCache({
@@ -32,7 +29,12 @@ export function createQueryClient(): QueryClient {
     }),
     mutationCache: new MutationCache({ onError: onMutationError }),
     defaultOptions: {
+      // By default a request without a connection waits for one and says nothing.
+      // Here it goes out and fails, so that the page can say there is no connection.
+      mutations: { networkMode: 'always' },
       queries: {
+        networkMode: 'always',
+        refetchOnReconnect: true,
         // Asking again helps when the connection dropped, not when the backend said no.
         retry: (failures, error) =>
           failures < MAX_RETRIES && error instanceof ApiError && error.code === 'no_connection',
@@ -42,10 +44,35 @@ export function createQueryClient(): QueryClient {
   return client;
 }
 
-/** Brings the first field with an error into view. In a long form it is often above the button. */
-function focusFirstProblem(): void {
-  const field = document.querySelector<HTMLElement>('[aria-invalid="true"]');
-  // Choices are wrong as a group. The keyboard goes to the first of them.
-  const control = field?.matches('fieldset') === true ? field.querySelector('input') : field;
-  control?.focus();
+const PROBLEMS = '[aria-invalid="true"], [role="alert"]';
+
+/** How many frames to look for what the page draws about an error, about a third of a second. */
+const LOOKS = 20;
+
+/**
+ * Brings what went wrong into view. In a long form it is often above the
+ * button. The keyboard goes to the first wrong field, and a message about the
+ * whole form is only shown. The page draws them after this is called, so it
+ * looks until there is one that was not there before.
+ */
+function showProblem(): void {
+  const before = new Set(document.querySelectorAll(PROBLEMS));
+  const look = (looksLeft: number): void => {
+    const drawn = [...document.querySelectorAll<HTMLElement>(PROBLEMS)].filter(
+      (element) => !before.has(element),
+    );
+    const field = drawn.find((element) => element.getAttribute('aria-invalid') === 'true');
+    if (field !== undefined) {
+      // Choices are wrong as a group. The keyboard goes to the first of them.
+      const control = field.matches('fieldset') ? field.querySelector('input') : field;
+      control?.focus();
+    } else if (drawn[0] !== undefined) {
+      drawn[0].scrollIntoView({ block: 'nearest' });
+    } else if (looksLeft > 0) {
+      requestAnimationFrame(() => {
+        look(looksLeft - 1);
+      });
+    }
+  };
+  look(LOOKS);
 }
