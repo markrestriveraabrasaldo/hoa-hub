@@ -47,6 +47,13 @@ export interface CanvasView {
   readonly selected: string | null;
 }
 
+/** In the window, as the sides of a box. */
+export interface ClearPart {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
 export interface CanvasEvents {
   readonly onDraw: (shape: Shape) => void;
   /** How many corners or points the shape that is being drawn has by now. None when nothing is. */
@@ -58,6 +65,11 @@ export interface CanvasEvents {
   readonly onPlanMissing: () => void;
   /** The part of the world that is in view, at first and after each move. */
   readonly onView: (area: Area) => void;
+  /**
+   * The part of the window where the map can be seen, while the editor lays
+   * something over it. Nothing when all of the map can.
+   */
+  readonly clearTo: () => ClearPart | undefined;
   /** The device cannot tell where it is, or may not. */
   readonly onLocationMissing: (missing: boolean) => void;
   readonly onStreetsMissing: (missing: boolean) => void;
@@ -235,6 +247,7 @@ function addStreets(map: MapLibreMap, style: ReturnType<typeof hoaMapStyle>): vo
 
 class DrawingDesk {
   private readonly map: MapLibreMap;
+  private looking: ReturnType<typeof setTimeout> | undefined;
   private readonly events: CanvasEvents;
   private readonly draw: TerraDraw;
   private readonly plan: PlanLayer;
@@ -305,8 +318,16 @@ class DrawingDesk {
     if (before?.shapes !== view.shapes || held !== this.inHand?.key) {
       this.drawShapes(view.shapes);
     }
-    if (before !== undefined && before.selected !== view.selected) {
-      this.bringIntoView(view);
+    const isPlanNew =
+      view.tool === 'plan' &&
+      view.plan !== null &&
+      (before?.tool !== 'plan' || before.plan === null);
+    if (before !== undefined && (before.selected !== view.selected || isPlanNew)) {
+      // The map ends its own movement after the tap that drew or picked this, so ours comes later.
+      clearTimeout(this.looking);
+      this.looking = setTimeout(() => {
+        this.bringIntoView(view);
+      });
     }
   }
 
@@ -356,6 +377,7 @@ class DrawingDesk {
   };
 
   stop(): void {
+    clearTimeout(this.looking);
     this.plan.close();
     this.map
       .getCanvasContainer()
@@ -422,13 +444,34 @@ class DrawingDesk {
     }
   }
 
-  /** Moves the map when a shape was picked from a list and is out of sight. */
-  private bringIntoView({ shapes, selected }: CanvasView): void {
+  /** Moves the map when what was picked, or the plan one lines up, is out of sight or under something. */
+  private bringIntoView({ shapes, selected, tool, plan }: CanvasView): void {
     const lot = shapes.lots.filter(({ id }) => id === selected);
     const places = shapes.places.filter(({ id }) => id === selected);
     const bounds = boundsOf({ lots: lot, places, roads: [] });
-    if (!bounds.isEmpty() && !this.map.getBounds().contains(bounds.getCenter())) {
-      this.map.easeTo({ center: bounds.getCenter() });
+    if (tool === 'plan') {
+      for (const corner of plan?.corners ?? []) {
+        bounds.extend(corner);
+      }
+    }
+    if (bounds.isEmpty()) {
+      return;
+    }
+    const center = bounds.getCenter();
+    const { x, y } = this.map.project(center);
+    const { left, top, width, height } = this.map.getContainer().getBoundingClientRect();
+    const clear = this.events.clearTo();
+    const seen = {
+      top: Math.max(0, (clear?.top ?? 0) - top),
+      right: Math.min(width, (clear?.right ?? Infinity) - left),
+      bottom: Math.min(height, (clear?.bottom ?? Infinity) - top),
+    };
+    if (x < 0 || x > seen.right || y < seen.top || y > seen.bottom) {
+      // To the middle of the part that can be seen.
+      this.map.easeTo({
+        center,
+        offset: [(seen.right - width) / 2, (seen.top + seen.bottom - height) / 2],
+      });
     }
   }
 

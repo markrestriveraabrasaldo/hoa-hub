@@ -34,6 +34,11 @@ test('an open village is beside the folders on a wide screen, and over the page 
   }
   expect(box?.width).toBeGreaterThan((window?.width ?? 0) - 40);
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan((window?.height ?? 0) - 40);
+  await page.keyboard.press('Escape');
+  await expect(opened).toBeHidden();
+  await expect(first).toBeFocused();
+  await first.click();
+  await expect(opened).toBeInViewport();
   // Where a button of the page is, which must not get this press.
   const under = await page.getByRole('button', { name: 'New estate' }).boundingBox();
   await page.mouse.click((under?.x ?? 0) + 20, (under?.y ?? 0) + 20);

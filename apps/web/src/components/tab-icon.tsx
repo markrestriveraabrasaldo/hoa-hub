@@ -6,6 +6,7 @@ const ICONS = {
       <path pathLength="1" d="M9 8h6M9 12h6" />
     </>
   ),
+  corners: <path pathLength="1" d="M5 6l13-2 2 14-14 2z" />,
   folder: <path pathLength="1" d="M3 6h6l2 3h10v10H3z" />,
   gate: (
     <>
@@ -34,6 +35,17 @@ const ICONS = {
       <circle pathLength="1" cx="19" cy="12" r="1.5" />
     </>
   ),
+  picture: <path pathLength="1" d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />,
+  pin: (
+    <>
+      <path pathLength="1" d="M12 21s7-6.5 7-11a7 7 0 0 0-14 0c0 4.500 7 11 7 11z" />
+      <circle pathLength="1" cx="12" cy="10" r="2" />
+    </>
+  ),
+  pointer: <path pathLength="1" d="M5 3l14 8-6 2-3 6z" />,
+  road: <path pathLength="1" d="M7 21L10 3M17 21L14 3M12 6v2M12 12v2M12 18v2" />,
+  split: <path pathLength="1" d="M4 5h16v14H4zM12 5v14M4 12h16" />,
+  undo: <path pathLength="1" d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3" />,
   pass: (
     <>
       <rect pathLength="1" x="3" y="6" width="18" height="12" rx="2" />

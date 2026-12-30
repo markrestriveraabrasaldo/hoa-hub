@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { type CanvasEvents, type CanvasView, openEditorCanvas } from './editor-canvas.ts';
 import { DrawingBar } from './drawing-bar.tsx';
 import styles from './hoa-map.module.css';
@@ -7,6 +7,8 @@ interface EditorMapProps
   extends CanvasView, Omit<CanvasEvents, 'onLocationMissing' | 'onStreetsMissing' | 'onFailure'> {
   /** What the map shows, for screen readers. */
   readonly label: string;
+  /** What the editor says on the map, above the map's own notes. */
+  readonly children?: ReactNode;
 }
 
 /** The map one draws on. What is on it is up to the editor around it. */
@@ -23,6 +25,8 @@ export function EditorMap({
   onPlacePlan,
   onPlanMissing,
   onView,
+  clearTo,
+  children,
 }: EditorMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<ReturnType<typeof openEditorCanvas>>(undefined);
@@ -37,6 +41,7 @@ export function EditorMap({
   const planPlaced = useEffectEvent(onPlacePlan);
   const planMissing = useEffectEvent(onPlanMissing);
   const viewed = useEffectEvent(onView);
+  const clear = useEffectEvent(clearTo);
   const open = useEffectEvent((element: HTMLElement) =>
     openEditorCanvas(
       element,
@@ -65,6 +70,7 @@ export function EditorMap({
         onView: (area) => {
           viewed(area);
         },
+        clearTo: () => clear(),
         onLocationMissing: setLocationMissing,
         onStreetsMissing: setStreetsMissing,
         onFailure: setFailure,
@@ -96,6 +102,7 @@ export function EditorMap({
     <div className={styles.frame}>
       <div ref={container} className={styles.map} />
       <div className={styles.notes}>
+        {children}
         <DrawingBar
           tool={tool}
           points={points}

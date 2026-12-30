@@ -315,6 +315,77 @@
   font-size: var(--text-page-summary-size);
 }
 
+/* The page is as high as the window, and `whole` gets what the header leaves. */
+.desk:has(.whole) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.desk:has(.whole) .main {
+  flex: 1;
+  padding: 0;
+}
+
+.whole {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--color-side);
+}
+
+/* The way back and the main button, and under them the title and the rest. */
+.bar > a {
+  grid-area: 1 / 1;
+  justify-self: start;
+  width: auto;
+  max-width: 100%;
+}
+
+.barName {
+  grid-area: 2 / 1;
+  min-width: 0;
+}
+
+.barName h1 {
+  margin: 0;
+  font-size: var(--text-total-row-size);
+  font-weight: var(--text-total-row-weight);
+  line-height: var(--text-total-row-line);
+  overflow-wrap: anywhere;
+}
+
+.bar :is(fieldset, [role='alert']) {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+@container (min-width: 760px) {
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .barName {
+    flex: 1;
+  }
+
+  .bar :is(fieldset, [role='alert']) {
+    flex: 1 0 100%;
+  }
+}
+
 .sheets {
   display: grid;
   gap: 16px;
@@ -341,7 +412,8 @@
 }
 
 @media (min-width: 760px) {
-  .desk {
+  .desk,
+  .desk:has(.whole) {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
     min-height: 100dvh;

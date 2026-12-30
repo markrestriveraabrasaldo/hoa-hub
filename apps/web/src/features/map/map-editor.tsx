@@ -1,9 +1,11 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/button.tsx';
-import { DeskPage, Sheet } from '../../components/desk.tsx';
+import type { BackTo } from '../../components/back-link.tsx';
+import { DeskPage, FullPage, Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Note, Warning } from '../../components/slip.tsx';
+import { TabIcon } from '../../components/tab-icon.tsx';
 import {
   type Change,
   type Draft,
@@ -15,7 +17,7 @@ import {
 } from './draft.ts';
 import { BlockForm } from './block-form.tsx';
 import { DraftSession, type SaveState } from './draft-session.ts';
-import type { PlanView, Tool } from './editor-canvas.ts';
+import type { ClearPart, PlanView, Tool } from './editor-canvas.ts';
 import { EditorMap } from './editor-map.tsx';
 import { keepChanges, keptChanges } from './kept-changes.ts';
 import {
@@ -93,61 +95,74 @@ export function MapEditor({ hoaId, asSupport }: MapEditorProps) {
     setPublished(undefined);
   };
 
-  return (
-    <DeskPage
-      title={asSupport && data !== undefined ? `${data.hoaName} · Edit map` : 'Edit map'}
-      summary={summary}
-      back={
-        asSupport
-          ? { to: `/hoas/${String(hoaId)}`, name: data?.hoaName ?? 'the HOA' }
-          : { to: '/map', name: 'the map' }
-      }
-    >
-      {asSupport && data !== undefined ? (
-        <Note>
-          You are editing as hoa-hub support. {data.hoaName}’s admins will see “edited by hoa-hub
-          support”.
-        </Note>
-      ) : null}
-      <Loaded query={opened}>
-        {(loaded) =>
-          published === undefined ? (
-            <Opened
-              // A fresh load starts over.
-              key={opened.dataUpdatedAt}
-              hoaId={hoaId}
-              opened={loaded}
-              isLoading={opened.isFetching}
-              asSupport={asSupport}
-              onReload={() => void opened.refetch()}
-              onPublished={setPublished}
-            />
-          ) : (
-            <Sheet title="Published">
-              <output className={styles.text}>
-                Members now see version {published.number}
-                {published.from === undefined
-                  ? null
-                  : `, which is version ${String(published.from)} again`}
-                . Others can edit the map now.
-              </output>
-              <div className={styles.part}>
-                <Button
-                  kind="secondary"
-                  busy={opened.isFetching}
-                  onPress={() => {
-                    void editAgain();
-                  }}
-                >
-                  Edit the map again
-                </Button>
-              </div>
-            </Sheet>
-          )
-        }
-      </Loaded>
+  const title = asSupport && data !== undefined ? `${data.hoaName} · Edit map` : 'Edit map';
+  const back = asSupport
+    ? { to: `/hoas/${String(hoaId)}`, name: data?.hoaName ?? 'the HOA' }
+    : { to: '/map', name: 'the map' };
+  const supportNote =
+    asSupport && data !== undefined ? (
+      <Note>
+        You are editing as hoa-hub support. {data.hoaName}’s admins will see “edited by hoa-hub
+        support”.
+      </Note>
+    ) : null;
+  /** Everything but the map with its tools is a page like the others. */
+  const inPage = (content: ReactNode) => (
+    <DeskPage title={title} summary={summary} back={back}>
+      {supportNote}
+      {content}
     </DeskPage>
   );
+
+  if (data === undefined) {
+    return inPage(<Loaded query={opened}>{() => null}</Loaded>);
+  }
+  if (published !== undefined) {
+    return inPage(
+      <Sheet title="Published">
+        <output className={styles.text}>
+          Members now see version {published.number}
+          {published.from === undefined
+            ? null
+            : `, which is version ${String(published.from)} again`}
+          . Others can edit the map now.
+        </output>
+        <div className={styles.part}>
+          <Button
+            kind="secondary"
+            busy={opened.isFetching}
+            onPress={() => {
+              void editAgain();
+            }}
+          >
+            Edit the map again
+          </Button>
+        </div>
+      </Sheet>,
+    );
+  }
+  return (
+    <Opened
+      // A fresh load starts over.
+      key={opened.dataUpdatedAt}
+      hoaId={hoaId}
+      opened={data}
+      isLoading={opened.isFetching}
+      asSupport={asSupport}
+      page={{ title, summary, back }}
+      supportNote={supportNote}
+      inPage={inPage}
+      onReload={() => void opened.refetch()}
+      onPublished={setPublished}
+    />
+  );
+}
+
+/** What the page says around the editor. */
+interface PageWords {
+  readonly title: string;
+  readonly summary: string;
+  readonly back: BackTo;
 }
 
 interface OpenedProps {
@@ -155,11 +170,24 @@ interface OpenedProps {
   readonly opened: OpenedEditor;
   readonly asSupport: boolean;
   readonly isLoading: boolean;
+  readonly page: PageWords;
+  readonly supportNote: ReactNode;
+  readonly inPage: (content: ReactNode) => ReactNode;
   readonly onReload: () => void;
   readonly onPublished: (published: Published) => void;
 }
 
-function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: OpenedProps) {
+function Opened({
+  hoaId,
+  opened,
+  asSupport,
+  isLoading,
+  page,
+  supportNote,
+  inPage,
+  onReload,
+  onPublished,
+}: OpenedProps) {
   const { editor, shapes, lots, revision } = opened;
   const whose = { hoaId, accountId: opened.yourAccountId };
   const [kept] = useState(() => (editor.isYou ? fitChanges(keptChanges(whose), shapes, lots) : []));
@@ -168,7 +196,7 @@ function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: 
   );
 
   if (!editor.isYou) {
-    return (
+    return inPage(
       <>
         <Note>{editor.name} is editing. You can only look until they leave.</Note>
         <div className={styles.part}>
@@ -177,11 +205,11 @@ function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: 
           </Button>
         </div>
         <LookOnly hoaId={hoaId} draft={shapes} lots={lots} />
-      </>
+      </>,
     );
   }
   if (session === null) {
-    return (
+    return inPage(
       <Sheet title="Changes that were not saved">
         <p className={styles.text}>
           {kept.length === 1 ? 'One change' : `${String(kept.length)} changes`} from last time did
@@ -205,7 +233,7 @@ function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: 
             Throw them away
           </Button>
         </div>
-      </Sheet>
+      </Sheet>,
     );
   }
   return (
@@ -215,6 +243,8 @@ function Opened({ hoaId, opened, asSupport, isLoading, onReload, onPublished }: 
       listed={lots}
       lotAreas={opened.lotAreas}
       asSupport={asSupport}
+      page={page}
+      supportNote={supportNote}
       isLoading={isLoading}
       onReload={onReload}
       onPublished={onPublished}
@@ -251,6 +281,7 @@ function LookOnly({
             onPlacePlan={ignore}
             onPlanMissing={noteMissing}
             onView={ignore}
+            clearTo={ignore}
           />
         </div>
         <div className={styles.sheets}>
@@ -261,8 +292,8 @@ function LookOnly({
   );
 }
 
-function ignore(): void {
-  // Nothing on this map can be changed.
+function ignore(): undefined {
+  // Nothing on this map can be changed, and nothing lies over it.
 }
 
 function Workspace({
@@ -271,6 +302,8 @@ function Workspace({
   listed,
   lotAreas,
   asSupport,
+  page,
+  supportNote,
   isLoading,
   onReload,
   onPublished,
@@ -281,6 +314,8 @@ function Workspace({
   readonly listed: readonly Lot[];
   readonly lotAreas: readonly Lot[];
   readonly asSupport: boolean;
+  readonly page: PageWords;
+  readonly supportNote: ReactNode;
   readonly isLoading: boolean;
   readonly onReload: () => void;
   readonly onPublished: (published: Published) => void;
@@ -291,6 +326,12 @@ function Workspace({
   );
   const [tool, setTool] = useState<Tool>('select');
   const [selected, setSelected] = useState<string | null>(null);
+  /** What was asked for beside the map. A block or a shape that is open goes before it. */
+  const [asked, setAsked] = useState<'lists' | 'versions' | 'plan' | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const work = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const notesEnd = useRef<HTMLSpanElement>(null);
   /** The pin that gets the next traced shape. */
   const [pin, setPin] = useState<string | null>(null);
   /** The lot that was picked to be drawn. Those after it on the list follow. */
@@ -336,6 +377,7 @@ function Workspace({
 
   const pickTool = (next: Tool) => {
     setTool(next);
+    setAsked(next === 'plan' ? 'plan' : null);
     setPin(null);
     setBlock(null);
     setIsBadOutline(false);
@@ -414,7 +456,8 @@ function Workspace({
       pinned ?? (ready && { lotId: ready.id, lotName: ready.name }),
     );
     session.change(added);
-    setSelected(added.item.key);
+    // Its lot is known when they are drawn one after another, so the map stays free for the next.
+    setSelected(ready !== undefined && pinned === undefined ? null : added.item.key);
     setPin(null);
     if (
       ready !== undefined &&
@@ -457,75 +500,136 @@ function Workspace({
     }
   };
 
-  return (
+  const openLists = (button: HTMLButtonElement) => {
+    opener.current = button;
+    setSelected(null);
+    setAsked('lists');
+  };
+  const openFromList = (key: string) => {
+    pickTool('select');
+    // The list is there again once the shape is closed.
+    setAsked('lists');
+    setSelected(key);
+  };
+  const closeCard = () => {
+    if (block !== null) {
+      setBlock(null);
+    } else if (open !== undefined) {
+      setSelected(null);
+    } else {
+      setAsked(null);
+      opener.current?.focus();
+    }
+  };
+  const toFix =
+    problems.filter(({ kind }) => kind !== 'lot_not_linked').length +
+    draft.lots.filter(({ lotId }) => lotId === null).length;
+  const beside = isStopped ? null : block !== null && split !== null ? (
+    <BlockForm
+      block={block}
+      split={split}
+      notOnMap={notOnMap}
+      lotAreas={lotAreas}
+      isAdding={addingLots.isPending}
+      error={addingLots.error}
+      onChange={setBlock}
+      onAdd={addBlock}
+      onCancel={() => {
+        setBlock(null);
+      }}
+    />
+  ) : points > 0 ? null : open !== undefined ? ( // While something is drawn, the map stays free.
+    <ShapeForm
+      key={`${open.item.key} ${String(undone)}`}
+      hoaId={hoaId}
+      shape={open}
+      notOnMap={notOnMap}
+      onChange={change}
+      onPhotoAdded={addPhoto}
+      onTraceShape={() => {
+        pickTool('trace');
+        setPicked(null);
+        setPin(open.item.key);
+      }}
+    />
+  ) : asked === 'plan' ? (
+    <PlanForm hoaId={hoaId} plan={draft.plan} onAdded={addPlan} onChange={changePlan} />
+  ) : asked === 'versions' ? (
+    <Versions hoaId={hoaId} session={session} onPublished={onPublished} />
+  ) : asked === 'lists' ? (
     <>
-      <SaveNote state={state} isLoading={isLoading} onReload={onReload} />
-      {isStopped ? null : (
-        <div className={styles.publish}>
-          <PublishButton
-            hoaId={hoaId}
-            session={session}
-            draft={draft}
-            asSupport={asSupport}
-            onPublished={onPublished}
-          />
-        </div>
-      )}
-      {warning}
-      <div className={styles.workspace}>
-        <fieldset className={styles.tools}>
-          <legend>Tools</legend>
-          {TOOLS.map(({ tool: each, label }) => (
-            <button
-              key={each}
-              type="button"
-              className={styles.tool}
-              aria-pressed={tool === each}
-              onClick={() => {
-                pickTool(each);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </fieldset>
-        <div className={styles.middle}>
+      <ToFix problems={problems} draft={draft} onOpen={openFromList} />
+      <WithoutLot lots={draft.lots} onOpen={openFromList} />
+      <NotOnMap
+        lots={notOnMap}
+        readyLotId={ready?.id}
+        onDraw={(lotId) => {
+          pickTool(tool === 'pin' ? 'pin' : 'trace');
+          setPicked(lotId);
+        }}
+      />
+    </>
+  ) : null;
+
+  return (
+    <FullPage
+      title={page.title}
+      back={page.back}
+      status={
+        <p className={styles.saved}>
+          <span className={styles.summary}>{page.summary}. </span>
+          <SaveWords state={state} />
+        </p>
+      }
+      actions={
+        <>
+          <button
+            type="button"
+            className={styles.small}
+            disabled={!canUndo}
+            onClick={() => {
+              session.undo();
+              setUndone(undone + 1);
+            }}
+          >
+            <TabIcon name="undo" />
+            Undo
+          </button>
+          <button
+            type="button"
+            className={styles.small}
+            aria-expanded={asked === 'versions'}
+            disabled={isStopped}
+            onClick={({ currentTarget }) => {
+              opener.current = currentTarget;
+              setSelected(null);
+              setBlock(null);
+              setAsked('versions');
+            }}
+          >
+            Versions
+          </button>
           {isStopped ? null : (
-            <ToolGuide
-              tool={tool}
-              progress={{
-                points,
-                hasOpenShape: open !== undefined,
-                hasBlock: block !== null,
-                hasPlan: draft.plan !== null,
-              }}
-            />
+            <div className={styles.publish}>
+              <PublishButton
+                hoaId={hoaId}
+                session={session}
+                draft={draft}
+                asSupport={asSupport}
+                onPublished={onPublished}
+              />
+            </div>
           )}
-          <div className={styles.over}>
-            <p className={styles.hint}>
-              {ready === undefined ? null : (
-                <output className={styles.ready}>Now drawing {ready.name}. </output>
-              )}
-            </p>
-            <button
-              type="button"
-              className={styles.tool}
-              disabled={!canUndo}
-              onClick={() => {
-                session.undo();
-                setUndone(undone + 1);
-              }}
-            >
-              Undo
-            </button>
-          </div>
-          {isBadOutline ? (
-            <Warning>
-              This block cannot be split. Outline it with four corners that do not cross or point
-              inward.
-            </Warning>
-          ) : null}
-          <div className={styles.map}>
+        </>
+      }
+    >
+      {supportNote}
+      <div
+        ref={work}
+        className={beside === null ? styles.work : `${styles.work} ${styles.withCard}`}
+      >
+        <div className={styles.canvas}>
+          <div className={styles.fill}>
             <EditorMap
               label="Map draft"
               shapes={shapes}
@@ -533,7 +637,10 @@ function Workspace({
               selected={selected}
               onDraw={addDrawn}
               onDrawing={setPoints}
-              onSelect={setSelected}
+              onSelect={(key) => {
+                setAsked(null);
+                setSelected(key);
+              }}
               onReshape={(key, shape) => {
                 const reshaped = withShape(findShape(draft, key), shape);
                 if (reshaped !== undefined) {
@@ -550,76 +657,145 @@ function Workspace({
               onView={(seen) => {
                 area.current = seen;
               }}
-            />
+              clearTo={() => clearPart(work.current, card.current, notesEnd.current)}
+            >
+              {isStopped ? null : (
+                <>
+                  {ready === undefined ? null : (
+                    <output className={styles.ready}>Now drawing {ready.name}.</output>
+                  )}
+                  <ToolGuide
+                    tool={tool}
+                    progress={{
+                      points,
+                      hasOpenShape: open !== undefined,
+                      hasBlock: block !== null,
+                      hasPlan: draft.plan !== null,
+                    }}
+                  />
+                </>
+              )}
+              <SaveNote state={state} isLoading={isLoading} onReload={onReload} />
+              {warning}
+              {isBadOutline ? (
+                <Warning>
+                  This block cannot be split. Outline it with four corners that do not cross or
+                  point inward.
+                </Warning>
+              ) : null}
+              {toFix === 0 || isStopped ? null : (
+                <button
+                  type="button"
+                  className={`${styles.small} ${styles.toFix}`}
+                  onClick={({ currentTarget }) => {
+                    openLists(currentTarget);
+                  }}
+                >
+                  {toFix} to fix
+                </button>
+              )}
+              <span ref={notesEnd} />
+            </EditorMap>
           </div>
         </div>
-        <div className={styles.sheets}>
-          {block === null || split === null || isStopped ? null : (
-            <BlockForm
-              block={block}
-              split={split}
-              notOnMap={notOnMap}
-              lotAreas={lotAreas}
-              isAdding={addingLots.isPending}
-              error={addingLots.error}
-              onChange={setBlock}
-              onAdd={addBlock}
-              onCancel={() => {
-                setBlock(null);
-              }}
-            />
-          )}
-          {tool === 'plan' && !isStopped ? (
-            <PlanForm hoaId={hoaId} plan={draft.plan} onAdded={addPlan} onChange={changePlan} />
-          ) : null}
-          {open === undefined || isStopped ? null : (
-            <ShapeForm
-              key={`${open.item.key} ${String(undone)}`}
-              hoaId={hoaId}
-              shape={open}
-              notOnMap={notOnMap}
-              onChange={change}
-              onPhotoAdded={addPhoto}
-              onTraceShape={() => {
-                pickTool('trace');
-                setPicked(null);
-                setPin(open.item.key);
-              }}
-            />
-          )}
-          <ToFix
-            problems={problems}
-            draft={draft}
-            onOpen={(key) => {
-              pickTool('select');
-              setSelected(key);
+        {isStopped ? null : (
+          <ToolBar
+            tool={tool}
+            left={notOnMap.length}
+            isListOpen={asked === 'lists'}
+            onPick={(next, button) => {
+              opener.current = button;
+              pickTool(next);
             }}
+            onList={openLists}
           />
-          <WithoutLot
-            lots={draft.lots}
-            onOpen={(key) => {
-              pickTool('select');
-              setSelected(key);
-            }}
-          />
-          {isStopped ? (
-            <NotOnMap lots={notOnMap} />
-          ) : (
-            <NotOnMap
-              lots={notOnMap}
-              readyLotId={ready?.id}
-              onDraw={(lotId) => {
-                pickTool(tool === 'pin' ? 'pin' : 'trace');
-                setPicked(lotId);
-              }}
-            />
-          )}
-          {isStopped ? null : (
-            <Versions hoaId={hoaId} session={session} onPublished={onPublished} />
-          )}
-        </div>
+        )}
+        {beside === null ? null : (
+          <div ref={card} className={styles.card}>
+            <div className={styles.close}>
+              <button type="button" aria-label="Close" onClick={closeCard}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            {beside}
+          </div>
+        )}
       </div>
-    </>
+    </FullPage>
+  );
+}
+
+/** Where the map can be seen beside an open card, or between it and the notes on a phone. */
+function clearPart(
+  work: HTMLElement | null,
+  card: HTMLElement | null,
+  notesEnd: HTMLElement | null,
+): ClearPart | undefined {
+  if (work === null || card === null) {
+    return undefined;
+  }
+  // By their sizes, because the card may still be on its way in.
+  const { top, right, bottom } = work.getBoundingClientRect();
+  return card.offsetWidth === work.clientWidth
+    ? {
+        top: notesEnd?.getBoundingClientRect().bottom ?? top,
+        right,
+        bottom: bottom - card.offsetHeight,
+      }
+    : { top, right: right - card.offsetWidth, bottom };
+}
+
+/** The tools, and the list of lots that still have to be drawn. The mark slides to the tool in hand. */
+function ToolBar({
+  tool,
+  left,
+  isListOpen,
+  onPick,
+  onList,
+}: {
+  readonly tool: Tool;
+  /** How many lots are not on the map. */
+  readonly left: number;
+  readonly isListOpen: boolean;
+  readonly onPick: (tool: Tool, button: HTMLButtonElement) => void;
+  readonly onList: (button: HTMLButtonElement) => void;
+}) {
+  const lit = TOOLS.findIndex((each) => each.tool === tool);
+  return (
+    <fieldset
+      className={styles.tools}
+      // Its place in one column, and in lines of four.
+      style={{ '--lit': lit, '--lit-line': Math.floor(lit / 4), '--lit-in-line': lit % 4 }}
+    >
+      <legend>Tools</legend>
+      {TOOLS.map(({ tool: each, label, icon }) => (
+        <button
+          key={each}
+          type="button"
+          className={styles.tool}
+          aria-pressed={tool === each}
+          onClick={({ currentTarget }) => {
+            onPick(each, currentTarget);
+          }}
+        >
+          <TabIcon name={icon} />
+          {label}
+        </button>
+      ))}
+      <button
+        type="button"
+        className={styles.tool}
+        aria-expanded={isListOpen}
+        onClick={({ currentTarget }) => {
+          onList(currentTarget);
+        }}
+      >
+        <TabIcon name="list" />
+        Not on map <span className={styles.left}>{left}</span>
+      </button>
+    </fieldset>
   );
 }
 
@@ -634,7 +810,21 @@ function nextLot(
   return from === -1 ? undefined : lots.slice(from).find(({ id }) => left.has(id));
 }
 
-/** Whether the work is safe. It is said to screen readers too, but only when something is wrong. */
+/** Whether the work is safe, in the bar. What is wrong is said on the map. */
+function SaveWords({ state }: { readonly state: SaveState }) {
+  switch (state.kind) {
+    case 'saving':
+      return 'Saving…';
+    case 'saved':
+      return 'All changes are saved.';
+    case 'not_saved':
+    case 'stopped':
+    default:
+      return 'Not saved.';
+  }
+}
+
+/** What went wrong with saving. */
 function SaveNote({
   state,
   isLoading,
@@ -644,30 +834,23 @@ function SaveNote({
   readonly isLoading: boolean;
   readonly onReload: () => void;
 }) {
-  switch (state.kind) {
-    case 'stopped':
-      return (
-        <>
-          <Warning>{state.message}</Warning>
-          <div className={styles.part}>
-            <Button busy={isLoading} onPress={onReload}>
-              Load the latest map
-            </Button>
-          </div>
-        </>
-      );
-    case 'not_saved':
-      return (
-        <Warning>
-          Not saved yet. Your changes are kept on this device, and we keep trying to save them.
-        </Warning>
-      );
-    case 'saving':
-      return <p className={styles.saved}>Saving…</p>;
-    case 'saved':
-    default:
-      return <p className={styles.saved}>All changes are saved.</p>;
+  if (state.kind === 'stopped') {
+    return (
+      <>
+        <Warning>{state.message}</Warning>
+        <div className={styles.part}>
+          <Button busy={isLoading} onPress={onReload}>
+            Load the latest map
+          </Button>
+        </div>
+      </>
+    );
   }
+  return state.kind === 'not_saved' ? (
+    <Warning>
+      Not saved yet. Your changes are kept on this device, and we keep trying to save them.
+    </Warning>
+  ) : null;
 }
 
 /** What the backend found on the draft as it was last saved. Asked again after each save. */
