@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openPage } from './open-page.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
 const PASSWORD = 'hoa-hub-local-only';
@@ -19,7 +20,7 @@ test('an admin puts a guard at a new gate, and the guard goes on duty there', as
   const options = baseURL === undefined ? {} : { baseURL };
   const admin = await (await browser.newContext(options)).newPage();
   await signIn(admin, 'liza.tan@hoa-hub.test');
-  await admin.getByRole('link', { name: 'Guards and gates' }).click();
+  await openPage(admin, 'Guards and gates');
   await admin.getByRole('button', { name: 'Add gate' }).click();
   await admin.getByLabel('Gate name').fill(gate);
   await admin.getByRole('checkbox', { name: 'WC Village 3' }).check();

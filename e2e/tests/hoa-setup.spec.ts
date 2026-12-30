@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openPage } from './open-page.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
 const PASSWORD = 'hoa-hub-local-only';
@@ -46,7 +47,7 @@ test('a Product Owner sets up a village, creates its HOA and invites its first a
 test('an HOA Admin adds a lot, finds it and removes it', async ({ page }, testInfo) => {
   const lot = `Lot ${testInfo.project.name} ${String(Date.now())}`;
   await signIn(page, 'maria.lim@hoa-hub.test');
-  await page.getByRole('link', { name: 'Lots' }).click();
+  await openPage(page, 'Lots');
   await expect(page.getByRole('heading', { name: 'Lots', exact: true })).toBeVisible();
   await expect(page.getByText('Phase 2, Lot 14')).toBeVisible();
   // A lot of the other seeded HOA.

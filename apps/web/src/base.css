@@ -5,6 +5,17 @@
   box-sizing: border-box;
 }
 
+/* What the keyboard or an error brings into view stops above the bottom tabs, not under them. */
+html {
+  scroll-padding-bottom: var(--size-tabs-height);
+}
+
+@media (min-width: 760px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+}
+
 body {
   margin: 0;
   background: var(--color-bg);

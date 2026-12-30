@@ -1,11 +1,17 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { matchPath, NavLink, useLocation } from 'react-router';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
+import { type IconName, TabIcon } from './tab-icon.tsx';
 
 export interface MenuItem {
   readonly to: string;
   readonly label: string;
+  /**
+   * For a page that is one of the bottom tabs on a phone. `label` is a word of
+   * the full label, short enough for a tab. Four at most, first in the menu.
+   */
+  readonly tab?: { readonly label: string; readonly icon: IconName };
 }
 
 interface DeskProps {
@@ -21,22 +27,36 @@ interface DeskProps {
 }
 
 /**
- * The frame for people who work at a desk: a side menu and the page beside
- * it. Under 760px the menu becomes a row above the page.
+ * The frame for people who work at a desk: a side menu that stays in view, and
+ * the page beside it. Under 760px the menu becomes bottom tabs, and what has
+ * no tab is under More.
  */
 export function Desk({ kicker, organisation, menu, note, foot, children }: DeskProps) {
   const { pathname } = useLocation();
-  const nav = useRef<HTMLElement>(null);
-  // On a phone the menu is one row, longer than the screen: the page it is at has to be in view.
-  useLayoutEffect(() => {
-    const row = nav.current;
-    const at = menu.findIndex(({ to }) => matchPath({ path: to, end: false }, pathname) !== null);
-    const item = row?.children[at];
-    if (row && item) {
-      const { left, width } = item.getBoundingClientRect();
-      row.scrollLeft += left - row.getBoundingClientRect().left - (row.clientWidth - width) / 2;
+  // Where More was opened. Going to another page closes it.
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const isOpen = openedAt === pathname;
+  const more = useRef<HTMLButtonElement>(null);
+  const restId = useId();
+  const tabs = menu.filter(({ tab }) => tab !== undefined);
+  const rest = menu.filter(({ tab }) => tab === undefined);
+  const isAtRest = rest.some(({ to }) => matchPath({ path: to, end: false }, pathname) !== null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
     }
-  }, [menu, pathname]);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenedAt(null);
+        more.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isOpen]);
 
   return (
     <div className={styles.desk}>
@@ -45,17 +65,60 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
           <p className={styles.kicker}>{kicker}</p>
           <p className={styles.organisation}>{organisation}</p>
         </div>
-        <nav ref={nav} aria-label="Main" className={styles.menu}>
-          {menu.map((item) => (
-            <NavLink key={item.to} to={item.to} className={styles.item}>
-              {item.label}
+        <nav aria-label="Main" className={styles.menu}>
+          {tabs.map(({ to, label, tab }) => (
+            <NavLink key={to} to={to} aria-label={label} className={styles.item}>
+              {tab === undefined ? null : <TabIcon name={tab.icon} />}
+              <span className={styles.full}>{label}</span>
+              <span className={styles.short}>{tab?.label}</span>
             </NavLink>
           ))}
+          <button
+            ref={more}
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={restId}
+            // The page it is at has no tab of its own.
+            aria-current={isAtRest}
+            className={`${styles.item} ${styles.more}`}
+            onClick={() => {
+              setOpenedAt(isOpen ? null : pathname);
+            }}
+          >
+            <TabIcon name="more" />
+            More
+          </button>
+          {isOpen ? (
+            // Takes the press beside the sheet, so that it does not reach the page under it.
+            <button
+              type="button"
+              aria-label="Close the menu"
+              className={styles.shade}
+              onClick={() => {
+                setOpenedAt(null);
+              }}
+            />
+          ) : null}
+          <div id={restId} className={isOpen ? `${styles.rest} ${styles.open}` : styles.rest}>
+            {rest.map(({ to, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={styles.item}
+                // Also for the page it is already at.
+                onClick={() => {
+                  setOpenedAt(null);
+                }}
+              >
+                {label}
+              </NavLink>
+            ))}
+            <div className={styles.foot}>
+              {note === undefined ? null : <p className={styles.note}>{note}</p>}
+              {foot}
+            </div>
+          </div>
         </nav>
-        <div className={styles.foot}>
-          {note === undefined ? null : <p className={styles.note}>{note}</p>}
-          {foot}
-        </div>
       </header>
       <main className={styles.main}>{children}</main>
     </div>

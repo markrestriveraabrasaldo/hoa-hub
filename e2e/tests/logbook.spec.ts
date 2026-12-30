@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPage } from './open-page.js';
 
 /** This many hours ago, on a clock in Manila. */
 const inManila = (ago: number): string =>
@@ -38,7 +39,7 @@ test('an admin copies a visit from the paper logbook', async ({ page }, testInfo
     'From logbook',
   );
 
-  await page.getByRole('link', { name: 'Audit trail' }).click();
+  await openPage(page, 'Audit trail');
   await expect(
     page.getByText(/^Maria Lim added a logbook visit to Phase 3, Lot 22 at South Gate/).first(),
   ).toBeVisible();

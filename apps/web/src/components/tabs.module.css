@@ -117,14 +117,19 @@
     grid-template-columns: 220px minmax(0, 1fr);
   }
 
+  /* It stays in view while the page beside it scrolls. */
   .side,
   .subPage .side {
-    position: static;
+    position: sticky;
+    top: 0;
+    bottom: auto;
     display: flex;
     flex-direction: column;
     order: 0;
     gap: 16px;
+    height: 100dvh;
     padding: 20px 16px;
+    overflow-y: auto;
     background: var(--color-side);
   }
 

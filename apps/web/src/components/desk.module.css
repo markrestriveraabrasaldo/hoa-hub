@@ -1,10 +1,10 @@
+/* On a phone the tabs lie over the end of the page, so the page gets as much room under it. */
+.desk {
+  padding-bottom: var(--size-tabs-height);
+}
+
 .side {
-  display: grid;
-  grid-template-areas: 'name foot' 'menu menu';
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 16px;
+  padding: 12px 16px;
   background: var(--color-side);
 }
 
@@ -30,41 +30,118 @@
 }
 
 .menu {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
-  grid-area: menu;
-  gap: 4px;
-  overflow-x: auto;
+  height: var(--size-tabs-height);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
 }
 
-.item {
+/* A bottom tab, as in `tabs.module.css`. */
+.menu > .item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 7px 3px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu > .item[aria-current='page'],
+.menu > .more[aria-current='true'] {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-weight: 800;
+}
+
+.item svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.full {
+  display: none;
+}
+
+/* What has no tab: a sheet over the page, right above the tabs. */
+.rest {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: none;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--size-tabs-height));
+  padding: 8px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.open {
+  display: flex;
+}
+
+.rest .item {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   min-height: var(--size-tap-min);
   padding: 0 12px;
+  border-bottom: var(--border-row);
   color: var(--color-ink);
-  font-size: var(--text-menu-item-size);
+  font-size: var(--text-row-title-size);
   font-weight: var(--text-menu-item-weight);
   text-decoration: none;
 }
 
-.item:focus-visible {
+.rest .item:focus-visible {
   outline-offset: -3px;
 }
 
-.item[aria-current='page'] {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+.rest .item[aria-current='page'] {
+  border-bottom: 0;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
   font-weight: 800;
 }
 
-.foot {
-  grid-area: foot;
+.shade {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--size-tabs-height);
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-ink);
+  opacity: 0.45;
 }
 
-/* Only where the menu stands beside the page: on a phone there is no room for it. */
+.foot {
+  padding-top: 16px;
+}
+
 .note {
-  display: none;
   margin: 0 0 12px;
   color: var(--color-muted);
   font-size: var(--text-caption-size);
@@ -137,27 +214,78 @@
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
     min-height: 100dvh;
+    padding-bottom: 0;
   }
 
+  /* As high as the window, and it stays there while the page beside it scrolls. */
   .side {
+    position: sticky;
+    top: 0;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: 16px;
+    height: 100dvh;
     padding: 20px 16px;
+    overflow-y: auto;
   }
 
   .menu {
+    position: static;
+    flex: 1;
     flex-direction: column;
-    overflow-x: visible;
+    gap: 4px;
+    height: auto;
+    border: 0;
+    background: none;
+  }
+
+  .rest {
+    position: static;
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+
+  .menu > .item,
+  .rest .item {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    min-height: var(--size-tap-min);
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0;
+    font-size: var(--text-menu-item-size);
+    font-weight: var(--text-menu-item-weight);
+  }
+
+  .menu > .item[aria-current='page'],
+  .rest .item[aria-current='page'] {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sheet);
+    color: var(--color-ink);
+    font-weight: 800;
+  }
+
+  .full {
+    display: inline;
+  }
+
+  .short,
+  .item svg,
+  .menu > .more,
+  .shade {
+    display: none;
   }
 
   .foot {
     margin-top: auto;
-  }
-
-  .note {
-    display: block;
   }
 
   .main {

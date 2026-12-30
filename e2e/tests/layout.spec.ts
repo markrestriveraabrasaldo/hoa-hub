@@ -33,12 +33,37 @@ test('a member has tabs on a phone, and a side menu beside every page on a wide 
   }
 });
 
-test('the menu of an admin shows the page they are at, also on a phone', async ({ page }) => {
+test('an admin has tabs with More on a phone, and a side menu that stays on a wide screen', async ({
+  page,
+}, { project }) => {
   await signIn(page, 'maria.lim@hoa-hub.test');
   await page.goto('/audit-trail');
-  const link = page.getByRole('link', { name: 'Audit trail' });
+  const menu = page.getByRole('navigation', { name: 'Main' });
+  const link = menu.getByRole('link', { name: 'Audit trail' });
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await expect(page.getByText('Newest first')).toBeVisible();
+  // To the end of a page longer than the window.
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+
+  if (isPhone(project.name)) {
+    await expect(menu.getByRole('link', { name: 'Join requests' })).toBeInViewport({ ratio: 1 });
+    await expect(signOut).toBeHidden();
+    await menu.getByRole('button', { name: 'More' }).click();
+  }
   await expect(link).toHaveAttribute('aria-current', 'page');
-  await expect(link).toBeInViewport({ ratio: 0.9 });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await expect(signOut).toBeInViewport({ ratio: 1 });
+
+  if (isPhone(project.name)) {
+    // The page under the sheet does not get the press that closes it.
+    await page
+      .getByRole('button', { name: 'Close the menu' })
+      .click({ position: { x: 20, y: 20 } });
+    await expect(link).toBeHidden();
+    await expect(page).toHaveURL(/\/audit-trail$/);
+  }
 });
 
 test('a row opens wherever it is pressed, and the page says how to go back', async ({ page }) => {
