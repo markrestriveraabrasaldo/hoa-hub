@@ -27,7 +27,7 @@ export function BillsPage({ shown }: { readonly shown: 'bills' | 'payments' }) {
 
   return (
     <Screen title="Bills" kicker={own.data?.lot.name} action={<BellLink />}>
-      <Loaded query={own}>
+      <Loaded query={own} shape="statement">
         {(bills) => (
           <Columns
             first={

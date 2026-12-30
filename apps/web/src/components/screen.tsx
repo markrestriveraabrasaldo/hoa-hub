@@ -1,6 +1,7 @@
 import { type ReactNode, use } from 'react';
 import { type BackTo, BackLink } from './back-link.tsx';
 import { InFrame } from './in-frame.ts';
+import { PageProblem } from './page-problem.tsx';
 import styles from './screen.module.css';
 
 interface ScreenProps {
@@ -50,7 +51,9 @@ export function Screen({
         </div>
         {action === undefined ? null : <div className={styles.action}>{action}</div>}
       </header>
-      <main className={styles.main}>{children}</main>
+      <main className={styles.main}>
+        <PageProblem>{children}</PageProblem>
+      </main>
     </div>
   );
 }

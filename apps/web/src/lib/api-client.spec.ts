@@ -54,8 +54,14 @@ describe('the API client', () => {
 
     await expect(apiPost('things')).rejects.toMatchObject({
       code: 'no_answer',
-      message: 'HOA Hub is not answering. Wait a minute and try again.',
+      message: 'The app is not answering. Wait a minute and try again.',
     });
+  });
+
+  it('does not say to wait when waiting would not help', async () => {
+    stubFetch(() => Promise.resolve(new Response('<h1>Too large</h1>', { status: 413 })));
+
+    await expect(apiPost('things')).rejects.toMatchObject({ code: 'unexpected' });
   });
 
   it('says so when there is no connection', async () => {

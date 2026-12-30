@@ -44,7 +44,7 @@ export function LotBillsPage() {
       summary="Balance and credit are worked out from this lot’s history"
       back={{ to: '/dues', name: 'all lots' }}
     >
-      <Loaded query={lotBills}>
+      <Loaded query={lotBills} shape="statement">
         {(bills) => (
           <Sheets>
             <div className={styles.form}>

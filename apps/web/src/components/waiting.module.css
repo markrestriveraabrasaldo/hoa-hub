@@ -14,18 +14,23 @@
   white-space: nowrap;
 }
 
-.line {
+/* A name, and a shorter line under it. */
+.item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  border-bottom: var(--border-row);
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 60px;
+  border-top: var(--border-row);
 }
 
+.item::before,
+.item::after,
 .line::before,
-.line::after {
-  width: 56%;
-  height: 12px;
+.line::after,
+.button {
+  width: 46%;
+  height: 13px;
   border-radius: 2px;
   background: linear-gradient(
       100deg,
@@ -38,12 +43,95 @@
   content: '';
 }
 
-.line::after {
-  width: 16%;
+.item::after {
+  width: 30%;
+  height: 10px;
 }
 
-.line:nth-child(odd)::before {
-  width: 44%;
+.item:nth-child(odd)::before {
+  width: 58%;
+}
+
+/* From one paper to the next, as they will fill in. */
+.item:nth-child(3)::before,
+.item:nth-child(3)::after {
+  animation-delay: calc(2 * var(--time-stagger));
+}
+
+.item:nth-child(4)::before,
+.item:nth-child(4)::after {
+  animation-delay: calc(4 * var(--time-stagger));
+}
+
+.item:nth-child(5)::before,
+.item:nth-child(5)::after {
+  animation-delay: calc(6 * var(--time-stagger));
+}
+
+/* As in `passes.module.css`: white paper with a perforation and its two notches. */
+.stubs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+}
+
+.stubs .item {
+  height: 68px;
+  padding-left: 97px;
+  border: 0;
+  background:
+    radial-gradient(circle at 84px 0, var(--color-bg) 6px, transparent 6.5px),
+    radial-gradient(circle at 84px 100%, var(--color-bg) 6px, transparent 6.5px),
+    repeating-linear-gradient(var(--color-line) 0 6px, transparent 6px 12px) 83px 0 / 2px 100%
+      no-repeat,
+    linear-gradient(var(--color-side) 0 0) 12px 50% / 54px 13px no-repeat,
+    var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.statement {
+  display: grid;
+  align-items: start;
+  gap: var(--size-stack-gap);
+}
+
+.paper {
+  display: block;
+  padding: 8px var(--size-panel-padding) var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+}
+
+.line + .line {
+  border-top: var(--border-row);
+}
+
+.line::after {
+  width: 26%;
+}
+
+.button {
+  display: block;
+  width: 100%;
+  height: var(--size-button-height);
+}
+
+@media (min-width: 760px) {
+  .stubs {
+    gap: 16px;
+  }
+
+  .statement {
+    grid-template-columns: 2fr 3fr;
+    gap: 24px;
+  }
 }
 
 @keyframes appear {

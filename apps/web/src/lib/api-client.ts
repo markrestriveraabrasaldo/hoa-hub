@@ -48,10 +48,14 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     return response;
   }
   const body = errorBody.safeParse(await readJson(response));
-  throw body.success
-    ? new ApiError(body.data.code, body.data.message, body.data.fields)
-    : // Not an answer of the backend, such as while it starts again.
-      new ApiError('no_answer', 'HOA Hub is not answering. Wait a minute and try again.');
+  if (body.success) {
+    throw new ApiError(body.data.code, body.data.message, body.data.fields);
+  }
+  // Not an answer of the backend. A server error comes while it starts again. Anything else,
+  // such as a file that is too large, stays the same after a minute.
+  throw response.status >= 500
+    ? new ApiError('no_answer', 'The app is not answering. Wait a minute and try again.')
+    : new ApiError('unexpected', 'Something went wrong. Please try again.');
 }
 
 /** Loads data and checks it has the shape the caller expects. */

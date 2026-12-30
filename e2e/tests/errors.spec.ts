@@ -25,7 +25,9 @@ test('a page says that there is no connection, and loads by itself once there is
   await signIn(page);
   await context.setOffline(true);
   await page.getByRole('link', { name: 'Passes', exact: true }).click();
-  await expect(page.getByText('No connection. Check your internet and try again.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No connection' })).toBeVisible();
+  // The way to another page is still there.
+  await expect(page.getByRole('link', { name: 'Bills', exact: true })).toBeVisible();
 
   await context.setOffline(false);
   await expect(page.getByRole('alert')).toBeHidden();

@@ -1,0 +1,10 @@
+.shared {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-stack-gap);
+}
+
+/* Weighs more than the style of a sheet, which says how it is laid out. */
+.shared ~ :nth-child(n) {
+  display: none;
+}

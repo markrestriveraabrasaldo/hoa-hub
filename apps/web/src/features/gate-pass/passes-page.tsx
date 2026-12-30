@@ -59,7 +59,7 @@ function Passes({ group }: { readonly group: PassGroup }) {
       }
     >
       <IndexTabs label="Active passes and history" tabs={TABS} />
-      <Loaded query={passes}>
+      <Loaded query={passes} shape="stubs">
         {({ items, total, timeZone, needsApproval }) => (
           <>
             {total === 0 ? (
