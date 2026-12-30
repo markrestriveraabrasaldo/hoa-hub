@@ -281,7 +281,9 @@ describe('the pages of a Product Owner', () => {
 
     openApp('/hoas/9');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not found.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('It may have been removed');
+    // The answer would be the same.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
