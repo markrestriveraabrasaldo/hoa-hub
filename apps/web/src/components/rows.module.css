@@ -46,6 +46,12 @@
   content: '';
 }
 
+/* Another button in the row stays above it. */
+.row :is(a, button):not(.link) {
+  position: relative;
+  z-index: 1;
+}
+
 .link:focus-visible {
   outline: none;
 }

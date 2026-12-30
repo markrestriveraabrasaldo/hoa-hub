@@ -46,3 +46,13 @@ it('has no way back on a page of the menu', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'HOAs' })).toBeVisible();
   expect(screen.queryByRole('link', { name: /^Back to/ })).toBeNull();
 });
+
+it('opens no HOA for someone who is not a Product Owner', async () => {
+  const { sent } = stubBackend({ 'GET auth/me': signedInAsAdmin });
+  const { address } = openApp('/hoas/3');
+
+  await waitFor(() => {
+    expect(address()).not.toBe('/hoas/3');
+  });
+  expect(sent['GET hoas/3']).toBeUndefined();
+});
