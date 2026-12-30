@@ -13,7 +13,7 @@ import {
 } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { GATE_KINDS } from './gate-pass.schema.js';
-import { type AdminGateView, GatesService } from './gates.service.js';
+import { type GateList, GatesService } from './gates.service.js';
 
 const gateSchema = z.strictObject({
   kind: z.enum(GATE_KINDS, 'Pick what kind of gate this is.').optional(),
@@ -36,7 +36,7 @@ export class GatesController {
   list(
     @CurrentCaller() caller: Caller,
     @Query({ schema: pageSchema }) page: PageInput,
-  ): Promise<Page<AdminGateView>> {
+  ): Promise<GateList> {
     return this.gates.list(caller, page);
   }
 

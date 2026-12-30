@@ -1,9 +1,11 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { signInCookie } from '../../test/accounts.js';
-import { areas, hoaAreas, type MembershipRole } from '../auth/auth.schema.js';
+import { areas, hoaAreas, type MembershipRole, sessions } from '../auth/auth.schema.js';
 import { gateDuties, gates } from './gate-pass.schema.js';
 
 const testDatabase = openTestDatabase();
@@ -97,6 +99,14 @@ describe('gates of an HOA', () => {
 
   const goTo = (gateId: number, by = rico) => send('PUT', 'gate-duty', by, { gateId });
   const dutyOf = async (by = rico): Promise<unknown> => (await send('GET', 'gate-duty', by)).body;
+
+  /** Who an admin sees at a gate. */
+  const onDutyAt = async (name: string) => {
+    const { items } = z
+      .object({ items: z.array(z.object({ name: z.string(), onDuty: z.array(z.unknown()) })) })
+      .parse((await send('GET', 'gates', maria)).body);
+    return items.find((one) => one.name === name)?.onDuty;
+  };
 
   /** Makes a gate with these phases of Maple Grove, by position. */
   async function gate(name: string, covers: readonly number[], guardIds: readonly number[] = []) {
@@ -238,7 +248,7 @@ describe('gates of an HOA', () => {
       const body = { name: 'Mine', areaIds: [phase3b], guardIds: [] };
 
       expect((await send('PUT', `gates/${String(id)}`, liza, body)).status).toBe(404);
-      expect((await send('GET', 'gates', liza)).body).toEqual({ items: [], total: 0 });
+      expect((await send('GET', 'gates', liza)).body).toMatchObject({ items: [], total: 0 });
     });
 
     it('is not for a guard', async () => {
@@ -326,6 +336,55 @@ describe('gates of an HOA', () => {
 
       await expect(testDatabase.across((tx) => tx.$count(gateDuties))).resolves.toBe(1);
       expect(await dutyOf(otherPhone)).toMatchObject({ gateId: south });
+    });
+
+    describe('as the admins see it', () => {
+      it('says who is there and since when, and nobody at the others', async () => {
+        const before = Date.now();
+        await goTo(north);
+
+        const [duty] = z
+          .array(z.object({ name: z.string(), since: z.string(), lastUsedAt: z.string() }))
+          .parse(await onDutyAt('North Gate'));
+        expect(duty?.name).toBe('Rico Santos');
+        for (const at of [duty?.since, duty?.lastUsedAt]) {
+          expect(Math.abs(Date.parse(at ?? '') - before)).toBeLessThan(60_000);
+        }
+        expect(await onDutyAt('South Gate')).toEqual([]);
+        expect((await send('GET', 'gates', maria)).body).toMatchObject({ timeZone: 'Asia/Manila' });
+      });
+
+      it('follows the guard to another gate', async () => {
+        await goTo(north);
+        await goTo(south);
+
+        expect(await onDutyAt('North Gate')).toEqual([]);
+        expect(await onDutyAt('South Gate')).toMatchObject([{ name: 'Rico Santos' }]);
+      });
+
+      it('ends when the sign-in on that phone runs out', async () => {
+        await goTo(north);
+        await testDatabase.db
+          .update(sessions)
+          .set({ expiresAt: new Date(Date.now() - 1000) })
+          .where(eq(sessions.accountId, rico.accountId));
+
+        expect(await onDutyAt('North Gate')).toEqual([]);
+      });
+
+      it('has a guard with two phones at the gate they picked last, and only there', async () => {
+        const otherPhone = { ...rico, cookie: await signInCookie(testApp.auth, rico.email) };
+        await goTo(north);
+        await goTo(south, otherPhone);
+
+        expect(await onDutyAt('North Gate')).toEqual([]);
+        expect(await onDutyAt('South Gate')).toMatchObject([{ name: 'Rico Santos' }]);
+
+        await goTo(north);
+        await goTo(north, otherPhone);
+        expect(await onDutyAt('North Gate')).toMatchObject([{ name: 'Rico Santos' }]);
+        expect(await onDutyAt('South Gate')).toEqual([]);
+      });
     });
 
     it('is gone with a guard the HOA removes, who then is at no gate', async () => {

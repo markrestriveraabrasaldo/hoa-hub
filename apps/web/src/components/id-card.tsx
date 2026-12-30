@@ -35,9 +35,19 @@ export function IdCard({ name, line, contact, isOver = false }: IdCardProps) {
 }
 
 /** A person's initials, at the start of their row. */
-export function Initials({ name }: { readonly name: string }): ReactNode {
+export function Initials({
+  name,
+  isHere = false,
+}: {
+  readonly name: string;
+  /** A green dot, for someone who is at work now. Say it in words too. */
+  readonly isHere?: boolean;
+}): ReactNode {
   return (
-    <span aria-hidden="true" className={styles.initials}>
+    <span
+      aria-hidden="true"
+      className={isHere ? `${styles.initials} ${styles.here}` : styles.initials}
+    >
       {initialsOf(name)}
     </span>
   );

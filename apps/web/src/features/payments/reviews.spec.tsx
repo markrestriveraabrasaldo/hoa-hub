@@ -228,7 +228,14 @@ describe('an approved payment', () => {
   });
 
   it('is recorded again for the right lot once it is reversed', async () => {
-    const lot = { currency: 'PHP', balance: 0, credit: 0 };
+    const lot = {
+      currency: 'PHP',
+      balance: 0,
+      credit: 0,
+      overdue: 0,
+      overdueSince: null,
+      nextDueOn: null,
+    };
     const { user, sent, address } = open('/payments/7', {
       [REVIEW]: answer(REVERSED),
       [LOTS]: answer({

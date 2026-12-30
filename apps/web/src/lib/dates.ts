@@ -67,3 +67,33 @@ export function dayAndTime(at: string, timeZone: string): string {
 export function nearDay(day: string): string {
   return shortDay(new Date(day), 'UTC');
 }
+
+const AGO = new Intl.RelativeTimeFormat('en');
+const MINUTE_MS = 60_000;
+const HOUR_MINUTES = 60;
+const DAY_HOURS = 24;
+
+/** `just now`, `3 minutes ago`, `14 hours ago` or `2 days ago`. */
+export function timeAgo(at: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / MINUTE_MS);
+  // The clock of this device may be a little behind.
+  if (minutes < 1) {
+    return 'just now';
+  }
+  const hours = Math.floor(minutes / HOUR_MINUTES);
+  if (hours < 1) {
+    return AGO.format(-minutes, 'minute');
+  }
+  return hours < DAY_HOURS
+    ? AGO.format(-hours, 'hour')
+    : AGO.format(-Math.floor(hours / DAY_HOURS), 'day');
+}
+
+/** `6:02 AM`, `yesterday 6:02 AM` or `Dec 11, 6:02 AM`, on the clock of this time zone. */
+export function sinceText(at: string, now: Date, timeZone: string): string {
+  const moment = new Date(at);
+  const dayOf = (one: Date) => new Date(wallClock(one, timeZone).slice(0, 10)).getTime();
+  const days = Math.round((dayOf(now) - dayOf(moment)) / (DAY_HOURS * HOUR_MINUTES * MINUTE_MS));
+  const time = shortTime(moment, timeZone);
+  return days <= 0 ? time : days === 1 ? `yesterday ${time}` : dayAndTime(at, timeZone);
+}

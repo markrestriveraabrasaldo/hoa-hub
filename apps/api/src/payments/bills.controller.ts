@@ -1,4 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
+import { z } from 'zod';
 import { Allow, CurrentCaller } from '../auth/access.js';
 import {
   type IdParam,
@@ -9,8 +10,17 @@ import {
   pageSchema,
 } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
-import type { LotSearch } from '../auth/lots.service.js';
-import { BillsService, type LotBills, type LotMoneyView, type OwnBills } from './bills.service.js';
+import {
+  type BalanceSearch,
+  BillsService,
+  type LotBills,
+  type LotMoneyView,
+  type LotTotals,
+  OWES,
+  type OwnBills,
+} from './bills.service.js';
+
+const balancesSchema = searchSchema.extend({ owes: z.enum(OWES).optional() });
 
 /** Bills and balances. Guards have no route here (design Decision 11). */
 @Controller()
@@ -40,8 +50,14 @@ export class BillsController {
   @Get('lot-balances')
   balances(
     @CurrentCaller() caller: Caller,
-    @Query({ schema: searchSchema }) query: LotSearch,
+    @Query({ schema: balancesSchema }) query: BalanceSearch,
   ): Promise<Page<LotMoneyView>> {
     return this.bills.balances(caller, query);
+  }
+
+  @Allow('hoa_admin')
+  @Get('lot-balances/totals')
+  totals(@CurrentCaller() caller: Caller): Promise<LotTotals> {
+    return this.bills.totals(caller);
   }
 }

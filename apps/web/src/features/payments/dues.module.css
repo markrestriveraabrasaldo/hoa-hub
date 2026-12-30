@@ -69,11 +69,3 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-
-.owes {
-  margin: 0;
-  color: var(--color-status-overdue);
-  font-size: var(--text-caption-size);
-  font-weight: 700;
-  line-height: var(--text-caption-line);
-}

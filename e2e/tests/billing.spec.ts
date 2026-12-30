@@ -161,3 +161,26 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   await expect(page.getByRole('heading', { level: 1, name: 'Payment reversed' })).toBeVisible();
   await expect(page.getByText('Bank transfer was returned')).toBeVisible();
 });
+
+test('an HOA Admin goes from what all lots owe to the late ones, and comes back to them', async ({
+  page,
+}) => {
+  await signIn(page, 'maria.lim@hoa-hub.test');
+  await openPage(page, 'Dues');
+  const lots = page.getByRole('list', { name: 'Balances' });
+
+  await page.getByRole('button', { name: /^Overdue/ }).click();
+  await expect(page.getByRole('heading', { name: 'Overdue lots, longest first' })).toBeVisible();
+  await expect(lots.getByRole('listitem').first()).toContainText('Overdue since');
+  await expect(lots.getByText('Paid up')).toHaveCount(0);
+  await lots.getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/dues\/lots\/\d+$/);
+
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^Overdue/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await expect(page.getByRole('heading', { name: 'Balance of each lot' })).toBeVisible();
+});

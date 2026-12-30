@@ -77,32 +77,21 @@
 }
 
 .guards {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  margin: 0;
   color: var(--color-muted);
   font-size: var(--text-body-small-size);
   line-height: var(--text-body-small-line);
-}
-
-.guards p {
-  min-width: 0;
-  margin: 0;
   overflow-wrap: anywhere;
 }
 
-.faces {
-  display: flex;
-  flex: none;
-}
-
-.faces > * + * {
-  margin-left: -10px;
-}
-
-/* A white edge, where one lies over the next. */
-.faces > * {
-  box-shadow: 0 0 0 2px var(--color-surface);
+.label {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: var(--text-label-case);
 }
 
 /* The whole card is one button, for a guard who goes on duty there. */

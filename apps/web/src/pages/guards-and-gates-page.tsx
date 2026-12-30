@@ -5,7 +5,7 @@ import { IndexTabs } from '../components/tabs.tsx';
 import { InviteList, NEW_INVITE, useInviteCount } from '../features/auth/invite-list.tsx';
 import { Staff } from '../features/auth/staff.tsx';
 import { meQuery } from '../features/auth/use-me.ts';
-import { GateList, useGatesOfGuards } from '../features/gate-pass/gate-list.tsx';
+import { GateList, useGuardPlaces } from '../features/gate-pass/gate-list.tsx';
 import { useOpened } from '../hooks/use-opened.ts';
 import styles from '../features/auth/auth.module.css';
 
@@ -23,7 +23,7 @@ function OnePart({ part }: { readonly part: Part }) {
   const gate = useOpened<number | 'new'>();
   const person = useOpened<number | 'invite'>();
   const invite = useOpened<string>();
-  const gatesOf = useGatesOfGuards();
+  const places = useGuardPlaces();
   const inviteCount = useInviteCount();
   const add = {
     gates: {
@@ -69,7 +69,7 @@ function OnePart({ part }: { readonly part: Part }) {
         ]}
       />
       {part === 'gates' ? <GateList isEstate={isEstate} opened={gate} /> : null}
-      {part === 'people' ? <Staff isEstate={isEstate} opened={person} gatesOf={gatesOf} /> : null}
+      {part === 'people' ? <Staff isEstate={isEstate} opened={person} places={places} /> : null}
       {part === 'invites' ? <InviteList isEstate={isEstate} opened={invite} /> : null}
     </DeskPage>
   );

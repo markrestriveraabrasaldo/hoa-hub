@@ -87,3 +87,19 @@
   font-size: var(--text-caption-size);
   font-weight: 800;
 }
+
+.here {
+  position: relative;
+}
+
+.here::after {
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-status-paid);
+  content: '';
+}

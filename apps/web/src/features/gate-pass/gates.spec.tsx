@@ -12,6 +12,14 @@ import {
 } from '../../test/open-app.tsx';
 
 const NONE = answer({ items: [], total: 0 });
+/** Gates as an admin gets them. */
+const gatesAnswer = (items: readonly object[]) =>
+  answer({
+    items: items.map((one) => ({ onDuty: [], ...one })),
+    total: items.length,
+    timeZone: 'Asia/Manila',
+  });
+const minutesAgo = (count: number) => new Date(Date.now() - count * 60_000).toISOString();
 const phase = (id: number, villageName = 'Maple Grove') => ({
   id,
   name: `${villageName}, Phase ${String(id)}`,
@@ -22,10 +30,16 @@ const PHASE_4 = phase(4);
 const PHASE_5 = phase(5);
 const PHASE_6 = phase(6, 'Aspen');
 const RICO = { id: 21, name: 'Rico Santos' };
+const ELMA = { id: 23, name: 'Elma Cruz' };
 const NORTH = { id: 1, name: 'North Gate', kind: 'village', areas: [PHASE_4, PHASE_5] };
 const SOUTH = { id: 2, name: 'South Gate', kind: 'village', areas: [PHASE_6] };
 
 const button = (name: string) => screen.getByRole('button', { name });
+/** Who works at a gate, and where they are now. */
+const rowsAt = (gate: string) =>
+  within(screen.getByRole('list', { name: `Who works at ${gate}` }))
+    .getAllByRole('listitem')
+    .map((row) => row.textContent);
 
 describe('the gates of an HOA', () => {
   const GATES = 'GET gates?page=1&pageSize=50';
@@ -35,13 +49,10 @@ describe('the gates of an HOA', () => {
     'GET invites?page=1&pageSize=50': NONE,
     'GET gates/areas?pageSize=100': answer({ items: [PHASE_4, PHASE_5, PHASE_6], total: 3 }),
     'GET gates/guards?pageSize=100': answer({ items: [RICO], total: 1 }),
-    [GATES]: answer({
-      items: [
-        { ...NORTH, guards: [RICO] },
-        { ...SOUTH, areas: [], guards: [] },
-      ],
-      total: 2,
-    }),
+    [GATES]: gatesAnswer([
+      { ...NORTH, guards: [RICO] },
+      { ...SOUTH, areas: [], guards: [] },
+    ]),
   };
 
   it('shows what each covers and who works there', async () => {
@@ -55,15 +66,43 @@ describe('the gates of an HOA', () => {
         .getAllByRole('listitem')
         .map((one) => one.textContent),
     ).toEqual(['Phase 4', 'Phase 5']);
-    expect(screen.getByText('Rico Santos')).toBeVisible();
+    expect(screen.getByText('Works here: Rico Santos')).toBeVisible();
     expect(screen.getByText('Covers nothing yet')).toBeVisible();
     expect(screen.getByText('No guards yet')).toBeVisible();
+  });
+
+  it('shows who is on duty there now, and that nobody is at another', async () => {
+    stubBackend({
+      ...asAdmin,
+      [GATES]: gatesAnswer([
+        {
+          ...NORTH,
+          guards: [RICO, ELMA],
+          onDuty: [{ ...RICO, since: minutesAgo(5 * 24 * 60), lastUsedAt: minutesAgo(3) }],
+        },
+        { ...SOUTH, guards: [RICO] },
+      ]),
+    });
+    const { user } = openApp('/guards-and-admins');
+
+    const [north, south] = within(await screen.findByRole('list', { name: 'Gates' }))
+      .getAllByRole('heading', { level: 2 })
+      .map((name) => name.closest('li'));
+    expect(north).toHaveTextContent('Rico Santos is on duty');
+    expect(north).toHaveTextContent(/Since \w+ \d+, .*[AP]MLast used the app 3 minutes ago/);
+    expect(south).toHaveTextContent('Nobody is on duty');
+
+    await user.click(button('Open North Gate'));
+    expect(rowsAt('North Gate')).toEqual(['Rico Santos On duty', 'Elma Cruz Not here now']);
+    expect(screen.queryByLabelText('Gate name')).not.toBeInTheDocument();
+    await user.click(button('Open South Gate'));
+    expect(rowsAt('South Gate')).toEqual(['Rico Santos At North Gate']);
   });
 
   it('names the villages when it covers more than one', async () => {
     stubBackend({
       ...asAdmin,
-      [GATES]: answer({ items: [{ ...NORTH, areas: [PHASE_4, PHASE_6], guards: [] }], total: 1 }),
+      [GATES]: gatesAnswer([{ ...NORTH, areas: [PHASE_4, PHASE_6], guards: [] }]),
     });
 
     openApp('/guards-and-admins');
@@ -75,7 +114,7 @@ describe('the gates of an HOA', () => {
   it('adds the first one, and says what is missing', async () => {
     const { sent, replies } = stubBackend({
       ...asAdmin,
-      [GATES]: NONE,
+      [GATES]: gatesAnswer([]),
       'POST gates': refused(400, 'invalid_input', 'Check the details and try again.', [
         { field: 'areaIds', message: 'Pick what the gate covers.' },
       ]),
@@ -108,6 +147,8 @@ describe('the gates of an HOA', () => {
     const { user } = openApp('/guards-and-admins');
 
     await user.click(await screen.findByRole('button', { name: 'Open North Gate' }));
+    await user.click(button('Change this gate'));
+    expect(screen.getByRole('region', { name: 'North Gate' })).toHaveFocus();
     await user.click(await screen.findByLabelText('Maple Grove, Phase 5'));
     await user.click(screen.getByLabelText('Rico Santos'));
     await user.click(button('Save gate'));
@@ -138,24 +179,30 @@ describe('the people of an HOA', () => {
       'GET members?page=1&pageSize=50&group=guards_and_admins': answer({
         items: [
           { ...person, ...RICO },
+          { ...person, ...ELMA },
           { ...person, id: 22, name: 'Lito Ramos' },
         ],
-        total: 2,
+        total: 3,
       }),
       'GET invites?page=1&pageSize=50': NONE,
-      'GET gates?page=1&pageSize=50': answer({
-        items: [
-          { ...NORTH, guards: [RICO] },
-          { ...SOUTH, guards: [RICO] },
-        ],
-        total: 2,
-      }),
+      'GET gates?page=1&pageSize=50': gatesAnswer([
+        {
+          ...NORTH,
+          guards: [RICO, ELMA],
+          onDuty: [{ ...RICO, since: minutesAgo(30), lastUsedAt: minutesAgo(3) }],
+        },
+        { ...SOUTH, guards: [RICO] },
+      ]),
     });
     openApp('/guards-and-admins/people');
 
     const guards = within(await screen.findByRole('list', { name: 'Guards' }));
     expect(await guards.findByText('North Gate, South Gate')).toBeVisible();
     expect(guards.getByText('No gate yet')).toBeVisible();
+    const [rico, elma, lito] = guards.getAllByRole('listitem');
+    expect(rico).toHaveTextContent(/On duty at North Gate, since .*[AP]M/);
+    expect(elma).toHaveTextContent('North GateNot at a gate now');
+    expect(lito).not.toHaveTextContent('Not at a gate now');
   });
 });
 
@@ -169,7 +216,7 @@ describe('the gates of an estate', () => {
     'GET invites?page=1&pageSize=50': NONE,
     'GET gates/areas?pageSize=100': answer({ items: [PHASE_4], total: 1 }),
     'GET gates/guards?pageSize=100': NONE,
-    [GATES]: answer({ items: [EAST], total: 1 }),
+    [GATES]: gatesAnswer([EAST]),
   };
 
   it('are the first page of an Estate Admin, whose menu has nothing of an HOA', async () => {
