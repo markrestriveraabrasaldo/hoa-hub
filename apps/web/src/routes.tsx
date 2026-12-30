@@ -11,6 +11,7 @@ import { LotsPage } from './features/auth/lots-page.tsx';
 import { MembersPage } from './features/auth/members-page.tsx';
 import { RequestsPage } from './features/auth/requests-page.tsx';
 import {
+  DeskOfAdmins,
   MemberTabs,
   RequireAdmin,
   RequireHoa,
@@ -89,7 +90,11 @@ export const routes: RouteObject[] = [
       {
         element: <MemberTabs />,
         children: inFrame([
-          { path: '/account', element: <AccountPage /> },
+          // For every role. It is here so that the tabs of a member stay where they are.
+          {
+            element: <DeskOfAdmins />,
+            children: [{ path: '/account', element: <AccountPage /> }],
+          },
           {
             element: <RequireRole only="hoa_member" />,
             children: [

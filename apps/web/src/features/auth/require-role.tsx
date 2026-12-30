@@ -4,7 +4,7 @@ import { Desk, type MenuItem } from '../../components/desk.tsx';
 import { type Tab, WithTabs } from '../../components/tabs.tsx';
 import type { Me } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { meQuery } from './use-me.ts';
+import { meQuery, ownAccountQuery } from './use-me.ts';
 
 // The Gates page of an admin, the same for an HOA and an estate.
 const GATES_PAGE = '/guards-and-admins';
@@ -76,12 +76,16 @@ export function RequireRole({
   readonly only: 'product_owner' | 'hoa_admin' | 'estate_admin' | 'hoa_member' | 'security';
 }) {
   const { data: me } = useQuery(meQuery);
+  // Its frame draws before this is there, and also without it.
+  const { data: account } = useQuery({ ...ownAccountQuery, enabled: hasDesk(me) });
+  const person = { to: '/account', name: account?.name, email: account?.email };
   if (only === 'product_owner' && me?.isProductOwner === true) {
     return (
       <Desk
         kicker="Product Owner"
         organisation="HOA Hub"
         menu={PRODUCT_OWNER_MENU}
+        person={person}
         foot={<SignOutButton />}
       >
         <Outlet />
@@ -94,6 +98,7 @@ export function RequireRole({
         kicker="HOA Admin"
         organisation={me.membership.hoaName}
         menu={HOA_ADMIN_MENU}
+        person={person}
         foot={<SignOutButton />}
       >
         <Outlet />
@@ -107,6 +112,7 @@ export function RequireRole({
         organisation={me.estate.estateName}
         menu={ESTATE_ADMIN_MENU}
         note="You see only the estate’s gates. No HOA members, dues or maps."
+        person={person}
         foot={<SignOutButton />}
       >
         <Outlet />
@@ -119,6 +125,15 @@ export function RequireRole({
     return <Outlet />;
   }
   return <Navigate to="/" replace />;
+}
+
+/** Product Owners and admins have a side menu. The others have an Account tab, which loads this itself. */
+function hasDesk(me: Me | undefined): boolean {
+  return (
+    me?.isProductOwner === true ||
+    me?.membership?.role === 'hoa_admin' ||
+    me?.estate?.role === 'estate_admin'
+  );
 }
 
 /** The tabs or the side menu of a member or a guard, around the pages they lead to. Nobody else gets them. */
@@ -158,6 +173,15 @@ function tabsOf({ membership, estate }: Me): readonly Tab[] | undefined {
 export function RequireAdmin() {
   const { data: me } = useQuery(meQuery);
   return <RequireRole only={me?.estate?.role === 'estate_admin' ? 'estate_admin' : 'hoa_admin'} />;
+}
+
+/** The frame of an admin or a Product Owner, for a page that everyone has. The others are in `MemberTabs` already. */
+export function DeskOfAdmins() {
+  const { data: me } = useQuery(meQuery);
+  if (me?.isProductOwner === true) {
+    return <RequireRole only="product_owner" />;
+  }
+  return hasDesk(me) ? <RequireAdmin /> : <Outlet />;
 }
 
 /** A page for whoever is told things: members, and the admins of an HOA and of an estate. */

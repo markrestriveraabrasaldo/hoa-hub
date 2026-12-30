@@ -73,6 +73,14 @@ export const signedInAsProductOwner = answer({
   estate: null,
 });
 
+/** What `GET auth/account` says about someone who has only ever used a password. */
+export const PEDRO_ACCOUNT = {
+  name: 'Pedro Cruz',
+  email: 'pedro.cruz@hoa-hub.test',
+  phone: '09170000000',
+  signsInWith: { google: false, password: true },
+};
+
 /** A form is given back as an object with its fields. */
 function bodyOf(body: BodyInit | null | undefined): unknown {
   if (body instanceof FormData) {

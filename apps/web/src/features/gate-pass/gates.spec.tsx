@@ -183,10 +183,11 @@ describe('the gates of an estate', () => {
     );
     expect(screen.getByText('Greenwoods Estate')).toBeVisible();
     const menu = within(screen.getByRole('navigation', { name: 'Main' }));
-    for (const name of ['Gates and guards', 'Gate log', 'Notifications', 'Audit trail']) {
+    const pages = ['Gates and guards', 'Gate log', 'Notifications', 'Audit trail', 'Your account'];
+    for (const name of pages) {
       expect(menu.getByRole('link', { name })).toBeVisible();
     }
-    expect(menu.getAllByRole('link')).toHaveLength(4);
+    expect(menu.getAllByRole('link')).toHaveLength(pages.length);
   });
 
   it('are an outer gate, or one that several HOAs share', async () => {
@@ -338,17 +339,11 @@ describe("a guard's gate", () => {
     stubBackend({
       'GET auth/me': signedInToEstate('security'),
       [DUTY]: answer({ gateId: 1, gates: [NORTH] }),
-      'GET members/own': answer({
-        id: 1,
+      'GET auth/account': answer({
         name: 'Nilo Garcia',
         email: 'nilo.garcia@hoa-hub.test',
         phone: null,
-        role: 'security',
-        lotName: null,
-        residency: null,
-        removedAt: null,
-        erased: false,
-        isBack: false,
+        signsInWith: { google: false, password: true },
       }),
     });
     const { user } = openApp('/');

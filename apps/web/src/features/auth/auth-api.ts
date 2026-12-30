@@ -18,10 +18,31 @@ const meSchema = z.object({
 /** Who is signed in, as far as the app needs to know. */
 export type Me = z.infer<typeof meSchema>;
 
+const ownAccountSchema = z.object({
+  name: z.string(),
+  email: z.string(),
+  phone: z.string().nullable(),
+  signsInWith: z.object({ google: z.boolean(), password: z.boolean() }),
+});
+/** Someone's own account: their details, and the ways of signing in they have set up. */
+export type OwnAccount = z.infer<typeof ownAccountSchema>;
+
 const googleStartSchema = z.object({ url: z.url() });
 
 export function fetchMe(signal: AbortSignal): Promise<Me> {
   return apiGet('auth/me', meSchema, signal);
+}
+
+export function fetchOwnAccount(signal: AbortSignal): Promise<OwnAccount> {
+  return apiGet('auth/account', ownAccountSchema, signal);
+}
+
+/** Ends the person's sessions everywhere else. This one goes on. */
+export async function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  await apiPost('auth/password/change', input);
 }
 
 export async function signIn(input: { email: string; password: string }): Promise<void> {

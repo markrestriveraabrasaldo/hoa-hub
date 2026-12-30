@@ -114,3 +114,29 @@ test('three tabs fit beside each other on a narrow phone', async ({ page }, { pr
     ).toBeLessThanOrEqual(0);
   }
 });
+
+test('an admin sees who is signed in: initials on a phone, the name on a wide screen', async ({
+  page,
+}, { project }) => {
+  await signIn(page, 'maria.lim@hoa-hub.test');
+  const badge = page.getByRole('link', { name: 'Your account' });
+  const name = page.getByRole('link', { name: /Maria Lim/ });
+
+  if (isPhone(project.name)) {
+    await expect(badge).toHaveText('ML');
+    await expect(name).toBeHidden();
+    await badge.click();
+  } else {
+    await expect(name).toContainText('maria.lim@hoa-hub.test');
+    await expect(badge).toBeHidden();
+    await name.click();
+  }
+
+  await expect(page.getByRole('heading', { name: 'Maria Lim' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'How you sign in' })).toContainText('Google');
+  await page.getByRole('button', { name: 'Change your password' }).click();
+  const drawer = page.getByRole('region', { name: 'Change your password' });
+  await expect(drawer.getByRole('button', { name: 'Save new password' })).toBeInViewport({
+    ratio: 1,
+  });
+});

@@ -245,7 +245,7 @@ Mark chose this on December 30, 2026, from a page of samples. Everything behaves
 
 64 tall, white background, 1px `#CFC8B4` rule above. Each tab is a block with a 7 3 margin and 4px corners: icon 20 over an 11px label. Selected: Pine block, white, 800. Others: ink, 600.
 
-More (admins): the last tab, three dots. It is selected on every page that has no tab of its own. It opens a white sheet right above the tabs, with the page behind it under ink at 45%. Items are 44 tall at 15.5 / 600 with dotted rules, the current page is a Pine block, and Sign out comes last. A press beside the sheet, Escape or going to a page closes it.
+More (admins): the last tab, three dots. It is selected on every page that has no tab of its own. It opens a white sheet right above the tabs, with the page behind it under ink at 45%. Items are 44 tall at 15.5 / 600 with dotted rules, the current page is a Pine block, and who is signed in and Sign out come last. A press beside the sheet, Escape or going to a page closes it.
 
 ### Count tile (dashboards)
 
@@ -279,6 +279,8 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - Signing in: Pine from the top edge with "Welcome home" and the drawing of the gate in white, standing on the sheet with the form. No name and no logo, because those are not decided.
 - Joining: the three steps of a long form. Once a lot is picked, its number plate stands above the search.
 - Account: the ID card, then the other facts as details, and the note last. A guard's card has their gates in the line under the name.
+- How you sign in: under the card, a row for Google and one for the password. A way that is set up has a filled badge and the word "On" on tint. One that is not has a dashed badge and says so. Password opens a drawer.
+- Who is signed in (Product Owners and admins): on a phone, a white badge of 44 by 44 with the slot of the ID card and the person's initials, at the end of the top bar. On the account page it is Pine. The menu has their name and email above Sign out, and on a wide screen only the menu has it. Members and guards have an Account tab instead.
 - HOA of a Product Owner: a folder with its estate on the tab. Open, it is a list of rows with a badge, one for each thing to do. "No HOA Admin yet" is in waiting blue.
 
 ### Day bar and the way of a visitor
@@ -335,7 +337,7 @@ The page that edits the map:
 
 ### Wide screens
 
-- Side menu: `#E4DCC6` background, no rule. It is as high as the window and stays there while the page scrolls, so Sign out at its end is always in view.
+- Side menu: `#E4DCC6` background, no rule. It is as high as the window and stays there while the page scrolls, so the name of who is signed in and Sign out at its end are always in view.
 - Organisation block: role as a Pine kicker above the name at 20 / 800.
 - Menu item: at least 44 tall, padding 0 12, 14.5 / 600, icon 20. Selected: white background with `0 1px 3px rgba(40,30,10,.18)`, weight 800, like a tab lifted from the folder. Count: DM Mono 13 at the right, muted, `#A33A1E` on the selected item.
 - Page title: 36 / 800, -.02em. Summary 15 muted.

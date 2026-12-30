@@ -20,6 +20,7 @@ function openAt(path: string) {
             kicker="HOA Admin"
             organisation="WC-3A"
             menu={MENU}
+            person={{ to: '/account', name: 'Maria Lim', email: 'maria.lim@hoa-hub.test' }}
             foot={<button>Sign out</button>}
           >
             <p>The page</p>

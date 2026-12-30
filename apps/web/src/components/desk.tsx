@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { matchPath, NavLink, useLocation } from 'react-router';
+import { Link, matchPath, NavLink, useLocation } from 'react-router';
+import { initialsOf } from '../lib/initials.ts';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 import { PageProblem } from './page-problem.tsx';
@@ -16,11 +17,20 @@ export interface MenuItem {
   readonly tab?: { readonly label: string; readonly icon: IconName };
 }
 
+/** Who is signed in. The name and the email come a moment after the page. */
+interface DeskPerson {
+  /** The page about them. */
+  readonly to: string;
+  readonly name?: string | undefined;
+  readonly email?: string | undefined;
+}
+
 interface DeskProps {
   /** The line above the name, such as `HOA Admin`. */
   readonly kicker: string;
   readonly organisation: string;
   readonly menu: readonly MenuItem[];
+  readonly person: DeskPerson;
   /** What the person can see here, for a role that sees little. */
   readonly note?: string;
   /** What sits at the end of the menu, such as Sign out. */
@@ -30,10 +40,10 @@ interface DeskProps {
 
 /**
  * The frame for people who work at a desk: a side menu that stays in view, and
- * the page beside it. Under 760px the menu becomes bottom tabs, and what has
- * no tab is under More.
+ * the page beside it. Under 760px the menu becomes bottom tabs, what has no tab
+ * is under More, and the initials of who is signed in hang in the top bar.
  */
-export function Desk({ kicker, organisation, menu, note, foot, children }: DeskProps) {
+export function Desk({ kicker, organisation, menu, person, note, foot, children }: DeskProps) {
   const { pathname } = useLocation();
   // Where More was opened. Going to another page closes it.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -45,7 +55,8 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
   const tabs = menu.filter(({ tab }) => tab !== undefined);
   const rest = menu.filter(({ tab }) => tab === undefined);
   const isAt = ({ to }: MenuItem) => matchPath({ path: to, end: false }, pathname) !== null;
-  const isAtRest = rest.some(isAt);
+  const isAtPerson = matchPath(person.to, pathname) !== null;
+  const isAtRest = isAtPerson || rest.some(isAt);
   const pageTab = isAtRest ? tabs.length : tabs.findIndex(isAt);
   const litTab = isOpen ? tabs.length : pageTab;
   const motion = useTabMotion({ pathname, pageTab, litTab, count: tabs.length + 1 });
@@ -75,6 +86,14 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
           <p className={styles.kicker}>{kicker}</p>
           <p className={styles.organisation}>{organisation}</p>
         </div>
+        <Link
+          to={person.to}
+          aria-label="Your account"
+          aria-current={isAtPerson ? 'page' : undefined}
+          className={styles.badge}
+        >
+          {person.name === undefined ? <TabIcon name="person" /> : initialsOf(person.name)}
+        </Link>
         <nav
           aria-label="Main"
           className={litTab < 0 ? styles.menu : `${styles.menu} ${styles.lit}`}
@@ -129,6 +148,21 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
             ))}
             <div className={styles.foot}>
               {note === undefined ? null : <p className={styles.note}>{note}</p>}
+              <NavLink
+                to={person.to}
+                className={styles.person}
+                onClick={() => {
+                  setOpenedAt(null);
+                }}
+              >
+                <span aria-hidden="true" className={styles.initials}>
+                  {person.name === undefined ? <TabIcon name="person" /> : initialsOf(person.name)}
+                </span>
+                <span className={styles.personText}>
+                  <span className={styles.personName}>{person.name ?? 'Your account'}</span>{' '}
+                  {person.email === undefined ? null : <Email address={person.email} />}
+                </span>
+              </NavLink>
               {foot}
             </div>
           </div>
@@ -141,6 +175,17 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
         {children}
       </main>
     </div>
+  );
+}
+
+/** A long one goes on under itself, from the `@`. */
+function Email({ address }: { readonly address: string }) {
+  const [name, host] = address.split('@');
+  return (
+    <span className={styles.email}>
+      {name}
+      <wbr />@{host}
+    </span>
   );
 }
 
