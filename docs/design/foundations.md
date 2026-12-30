@@ -129,7 +129,7 @@ The member, guard and visitor screens are drawn for a phone only. On a wide scre
 
 Under 760px the wide layout folds to one column:
 
-- The side menu of an admin goes full width above the content, and its items become one row that scrolls sideways, with the current page in view. The side menu of a member or a guard becomes the bottom tabs. The bottom links are hidden (on a phone the admin reaches them through More).
+- The side menu becomes bottom tabs, for every role. An admin has more pages than fit, so the ones opened most are tabs, and More opens the others and Sign out in a sheet over the page. The role and the name of the HOA or estate stay above the content.
 - Main padding drops to 20px top and bottom, 16px sides. The page title drops to 22px.
 - Multi-column content wraps to one column.
 - Tables keep a minimum width of 600px inside a container that scrolls sideways. The page itself never scrolls sideways.

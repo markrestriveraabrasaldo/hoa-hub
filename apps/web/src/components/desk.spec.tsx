@@ -1,0 +1,79 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { Desk, type MenuItem } from './desk.tsx';
+
+const MENU: readonly MenuItem[] = [
+  { to: '/payments', label: 'Payments', tab: { label: 'Payments', icon: 'bill' } },
+  { to: '/lots', label: 'Lots' },
+  { to: '/dues', label: 'Dues' },
+];
+
+function openAt(path: string) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: (
+          <Desk
+            kicker="HOA Admin"
+            organisation="WC-3A"
+            menu={MENU}
+            foot={<button>Sign out</button>}
+          >
+            <p>The page</p>
+          </Desk>
+        ),
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(<RouterProvider router={router} />);
+  return { user: userEvent.setup(), path: () => router.state.location.pathname };
+}
+
+const more = () => screen.getByRole('button', { name: 'More' });
+
+describe('More, on the bottom tabs of an admin', () => {
+  it('opens the pages without a tab, and closes when one of them is opened', async () => {
+    const { user, path } = openAt('/payments');
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(more());
+    expect(more()).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('link', { name: 'Dues' }));
+    expect(path()).toBe('/dues');
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes when the page it is already at is pressed', async () => {
+    const { user } = openAt('/lots');
+
+    await user.click(more());
+    await user.click(screen.getByRole('link', { name: 'Lots' }));
+
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes with Escape, and gives the keyboard back to More', async () => {
+    const { user } = openAt('/payments');
+
+    await user.click(more());
+    await user.tab();
+    await user.keyboard('{Escape}');
+
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+    expect(more()).toHaveFocus();
+  });
+
+  it('closes when the page beside it is pressed', async () => {
+    const { user } = openAt('/payments');
+
+    await user.click(more());
+    await user.click(screen.getByRole('button', { name: 'Close the menu' }));
+
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+  });
+});

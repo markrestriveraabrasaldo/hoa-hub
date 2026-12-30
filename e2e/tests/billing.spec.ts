@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openPage } from './open-page.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
 const PASSWORD = 'hoa-hub-local-only';
@@ -19,7 +20,7 @@ test('an HOA Admin charges a lot, and its member sees the bill', async ({
   const adminContext = await browser.newContext(testInfo.project.use);
   const admin = await adminContext.newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
-  await admin.getByRole('link', { name: 'Dues', exact: true }).click();
+  await openPage(admin, 'Dues');
   await admin.getByLabel('Search lots').fill('Lot 14');
   await admin.getByRole('link', { name: 'Bills of Phase 2, Lot 14' }).click();
   await expect(admin.getByRole('heading', { level: 1, name: 'Phase 2, Lot 14' })).toBeVisible();
@@ -37,7 +38,7 @@ test('an HOA Admin charges a lot, and its member sees the bill', async ({
   await expect(bill).toContainText('one-off · due Jan 31, 2099');
   await expect(bill).toContainText('200.50');
 
-  await admin.getByRole('link', { name: 'Audit trail' }).click();
+  await openPage(admin, 'Audit trail');
   await expect(
     admin.getByText(/charged Phase 2, Lot 14 ₱200\.50, due Jan 31, 2099$/).first(),
   ).toBeVisible();
@@ -52,7 +53,7 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
   const adminContext = await browser.newContext(testInfo.project.use);
   const admin = await adminContext.newPage();
   await signIn(admin, 'maria.lim@hoa-hub.test');
-  await admin.getByRole('link', { name: 'Dues', exact: true }).click();
+  await openPage(admin, 'Dues');
   await admin.getByLabel('Where members pay').fill('GCash: 0917 000 0000');
   await admin.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(admin.getByText('Saved')).toBeVisible();

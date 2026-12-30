@@ -132,12 +132,10 @@ describe('the gates of an estate', () => {
     expect(await screen.findByText('Outer gate · Covers Phase 4 · no guards yet')).toBeVisible();
     expect(screen.getByText('Greenwoods Estate')).toBeVisible();
     const menu = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Gates and guards',
-      'Gate log',
-      'Notifications',
-      'Audit trail',
-    ]);
+    for (const name of ['Gates and guards', 'Gate log', 'Notifications', 'Audit trail']) {
+      expect(menu.getByRole('link', { name })).toBeVisible();
+    }
+    expect(menu.getAllByRole('link')).toHaveLength(4);
   });
 
   it('are an outer gate, or one that several HOAs share', async () => {

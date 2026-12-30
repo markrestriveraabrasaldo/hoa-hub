@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openPage } from './open-page.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
 const PASSWORD = 'hoa-hub-local-only';
@@ -63,7 +64,7 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await page.getByRole('link', { name: 'Account' }).click();
   await expect(page.getByText(email)).toBeVisible();
 
-  await admin.getByRole('link', { name: 'Members', exact: true }).click();
+  await openPage(admin, 'Members');
   await admin.getByRole('button', { name: `Remove ${name}` }).click();
   await admin.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(admin.getByText(`${name} is removed and signed out everywhere`)).toBeVisible();
@@ -82,7 +83,7 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
 
   // The audit trail has it all, and no longer knows their name either. Other
   // tests write to the same HOA's trail, so the entry need not be the newest.
-  await admin.getByRole('link', { name: 'Audit trail' }).click();
+  await openPage(admin, 'Audit trail');
   await expect(
     admin
       .getByText('erased the name, email and phone of a former resident of Phase 2, Lot 14')

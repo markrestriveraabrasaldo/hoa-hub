@@ -187,6 +187,8 @@ A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top
 
 64 tall, white background, 1px `#CFC8B4` rule above. Each tab is a block with a 7 3 margin and 4px corners: icon 20 over an 11px label. Selected: Pine block, white, 800. Others: ink, 600.
 
+More (admins): the last tab, three dots. It is selected on every page that has no tab of its own. It opens a white sheet right above the tabs, with the page behind it under ink at 45%. Items are 44 tall at 15.5 / 600 with dotted rules, the current page is a Pine block, and Sign out comes last. A press beside the sheet, Escape or going to a page closes it.
+
 ### Count tile (dashboards)
 
 A sheet with 16 16 14 padding. Count at 42 / 800, -.02em. Label 14 muted under it. A small "Review" stamp at the top right.
@@ -218,7 +220,7 @@ Ground `#E4DCC6`, roads white, lots white with a 1px `#8C8672` outline, your lot
 
 ### Wide screens
 
-- Side menu: `#E4DCC6` background, no rule.
+- Side menu: `#E4DCC6` background, no rule. It is as high as the window and stays there while the page scrolls, so Sign out at its end is always in view.
 - Organisation block: role as a Pine kicker above the name at 20 / 800.
 - Menu item: at least 44 tall, padding 0 12, 14.5 / 600, icon 20. Selected: white background with `0 1px 3px rgba(40,30,10,.18)`, weight 800, like a tab lifted from the folder. Count: DM Mono 13 at the right, muted, `#A33A1E` on the selected item.
 - Page title: 36 / 800, -.02em. Summary 15 muted.

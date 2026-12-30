@@ -15,16 +15,17 @@ const FIRST_PAGES = {
   security: '/gate',
   estate_admin: GATES_PAGE,
 } as const;
+// Under `tab`, the pages an admin opens most, which a phone keeps in view.
 const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   // In the order they are set up: an HOA needs an area to look after.
-  { to: '/estates', label: 'Estates and areas' },
-  { to: '/hoas', label: 'HOAs' },
+  { to: '/estates', label: 'Estates and areas', tab: { label: 'Estates', icon: 'map' } },
+  { to: '/hoas', label: 'HOAs', tab: { label: 'HOAs', icon: 'house' } },
 ];
 const HOA_ADMIN_MENU: readonly MenuItem[] = [
-  { to: '/requests', label: 'Join requests' },
-  { to: '/payments', label: 'Payments' },
-  { to: '/gate-passes', label: 'Gate passes' },
-  { to: '/map', label: 'Map' },
+  { to: '/requests', label: 'Join requests', tab: { label: 'Requests', icon: 'list' } },
+  { to: '/payments', label: 'Payments', tab: { label: 'Payments', icon: 'bill' } },
+  { to: '/gate-passes', label: 'Gate passes', tab: { label: 'Passes', icon: 'pass' } },
+  { to: '/map', label: 'Map', tab: { label: 'Map', icon: 'map' } },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues' },
@@ -33,8 +34,8 @@ const HOA_ADMIN_MENU: readonly MenuItem[] = [
   { to: '/audit-trail', label: 'Audit trail' },
 ];
 const ESTATE_ADMIN_MENU: readonly MenuItem[] = [
-  { to: GATES_PAGE, label: 'Gates and guards' },
-  { to: '/gate-log', label: 'Gate log' },
+  { to: GATES_PAGE, label: 'Gates and guards', tab: { label: 'Gates', icon: 'gate' } },
+  { to: '/gate-log', label: 'Gate log', tab: { label: 'Gate log', icon: 'list' } },
   { to: '/notifications', label: 'Notifications' },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
