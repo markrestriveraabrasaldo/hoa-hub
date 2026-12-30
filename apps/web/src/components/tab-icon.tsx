@@ -68,6 +68,12 @@ const ICONS = {
       <circle pathLength="1" cx="19" cy="12" r="1.5" />
     </>
   ),
+  phone: (
+    <path
+      pathLength="1"
+      d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"
+    />
+  ),
   picture: <path pathLength="1" d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />,
   pin: (
     <>

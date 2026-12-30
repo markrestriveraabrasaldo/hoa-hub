@@ -5,11 +5,11 @@ export async function openPage(page: Page, name: string): Promise<void> {
   const menu = page.getByRole('navigation', { name: 'Main' });
   await menu.waitFor();
   const link = menu.getByRole('link', {
-    // With how many things wait there, if any do.
-    name: new RegExp(`^${name}(, \\d+ waiting)?$`),
+    // With how many things wait there or are new, if any.
+    name: new RegExp(`^${name}(, \\d+ (waiting|new))?$`),
   });
   if (!(await link.isVisible())) {
-    await menu.getByRole('button', { name: 'More' }).click();
+    await menu.getByRole('button', { name: /^More/ }).click();
   }
   await link.click();
 }

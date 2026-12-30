@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { ForgotPasswordPage } from './features/auth/forgot-password-page.tsx';
 import { AccountPage } from './features/auth/account-page.tsx';
 import { AuditTrailPage } from './features/auth/audit-trail-page.tsx';
+import { ContactDetailsPage } from './features/auth/contact-details-page.tsx';
 import { CreateHoaPage } from './features/auth/create-hoa-page.tsx';
 import { EstatesPage } from './features/auth/estates-page.tsx';
 import { HoasPage } from './features/auth/hoas-page.tsx';
@@ -167,6 +168,7 @@ export const routes: RouteObject[] = [
           { path: '/members', element: <MembersPage part="residents" /> },
           { path: '/members/removed', element: <MembersPage part="removed" /> },
           { path: '/lots', element: <LotsPage /> },
+          { path: '/contact-details', element: <ContactDetailsPage /> },
           {
             path: '/map/edit',
             lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),

@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
+  done,
   openApp,
   signedIn,
   signedInAsAdmin,
@@ -13,6 +14,7 @@ import {
 const NEWS = 'GET notifications?page=1&pageSize=50';
 const ANA = {
   id: 1,
+  isNew: false,
   kind: 'checked_in',
   at: '2026-12-11T06:14:00.000Z',
   gate: 'East Outer Gate',
@@ -39,6 +41,7 @@ const rowsOf = async (name: string) =>
   within(await screen.findByRole('list', { name }))
     .getAllByRole('listitem')
     .map((row) => row.textContent);
+const marksOf = async (name: string) => (await rowsOf(name)).map((row) => row.includes('New'));
 
 describe('the notifications', () => {
   beforeEach(() => {
@@ -176,6 +179,88 @@ describe('the notifications', () => {
         'aria-current',
         'page',
       );
+      app.close();
+    }
+  });
+
+  it('say what happened to payments, refunds and bills, and lead there', async () => {
+    const money = { isNew: false, at: ANA.at, currency: 'PHP', amount: 150_000 };
+    stubBackend({
+      'GET auth/me': signedIn,
+      [NEWS]: page([
+        { ...money, id: 7, kind: 'payment_approved', paymentId: 5, claimed: 150_000 },
+        {
+          ...money,
+          id: 6,
+          kind: 'payment_approved',
+          paymentId: 4,
+          amount: 100_000,
+          claimed: 150_000,
+        },
+        { ...money, id: 5, kind: 'payment_rejected', paymentId: 3 },
+        { ...money, id: 4, kind: 'payment_reversed', paymentId: 5 },
+        { ...money, id: 3, kind: 'refund_recorded' },
+        { ...money, id: 2, kind: 'refund_reversed' },
+        { ...money, id: 1, kind: 'bills_overdue', bills: 1, dueOn: '2026-11-15' },
+        { ...money, id: 0, kind: 'bills_overdue', bills: 2, dueOn: '2026-11-15' },
+      ]),
+    });
+    openApp('/notifications');
+
+    expect(await rowsOf('Today')).toEqual([
+      '2:14 PM Payment ₱1,500.00 Approved',
+      '2:14 PM Payment ₱1,000.00 · you sent in ₱1,500.00 Approved',
+      '2:14 PM Payment ₱1,500.00 Rejected',
+      '2:14 PM Payment ₱1,500.00 Reversed',
+      '2:14 PM Refund ₱1,500.00 Sent',
+      '2:14 PM Refund ₱1,500.00 Reversed',
+      '2:14 PM Overdue bill ₱1,500.00 · was due Nov 15 Overdue',
+      '2:14 PM 2 overdue bills ₱1,500.00 · the first was due Nov 15 Overdue',
+    ]);
+    for (const [name, to] of [
+      ['Your payment of ₱1,500.00 was approved, 2:14 PM', '/bills/payments/5'],
+      ['Your payment of ₱1,500.00 was rejected, 2:14 PM', '/bills/payments/3'],
+      ['Your refund of ₱1,500.00 was sent, 2:14 PM', '/bills/payments'],
+      ['2 overdue bills, ₱1,500.00, was due Nov 15, 2:14 PM', '/bills'],
+    ] as const) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', to);
+    }
+  });
+
+  it('are marked as new until the person has opened them', async () => {
+    const backend = stubBackend({
+      'GET auth/me': signedIn,
+      'GET notifications/new-count': answer({ count: 2 }),
+      'POST notifications/seen': () => {
+        backend.replies['GET notifications/new-count'] = answer({ count: 0 });
+        return done();
+      },
+      [NEWS]: page([{ ...ANA, id: 12, isNew: true }, { ...ANA, id: 11, isNew: true }, ANA]),
+    });
+    const app = openApp('/bills');
+    await app.user.click(await screen.findByRole('link', { name: 'Notifications, 2 new' }));
+
+    expect(await marksOf('Today')).toEqual([true, true, false]);
+    expect(screen.getAllByRole('link', { name: /^New, Ana Cruz checked in/ })).toHaveLength(2);
+    await waitFor(() => {
+      expect(backend.sent['GET notifications/new-count']).toHaveLength(2);
+    });
+    // Once, up to the newest of them, and the marks are still there to read.
+    expect(backend.sent['POST notifications/seen']).toEqual([{ upToId: 12 }]);
+    expect(await marksOf('Today')).toEqual([true, true, false]);
+
+    await app.user.click(screen.getByRole('link', { name: 'Back to passes' }));
+    expect(await screen.findByRole('link', { name: 'Notifications' })).toBeVisible();
+  });
+
+  it('are counted in the menu of the admins, and on More', async () => {
+    for (const me of [signedInAsAdmin, signedInToEstate('estate_admin')]) {
+      stubBackend({ 'GET auth/me': me, 'GET notifications/new-count': answer({ count: 120 }) });
+      const app = openApp('/audit-trail');
+      expect(await screen.findByRole('link', { name: 'Notifications, 120 new' })).toHaveTextContent(
+        'Notifications99+',
+      );
+      expect(screen.getByRole('button', { name: 'More, 120 new' })).toHaveTextContent('More99+');
       app.close();
     }
   });

@@ -30,6 +30,7 @@ const personEntry = common.extend({
     'support_member_viewed',
     'map_editing_taken_over',
     'map_edited_by_support',
+    'contact_details_changed',
   ]),
 });
 /** Something about people and access, or about who edits the map. */

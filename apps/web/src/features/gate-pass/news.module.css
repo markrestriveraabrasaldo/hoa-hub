@@ -64,3 +64,25 @@
     --arrow-grown: 1;
   }
 }
+
+/* Came in since the person last looked. The word says it too. */
+.new {
+  box-shadow:
+    var(--shadow-sheet),
+    inset 4px 0 0 var(--color-status-waiting);
+}
+
+.new.problem {
+  box-shadow:
+    var(--shadow-sheet),
+    inset 4px 0 0 var(--color-status-waiting),
+    inset 0 0 0 1.5px var(--color-status-overdue);
+}
+
+.newMark {
+  display: block;
+  color: var(--color-status-waiting);
+  font-size: var(--text-caption-size);
+  font-weight: 800;
+  line-height: 1.3;
+}

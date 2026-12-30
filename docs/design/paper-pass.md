@@ -295,6 +295,13 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - The list of lots shows 10 at a time. Under each name: overdue since when in red, due when in amber, or paid up in green.
 - On duty: the initials of the guard with a green dot, on tint, with since when and the last use of the app. Always in words too. A dashed blue line says that nobody is on duty.
 
+### The HOA office, and what is new
+
+- **HOA office.** The Account page of members and guards has a sheet **Need help?** with one row, which opens a drawer. Someone who waits to be approved has the same row on **Your request**. Call and Email are links in the shape of a secondary button, 56px high, with the word small above the number or the address in DM Mono. Beside each is **Copy**, for a computer that has no app for it. Under them are the hours of three rows and the place. What the HOA has not filled in is not there, and with nothing filled in the row is not there either. It never says "open now": the app does not know about holidays.
+- **Contact details.** The HOA Admin fills it in under More. On a wide screen, what residents see is beside the form and changes while typing. On a phone it is under it.
+- **New.** The bell of a member has a number at its corner, in the blue of what waits. For an admin it is at the end of Notifications, and on a phone also on More. A new stub has a blue edge of 4px on the left and the word **New** above its title. Opening the list clears the number. The marks stay until the list is opened again.
+- **Money.** News about payments is in the same list. The title is what it is about, the line is the amount, and the stamp says what happened: Approved, Rejected, Reversed, Sent or Overdue. Why a payment was rejected is on its own page, so the list does not say it.
+
 ### Day bar and the way of a visitor
 
 - Day bar: a calendar leaf with the month and the day, the name of the day with the number of visits under it, and an arrow at each side. The leaf opens the calendar.

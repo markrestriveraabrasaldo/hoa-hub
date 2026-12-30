@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, estates, hoas, memberships } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
@@ -15,8 +15,8 @@ import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { newsEmail } from './gate-emails.js';
-import { type GateNews, notifications } from './gate-pass.schema.js';
-import { type News, readNews, timeZoneOf } from './news.js';
+import { type GateNews, notifications } from '../notifications/notifications.schema.js';
+import { isPassNews, type News, readNews, timeZoneOf } from './news.js';
 
 const MINUTE_MS = 60 * 1000;
 /** Long enough for the first try to end, and short enough for the next hourly run. */
@@ -60,6 +60,23 @@ export class NotificationsService implements OnModuleInit {
         timeZone: await timeZoneOf(data),
       };
     });
+  }
+
+  /** How many of them came since the caller last looked. */
+  countNew(caller: Caller): Promise<number> {
+    return this.scope.runForOwner(caller, (data) =>
+      data.tx.$count(notifications, newTo(data, caller)),
+    );
+  }
+
+  /** The caller has seen the list up to this one. What came after it stays new. */
+  async markSeen(caller: Caller, upToId: number, now = new Date()): Promise<void> {
+    await this.scope.runForOwner(caller, (data) =>
+      data.tx
+        .update(notifications)
+        .set({ seenAt: now })
+        .where(and(newTo(data, caller), lte(notifications.id, upToId))),
+    );
   }
 
   /**
@@ -134,6 +151,14 @@ export class NotificationsService implements OnModuleInit {
         .where(data.owns(notifications, eq(notifications.id, id))),
     );
   }
+}
+
+function newTo(data: OwnerData, { accountId }: Caller) {
+  return data.owns(
+    notifications,
+    eq(notifications.accountId, accountId),
+    isNull(notifications.seenAt),
+  );
 }
 
 /** Saves a notification for each admin of this HOA or estate, in the transaction that it is about. */
@@ -229,7 +254,8 @@ async function findEmail(
     .leftJoin(estates, eq(estates.id, notifications.estateId))
     .where(data.owns(notifications, eq(notifications.id, id)));
   const [news] = await readNews(data, eq(notifications.id, id), { limit: 1, offset: 0 });
-  if (found === undefined || news === undefined) {
+  // News about money has its emails in the payments module.
+  if (found === undefined || news === undefined || !isPassNews(news)) {
     return undefined;
   }
   const { email, role } = found;

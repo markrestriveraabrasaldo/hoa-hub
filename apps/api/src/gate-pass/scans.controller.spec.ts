@@ -15,11 +15,11 @@ import {
   gates,
   guardAssignments,
   idChecks,
-  notifications,
   passes,
   visits,
   wrongScans,
 } from './gate-pass.schema.js';
+import { notifications } from '../notifications/notifications.schema.js';
 
 type Person = Awaited<ReturnType<typeof signedInAs>>;
 type Owner = { readonly hoaId: number } | { readonly estateId: number };

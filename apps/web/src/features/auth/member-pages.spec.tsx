@@ -212,7 +212,11 @@ describe('the page of someone with no access yet', () => {
     expect(await heading(title)).toBeVisible();
     expect(button('Sign out')).toBeVisible();
     // Nothing else is even asked for.
-    expect(Object.keys(sent)).toEqual(['GET auth/me', 'GET member-requests/own']);
+    expect(Object.keys(sent).toSorted()).toEqual([
+      'GET auth/me',
+      'GET hoa-contact',
+      'GET member-requests/own',
+    ]);
   });
 
   it.each(['/requests', '/members', '/lots'])('is all they see at %s', async (page) => {

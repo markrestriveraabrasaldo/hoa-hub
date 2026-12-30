@@ -163,7 +163,9 @@ async function reverse(
     },
   ]);
   return saveNews(data, lotId, {
-    kind: 'paymentId' in target ? 'payment_reversed' : 'refund_reversed',
+    ...('paymentId' in target
+      ? { kind: 'payment_reversed', paymentId: target.paymentId }
+      : { kind: 'refund_reversed' }),
     amount,
     currency,
     reason,

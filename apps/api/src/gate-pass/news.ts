@@ -2,19 +2,26 @@ import { and, desc, eq, or, type SQL, sql } from 'drizzle-orm';
 import { accounts, lots } from '../auth/auth.schema.js';
 import { HoaData, type OwnerData } from '../auth/hoa-scope.js';
 import { billingBasics, USUAL_TIME_ZONE } from '../payments/dues-settings.service.js';
+import { gateEvents, passes, type RefusalReason } from './gate-pass.schema.js';
 import {
-  gateEvents,
   type GateNews,
+  type MoneyNews,
   notifications,
-  passes,
-  type RefusalReason,
-} from './gate-pass.schema.js';
+} from '../notifications/notifications.schema.js';
 
-/** One notification with everything there is to say about it. What does not fit its `kind` is empty. */
-export interface News {
+interface Told {
   readonly id: number;
-  readonly kind: GateNews['kind'];
   readonly at: Date;
+  /** The person has not opened their notifications since. */
+  readonly isNew: boolean;
+}
+
+/** What someone was told, about a gate or about money. */
+export type News = PassNews | (Told & MoneyNews);
+
+/** News of a gate or a pass with everything there is to say about it. What does not fit its `kind` is empty. */
+export interface PassNews extends Told {
+  readonly kind: GateNews['kind'];
   readonly gate: string | null;
   /** Only for `scans_paused`. A member is never told who the guard was. */
   readonly guard: string | null;
@@ -43,6 +50,7 @@ export async function readNews(
       id: notifications.id,
       news: notifications.news,
       at: notifications.createdAt,
+      isNew: sql<boolean>`${notifications.seenAt} IS NULL`,
       eventGate: gateEvents.gateName,
       guard: sql<string | null>`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`,
       passId: passes.id,
@@ -73,11 +81,24 @@ export async function readNews(
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
     .limit(limit)
     .offset(offset);
-  return rows.map(({ news, eventGate, ...row }) => ({
-    ...row,
-    kind: news.kind,
-    gate: news.kind === 'scans_paused' ? news.gateName : eventGate,
-  }));
+  return rows.map(({ news, eventGate, ...row }) =>
+    isAboutMoney(news)
+      ? { id: row.id, at: row.at, isNew: row.isNew, ...news }
+      : {
+          ...row,
+          kind: news.kind,
+          gate: news.kind === 'scans_paused' ? news.gateName : eventGate,
+        },
+  );
+}
+
+/** Only news about money has an amount. */
+function isAboutMoney(news: GateNews | MoneyNews): news is MoneyNews {
+  return 'amount' in news;
+}
+
+export function isPassNews(news: News): news is PassNews {
+  return !('amount' in news);
 }
 
 /** Where the HOA or the estate is, for the times in what it tells people. */

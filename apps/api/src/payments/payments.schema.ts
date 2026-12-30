@@ -463,12 +463,20 @@ export const reversals = pgTable(
 export type PaymentNews =
   | {
       readonly kind: 'payment_approved';
+      readonly paymentId: number;
       readonly claimed: number;
       readonly received: number;
       readonly currency: string;
     }
   | {
-      readonly kind: 'payment_rejected' | 'payment_reversed' | 'refund_reversed';
+      readonly kind: 'payment_rejected' | 'payment_reversed';
+      readonly paymentId: number;
+      readonly amount: number;
+      readonly currency: string;
+      readonly reason: string;
+    }
+  | {
+      readonly kind: 'refund_reversed';
       readonly amount: number;
       readonly currency: string;
       readonly reason: string;

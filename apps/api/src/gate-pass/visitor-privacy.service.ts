@@ -8,10 +8,10 @@ import {
   gateEvents,
   idChecks,
   logbookEntries,
-  notifications,
   passes,
   visits,
 } from './gate-pass.schema.js';
+import { notifications } from '../notifications/notifications.schema.js';
 
 const ERASED_AFTER_DAYS = 90;
 const DELETED_AFTER_YEARS = 1;

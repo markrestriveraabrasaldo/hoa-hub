@@ -6,6 +6,7 @@ import { AppConfig } from '../config/app-config.js';
 import { EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
+import { type MoneyNews, notifications } from '../notifications/notifications.schema.js';
 import { paymentNewsEmail } from './payment-emails.js';
 import { paymentEmails, type PaymentNews } from './payments.schema.js';
 
@@ -102,7 +103,10 @@ export class PaymentMailerService implements OnModuleInit {
   }
 }
 
-/** Saves an email for each active member of the lot, in the transaction that it is about. */
+/**
+ * Saves an email and a message in the app for each active member of the lot,
+ * in the transaction that it is about.
+ */
 export async function saveNews(
   data: HoaData,
   lotId: number,
@@ -115,6 +119,11 @@ export async function saveNews(
   if (members.length === 0) {
     return { hoaId: data.hoaId, ids: [] };
   }
+  await tellInApp(
+    data,
+    members.map(({ accountId }) => accountId),
+    inApp(news),
+  );
   const retryAfter = new Date(Date.now() + RETRY_AFTER_MS);
   const saved = await data.tx
     .insert(paymentEmails)
@@ -123,6 +132,39 @@ export async function saveNews(
     )
     .returning({ id: paymentEmails.id });
   return { hoaId: data.hoaId, ids: saved.map(({ id }) => id) };
+}
+
+/** Puts it under Notifications in the app. Its email is sent another way, so no job sends one for it. */
+export async function tellInApp(
+  data: HoaData,
+  accountIds: readonly number[],
+  news: MoneyNews,
+): Promise<void> {
+  if (accountIds.length > 0) {
+    await data.tx
+      .insert(notifications)
+      .values(accountIds.map((accountId) => ({ ...data.owner, accountId, news })));
+  }
+}
+
+/** The same news without the reason, which the page of the payment has. */
+function inApp(news: PaymentNews): MoneyNews {
+  const { currency } = news;
+  switch (news.kind) {
+    case 'payment_approved': {
+      const { kind, paymentId, claimed, received } = news;
+      return { kind, paymentId, amount: received, claimed, currency };
+    }
+    case 'payment_rejected':
+    case 'payment_reversed': {
+      const { kind, paymentId, amount } = news;
+      return { kind, paymentId, amount, currency };
+    }
+    case 'refund_recorded':
+    case 'refund_reversed':
+    default:
+      return { kind: news.kind, amount: news.amount, currency };
+  }
 }
 
 /** What to send, or nothing when the person left the lot in the meantime. */

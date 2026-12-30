@@ -3,15 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import {
-  gateEvents,
-  gates,
-  idChecks,
-  logbookEntries,
-  notifications,
-  passes,
-  visits,
-} from './gate-pass.schema.js';
+import { gateEvents, gates, idChecks, logbookEntries, passes, visits } from './gate-pass.schema.js';
+import { notifications } from '../notifications/notifications.schema.js';
 
 type Person = Awaited<ReturnType<typeof signedInAs>>;
 
