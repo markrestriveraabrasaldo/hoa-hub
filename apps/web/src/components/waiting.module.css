@@ -2,7 +2,7 @@
 .waiting {
   display: block;
   width: 100%;
-  animation: appear var(--time-move) 0.15s backwards;
+  animation: appear var(--time-move) var(--time-patience) backwards;
 }
 
 .words {

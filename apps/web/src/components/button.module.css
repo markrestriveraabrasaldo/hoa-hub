@@ -111,7 +111,7 @@
   border-top-color: transparent;
   border-radius: 50%;
   animation:
-    take-room var(--time-quick) 0.25s forwards,
+    take-room var(--time-quick) var(--time-patience) forwards,
     turn var(--time-turn) linear infinite;
 }
 

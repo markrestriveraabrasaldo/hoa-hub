@@ -97,6 +97,7 @@
   --time-slide: .5s; /* The block under the bottom tabs, the sheet of More. */
   --time-print: 1.15s; /* A new pass out of the printer. */
   --time-turn: .7s; /* One turn of what shows that something is busy. */
+  --time-patience: .2s; /* How long to wait before showing that something takes a while. Not a motion, so it stays when nothing may move. */
   --time-stagger: .045s; /* Between things that come in one after another. */
 }
 /* Nothing moves for people who ask their device for less motion. */

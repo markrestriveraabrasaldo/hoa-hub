@@ -64,6 +64,33 @@ test('a page that slides in does not make the screen wider', async ({ page }) =>
   expect(await page.evaluate('widest.value')).toBeLessThanOrEqual(0);
 });
 
+test('a page comes in from the side of its tab', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Beside a side menu every page comes from below.');
+  await signIn(page, 'juan.cruz@hoa-hub.test');
+  await expect(page.getByRole('heading', { name: 'Bills', exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    // How far beside its place each title was when it was first drawn.
+    const from: Record<string, number> = {};
+    Object.assign(window, { from });
+    const look = () => {
+      const title = document.querySelector('h1');
+      const bar = title?.closest('header');
+      if (title && bar && title.textContent !== 'Bills') {
+        from[title.textContent] ??= Math.sign(Number.parseFloat(getComputedStyle(bar).translate));
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Passes', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Gate passes' })).toBeVisible();
+
+  expect(await page.evaluate('from')).toEqual({ Account: 1, 'Gate passes': -1 });
+});
+
 test('a new pass is printed once, and is just there when it is loaded again', async ({
   page,
 }, testInfo) => {

@@ -122,7 +122,14 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
     .toBeGreaterThan(0);
   await admin.getByLabel('Reference number').fill(`E2E ${String(Date.now())}`);
   await admin.getByRole('button', { name: 'Approve' }).click();
-  await expect(admin.getByText('Approved', { exact: true })).toBeVisible();
+  const stamp = admin.getByText('Approved', { exact: true });
+  await expect(stamp).toBeVisible();
+  // The large one, in its own space under the last amount.
+  await expect(stamp).toHaveCSS('font-size', '24px');
+  await admin.waitForFunction(() => document.getAnimations().length === 0);
+  const lastAmount = await admin.getByText('Lot owes now').boundingBox();
+  const stamped = await stamp.boundingBox();
+  expect(stamped?.y).toBeGreaterThan((lastAmount?.y ?? Infinity) + (lastAmount?.height ?? 0));
   await expect(receipt).toBeHidden();
 
   await page.reload();

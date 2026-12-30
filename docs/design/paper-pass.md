@@ -199,7 +199,7 @@ Mark chose this on December 30, 2026, from a page of samples. Everything behaves
 | Large stamp | Falls from twice its size, in its own space, never over an amount. The sheet gives a little |
 | New pass | Comes out of an ink slot in steps, once. Then its QR code fills in from corner to corner |
 | Mistake | The field shakes once, 5 to the side. The message unfolds under it |
-| Loading | Soft lines, not sooner than 0.15 s. Then the rows settle from 10 below |
+| Loading | Soft lines, not sooner than `--time-patience`. Then the rows settle from 10 below |
 | Balance | Counts to the new amount in 0.8 s |
 
 ### Bottom tabs
