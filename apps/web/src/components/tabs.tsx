@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { matchPath, NavLink, useLocation } from 'react-router';
 import { InFrame } from './in-frame.ts';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import styles from './tabs.module.css';
+import { useTabMotion } from './use-tab-motion.ts';
 
 export interface Tab {
   readonly to: string;
@@ -28,14 +29,17 @@ export function WithTabs({
   isSubPage = false,
   children,
 }: WithTabsProps) {
+  const { pathname } = useLocation();
+  const at = tabs.findIndex(({ to }) => matchPath({ path: to, end: false }, pathname) !== null);
+  const motion = useTabMotion({ pathname, pageTab: at, litTab: at, count: tabs.length });
   return (
-    <div className={isSubPage ? `${styles.frame} ${styles.subPage}` : styles.frame}>
+    <div className={isSubPage ? `${styles.frame} ${styles.subPage}` : styles.frame} style={motion}>
       <div className={styles.side}>
         <div className={styles.name}>
           <p className={styles.kicker}>{kicker}</p>
           <p className={styles.organisation}>{organisation}</p>
         </div>
-        <nav aria-label="Main" className={styles.tabs}>
+        <nav aria-label="Main" className={at < 0 ? styles.tabs : `${styles.tabs} ${styles.lit}`}>
           {tabs.map(({ to, label, icon }) => (
             <NavLink key={to} to={to} className={styles.tab}>
               <TabIcon name={icon} />

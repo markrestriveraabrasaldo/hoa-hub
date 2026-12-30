@@ -21,10 +21,16 @@
   border: 0;
   border-bottom: var(--border-structure);
   border-radius: var(--radius-control);
-  background: transparent;
+  /* The line that is drawn under the field one writes in. */
+  background: linear-gradient(var(--color-brand), var(--color-brand)) left bottom / 0 3px no-repeat;
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: var(--text-body-size);
+  transition: background-size var(--time-move) var(--ease-out);
+}
+
+.input:focus {
+  background-size: 100% 3px;
 }
 
 .area {
@@ -49,7 +55,23 @@
 }
 
 .input[aria-invalid='true'] {
+  background-image: linear-gradient(var(--color-status-overdue), var(--color-status-overdue));
   border-bottom-color: var(--color-status-overdue);
+  animation: shake var(--time-move) ease-out;
+}
+
+@keyframes shake {
+  20% {
+    translate: -5px 0;
+  }
+
+  50% {
+    translate: 4px 0;
+  }
+
+  80% {
+    translate: -2px 0;
+  }
 }
 
 .hint,
@@ -66,4 +88,12 @@
 .error {
   color: var(--color-status-overdue);
   font-weight: 600;
+  animation: unfold var(--time-move) var(--ease-out);
+}
+
+@keyframes unfold {
+  from {
+    margin-top: -16px;
+    opacity: 0;
+  }
 }

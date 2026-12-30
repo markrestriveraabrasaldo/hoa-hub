@@ -39,6 +39,18 @@
   box-shadow: var(--shadow-sheet);
   color: var(--color-ink);
   text-decoration: none;
+  transition: transform var(--time-quick) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .stub:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.stub:active {
+  transform: translateY(1px);
+  transition-duration: var(--time-press);
 }
 
 @media (min-width: 760px) {
@@ -318,4 +330,56 @@
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
   gap: var(--size-stack-gap);
+}
+
+/* A slot that a new pass comes out of. Nothing of the pass shows above it. */
+.printer {
+  position: relative;
+  padding-top: 8px;
+  clip-path: inset(0 -20px -40px);
+}
+
+.printer::before {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--color-ink);
+  box-shadow: var(--shadow-slip);
+  content: '';
+}
+
+.printer .ticket {
+  margin: 0 14px;
+  animation: print var(--time-print) ease-in-out backwards;
+}
+
+/* In steps, as a printer does it. */
+@keyframes print {
+  from {
+    transform: translateY(-104%);
+  }
+
+  30% {
+    transform: translateY(-62%);
+  }
+
+  42% {
+    transform: translateY(-58%);
+  }
+
+  72% {
+    transform: translateY(-18%);
+  }
+
+  80% {
+    transform: translateY(-14%);
+  }
+
+  94% {
+    transform: translateY(2%);
+  }
 }

@@ -136,6 +136,8 @@ White background, sheet shadow, square, no border, 16 padding, 8 gap. On Home an
 | Destructive | white | `#9A3B12` | 1px `#E2B9A6` |
 | Plain | none | Pine | none |
 
+The border and an edge of 2 under the face are one shadow. The face comes up 2 under the mouse, and the main one turns Pine. A press uses up the edge. The part that takes the press never moves. One that can't be pressed has no edge.
+
 All: at least 48 tall (52 for the one main action on Home, 40 in wide-screen page actions and table rows), padding 0 16, 4px corners, 15 / 600, icon 20 with an 8 gap. The action area at the bottom of a phone screen is manila, with no white bar and no rule.
 
 Inline action link: 16 / 800, Pine, 2.5px bottom border in the same color. Quiet version: 16 / 600 muted with a 2px `#CFC8B4` bottom border. Destructive version in `#A33A1E`.
@@ -146,7 +148,7 @@ Mark chose this on December 30, 2026, because small underlined links were hard t
 
 - Back: above the title, at the left. A secondary button as wide as its words, at least 44 tall, with a `back` arrow 20 before them. It names the page: "Back to all HOAs". Every page that is opened from another page has one, on a phone and on a wide screen. A page in the menu has none.
 - On to another page: a secondary button with an arrow 20 after its words. A black main button has no arrow.
-- A row that opens something: the whole row can be pressed, and it turns `#E2E8DC` under the pointer. At its end stand a word such as "Open" in 15 / 700 Pine and an arrow 20.
+- A row that opens something: the whole row can be pressed, and a `#E2E8DC` light with 4px corners, 8 from both edges of the sheet, follows the mouse to it. At its end stand a word such as "Open" in 15 / 700 Pine and an arrow 20.
 - An underlined link stays only inside a sentence, and for "Forgot password?" on the sign-in screen, which must not stand out more than Sign in.
 
 ### Stamp (status)
@@ -182,6 +184,23 @@ A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top
 - Gate stub (Home, Passes): a white strip. Left column 79 wide in DM Mono 11.5 muted (time, then IN or OUT at 14 in ink), ending in a 2px dashed perforation with a 12px manila notch at the top and bottom. Then name 16 / 800 with a 13 muted line. Status at the right as plain capitals, 10.5 / 800, in the status color.
 - Bill row: title 15.5 / 700, a leader, amount in DM Mono, a 12.5 muted line under the title, and a stamp in a 64-wide column.
 - Notification: a 4px bar in the status color down the left edge, title 15.5 / 700, line 13 muted, a 9px round `#A33A1E` dot when unread.
+
+### Motion
+
+Mark chose this on December 30, 2026, from a page of samples. Everything behaves like paper on a desk: it slides, gets stamped and gets printed. The times and curves are tokens (`--time-…`, `--ease-…`). They are all 0 for people who ask their device for less motion, so never write a time in a component.
+
+| What | How |
+| --- | --- |
+| Arrow | Under the mouse it grows a line, and its head moves 3 |
+| Row | The light glides to it, and its name moves 5 |
+| Bottom tabs | The Pine block slides to the tab with a small spring. The lines of the icon are drawn |
+| Page | Phone: in from 26 at the side of its tab. Wide: up from 10 below. Its parts one after the other |
+| More | The sheet has 12px top corners and a handle, and rises from behind the tabs. The page behind it shrinks to 95% |
+| Large stamp | Falls from twice its size, in its own space, never over an amount. The sheet gives a little |
+| New pass | Comes out of an ink slot in steps, once. Then its QR code fills in from corner to corner |
+| Mistake | The field shakes once, 5 to the side. The message unfolds under it |
+| Loading | Soft lines, not sooner than `--time-patience`. Then the rows settle from 10 below |
+| Balance | Counts to the new amount in 0.8 s |
 
 ### Bottom tabs
 

@@ -91,6 +91,13 @@ describe('the payments to review', () => {
 });
 
 describe('deciding on a payment', () => {
+  it('gives a payment approved earlier its small stamp', async () => {
+    open('/payments/7', { [REVIEW]: answer({ ...PAYMENT, status: 'approved' }) });
+
+    expect(await screen.findByText('Status')).toBeVisible();
+    expect(screen.getByText('Approved')).toBeVisible();
+  });
+
   it('approves with the amount that was received', async () => {
     const { user, sent, replies } = open('/payments/7');
     const amount = await screen.findByLabelText('Amount received');
@@ -101,7 +108,9 @@ describe('deciding on a payment', () => {
     replies[REVIEW] = answer({ ...PAYMENT, status: 'approved', amountReceived: 100_000 });
     await press(user, 'Approve');
 
+    // The stamp that just came down stands in for the line with the status.
     expect(await screen.findByText('Approved')).toBeVisible();
+    expect(screen.queryByText('Status')).toBeNull();
     expect(screen.getByText('₱1,000.00')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(sent[APPROVE]).toEqual([

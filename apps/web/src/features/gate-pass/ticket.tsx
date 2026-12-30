@@ -20,15 +20,18 @@ export function Ticket({
   pass,
   link,
   stamp: { look, word } = statusOf(pass),
+  isNew = false,
 }: {
   readonly pass: Omit<VisitorPass, 'gates'>;
   /** What the QR code opens. Empty for someone who can't have it. */
   readonly link: string | null;
   /** What the pass is now. A visitor's own page does not say where they are. */
   readonly stamp?: Pick<ReturnType<typeof statusOf>, 'look' | 'word'>;
+  /** It was made a moment ago, so it comes out of the printer. */
+  readonly isNew?: boolean;
 }) {
   const { backupCode, people } = pass;
-  return (
+  const ticket = (
     <section aria-label="Gate pass" className={styles.ticket}>
       <div className={styles.front}>
         <p className={styles.head}>
@@ -59,7 +62,7 @@ export function Ticket({
           </>
         ) : (
           <>
-            <QrCode link={link} label="QR code of this pass" />
+            <QrCode link={link} label="QR code of this pass" isNew={isNew} />
             <div className={styles.beside}>
               <div>
                 <p className={styles.codeLabel}>Backup code</p>
@@ -72,4 +75,5 @@ export function Ticket({
       </div>
     </section>
   );
+  return isNew ? <div className={styles.printer}>{ticket}</div> : ticket;
 }

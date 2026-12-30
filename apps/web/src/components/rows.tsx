@@ -1,10 +1,17 @@
-import type { ReactNode } from 'react';
+import { type PointerEvent, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { Arrow } from './arrow.tsx';
 import { Button } from './button.tsx';
 import styles from './rows.module.css';
 
-/** A list of rows divided by dotted rules. */
+interface Light {
+  readonly top: number;
+  readonly height: number;
+  /** It comes from another row. The first one is lit where it is. */
+  readonly glides: boolean;
+}
+
+/** A list of rows divided by dotted rules. One light behind them follows the mouse to each row that opens something. */
 export function Rows({
   label,
   children,
@@ -12,8 +19,45 @@ export function Rows({
   readonly label: string;
   readonly children: ReactNode;
 }) {
+  const [light, setLight] = useState<Light | null>(null);
+
+  const follow = (event: PointerEvent<HTMLUListElement>) => {
+    const { target, currentTarget, pointerType } = event;
+    const row = [...currentTarget.children].find(
+      (child) => target instanceof Node && child.contains(target),
+    );
+    if (!(row instanceof HTMLElement) || pointerType === 'touch') {
+      return;
+    }
+    const { offsetTop: top, offsetHeight: height } = row;
+    setLight((last) =>
+      row.querySelector(`.${styles.link ?? ''}`) === null
+        ? null
+        : last?.top === top && last.height === height
+          ? last
+          : { top, height, glides: last !== null },
+    );
+  };
+
   return (
-    <ul aria-label={label} className={styles.rows}>
+    <ul
+      aria-label={label}
+      className={[styles.rows, light && styles.lit, light?.glides && styles.glides]
+        .filter(Boolean)
+        .join(' ')}
+      style={
+        light === null
+          ? undefined
+          : {
+              '--light-top': `${String(light.top)}px`,
+              '--light-height': `${String(light.height)}px`,
+            }
+      }
+      onPointerOver={follow}
+      onPointerLeave={() => {
+        setLight(null);
+      }}
+    >
       {children}
     </ul>
   );
@@ -121,7 +165,7 @@ export function Pager({ page, pageSize, total, onPage }: PagerProps) {
     <div className={styles.pager}>
       <Button
         kind="secondary"
-        busy={page <= 1}
+        isOff={page <= 1}
         onPress={() => {
           onPage(page - 1);
         }}
@@ -133,7 +177,7 @@ export function Pager({ page, pageSize, total, onPage }: PagerProps) {
       </span>
       <Button
         kind="secondary"
-        busy={page >= pages}
+        isOff={page >= pages}
         onPress={() => {
           onPage(page + 1);
         }}

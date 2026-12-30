@@ -6,7 +6,16 @@ import styles from './qr-code.module.css';
 const EDGE = 4;
 
 /** A QR code that opens a link. Dark on white in every theme, or some cameras can't read it. */
-export function QrCode({ link, label }: { readonly link: string; readonly label: string }) {
+export function QrCode({
+  link,
+  label,
+  isNew = false,
+}: {
+  readonly link: string;
+  readonly label: string;
+  /** On a pass that is being printed. The code fills in once the paper is out. */
+  readonly isNew?: boolean;
+}) {
   const { size, path } = useMemo(() => drawingOf(link), [link]);
   return (
     <svg
@@ -16,7 +25,7 @@ export function QrCode({ link, label }: { readonly link: string; readonly label:
       viewBox={`0 0 ${String(size)} ${String(size)}`}
       shapeRendering="crispEdges"
     >
-      <path d={path} />
+      <path d={path} className={isNew ? styles.fillsIn : undefined} />
     </svg>
   );
 }

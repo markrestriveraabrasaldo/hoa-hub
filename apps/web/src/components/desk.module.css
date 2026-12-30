@@ -1,5 +1,7 @@
 /* On a phone the tabs lie over the end of the page, so the page gets as much room under it. */
 .desk {
+  /* A page that slides in must not make the phone's screen wider. */
+  overflow-x: clip;
   padding-bottom: var(--size-tabs-height);
 }
 
@@ -37,12 +39,37 @@
   left: 0;
   display: flex;
   height: var(--size-tabs-height);
+}
+
+/* The bar itself, over the sheet that comes up from behind it. */
+.menu::before {
+  position: absolute;
+  inset: 0;
   border-top: 1px solid var(--color-line);
   background: var(--color-surface);
+  content: '';
+}
+
+/* The block under the lit tab. It slides from tab to tab. */
+.lit::after {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: calc(100% / var(--tab-count));
+  border: solid transparent;
+  border-width: 0 3px;
+  border-radius: 6px;
+  background: var(--color-brand) padding-box;
+  transform: translateX(calc(100% * var(--tab-lit)));
+  transition: transform var(--time-slide) var(--ease-spring);
+  content: '';
 }
 
 /* A bottom tab, as in `tabs.module.css`. */
 .menu > .item {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -60,13 +87,28 @@
   font-size: 11px;
   font-weight: 600;
   text-decoration: none;
+  transition: color var(--time-quick);
 }
 
-.menu > .item[aria-current='page'],
-.menu > .more[aria-current='true'] {
-  background: var(--color-brand);
+.menu > .on {
   color: var(--color-on-brand);
   font-weight: 800;
+}
+
+.on [pathLength] {
+  animation: draw var(--time-slide) ease-out;
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
 }
 
 .item svg {
@@ -75,6 +117,11 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: transform var(--time-quick) var(--ease-out);
+}
+
+.item:active svg {
+  transform: scale(0.86);
 }
 
 .full {
@@ -87,18 +134,65 @@
   right: 0;
   bottom: 100%;
   left: 0;
-  display: none;
+  z-index: -1;
+  display: flex;
   flex-direction: column;
   max-height: calc(100dvh - var(--size-tabs-height));
   padding: 8px 16px 16px;
+  border-radius: 12px 12px 0 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-surface);
   box-shadow: var(--shadow-sheet);
+  transform: translateY(105%);
+  visibility: hidden;
+  transition:
+    transform var(--time-move) var(--ease-out),
+    visibility 0s var(--time-move);
 }
 
-.open {
-  display: flex;
+/* A handle, as on a drawer. */
+.rest::before {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 6px;
+  border-radius: 2px;
+  background: var(--color-line);
+  content: '';
+}
+
+.rest.open {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--time-slide) var(--ease-out);
+}
+
+.open > * {
+  animation: rise var(--time-settle) var(--ease-out) backwards;
+}
+
+.open > :nth-child(2) {
+  animation-delay: var(--time-stagger);
+}
+
+.open > :nth-child(3) {
+  animation-delay: calc(2 * var(--time-stagger));
+}
+
+.open > :nth-child(4) {
+  animation-delay: calc(3 * var(--time-stagger));
+}
+
+.open > :nth-child(n + 5) {
+  animation-delay: calc(4 * var(--time-stagger));
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
 }
 
 .rest .item {
@@ -134,7 +228,15 @@
   padding: 0;
   border: 0;
   background: var(--color-ink);
+  z-index: -2;
   opacity: 0.45;
+  animation: darken var(--time-move);
+}
+
+@keyframes darken {
+  from {
+    opacity: 0;
+  }
 }
 
 .foot {
@@ -149,11 +251,40 @@
 }
 
 .main {
+  --enter-x: calc(26px * var(--enter-from, 1));
+  --enter-y: 0px;
+
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
   padding: 20px 16px;
+  transition: transform var(--time-settle) var(--ease-out);
+}
+
+/* The page steps back behind the menu. */
+.away {
+  transform: scale(0.95);
+}
+
+/* As in `screen.module.css`: weaker than any other style. */
+:where(.main > *) {
+  animation: enter var(--time-settle) var(--ease-out) backwards;
+}
+
+:where(.main > :nth-child(2)) {
+  animation-delay: var(--time-stagger);
+}
+
+:where(.main > :nth-child(n + 3)) {
+  animation-delay: calc(2 * var(--time-stagger));
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: var(--enter-x) var(--enter-y);
+  }
 }
 
 .pageHead {
@@ -235,12 +366,21 @@
     flex-direction: column;
     gap: 4px;
     height: auto;
-    border: 0;
-    background: none;
   }
 
-  .rest {
+  .menu::before,
+  .menu::after,
+  .rest::before {
+    display: none;
+  }
+
+  .rest,
+  .rest.open {
     position: static;
+    z-index: auto;
+    transform: none;
+    visibility: visible;
+    transition: none;
     display: flex;
     flex: 1;
     gap: 4px;
@@ -263,10 +403,18 @@
     border-radius: 0;
     font-size: var(--text-menu-item-size);
     font-weight: var(--text-menu-item-weight);
+    transition: background var(--time-quick);
+  }
+
+  .menu > .item:hover,
+  .rest .item:hover {
+    background: var(--color-tint);
   }
 
   .menu > .item[aria-current='page'],
-  .rest .item[aria-current='page'] {
+  .rest .item[aria-current='page'],
+  .menu > .item[aria-current='page']:hover,
+  .rest .item[aria-current='page']:hover {
     background: var(--color-surface);
     box-shadow: var(--shadow-sheet);
     color: var(--color-ink);
@@ -288,7 +436,14 @@
     margin-top: auto;
   }
 
+  .away {
+    transform: none;
+  }
+
   .main {
+    --enter-x: 0px;
+    --enter-y: 10px;
+
     padding: 28px 32px;
   }
 

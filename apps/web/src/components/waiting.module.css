@@ -1,0 +1,63 @@
+/* Not at once, so that a quick answer does not make it flash. */
+.waiting {
+  display: block;
+  width: 100%;
+  animation: appear var(--time-move) var(--time-patience) backwards;
+}
+
+.words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  border-bottom: var(--border-row);
+}
+
+.line::before,
+.line::after {
+  width: 56%;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(
+      100deg,
+      var(--color-side) 35%,
+      var(--color-surface) 50%,
+      var(--color-side) 65%
+    )
+    0 0 / 260% 100%;
+  animation: shine calc(2 * var(--time-turn)) linear infinite;
+  content: '';
+}
+
+.line::after {
+  width: 16%;
+}
+
+.line:nth-child(odd)::before {
+  width: 44%;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shine {
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}

@@ -3,6 +3,7 @@ import { matchPath, NavLink, useLocation } from 'react-router';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 import { type IconName, TabIcon } from './tab-icon.tsx';
+import { useTabMotion } from './use-tab-motion.ts';
 
 export interface MenuItem {
   readonly to: string;
@@ -36,11 +37,19 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
   // Where More was opened. Going to another page closes it.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const isOpen = openedAt === pathname;
+  // The part of the page in view, which the page shrinks towards.
+  const [scrolled, setScrolled] = useState(0);
   const more = useRef<HTMLButtonElement>(null);
   const restId = useId();
   const tabs = menu.filter(({ tab }) => tab !== undefined);
   const rest = menu.filter(({ tab }) => tab === undefined);
-  const isAtRest = rest.some(({ to }) => matchPath({ path: to, end: false }, pathname) !== null);
+  const isAt = ({ to }: MenuItem) => matchPath({ path: to, end: false }, pathname) !== null;
+  const isAtRest = rest.some(isAt);
+  const pageTab = isAtRest ? tabs.length : tabs.findIndex(isAt);
+  const litTab = isOpen ? tabs.length : pageTab;
+  const motion = useTabMotion({ pathname, pageTab, litTab, count: tabs.length + 1 });
+  const lookOf = (place: number) =>
+    place === litTab ? `${styles.item} ${styles.on}` : styles.item;
 
   useEffect(() => {
     if (!isOpen) {
@@ -59,15 +68,18 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
   }, [isOpen]);
 
   return (
-    <div className={styles.desk}>
+    <div className={styles.desk} style={motion}>
       <header className={styles.side}>
         <div>
           <p className={styles.kicker}>{kicker}</p>
           <p className={styles.organisation}>{organisation}</p>
         </div>
-        <nav aria-label="Main" className={styles.menu}>
-          {tabs.map(({ to, label, tab }) => (
-            <NavLink key={to} to={to} aria-label={label} className={styles.item}>
+        <nav
+          aria-label="Main"
+          className={litTab < 0 ? styles.menu : `${styles.menu} ${styles.lit}`}
+        >
+          {tabs.map(({ to, label, tab }, place) => (
+            <NavLink key={to} to={to} aria-label={label} className={lookOf(place)}>
               {tab === undefined ? null : <TabIcon name={tab.icon} />}
               <span className={styles.full}>{label}</span>
               <span className={styles.short}>{tab?.label}</span>
@@ -80,8 +92,9 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
             aria-controls={restId}
             // The page it is at has no tab of its own.
             aria-current={isAtRest}
-            className={`${styles.item} ${styles.more}`}
+            className={`${lookOf(tabs.length)} ${styles.more}`}
             onClick={() => {
+              setScrolled(window.scrollY);
               setOpenedAt(isOpen ? null : pathname);
             }}
           >
@@ -120,7 +133,12 @@ export function Desk({ kicker, organisation, menu, note, foot, children }: DeskP
           </div>
         </nav>
       </header>
-      <main className={styles.main}>{children}</main>
+      <main
+        className={isOpen ? `${styles.main} ${styles.away}` : styles.main}
+        style={{ transformOrigin: `50% ${String(scrolled)}px` }}
+      >
+        {children}
+      </main>
     </div>
   );
 }

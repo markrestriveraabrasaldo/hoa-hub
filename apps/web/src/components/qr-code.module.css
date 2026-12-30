@@ -7,3 +7,18 @@
   background: #fff;
   fill: #000;
 }
+
+/* From corner to corner. */
+.fillsIn {
+  animation: fill-in var(--time-settle) calc(0.85 * var(--time-print)) ease-out backwards;
+}
+
+@keyframes fill-in {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 0);
+  }
+
+  to {
+    clip-path: polygon(0 0, 200% 0, 0 200%);
+  }
+}
