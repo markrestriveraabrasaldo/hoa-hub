@@ -77,17 +77,42 @@ describe('the notifications', () => {
     openApp('/notifications');
 
     expect(await rowsOf('Today')).toEqual([
-      'Ana Cruz checked in at East Outer Gate 2 people · 2:14 PM',
-      'Ana Cruz checked out at North Gate 2 people · 12 AM',
+      '2:14 PM Ana Cruz East Outer Gate · 2 people In',
+      '12:00 AM Ana Cruz North Gate · 2 people Out',
     ]);
-    expect(await rowsOf('Earlier')).toEqual([
-      'Ana Cruz was refused at East Outer Gate No ID · Dec 10, 11:59 PM',
-      'Ana Cruz was refused at East Outer Gate No boots · Dec 9, 10 AM',
-      'The pass of Ana Cruz was approved 2 people · Dec 8, 10 AM',
-      'The pass of Ana Cruz was rejected No permit · Dec 7, 10 AM',
-      'The pass of Ana Cruz was not approved in time 2 people · Dec 6, 10 AM',
+    expect(await rowsOf('Yesterday')).toEqual([
+      '11:59 PM Ana Cruz East Outer Gate · No ID Refused',
     ]);
-    expect(screen.getByRole('link', { name: /checked in/ })).toHaveAttribute('href', '/passes/7');
+    expect(await rowsOf('Dec 9, 2026')).toEqual([
+      '10:00 AM Ana Cruz East Outer Gate · No boots Refused',
+    ]);
+    expect(await rowsOf('Dec 8, 2026')).toEqual([
+      '10:00 AM Ana Cruz Gate pass · 2 people Approved',
+    ]);
+    expect(await rowsOf('Dec 7, 2026')).toEqual([
+      '10:00 AM Ana Cruz Gate pass · No permit Rejected',
+    ]);
+    expect(await rowsOf('Dec 6, 2026')).toEqual([
+      '10:00 AM Ana Cruz Gate pass · Not approved in time Expired',
+    ]);
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent),
+    ).toEqual(['Today', 'Yesterday', 'Dec 9, 2026', 'Dec 8, 2026', 'Dec 7, 2026', 'Dec 6, 2026']);
+    expect(
+      screen.getByRole('link', {
+        name: 'Ana Cruz checked in at East Outer Gate, 2 people, 2:14 PM',
+      }),
+    ).toHaveAttribute('href', '/passes/7');
+    // Read aloud, each is a sentence.
+    for (const sentence of [
+      'Ana Cruz checked out at North Gate, 2 people, 12 AM',
+      'Ana Cruz was refused at East Outer Gate, No boots, 10 AM',
+      'The pass of Ana Cruz was approved, 2 people, 10 AM',
+      'The pass of Ana Cruz was rejected, No permit, 10 AM',
+      'The pass of Ana Cruz expired, Not approved in time, 10 AM',
+    ]) {
+      expect(screen.getByRole('link', { name: sentence })).toBeVisible();
+    }
     expect(screen.getByText('We also email you each of these.')).toBeVisible();
   });
 
@@ -107,14 +132,15 @@ describe('the notifications', () => {
       stubBackend({ 'GET auth/me': me, [NEWS]: page([PAUSED, ANA]) });
       const app = openApp('/notifications');
       expect(await rowsOf('Today')).toEqual([
-        'Scanning was paused at East Outer Gate Nilo Garcia tried too many wrong codes · 2:14 PM',
-        'Ana Cruz checked in at East Outer Gate 2 people · 2:14 PM',
+        '2:14 PM Scanning paused East Outer Gate · Nilo Garcia tried too many wrong codes Paused',
+        '2:14 PM Ana Cruz East Outer Gate · 2 people In',
       ]);
       expect(screen.queryByRole('link', { name: /paused/ })).toBeNull();
-      expect(screen.getByRole('link', { name: /checked in/ })).toHaveAttribute(
-        'href',
-        '/gate-passes/7',
-      );
+      expect(
+        screen.getByRole('link', {
+          name: 'Ana Cruz checked in at East Outer Gate, 2 people, 2:14 PM',
+        }),
+      ).toHaveAttribute('href', '/gate-passes/7');
       expect(screen.getByRole('link', { name: 'Notifications' })).toHaveAttribute(
         'aria-current',
         'page',
