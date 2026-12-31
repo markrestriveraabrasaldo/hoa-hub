@@ -44,6 +44,7 @@ describe('the public pages', () => {
   let testApp: TestApp;
   let greenfield: TestHoa;
   let owner: string;
+  let ownerId: number;
 
   beforeAll(async () => {
     testApp = await startTestApp();
@@ -55,6 +56,7 @@ describe('the public pages', () => {
     const account = await createAccount(testApp.auth, testDatabase.db, 'Olive Owner', {
       productOwner: true,
     });
+    ownerId = account.accountId;
     owner = await signInCookie(testApp.auth, account.email);
   });
 
@@ -121,6 +123,28 @@ describe('the public pages', () => {
       await save(withTitle('Second'));
 
       expect((await draft()).content.home.title).toBe('Second');
+    });
+
+    it('takes two first saves at the same moment: the one that comes last wins, and neither fails', async () => {
+      // Someone else's first save, not finished yet: this save cannot see it, and has to wait for it.
+      const other = await testDatabase.pool.connect();
+      try {
+        await other.query('BEGIN');
+        await other.query('INSERT INTO site_versions (content, account_id) VALUES ($1, $2)', [
+          JSON.stringify(withTitle('Theirs')),
+          ownerId,
+        ]);
+        const mine = save(withTitle('Mine'));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 300);
+        });
+        await other.query('COMMIT');
+
+        expect((await mine).status).toBe(204);
+      } finally {
+        other.release();
+      }
+      expect((await draft()).content.home.title).toBe('Mine');
     });
 
     it('dropping the draft shows what is live again', async () => {

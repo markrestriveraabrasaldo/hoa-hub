@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { configure, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   answer,
@@ -11,6 +11,10 @@ import {
   stubBackend,
 } from '../../test/open-app.tsx';
 import { SITE_CONTENT } from '../../test/site-content.ts';
+
+// The public pages and this screen are files of their own, read when a page first asks for them.
+// On a slow machine that takes longer than the second a test waits by default.
+configure({ asyncUtilTimeout: 5000 });
 
 const DRAFT = 'GET site/draft';
 const SAVE = 'PUT site/draft';

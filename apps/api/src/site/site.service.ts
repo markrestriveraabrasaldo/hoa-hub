@@ -75,18 +75,30 @@ export class SiteService {
     };
   }
 
-  /** There is one draft. The last save wins. */
+  /**
+   * There is one draft. The last save wins, also when two first saves come at
+   * the same moment: the one that finds the other's draft in its way waits for
+   * it, and then writes over it.
+   */
   async saveDraft(caller: Caller, content: SiteContent, now = new Date()): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const saved = await tx
+    const write = () =>
+      this.db
         .update(siteVersions)
         .set({ content, accountId: caller.accountId, updatedAt: now })
         .where(isNull(siteVersions.publishedAt))
         .returning({ id: siteVersions.id });
-      if (saved.length === 0) {
-        await tx.insert(siteVersions).values({ content, accountId: caller.accountId });
-      }
-    });
+    if ((await write()).length > 0) {
+      return;
+    }
+    const added = await this.db
+      .insert(siteVersions)
+      .values({ content, accountId: caller.accountId })
+      // The index that keeps one draft (`site_versions_one_draft`).
+      .onConflictDoNothing()
+      .returning({ id: siteVersions.id });
+    if (added.length === 0) {
+      await write();
+    }
   }
 
   async dropDraft(): Promise<void> {

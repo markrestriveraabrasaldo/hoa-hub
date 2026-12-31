@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { configure, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
@@ -17,6 +17,10 @@ vi.mock('./village-scene.js', () => ({
     throw new Error('This device cannot draw 3D.');
   },
 }));
+
+// The public pages and this screen are files of their own, read when a page first asks for them.
+// On a slow machine that takes longer than the second a test waits by default.
+configure({ asyncUtilTimeout: 5000 });
 
 const SITE = 'GET site';
 const live = answer(LIVE_SITE);
