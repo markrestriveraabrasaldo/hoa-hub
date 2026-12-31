@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
   done,
@@ -50,6 +50,14 @@ const joinLink = answer({ joinLink: 'https://hoa-hub.test/join/abc123' });
 
 const button = (name: string) => screen.getByRole('button', { name });
 const heading = (name: string) => screen.findByRole('heading', { name });
+
+// A day of another year has its year too, so these tests don't go by today.
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2026-12-29T04:00:00Z'), toFake: ['Date'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('the join page', () => {
   it('sends everything in the form, then says to check the email', async () => {

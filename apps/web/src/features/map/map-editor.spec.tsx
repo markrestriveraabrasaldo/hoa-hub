@@ -795,6 +795,52 @@ it('shows a split block before it is added, and undoes all of it in one step', a
   });
 });
 
+/** The numbers of the lots of Block 7, its northern row first. */
+const northToSouth = () =>
+  drawnOn()
+    .shapes.lots.filter(({ name }) => name.startsWith('Block 7'))
+    .map(({ name, shape }) => ({
+      number: name.replace('Block 7, Lot ', ''),
+      north: Math.max(...shape.coordinates.flat(2).filter((_part, index) => index % 2 === 1)),
+    }))
+    .toSorted((a, b) => b.north - a.north)
+    .map(({ number }) => number);
+
+it('numbers a block with odd lots on one side and even ones on the other', async () => {
+  backend();
+  const { user } = openApp('/map/edit');
+  await user.click(await screen.findByRole('button', { name: 'Split block' }));
+  draw(BLOCK);
+  // Numbered by the lot list at first, because its names have no block.
+  expect(screen.getByRole('radio', { name: 'Row by row' })).toBeChecked();
+  expect(screen.queryByRole('radio', { name: 'Odd and even' })).toBeNull();
+  expect(screen.getByText('Odd and even is for numbering by block and lot number.')).toBeVisible();
+  await user.selectOptions(screen.getByLabelText('Number the lots'), 'By block and lot number');
+  await user.type(screen.getByLabelText('Block'), 'Block 7');
+  await user.clear(screen.getByLabelText('Lots in each row'));
+  await user.type(screen.getByLabelText('Lots in each row'), '2');
+  const plain = northToSouth();
+
+  expect(screen.queryByRole('checkbox', { name: 'Swap the odd and even sides' })).toBeNull();
+  await user.click(screen.getByRole('radio', { name: 'Odd and even' }));
+  const picked = northToSouth();
+  expect(picked).not.toEqual(plain);
+  expect([picked.slice(0, 2).toSorted(), picked.slice(2).toSorted()]).toEqual(
+    expect.arrayContaining([
+      ['1', '3'],
+      ['2', '4'],
+    ]),
+  );
+  await user.click(screen.getByRole('checkbox', { name: 'Swap the odd and even sides' }));
+  expect(northToSouth().slice(0, 2).toSorted()).toEqual(picked.slice(2).toSorted());
+
+  await user.clear(screen.getByLabelText('Rows'));
+  await user.type(screen.getByLabelText('Rows'), '3');
+  expect(screen.getByText('Odd and even is for 1 or 2 rows.')).toBeVisible();
+  expect(screen.queryByRole('radio', { name: 'Odd and even' })).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Row by row' })).toBeChecked();
+});
+
 /** The steps the note on the map says. There is one, the next. */
 const nextStep = () =>
   [...screen.getByRole('region', { name: /^How to/ }).querySelectorAll('[aria-live]')].map(

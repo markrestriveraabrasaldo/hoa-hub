@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
   openApp,
@@ -79,6 +79,13 @@ const rowOf = async (name: RegExp, label = 'Gate log') => {
 };
 
 describe('the gate log of an HOA', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-10T12:00:00'), toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const asAdmin = {
     'GET auth/me': signedInAsAdmin,
     'GET pass-approvals?page=1&pageSize=50': answer({

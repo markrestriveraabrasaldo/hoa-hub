@@ -46,8 +46,16 @@
   padding-top: 4px;
 }
 
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+
 .tab,
 .tile,
+.picture,
 .chip,
 .option {
   position: relative;
@@ -114,6 +122,25 @@
   stroke: currentColor;
 }
 
+.picture {
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 6px;
+  border: 1.5px solid var(--color-control-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  font-size: var(--text-body-small-size);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.picture:has(input:checked) {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
 .wide {
   grid-column: 1 / -1;
   padding: 8px 12px;
@@ -127,9 +154,10 @@
   color: inherit;
 }
 
-/* Drawn by the tab, the tile or the chip around it, and still there for the keyboard and screen readers. */
+/* Drawn by the tab, the tile, the picture or the chip around it, and still there for the keyboard and screen readers. */
 .tab input,
 .tile input,
+.picture input,
 .chip input {
   position: absolute;
   inset: 0;
@@ -140,6 +168,7 @@
 
 .tab:has(input:focus-visible),
 .tile:has(input:focus-visible),
+.picture:has(input:focus-visible),
 .chip:has(input:focus-visible) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;

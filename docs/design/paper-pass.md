@@ -362,6 +362,7 @@ The page that edits the map:
 - The map fills the page and never changes its size. A bar of the desk color is above it: the way back and Publish, the title at 17 / 800 with whether the work is saved, Undo and Versions.
 - Tools: icon 20 over a 12 / 600 label, two lines of four under the map. When the map has 760px or more, a white palette of 154 at its left, one under the other. The tool in hand has a Pine block that slides to it. Nothing else moves.
 - The next step is a yellow slip on the map: "Step 1 of 3" muted, and the step at 600. No other steps.
+- How the numbers of a block go: three choices side by side, each a small block of six numbered lots over a 14 / 600 label. The picked one is Pine, and its lots stay manila.
 - What has to be fixed: a white button with a red edge on the map, such as "2 to fix".
 - What is open is a white sheet with a Close cross. On a phone it rises over the tools, at most 62% of the map. Wide: 288 at the right, and the buttons of the map move beside it.
 - On a phone, the buttons for what is being drawn take the place of the tools.
