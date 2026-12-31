@@ -108,7 +108,9 @@ function NewsStub({
   const [time = '', half] = timeOfDay(news.at, timeZone).split(' ');
   const { stamp, look, title, details, to, spoken } = isAboutMoney(news)
     ? moneyWords(news)
-    : passWords(news, passesAt);
+    : news.kind === 'pages_changed'
+      ? SITE_WORDS
+      : passWords(news, passesAt);
   const className = [
     stubStyles.stub,
     look === 'problem' && styles.problem,
@@ -157,6 +159,16 @@ interface Words {
   readonly to: string | null;
   readonly spoken: readonly string[];
 }
+
+/** The line leads to the privacy policy, which links to the terms. */
+const SITE_WORDS: Words = {
+  stamp: 'Changed',
+  look: 'closed',
+  title: 'Privacy policy and terms',
+  details: ['Read what is new'],
+  to: '/privacy',
+  spoken: ['The privacy policy and the terms were changed'],
+};
 
 function passWords(news: PassNews, passesAt: string): Words {
   const details = detailsOf(news);

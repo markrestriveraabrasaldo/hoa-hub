@@ -8,6 +8,7 @@ import { IdCard } from '../../components/id-card.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Leaders, Row, RowButton, Rows } from '../../components/rows.tsx';
 import { Screen } from '../../components/screen.tsx';
+import { SmallPrint } from '../../components/small-print.tsx';
 import { Note } from '../../components/slip.tsx';
 import { TabIcon } from '../../components/tab-icon.tsx';
 import { useOpened } from '../../hooks/use-opened.ts';
@@ -40,6 +41,7 @@ export function AccountPage() {
               : 'Your HOA’s admins can see your name, email and mobile, but not how you sign in. When support looks, it is recorded. If something is wrong, tell your HOA Admin.'}
           </Note>
           <SignOutButton />
+          <SmallPrint />
         </Account>
       </Screen>
     );
@@ -50,6 +52,7 @@ export function AccountPage() {
         <div className={styles.phoneOnly}>
           <SignOutButton />
         </div>
+        <SmallPrint />
       </Account>
     </DeskPage>
   );

@@ -60,6 +60,11 @@ import { VisitorPage } from './pages/visitor-page.tsx';
 /** The map engine is large, so it loads with the pages that need it (WEB-13). */
 const loadMapPages = () => import('./pages/edit-map-page.tsx');
 const loadMapPage = () => import('./pages/map-page.tsx');
+/** Few people read them, so they load when someone does (WEB-13). */
+const loadPolicyPages = () => import('./features/site/policy-page.tsx');
+/** Only the Product Owner opens these. */
+const loadAppPages = () => import('./features/site/app-pages-page.tsx');
+const loadSeePages = () => import('./features/site/see-pages-page.tsx');
 
 /** A page that breaks leaves the tabs and the menu around it, so that there is a way on. */
 const inFrame = (pages: RouteObject[]): RouteObject[] => [
@@ -82,6 +87,12 @@ export const routes: RouteObject[] = [
       { path: '/join/:joinCode', element: <JoinPage /> },
       // For visitors, who have no account. The address is in the link and the QR code of every pass, with the token after the `#`. Do not rename it.
       { path: '/visit', element: <VisitorPage /> },
+      // For everyone. Google's sign-in screen and the home page link to them. Do not rename them.
+      {
+        path: '/privacy',
+        lazy: async () => ({ Component: (await loadPolicyPages()).PrivacyPage }),
+      },
+      { path: '/terms', lazy: async () => ({ Component: (await loadPolicyPages()).TermsPage }) },
     ],
   },
   {
@@ -94,6 +105,11 @@ export const routes: RouteObject[] = [
         errorElement: <ProblemPage />,
         children: [
           { path: '/', element: <HomePage /> },
+          // A draft or an earlier version of the public pages as a page, without the menu around it.
+          {
+            path: '/app-pages/see/:version/:page',
+            lazy: async () => ({ Component: (await loadSeePages()).SeePagesPage }),
+          },
           {
             element: <MemberTabs />,
             children: inFrame([
@@ -152,6 +168,10 @@ export const routes: RouteObject[] = [
               { path: '/hoas/new', element: <CreateHoaPage /> },
               // One page for both, so that the list stays where it is.
               { path: '/hoas/:id?', element: <HoasPage /> },
+              {
+                path: '/app-pages/:part?',
+                lazy: async () => ({ Component: (await loadAppPages()).AppPagesPage }),
+              },
               { path: '/hoas/:id/support', element: <SupportPage /> },
               { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
               { path: '/hoas/:id/support/gate-log', element: <SupportGateLogPage /> },

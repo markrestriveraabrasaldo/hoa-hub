@@ -50,7 +50,11 @@ const moneyNews = z.discriminatedUnion('kind', [
 ]);
 export type MoneyNews = z.infer<typeof moneyNews>;
 
-const news = z.discriminatedUnion('kind', [passNews, moneyNews]);
+/** A Product Owner put a new privacy policy or new terms live, and chose to tell everyone (add-public-pages). */
+const siteNews = common.extend({ kind: z.literal('pages_changed') });
+export type SiteNews = z.infer<typeof siteNews>;
+
+const news = z.discriminatedUnion('kind', [passNews, moneyNews, siteNews]);
 export type News = z.infer<typeof news>;
 
 export function isAboutMoney(item: News): item is MoneyNews {

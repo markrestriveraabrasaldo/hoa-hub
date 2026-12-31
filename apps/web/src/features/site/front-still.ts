@@ -79,6 +79,11 @@ export function loadVillageWhenNear(
 ): () => void {
   const stop = new AbortController();
   let scene: VillageScene | null = null;
+  // A browser too old to say when the part comes near is too old for the 3D village too.
+  if (!('IntersectionObserver' in window)) {
+    onFlat();
+    return () => {};
+  }
 
   const start = ({ makeVillageScene }: typeof import('./village-scene.js')) => {
     if (stop.signal.aborted || !canvas.isConnected) {

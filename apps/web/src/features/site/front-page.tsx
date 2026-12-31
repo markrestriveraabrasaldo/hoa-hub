@@ -141,6 +141,7 @@ function Page({
   return (
     <FrontNavContext value={nav}>
       <div ref={root} className={`${css.base} ${css.look} ${css.top} ${isCalm ? css.calm : ''}`}>
+        <title>{details.name === '' ? 'HOA Hub' : details.name}</title>
         {isCalm ? null : <i className={css.progress} aria-hidden="true" />}
         <FloatingHead details={details} />
         <main>

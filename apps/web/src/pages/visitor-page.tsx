@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import { Sheet } from '../components/desk.tsx';
 import { Loaded } from '../components/loaded.tsx';
 import { Columns, Screen } from '../components/screen.tsx';
+import { SmallPrint } from '../components/small-print.tsx';
 import { Note } from '../components/slip.tsx';
 import { StateMessage } from '../components/state-message.tsx';
 import { openVisitorPass, type VisitorPass } from '../features/gate-pass/passes-api.ts';
@@ -64,6 +65,7 @@ function OpenedLink({ token }: { readonly token: string }) {
           </Columns>
         )}
       </Loaded>
+      <SmallPrint inNewTab />
     </Screen>
   );
 }

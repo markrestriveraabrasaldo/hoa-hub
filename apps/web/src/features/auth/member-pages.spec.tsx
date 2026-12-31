@@ -10,6 +10,7 @@ import {
   signedInAsProductOwner,
   stubBackend,
 } from '../../test/open-app.tsx';
+import { LIVE_SITE } from '../../test/site-content.ts';
 
 const EMAIL = 'pedro.cruz@hoa-hub.test';
 const PLACES = 'GET lots/areas?pageSize=100';
@@ -88,6 +89,17 @@ describe('the join page', () => {
         password: 'made-up-password',
       },
     ]);
+  });
+
+  it('Before signing in: links to the privacy policy and the terms, which open beside the form', async () => {
+    stubBackend({ [JOIN]: hoa, [LOTS]: lots, 'GET site': answer(LIVE_SITE) });
+    openApp('/join/abc123');
+    expect(await heading('Join Greenfield Village')).toBeVisible();
+
+    const policy = await screen.findByRole('link', { name: 'Privacy policy' });
+    expect(policy).toHaveAttribute('href', '/privacy');
+    expect(policy).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
   });
 
   it('stays on the first step until a lot and owner or tenant are picked', async () => {

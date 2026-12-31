@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { answer, openApp, refused, stubBackend } from '../test/open-app.tsx';
+import { LIVE_SITE } from '../test/site-content.ts';
 import type { HoaMap } from '../features/map/hoa-map.tsx';
 
 type MapProps = Parameters<typeof HoaMap>[0];
@@ -60,6 +61,17 @@ describe('a visitor’s link', () => {
     expect(screen.getByText(/Bring a valid ID for every person/)).toBeVisible();
   });
 
+  it('Before signing in: has links to the privacy policy and the terms under the pass', async () => {
+    stubBackend({ [PASS]: pass(), [OPEN]: way(), 'GET site': answer(LIVE_SITE) });
+    openApp(LINK);
+
+    expect(await screen.findByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+  });
+
   it('keeps the ticket when the map can’t load', async () => {
     stubBackend({ [PASS]: pass(), [OPEN]: refused(500, 'internal_error', 'Something broke.') });
     openApp(LINK);
@@ -94,10 +106,12 @@ describe('a visitor’s link', () => {
     expect(address()).toBe('/visit');
     expect(map.props?.shapes).toMatchObject({ lots: [LOT], places: [GATE], roads: [] });
     expect(map.props?.route).toMatchObject({ line: LINE, isAlongRoads: true });
-    // Nobody is asked who is signed in, and the token is in no address.
+    // Nobody is asked who is signed in, and the token is in no address. The public pages are
+    // asked for, for the links under the pass, and nothing is sent with that.
     expect(sent).toEqual({
       [PASS]: [{ token: 'made-up-token' }],
       [OPEN]: [{ token: 'made-up-token' }],
+      'GET site': expect.arrayContaining([undefined]),
     });
   });
 

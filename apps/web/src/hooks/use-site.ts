@@ -60,6 +60,8 @@ export const siteQuery = queryOptions({
     (await apiGet('site', z.object({ site: liveSiteSchema.nullable() }), signal)).site,
   // The pages change a few times a year.
   staleTime: HOUR_MS,
+  // Nothing waits for these: without them `/` is the sign-in form, and the links are left out.
+  retry: false,
 });
 
 /** Whether there are public pages to link to. Not while that is unknown, and not when asking failed. */
