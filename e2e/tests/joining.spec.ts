@@ -66,7 +66,8 @@ test('a resident signs up, waits, gets in once approved, and is out at once when
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Bills' })).toBeVisible();
   await page.getByRole('link', { name: 'Account' }).click();
-  await expect(page.getByText(email)).toBeVisible();
+  // On the card of who is signed in. The line about Google names the email too.
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
 
   await openPage(admin, 'Members');
   await admin.getByRole('button', { name: `Open ${name}` }).click();
