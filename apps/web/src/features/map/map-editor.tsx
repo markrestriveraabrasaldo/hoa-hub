@@ -61,7 +61,7 @@ const NEW_BLOCK = {
   isTurned: false,
   order: 'rows',
   isSwapped: false,
-};
+} as const;
 
 /** Lot 2 before Lot 14, as the backend lists them. */
 const BY_NAME = new Intl.Collator('en', { numeric: true });
