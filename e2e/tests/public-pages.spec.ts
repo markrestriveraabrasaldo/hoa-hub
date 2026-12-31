@@ -138,6 +138,64 @@ test.describe('once the pages are live', () => {
     await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
   });
 
+  test('the page looks the same after the menu took it to its last part and back', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const menu = page.getByRole('navigation', { name: 'On this page' });
+    const goTo = async (part: RegExp, target: string) => {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await menu.getByRole('button', { name: part }).click();
+      await expect(page.locator(`[data-part="${target}"]`)).toBeInViewport({ timeout: 15_000 });
+    };
+    // The menu passes the part for officers faster than its photos move.
+    await goTo(/How to join/, 'join');
+    await goTo(/Who it is for/, 'who');
+
+    // Just above that part its first photo is small again, not left at the size of the screen.
+    const officers = page.locator('[data-part="officers"]');
+    const photo = officers.locator('img').first();
+    await officers.evaluate((part) => {
+      // The slides are held in place inside this part, in a box that the scroll library puts around them.
+      const top = (part.querySelector('.pin-spacer') ?? part).getBoundingClientRect().top;
+      window.scrollTo(0, window.scrollY + top - 300);
+    });
+    await expect
+      .poll(
+        async () => {
+          const box = await photo.boundingBox();
+          const wide = page.viewportSize()?.width ?? 0;
+          return box !== null && box.width < wide * 0.6;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  });
+
+  test('the menu leads to a part also when it is pressed before the motion of the page arrived', async ({
+    page,
+  }) => {
+    // On a slow connection the code that moves things comes seconds after the page.
+    await page.route(/front-motion/, async (route) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 3000);
+      });
+      await route.continue();
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('button', { name: /The map/ })
+      .click();
+
+    // The parts that are held in place make the page longer once that code is there.
+    await expect(page.locator('.pin-spacer').first()).toBeAttached({ timeout: 15_000 });
+    await expect(page.locator('[data-part="map"]')).toBeInViewport({ timeout: 15_000 });
+  });
+
   test('the home page is a plain page for someone who asked for less motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');

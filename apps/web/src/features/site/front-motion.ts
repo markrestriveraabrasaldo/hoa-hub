@@ -19,6 +19,11 @@ import type { VillageScene } from './village-scene.js';
 export interface FrontMotion {
   /** Scrolls to a part of the page. */
   go(target: Element): void;
+  /**
+   * Runs once the parts that are held in place have taken their room. They make the
+   * page longer, so before that a part is not yet where it stays.
+   */
+  whenSet(run: () => void): void;
   toTop(): void;
   /** Opens the list of the menu from its top edge. */
   reveal(list: HTMLElement): void;
@@ -152,9 +157,21 @@ export function startFrontMotion(
   return {
     go(target) {
       const held = target.closest('.pin-spacer') ?? target;
+      // Lenis measures the page a moment after it changed. Until then it would stop at the old end.
+      lenis.resize();
       lenis.scrollTo(held.getBoundingClientRect().top + window.scrollY + 2, {
         duration: 2.4,
         force: true,
+      });
+    },
+    whenSet(run) {
+      const once = () => {
+        ScrollTrigger.removeEventListener('refresh', once);
+        run();
+      };
+      ScrollTrigger.addEventListener('refresh', once);
+      stopListening.signal.addEventListener('abort', () => {
+        ScrollTrigger.removeEventListener('refresh', once);
       });
     },
     toTop() {
@@ -500,6 +517,16 @@ function moveDues({ isWide, signal, one, all, jump }: Stage): void {
   };
   let current = 0;
   let layer = 2;
+  /**
+   * The move that each card is making. A new one ends only the last one of the same
+   * card. The rise of the first card at the top of the part is not among them, so it
+   * is still there after the menu took the page past this part.
+   */
+  const moves = new Map<Element, gsap.core.Tween>();
+  const move = (card: Element, from: gsap.TweenVars, to: gsap.TweenVars) => {
+    moves.get(card)?.kill();
+    moves.set(card, gsap.fromTo(card, from, to));
+  };
   texts.forEach((text, index) => {
     const isLeft = isWide && index % 2 === 0;
     put(text, isLeft ? slotA : slotB);
@@ -521,24 +548,24 @@ function moveDues({ isWide, signal, one, all, jump }: Stage): void {
     const to = index % 2 === 1 ? a : b;
     layer += 1;
     gsap.set([photo, text], { zIndex: layer, autoAlpha: 1 });
-    gsap.fromTo(
-      photo,
-      isWide ? { x: from.left - to.left, y: from.top - to.top } : { x: width(), y: 0 },
-      { x: 0, y: 0, duration: 0.95, ease: 'power3.inOut', overwrite: true },
-    );
+    move(photo, isWide ? { x: from.left - to.left, y: from.top - to.top } : { x: width(), y: 0 }, {
+      x: 0,
+      y: 0,
+      duration: 0.95,
+      ease: 'power3.inOut',
+    });
     gsap.fromTo(
       all('img', photo),
       { scale: 1.25 },
       { scale: 1, duration: 1.2, ease: 'power2.out', overwrite: true },
     );
-    gsap.fromTo(
+    move(
       text,
       { y: () => height() },
       {
         y: 0,
         duration: 0.95,
         ease: 'power3.inOut',
-        overwrite: true,
         onComplete() {
           texts.forEach((other, otherIndex) => {
             if (otherIndex !== current) {
@@ -548,15 +575,21 @@ function moveDues({ isWide, signal, one, all, jump }: Stage): void {
         },
       },
     );
-    gsap.from(text.children, {
-      y: 26,
-      autoAlpha: 0,
-      duration: 0.6,
-      stagger: 0.07,
-      delay: 0.45,
-      ease: 'power2.out',
-      overwrite: true,
-    });
+    // With where they end: a card that is shown again before its lines arrived would
+    // otherwise keep them where they were at that moment.
+    gsap.fromTo(
+      text.children,
+      { y: 26, autoAlpha: 0 },
+      {
+        y: 0,
+        autoAlpha: 1,
+        duration: 0.6,
+        stagger: 0.07,
+        delay: 0.45,
+        ease: 'power2.out',
+        overwrite: true,
+      },
+    );
   };
 
   const held = ScrollTrigger.create({
@@ -838,10 +871,20 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
 
   let current = 0;
   let isMoving = false;
+  /** How far into the part the scroll is. */
+  let scrolled = 0;
   gsap.set(firstPhoto ?? null, frameAt(places.small()));
   gsap.set(photos.slice(1), frameAt(places.next(), 0));
   gsap.set(texts, { autoAlpha: 0 });
   gsap.set([over, count], { autoAlpha: 0 });
+
+  /** While the full photo shows, it and the line over it follow the scroll. */
+  const follow = () => {
+    const grown = smooth(Math.min(1, scrolled / 0.18));
+    gsap.set(firstPhoto ?? null, frameAt(between(places.small(), places.full(), grown)));
+    const line = share((scrolled - 0.18) / 0.05);
+    gsap.set(over, { autoAlpha: line, y: (1 - line) * 40 });
+  };
 
   const show = (at: number) => {
     if (at === current) {
@@ -867,6 +910,11 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
           ? {
               onComplete: () => {
                 isMoving = false;
+                // The menu can pass this part faster than a photo moves. The scroll may be
+                // somewhere else by now, and the photo would wait there at the wrong size.
+                if (current === 0) {
+                  follow();
+                }
               },
             }
           : {}),
@@ -913,14 +961,12 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
       }
     },
     onUpdate({ progress }) {
+      scrolled = progress;
       show(progress < 0.3 ? 0 : progress < 0.48 ? 1 : progress < 0.66 ? 2 : 3);
       section.classList.toggle(onPhotoClass, current === 0 && progress > 0.1);
       gsap.set(veil, { yPercent: -97 * smooth(share((progress - 0.84) / 0.15)) });
       if (current === 0 && !isMoving) {
-        const grown = smooth(Math.min(1, progress / 0.18));
-        gsap.set(firstPhoto ?? null, frameAt(between(places.small(), places.full(), grown)));
-        const line = share((progress - 0.18) / 0.05);
-        gsap.set(over, { autoAlpha: line, y: (1 - line) * 40 });
+        follow();
       }
     },
   });
