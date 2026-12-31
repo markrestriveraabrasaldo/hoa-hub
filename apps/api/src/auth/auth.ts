@@ -178,6 +178,9 @@ function googleProvider(db: Database, credentials: GoogleCredentials) {
   return {
     ...credentials,
     disableSignUp: true,
+    // Google shows its list of accounts every time. Without it, Google picks the account that is
+    // signed in there without asking, and nobody can sign in with another one after signing out.
+    prompt: 'select_account' as const,
     // Runs on every Google sign-in, before any account is looked up or linked.
     mapProfileToUser: async (profile: GoogleProfile) => {
       const state = signUpStateSchema.safeParse(await getOAuthState());
