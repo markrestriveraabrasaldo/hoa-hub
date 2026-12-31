@@ -9,10 +9,10 @@ import type { Lot } from './draft.ts';
 import styles from './map-editor.module.css';
 import {
   type Block,
-  canBeOddEven,
   MAX_BLOCK_NAME,
   orderOf,
   type SplitBlock,
+  whyNoOddEven,
 } from './split-block.ts';
 
 const ORDERS = [
@@ -51,7 +51,7 @@ export function BlockForm({
     onChange({ ...block, ...changed });
   };
   const order = orderOf(block);
-  const hasOddEven = canBeOddEven(block.rows);
+  const noOddEven = whyNoOddEven(block);
   const isTyped = block.numbering === 'typed';
   const isUnnamed = isTyped && block.blockName.trim() === '';
   const isUsable = split.lots.length > 0 && !isUnnamed;
@@ -154,13 +154,15 @@ export function BlockForm({
         legend="How the numbers go"
         name="order"
         look="pictures"
-        choices={hasOddEven ? ORDERS : ORDERS.filter(({ value }) => value !== 'oddEven')}
+        choices={
+          noOddEven === undefined ? ORDERS : ORDERS.filter(({ value }) => value !== 'oddEven')
+        }
         picked={order}
         onPick={(value) => {
           change({ order: ORDERS.find((one) => one.value === value)?.value ?? 'rows' });
         }}
       />
-      {hasOddEven ? null : <p className={styles.text}>Odd and even is for 1 or 2 rows.</p>}
+      {noOddEven === undefined ? null : <p className={styles.text}>{noOddEven}</p>}
       <Check
         label="Start each row from its other end"
         isOn={block.isTurned}

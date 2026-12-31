@@ -133,37 +133,44 @@ export function splitBlock(
     };
   }
   const shapes = shapesInOrder(block, rows, lotsInRow);
-  const numbersFrom = (first: number, step: number, count: number) =>
-    block.numbering === 'typed'
-      ? lotsNamedAfter(
-          block.blockName,
-          { first: (firstNumber ?? 1) + first, step, count },
-          notOnMap,
-          lotList,
-        )
-      : lotsFrom(block.firstLotId, notOnMap).filter(
-          (_lot, index) => index >= first && (index - first) % step === 0,
-        );
+  const typedFrom = (start: number, step: number, count: number) =>
+    lotsNamedAfter(
+      block.blockName,
+      { first: (firstNumber ?? 1) + start, step, count },
+      notOnMap,
+      lotList,
+    );
   const lots =
     orderOf(block) === 'oddEven'
-      ? oddAndEven(shapes, block.isSwapped, (first) => numbersFrom(first, 2, lotsInRow))
-      : link(shapes.flat(), numbersFrom(0, 1, total));
+      ? oddAndEven(shapes, block.isSwapped, (start) => typedFrom(start, 2, lotsInRow))
+      : link(
+          shapes.flat(),
+          block.numbering === 'typed'
+            ? typedFrom(0, 1, total)
+            : lotsFrom(block.firstLotId, notOnMap),
+        );
   return {
-    lots: block.numbering === 'typed' ? lots.toSorted(byNumber) : lots,
+    lots,
     rowsProblem: undefined,
     lotsInRowProblem: undefined,
     firstNumberProblem: undefined,
   };
 }
 
-/** Odd and even needs one row or two. Another number of rows is numbered row by row. */
-export function orderOf({ order, rows }: Block): NumberOrder {
-  return order === 'oddEven' && !canBeOddEven(rows) ? 'rows' : order;
+/** The order that can be used. Without odd and even, a block is numbered row by row. */
+export function orderOf(block: Block): NumberOrder {
+  return block.order === 'oddEven' && whyNoOddEven(block) !== undefined ? 'rows' : block.order;
 }
 
-/** Also while the number of rows is being typed. */
-export function canBeOddEven(rows: string): boolean {
-  return (wholeNumber(rows, MAX_ROWS) ?? 1) <= MAX_ODD_EVEN_ROWS;
+/** The lots on a list can have any name, so only typed numbers are surely odd or even. */
+export function whyNoOddEven({ numbering, rows }: Block): string | undefined {
+  if (numbering === 'list') {
+    return 'Odd and even is for numbering by block and lot number.';
+  }
+  // Nothing is wrong while the number of rows is being typed.
+  return (wholeNumber(rows, MAX_ROWS) ?? 1) > MAX_ODD_EVEN_ROWS
+    ? 'Odd and even is for 1 or 2 rows.'
+    : undefined;
 }
 
 function link(
@@ -185,7 +192,9 @@ function oddAndEven(
   });
   // Across the block and back, so that they are in the order of the numbers.
   const [one, other] = sides.toSorted((a, b) => a.first - b.first).map(({ lots }) => lots);
-  return (one ?? []).flatMap((lot, index) => [lot, ...(other?.slice(index, index + 1) ?? [])]);
+  return (one ?? [])
+    .flatMap((lot, index) => [lot, ...(other?.slice(index, index + 1) ?? [])])
+    .toSorted(byNumber);
 }
 
 /** One side can be ahead of the other, past a lot that is on the map. */

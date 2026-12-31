@@ -811,6 +811,10 @@ it('numbers a block with odd lots on one side and even ones on the other', async
   const { user } = openApp('/map/edit');
   await user.click(await screen.findByRole('button', { name: 'Split block' }));
   draw(BLOCK);
+  // Numbered by the lot list at first, because its names have no block.
+  expect(screen.getByRole('radio', { name: 'Row by row' })).toBeChecked();
+  expect(screen.queryByRole('radio', { name: 'Odd and even' })).toBeNull();
+  expect(screen.getByText('Odd and even is for numbering by block and lot number.')).toBeVisible();
   await user.selectOptions(screen.getByLabelText('Number the lots'), 'By block and lot number');
   await user.type(screen.getByLabelText('Block'), 'Block 7');
   await user.clear(screen.getByLabelText('Lots in each row'));

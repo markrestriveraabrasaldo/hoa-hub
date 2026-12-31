@@ -170,9 +170,13 @@ describe('splitting a block', () => {
   });
 });
 
+/** Of Block 5, so that its lots are those on the list. */
+const oddEven = (more: Partial<Block> = {}): Block =>
+  block({ order: 'oddEven', numbering: 'typed', blockName: 'Block 5', ...more });
+
 describe('odd lots on one side and even ones on the other', () => {
   it('gives each side every second number, in the order of the numbers', () => {
-    const split = splitBlock(block({ order: 'oddEven' }), LOTS);
+    const split = splitBlock(oddEven(), LOTS);
     expect(onTheMap(split)).toEqual([
       [1, 3, 5],
       [2, 4, 6],
@@ -181,26 +185,27 @@ describe('odd lots on one side and even ones on the other', () => {
   });
 
   it('swaps the sides, and starts from the other end', () => {
-    const swapped = splitBlock(block({ order: 'oddEven', isSwapped: true }), LOTS);
+    const swapped = splitBlock(oddEven({ isSwapped: true }), LOTS);
     expect(onTheMap(swapped)).toEqual([
       [2, 4, 6],
       [1, 3, 5],
     ]);
     expect(swapped.lots.map(({ lot }) => lot?.id)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(onTheMap(splitBlock(block({ order: 'oddEven', isTurned: true }), LOTS))).toEqual([
+    expect(onTheMap(splitBlock(oddEven({ isTurned: true }), LOTS))).toEqual([
       [5, 3, 1],
       [6, 4, 2],
     ]);
   });
 
   it('numbers one side only when there is one row', () => {
-    const row = { order: 'oddEven', rows: '1' } as const;
-    expect(onTheMap(splitBlock(block(row), LOTS))).toEqual([[1, 3, 5]]);
-    expect(onTheMap(splitBlock(block({ ...row, isSwapped: true }), LOTS))).toEqual([[2, 4, 6]]);
+    expect(onTheMap(splitBlock(oddEven({ rows: '1' }), LOTS))).toEqual([[1, 3, 5]]);
+    expect(onTheMap(splitBlock(oddEven({ rows: '1', isSwapped: true }), LOTS))).toEqual([
+      [2, 4, 6],
+    ]);
   });
 
   it('counts row by row when there are more than two rows', () => {
-    const split = splitBlock(block({ order: 'oddEven', rows: '3', isSwapped: true }), LOTS);
+    const split = splitBlock(oddEven({ rows: '3', isSwapped: true }), LOTS);
     expect(onTheMap(split)).toEqual([
       [1, 2, 3],
       [4, 5, 6],
@@ -210,7 +215,7 @@ describe('odd lots on one side and even ones on the other', () => {
 
   it('keeps each side odd or even when a lot is on the map already', () => {
     const notOnMap = LOTS.filter(({ id }) => id !== 3);
-    const split = splitBlock(typed({ order: 'oddEven', blockName: 'Block 5' }), notOnMap, LOTS);
+    const split = splitBlock(oddEven(), notOnMap, LOTS);
     expect(onTheMap(split)).toEqual([
       [1, 5, 7],
       [2, 4, 6],
@@ -218,11 +223,11 @@ describe('odd lots on one side and even ones on the other', () => {
     expect(split.lots.map(({ lot }) => lot?.id)).toEqual([1, 2, 4, 5, 6, 7]);
   });
 
-  it('leaves the last shapes without a lot when the list runs out', () => {
-    const split = splitBlock(block({ order: 'oddEven' }), LOTS.slice(0, 4));
+  it('is not for the order of the lot list, where a name can be anything', () => {
+    const split = splitBlock(oddEven({ numbering: 'list' }), LOTS);
     expect(onTheMap(split)).toEqual([
-      [1, 3, 0],
-      [2, 4, 0],
+      [1, 2, 3],
+      [4, 5, 6],
     ]);
   });
 });

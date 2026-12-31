@@ -36,7 +36,7 @@ HOA Admins, and support when it edits the map of an HOA.
 
 - **The wrong side gets the odd numbers.** The map shows the numbers before anything is added, and one tick swaps them.
 - **A lot is on the map already.** Its side goes on with its next odd or even number.
-- **The list has too few lots left.** The form says how many shapes have no lot, as before.
+- **The lots are numbered in the order of the lot list.** Their names can be anything, so "Odd and even" is not offered there, and the form says why.
 
 ### Misuse and abuse
 
