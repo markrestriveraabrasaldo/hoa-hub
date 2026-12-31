@@ -27,10 +27,13 @@ import {
 const testDatabase = openTestDatabase();
 const NOT_AN_ID = 999_999;
 const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const MANILA_AHEAD_MS = 8 * 60 * 60 * 1000;
 /** The first morning of next month in Manila, when the monthly bills are made. */
 const nextFirst = (): Date => {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 1));
+  // Counted from the month it is in Manila. For the last 8 hours of a month by the clock of
+  // the server it is already the next month there, and the seed has made that month's bills.
+  const manila = new Date(Date.now() + MANILA_AHEAD_MS);
+  return new Date(Date.UTC(manila.getUTCFullYear(), manila.getUTCMonth() + 1, 1, 1));
 };
 
 const idOf = ({ body }: Answer): number => z.object({ id: z.number() }).parse(body).id;
