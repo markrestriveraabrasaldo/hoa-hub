@@ -7,7 +7,7 @@ import { useOpenApp } from '../../lib/opening.ts';
 import { Ending, Footer, Officers } from './front-end.tsx';
 import { Dues, Idea, Village, Visitors } from './front-middle.tsx';
 import type { FrontMotion } from './front-motion.ts';
-import { type FrontNav, FrontNavContext, JUMP } from './front-nav.ts';
+import { type FrontNav, FrontNavContext, type FrontPart, JUMP } from './front-nav.ts';
 import css from './front-page.module.css';
 import { cls, loadVillageWhenNear, watchTone } from './front-still.ts';
 import { FloatingHead, Hero } from './front-top.tsx';
@@ -64,6 +64,8 @@ function Page({
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const motion = useRef<FrontMotion | null>(null);
+  // A part that the menu was sent to before the motion code arrived.
+  const wanted = useRef<FrontPart | null>(null);
   const [isFlat, setIsFlat] = useState(false);
   // One object for the whole life of the page: it reads the motion code when it is asked, so it works before that arrives.
   const [nav] = useState<FrontNav>(() => ({
@@ -72,6 +74,7 @@ function Page({
       if (target !== null && motion.current !== null) {
         motion.current.go(target);
       } else {
+        wanted.current = part;
         JUMP.go(part);
       }
     },
@@ -116,7 +119,20 @@ function Page({
       try {
         const { startFrontMotion } = await import('./front-motion.ts');
         if (!isGone) {
-          motion.current = startFrontMotion(page, () => scene);
+          const started = startFrontMotion(page, () => scene);
+          motion.current = started;
+          // The menu may have jumped to a part a moment ago. The motion code holds parts in
+          // place, which makes the page longer above it: go there again once that is done.
+          started.whenSet(() => {
+            const target =
+              wanted.current === null
+                ? null
+                : document.querySelector(`[data-part="${wanted.current}"]`);
+            wanted.current = null;
+            if (target !== null) {
+              started.go(target);
+            }
+          });
         }
       } catch {
         if (!isGone) {

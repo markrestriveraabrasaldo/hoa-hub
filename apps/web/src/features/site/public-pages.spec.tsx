@@ -148,6 +148,34 @@ describe('the home page', () => {
     expect(screen.queryByText('Your village, in one app')).not.toBeInTheDocument();
   });
 
+  it('Coming back to the tab: the home page stays, and does not start over', async () => {
+    const { sent, replies } = stubBackend({ 'GET auth/me': notSignedIn, [SITE]: live });
+    openApp('/');
+    const title = await heading('Your village, in one app', 1);
+
+    // A real backend takes a moment, and until its answer is back there is none.
+    const waiting: { answer?: () => void } = {};
+    replies['GET auth/me'] = () =>
+      new Promise((resolve) => {
+        waiting.answer = () => {
+          resolve(notSignedIn());
+        };
+      });
+    // A browser says this when its tab is looked at again. The app then asks again who is signed in.
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => {
+      expect(sent['GET auth/me']).toHaveLength(2);
+    });
+    expect(title).toBeInTheDocument();
+
+    waiting.answer?.();
+    // When it works nothing on the page changes, so there is nothing to wait for but the answer itself.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(title).toBeInTheDocument();
+  });
+
   it('Less motion: shows each of its parts as a plain page', async () => {
     stubBackend({ 'GET auth/me': notSignedIn, [SITE]: live });
     openApp('/');

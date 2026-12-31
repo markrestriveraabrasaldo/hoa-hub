@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Navigate, Outlet, useMatch } from 'react-router';
 import { meQuery } from '../features/auth/use-me.ts';
 import { siteQuery } from '../hooks/use-site.ts';
@@ -27,8 +27,15 @@ function isInstalledApp(): boolean {
 export function FrontDoor() {
   const isFrontDoor = useMatch('/') !== null && !isInstalledApp();
   const me = useQuery({ ...meQuery, enabled: isFrontDoor });
-  const isSignedOut =
-    isFrontDoor && me.error instanceof ApiError && me.error.code === 'not_signed_in';
+  const saysSignedOut = me.error instanceof ApiError && me.error.code === 'not_signed_in';
+  // Coming back to the tab asks again who is signed in, and until the answer is there the
+  // last one is gone. The home page stays meanwhile, or it would start over from its top.
+  const [wasSignedOut, setWasSignedOut] = useState(false);
+  const holds = isFrontDoor && (me.isPending ? wasSignedOut : saysSignedOut);
+  if (holds !== wasSignedOut) {
+    setWasSignedOut(holds);
+  }
+  const isSignedOut = holds;
   const site = useQuery({ ...siteQuery, enabled: isSignedOut });
 
   if (!isSignedOut) {
