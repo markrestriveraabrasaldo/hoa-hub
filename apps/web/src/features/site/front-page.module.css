@@ -2490,6 +2490,22 @@
     translate: 0px;
   }
 }
+.look .menuList:not([hidden]) {
+  display: block;
+  width: min(360px, calc(100vw - 32px));
+  margin: 8px 0px 0px;
+  padding: 10px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(30, 69, 52, 0.94), rgba(11, 33, 24, 0.96));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    rgba(0, 0, 0, 0.6) 0px 30px 80px -24px,
+    rgba(255, 255, 255, 0.08) 0px 0px 0px 1px inset;
+  color: var(--color-surface);
+  text-shadow: none;
+  text-align: left;
+}
 .look .menuList button.menuItem {
   display: grid;
   grid-template-columns: 34px 1fr 24px;

@@ -377,6 +377,23 @@ The page that edits the map:
 - Page title: 36 / 800, -.02em. Summary 15 muted.
 - Table: one sheet. Header cells 10.5 / 800 uppercase .14em muted, padding 12 9 8, 2px ink rule below. Body cells 13.5, padding 11 9, dotted rule below.
 
+## The public pages
+
+The home page at `/`, the privacy policy and the terms are for people who do not use the app yet. They have a look of their own, called the evening look, and the app itself never uses it. Its tokens are in [tokens/evening.css](tokens/evening.css), beside the Paper pass tokens, and change none of them. The texts of all three pages belong to the Product Owner, who changes them on the screen App and pages.
+
+- **Colour.** Dark parts are the evening greens, `--evening-night` down to `--evening-deep`. Light parts are the manila of the desk, `--color-bg`, with ink text. Gold is only for small labels, the numbers of steps and the thin line at the top that shows how far the page is scrolled.
+- **Type.** Headings are Instrument Serif (`--font-serif`), with slanted words for stress. Text and labels stay Archivo. The clock of the visitors part and the row of words use Archivo with its width axis (`--font-wide`).
+- **Name and menu.** The name of the app and the word Menu float over the page, with no bar behind them. They are white over a dark part and ink over a light one. The menu opens as a rounded dark panel with the six parts of the page and Sign in.
+- **Buttons.** One pill, white on a dark part, and beside it a text link with an arrow.
+- **Photos.** Real photos only, never drawn people. Where they come from is in [public-pages-photos.md](public-pages-photos.md). Every photo has words for people who cannot see it.
+- **The village.** A small village in 3D, at night, that the scroll flies through: from above, to the gate, to one door. A device that cannot draw it gets a flat drawing of lots with the way from the gate to one lot, and the same texts.
+- **Motion.** The page is the one place in the product where scrolling moves things: photos open and gather, parts are held while their steps change, the clock counts. Someone who asked their device for less motion gets every part as a plain page, with no motion code loaded at all.
+- **Phone first.** Under 760px every part is one column, the held parts stay, and taps are at least 44 high.
+
+The policy and the terms are one reading column on manila under a short evening head: the name, Sign in, the title and the day they are in effect from. Parts are numbered. A line that starts with a dash is a dot in a list, and one that starts with `=` is a row with a name and its text.
+
+The times of the home page's transitions are written in its style sheet as they were approved on the sample, not as time tokens. That is a known difference from the rule for the app's own screens.
+
 ## Screens with their own layout
 
 | Page | What is special |
