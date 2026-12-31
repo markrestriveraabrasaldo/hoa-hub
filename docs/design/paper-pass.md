@@ -363,6 +363,8 @@ The page that edits the map:
 - Tools: icon 20 over a 12 / 600 label, two lines of four under the map. When the map has 760px or more, a white palette of 154 at its left, one under the other. The tool in hand has a Pine block that slides to it. Nothing else moves.
 - The next step is a yellow slip on the map: "Step 1 of 3" muted, and the step at 600. No other steps.
 - How the numbers of a block go: three choices side by side, each a small block of six numbered lots over a 14 / 600 label. The picked one is Pine, and its lots stay manila.
+- Copying a lot: a Pine circle of 32 with a white + and a 2px white ring in the middle of each free side, where the copy lands. What takes a tap is 44. The map comes closer until no two are under one finger.
+- How far the map is: the number of lots at 18 / 800 over a bar of 10 high in the green of "Paid" on manila, and one such bar for each block under its name. A finished block says "All on the map" in that green.
 - What has to be fixed: a white button with a red edge on the map, such as "2 to fix".
 - What is open is a white sheet with a Close cross. On a phone it rises over the tools, at most 62% of the map. Wide: 288 at the right, and the buttons of the map move beside it.
 - On a phone, the buttons for what is being drawn take the place of the tools.

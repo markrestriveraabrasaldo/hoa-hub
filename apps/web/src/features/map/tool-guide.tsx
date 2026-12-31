@@ -11,17 +11,22 @@ export interface Progress {
   /** A block is outlined, and its form shows beside the map. */
   readonly hasBlock: boolean;
   readonly hasPlan: boolean;
+  /** The open lot is being copied, whatever the tool. */
+  readonly isCopying: boolean;
 }
 
-interface ToolHelp {
-  readonly tool: Tool;
-  readonly label: string;
-  readonly icon: IconName;
+interface Help {
   readonly title: string;
   readonly steps: readonly string[];
   /** Which step comes next, counted from 0. */
   readonly next: (progress: Progress) => number;
   readonly tip?: string;
+}
+
+interface ToolHelp extends Help {
+  readonly tool: Tool;
+  readonly label: string;
+  readonly icon: IconName;
 }
 
 const KEYS = 'On a computer, Enter finishes and Esc cancels.';
@@ -109,6 +114,13 @@ export const TOOLS: readonly ToolHelp[] = [
   },
 ];
 
+const COPYING: Help = {
+  title: 'How to copy a lot',
+  steps: ['Press + on the side where the next lot is.', 'Press Done copying in the form.'],
+  next: () => 0,
+  tip: 'It gets the same shape and the next number. Undo takes it back.',
+};
+
 /** What to do next with the tool in hand: a note on the map, where the eyes are. */
 export function ToolGuide({
   tool,
@@ -117,7 +129,9 @@ export function ToolGuide({
   readonly tool: Tool;
   readonly progress: Progress;
 }) {
-  const help = TOOLS.find((each) => each.tool === tool);
+  const help: Help | undefined = progress.isCopying
+    ? COPYING
+    : TOOLS.find((each) => each.tool === tool);
   if (help === undefined) {
     return null;
   }

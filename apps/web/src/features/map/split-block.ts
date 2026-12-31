@@ -63,16 +63,24 @@ export interface SplitBlock {
 /** `Block 5, Lot 12` in its two parts. */
 const NAME = /^(?<block>.+), Lot (?<number>\d{1,4})$/iu;
 
+/** The block and the number in a lot's name. Nothing when it has another kind of name. */
+export function partsOf(name: string | null): { blockName: string; number: number } | undefined {
+  const parts = NAME.exec(name ?? '')?.groups;
+  return parts?.['block'] === undefined
+    ? undefined
+    : { blockName: parts['block'], number: Number(parts['number']) };
+}
+
 /** Where the numbers start until the admin says otherwise: at the first lot that is not on the map. */
 export function firstNumbering(
   notOnMap: readonly Lot[],
 ): Pick<Block, 'numbering' | 'blockName' | 'firstNumber' | 'firstLotId'> {
   const [first] = notOnMap;
-  const parts = first === undefined ? undefined : NAME.exec(first.name)?.groups;
+  const parts = partsOf(first?.name ?? null);
   return {
     numbering: first === undefined || parts !== undefined ? 'typed' : 'list',
-    blockName: parts?.['block'] ?? '',
-    firstNumber: parts?.['number'] ?? '1',
+    blockName: parts?.blockName ?? '',
+    firstNumber: String(parts?.number ?? 1),
     firstLotId: first?.id ?? null,
   };
 }
@@ -199,10 +207,8 @@ function oddAndEven(
 
 /** One side can be ahead of the other, past a lot that is on the map. */
 function byNumber(a: BlockLot, b: BlockLot): number {
-  const [one, other] = [a, b].map(({ lot }) =>
-    Number(NAME.exec(lot?.name ?? '')?.groups?.['number'] ?? 0),
-  );
-  return (one ?? 0) - (other ?? 0);
+  const numberOf = ({ lot }: BlockLot) => partsOf(lot?.name ?? null)?.number ?? 0;
+  return numberOf(a) - numberOf(b);
 }
 
 function lotsFrom(firstLotId: number | null, notOnMap: readonly Lot[]): readonly Lot[] {
@@ -211,7 +217,7 @@ function lotsFrom(firstLotId: number | null, notOnMap: readonly Lot[]): readonly
 }
 
 /** This many lots of a block, counting up from the first number and past the lots that are on the map. */
-function lotsNamedAfter(
+export function lotsNamedAfter(
   blockName: string,
   { first, step, count }: { first: number; step: number; count: number },
   notOnMap: readonly Lot[],
@@ -279,7 +285,7 @@ function cornersOf([a, b, c, d]: Outline, rows: number, lotsInRow: number): Posi
   });
 }
 
-function between(from: Position, to: Position, part: number): Position {
+export function between(from: Position, to: Position, part: number): Position {
   return [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part];
 }
 

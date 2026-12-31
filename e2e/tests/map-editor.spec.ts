@@ -47,7 +47,7 @@ test('an admin draws on the map, and it is still there after opening it again', 
   // They are in the list that opens from the button on the map, which is there while there are any.
   const toFix = page.getByRole('button', { name: /^\d+ to fix$/ });
   const countToFix = async () => {
-    await expect(page.getByRole('button', { name: /^Not on map/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Lots/ })).toBeVisible();
     return (await toFix.isVisible()) ? Number.parseInt(await toFix.innerText(), 10) : 0;
   };
 
@@ -93,8 +93,10 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   project,
 }) => {
   await openEditor(page, project.name);
-  const notOnMap = page.getByRole('button', { name: /^Not on map/ });
-  const before = Number(/\d+/.exec(await notOnMap.innerText())?.[0]);
+  // Such as "2 of 14 lots on the map.", on a phone as well as on a computer.
+  const count = page.getByText(/^\d+ of \d+ lots on the map\.$/);
+  const numbers = async () => (await count.innerText()).match(/\d+/g)?.map(Number) ?? [];
+  const [onMap = 0, listed = 0] = await numbers();
   const undo = page.getByRole('button', { name: 'Undo' });
   await expect(undo).toBeDisabled();
 
@@ -131,7 +133,53 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   await undo.click();
   await expect(undo).toBeDisabled();
   // The new lots stay on the lot list. When this runs again, they are there from the start.
-  await expect(notOnMap).toHaveText(new RegExp(`(${String(before)}|${String(before + 20)})$`));
+  const [onMapAgain = 0, listedAgain = 0] = await numbers();
+  expect(onMapAgain).toBe(onMap);
+  expect([listed, listed + 20]).toContain(listedAgain);
+  await expect(page.getByText('All changes are saved.')).toBeVisible();
+});
+
+test('an admin copies a lot to its side, again and again, and undoes it', async ({
+  page,
+  hasTouch,
+}, { project }) => {
+  await openEditor(page, project.name);
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await page.getByRole('button', { name: 'Trace lot' }).click();
+  for (const [across, down] of [
+    [0.45, 0.7],
+    [0.55, 0.7],
+    [0.55, 0.8],
+    [0.45, 0.8],
+  ] as const) {
+    await touchMap(page, across, down, hasTouch);
+  }
+  await page.getByRole('button', { name: 'Finish lot' }).click();
+  await page.getByRole('button', { name: 'Copy this lot' }).click();
+  const next = page.getByLabel('The next copy is');
+  const count = page.getByText(/^\d+ of \d+ lots on the map\.$/);
+  const before = Number.parseInt(await count.innerText(), 10);
+
+  const east = page.getByRole('button', { name: 'Put the copy on the east side' });
+  const west = page.getByRole('button', { name: 'Put the copy on the west side' });
+  await expect(west).toBeVisible();
+  await next.selectOption({ index: 0 });
+  await east.click();
+  // The lot it came from is on that side now.
+  await expect(west).toBeHidden();
+  await expect(count).toHaveText(new RegExp(`^${String(before + 1)} of`));
+  await next.selectOption({ index: 0 });
+  await east.press('Enter');
+  await expect(count).toHaveText(new RegExp(`^${String(before + 2)} of`));
+  // The same button moved on, so the keyboard can press it again.
+  await expect(east).toBeFocused();
+  await expect(page.getByText('All changes are saved.')).toBeVisible();
+
+  await undo.click();
+  await undo.click();
+  await expect(count).toHaveText(new RegExp(`^${String(before)} of`));
+  await page.getByRole('button', { name: 'Done copying' }).click();
+  await takeOffTheMap(page);
   await expect(page.getByText('All changes are saved.')).toBeVisible();
 });
 
@@ -176,7 +224,7 @@ test('the map fills the page and keeps its size, whatever is open', async ({ pag
   }
   await expect(tools).not.toHaveAttribute('data-came');
 
-  await tools.getByRole('button', { name: /^Not on map/ }).click();
+  await tools.getByRole('button', { name: /^Lots/ }).click();
   await expect(card).toBeInViewport({ ratio: 1 });
   expect(await map.boundingBox()).toEqual(size);
 });

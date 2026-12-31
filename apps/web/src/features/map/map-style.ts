@@ -37,6 +37,19 @@ export interface LineShape {
 
 export type Shape = PointShape | PolygonShape | LineShape;
 
+/** Every corner or point of a shape. */
+export function positionsOf(shape: Shape): readonly Position[] {
+  switch (shape.type) {
+    case 'Point':
+      return [shape.coordinates];
+    case 'LineString':
+      return shape.coordinates;
+    case 'Polygon':
+    default:
+      return shape.coordinates.flat();
+  }
+}
+
 export type ShapeId = number | string;
 
 /** Why a shape stands out: in the editor, or as the home of the person who looks. */

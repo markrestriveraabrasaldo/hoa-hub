@@ -104,19 +104,9 @@
   color: var(--color-on-brand);
 }
 
-/* How many there are, at the corner of the icon. */
-.left {
-  position: absolute;
-  top: 3px;
-  left: calc(50% + 8px);
-  min-width: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--color-ink);
-  color: var(--color-on-brand);
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
+/* On a phone the bar over the map has the same number, and there is no room for it here. */
+.howMany {
+  display: none;
 }
 
 @media (hover: hover) {
@@ -303,11 +293,16 @@
     font-size: 13px;
   }
 
-  .left {
-    top: 2px;
-    left: auto;
-    right: 6px;
-    top: 13px;
+  .howMany {
+    display: block;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: var(--color-ink);
+    color: var(--color-on-brand);
+    font-size: 11px;
+    line-height: 18px;
+    white-space: nowrap;
   }
 
   .card {
@@ -458,6 +453,58 @@
   padding: 3px 0;
   background: var(--color-bg);
   color: var(--color-ink);
+}
+
+.howFar {
+  margin: 0;
+  font-size: var(--text-total-row-size);
+  font-weight: var(--text-total-row-weight);
+  line-height: var(--text-total-row-line);
+}
+
+.meter {
+  display: block;
+  height: 10px;
+  border: 1px solid var(--color-control-border);
+  background: var(--color-bg);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--color-status-paid);
+}
+
+.blocks {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.blocks li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-bottom: var(--border-row);
+  font-size: var(--text-body-small-size);
+}
+
+.blocks .meter {
+  grid-column: 1 / -1;
+}
+
+.blockName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.complete {
+  color: var(--color-status-paid);
+  font-weight: 700;
 }
 
 .list {

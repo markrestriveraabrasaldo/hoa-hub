@@ -9,6 +9,7 @@ import { type Change, type DraftLot, type DraftPlace, type DraftRoad, type Lot }
 import styles from './map-editor.module.css';
 import { PictureField } from './plan-form.tsx';
 import { PLACE_NAMES, PLACE_TYPES } from './shapes.ts';
+import { toOutline } from './split-block.ts';
 import { usePictureLink } from './use-picture-link.ts';
 
 const MAX_STREET = 100;
@@ -26,6 +27,8 @@ interface ShapeFormProps {
   readonly onPhotoAdded: (key: string, fileKey: string) => void;
   /** For a pin that gets its real shape. */
   readonly onTraceShape: () => void;
+  /** For a lot with a shape, to put the same shape beside it. */
+  readonly onCopy: () => void;
 }
 
 /** What is known about the open shape. Each change is on the draft at once. Give it the shape's key. */
@@ -36,12 +39,19 @@ export function ShapeForm({
   onChange,
   onPhotoAdded,
   onTraceShape,
+  onCopy,
 }: ShapeFormProps) {
   const { kind, item } = shape;
   return (
     <Sheet title={`Selected ${kind}`}>
       {kind === 'lot' ? (
-        <LotFields lot={item} notOnMap={notOnMap} onChange={onChange} onTraceShape={onTraceShape} />
+        <LotFields
+          lot={item}
+          notOnMap={notOnMap}
+          onChange={onChange}
+          onTraceShape={onTraceShape}
+          onCopy={onCopy}
+        />
       ) : null}
       {kind === 'place' ? (
         <PlaceFields hoaId={hoaId} place={item} onChange={onChange} onPhotoAdded={onPhotoAdded} />
@@ -68,10 +78,11 @@ function LotFields({
   notOnMap,
   onChange,
   onTraceShape,
+  onCopy,
 }: {
   readonly lot: DraftLot;
   readonly notOnMap: readonly Lot[];
-} & Pick<ShapeFormProps, 'onChange' | 'onTraceShape'>) {
+} & Pick<ShapeFormProps, 'onChange' | 'onTraceShape' | 'onCopy'>) {
   const own = lot.lotId === null ? [] : [{ id: lot.lotId, name: lot.lotName ?? '' }];
   const choices = [...own, ...notOnMap];
   const wasRemoved = lot.lotId === null && lot.lotName !== null;
@@ -115,7 +126,13 @@ function LotFields({
         <Button kind="secondary" onPress={onTraceShape}>
           Trace its shape
         </Button>
-      ) : null}
+      ) : toOutline(lot.shape) === undefined ? (
+        <p className={styles.text}>Only a lot with 4 corners can be copied.</p>
+      ) : (
+        <Button kind="secondary" onPress={onCopy}>
+          Copy this lot
+        </Button>
+      )}
     </>
   );
 }

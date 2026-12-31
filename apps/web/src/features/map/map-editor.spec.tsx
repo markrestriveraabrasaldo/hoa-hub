@@ -163,7 +163,7 @@ function backend(more: Parameters<typeof stubBackend>[0] = {}) {
 type User = ReturnType<typeof openApp>['user'];
 /** The lots that are not on the map, and what has to be fixed. */
 const openList = async (user: User) => {
-  await user.click(await screen.findByRole('button', { name: /^Not on map/ }));
+  await user.click(await screen.findByRole('button', { name: /^Lots/ }));
 };
 const openFixes = async (user: User) => {
   await user.click(await screen.findByRole('button', { name: /^\d+ to fix$/ }));
@@ -212,7 +212,7 @@ it('links a traced shape to a lot, and saves it by itself a moment later', async
   await user.type(screen.getByLabelText('Street name (optional)'), 'Narra Street');
 
   expect(screen.queryByRole('button', { name: /to fix$/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Not on map 1' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Lots 2 of 3' })).toBeVisible();
   await wait(2100);
   await waitFor(() => {
     expect(screen.getByText('All changes are saved.')).toBeVisible();
@@ -1002,6 +1002,143 @@ it('leaves the draft as it was when a split is cancelled or the block is not usa
   expect(sent[`PATCH ${EDITOR}`]).toBeUndefined();
 });
 
+const RECT: Shape = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [120.735, 15.205],
+      [120.7351, 15.205],
+      [120.7351, 15.2048],
+      [120.735, 15.2048],
+      [120.735, 15.205],
+    ],
+  ],
+};
+const LOT_1 = { ...PINNED, lotId: 11, lotName: 'Block 7, Lot 1', shape: RECT };
+const BLOCK_7 = [1, 2, 3].map((number) => ({
+  id: 10 + number,
+  name: `Block 7, Lot ${String(number)}`,
+}));
+const withLot1 = (more: object = {}) => ({
+  [`POST ${EDITOR}`]: opened({
+    lots: BLOCK_7,
+    shapes: { lots: [LOT_1], places: [], roads: [], plan: null },
+    ...more,
+  }),
+});
+/** Presses the + on this side, as the map tells it. */
+const putOn = (name: string) => {
+  act(() => {
+    const { spots, onCopy } = drawnOn();
+    onCopy(spots.find((spot) => spot.name === name)?.side ?? -1);
+  });
+};
+const spotNames = () =>
+  drawnOn()
+    .spots.map(({ name }) => name)
+    .toSorted();
+const lotNames = () => drawnOn().shapes.lots.map(({ name }) => name);
+
+it('copies a lot to a free side, again and again, and takes a copy back', async () => {
+  const { sent } = backend(withLot1());
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('region', { name: 'Map draft' });
+  select(LOT_1.key);
+  expect(drawnOn().spots).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Copy this lot' }));
+  expect(spotNames()).toEqual(['east', 'north', 'south', 'west']);
+  expect(nextStep()).toEqual(['Press + on the side where the next lot is.']);
+  expect(screen.getByLabelText('The next copy is')).toHaveDisplayValue('Block 7, Lot 2');
+
+  putOn('east');
+  expect(lotNames()).toEqual(['Block 7, Lot 1', 'Block 7, Lot 2']);
+  // The first lot is on its west side.
+  expect(spotNames()).toEqual(['east', 'north', 'south']);
+  expect(screen.getByLabelText('The next copy is')).toHaveDisplayValue('Block 7, Lot 3');
+  putOn('east');
+  expect(lotNames()).toHaveLength(3);
+  expect(screen.getByText(/3 of 3 lots on the map\./)).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(lotNames()).toEqual(['Block 7, Lot 1', 'Block 7, Lot 2']);
+  // It goes on from the lot before.
+  expect(spotNames()).toEqual(['east', 'north', 'south']);
+  await user.click(screen.getByRole('button', { name: 'Done copying' }));
+  expect(drawnOn().spots).toEqual([]);
+  expect(screen.getByRole('combobox', { name: 'Lot' })).toHaveDisplayValue('Block 7, Lot 2');
+  await wait(2100);
+  expect(sent[`PATCH ${EDITOR}`]).toMatchObject([{ lots: [{ lotId: 12, street: null }] }]);
+});
+
+it('skips every other number for a copy, and takes the lot that was picked', async () => {
+  backend(withLot1());
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('region', { name: 'Map draft' });
+  select(LOT_1.key);
+  await user.click(screen.getByRole('button', { name: 'Copy this lot' }));
+  await user.click(screen.getByRole('checkbox', { name: /^Skip every other number/ }));
+  expect(screen.getByLabelText('The next copy is')).toHaveDisplayValue('Block 7, Lot 3');
+  await user.selectOptions(screen.getByLabelText('The next copy is'), 'Block 7, Lot 2');
+  putOn('north');
+  expect(lotNames()).toEqual(['Block 7, Lot 1', 'Block 7, Lot 2']);
+  await user.selectOptions(screen.getByLabelText('The next copy is'), 'No lot yet');
+  putOn('north');
+  expect(lotNames()).toEqual(['Block 7, Lot 1', 'Block 7, Lot 2', '']);
+});
+
+it('adds a copy that is not on the lot list yet to the list too, or says why it cannot', async () => {
+  const { sent, replies } = backend({
+    ...withLot1({ lots: BLOCK_7.slice(0, 1) }),
+    [BLOCK_LOTS]: refused(400, 'invalid_input', 'Something went wrong.'),
+  });
+  const { user } = openApp('/map/edit');
+  await screen.findByRole('region', { name: 'Map draft' });
+  select(LOT_1.key);
+  await user.click(screen.getByRole('button', { name: 'Copy this lot' }));
+  expect(screen.getByText('Block 7, Lot 2 is new, so it goes on the lot list too.')).toBeVisible();
+  putOn('east');
+  expect(await screen.findByText('Something went wrong.')).toBeVisible();
+  expect(lotNames()).toEqual(['Block 7, Lot 1']);
+
+  replies[BLOCK_LOTS] = answer([{ id: 12, name: 'Block 7, Lot 2' }]);
+  putOn('east');
+  await waitFor(() => {
+    expect(lotNames()).toEqual(['Block 7, Lot 1', 'Block 7, Lot 2']);
+  });
+  expect(sent[BLOCK_LOTS]?.at(-1)).toEqual({ names: ['Block 7, Lot 2'] });
+  expect(screen.getByText(/2 of 2 lots on the map\./)).toBeVisible();
+});
+
+it('offers no copy of a pin or of a lot without 4 corners', async () => {
+  backend(
+    withLot1({
+      shapes: { lots: [{ ...LOT_1, shape: SQUARE }], places: [], roads: [], plan: null },
+    }),
+  );
+  openApp('/map/edit');
+  await screen.findByRole('region', { name: 'Map draft' });
+  select(LOT_1.key);
+  expect(screen.queryByRole('button', { name: 'Copy this lot' })).toBeNull();
+  expect(screen.getByText('Only a lot with 4 corners can be copied.')).toBeVisible();
+});
+
+it('shows how many lots of each block are on the map', async () => {
+  backend(
+    withLot1({
+      lots: [...BLOCK_7, { id: 21, name: 'Block 9, Lot 1' }, { id: 22, name: 'Clubhouse lot' }],
+    }),
+  );
+  const { user } = openApp('/map/edit');
+  await openList(user);
+  expect(screen.getByRole('heading', { name: 'Lots on the map' })).toBeVisible();
+  const rows = within(screen.getByRole('list', { name: 'Blocks' })).getAllByRole('listitem');
+  expect(rows.map(({ textContent }) => textContent)).toEqual([
+    'Block 71 of 3',
+    'Block 90 of 1',
+    'Other lots0 of 1',
+  ]);
+});
+
 it('publishes what is on the screen, saved first, and can go on editing', async () => {
   const { sent } = backend({ [PUBLISH]: answer({ published: 6 }) });
   const { user } = openApp('/map/edit');
@@ -1202,7 +1339,7 @@ it('opens one thing at a time beside the map, and closes it', async () => {
   backend();
   const { user } = openApp('/map/edit');
   const close = { name: 'Close' };
-  const list = await screen.findByRole('button', { name: /^Not on map/ });
+  const list = await screen.findByRole('button', { name: /^Lots/ });
   expect(screen.queryByRole('button', close)).toBeNull();
 
   await user.click(list);

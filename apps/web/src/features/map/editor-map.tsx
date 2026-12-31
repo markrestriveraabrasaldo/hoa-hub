@@ -18,10 +18,12 @@ export function EditorMap({
   tool,
   selected,
   plan,
+  spots,
   onDraw,
   onDrawing,
   onSelect,
   onReshape,
+  onCopy,
   onPlacePlan,
   onPlanMissing,
   onView,
@@ -38,6 +40,7 @@ export function EditorMap({
   const drawing = useEffectEvent(onDrawing);
   const picked = useEffectEvent(onSelect);
   const reshaped = useEffectEvent(onReshape);
+  const copied = useEffectEvent(onCopy);
   const planPlaced = useEffectEvent(onPlacePlan);
   const planMissing = useEffectEvent(onPlanMissing);
   const viewed = useEffectEvent(onView);
@@ -46,7 +49,7 @@ export function EditorMap({
     openEditorCanvas(
       element,
       label,
-      { shapes, tool, selected, plan },
+      { shapes, tool, selected, plan, spots },
       {
         onDraw: (shape) => {
           drawn(shape);
@@ -60,6 +63,9 @@ export function EditorMap({
         },
         onReshape: (key, shape) => {
           reshaped(key, shape);
+        },
+        onCopy: (side) => {
+          copied(side);
         },
         onPlacePlan: (corners) => {
           planPlaced(corners);
@@ -91,8 +97,8 @@ export function EditorMap({
   }, []);
 
   useEffect(() => {
-    canvas.current?.show({ shapes, tool, selected, plan });
-  }, [shapes, tool, selected, plan]);
+    canvas.current?.show({ shapes, tool, selected, plan, spots });
+  }, [shapes, tool, selected, plan, spots]);
 
   // A map that cannot open at all belongs on the page for problems.
   if (failure !== undefined) {
