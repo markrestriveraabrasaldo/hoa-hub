@@ -104,6 +104,12 @@ describe('signing in with Google', () => {
     expect(url.href).not.toContain('test-only-client-secret');
   });
 
+  it('asks Google to let the person choose the account, also when one is signed in there', async () => {
+    const { url } = await start();
+
+    expect(url.searchParams.get('prompt')).toBe('select_account');
+  });
+
   describe('with an account that has the same verified email', () => {
     it('signs in to that same account', async () => {
       const { accountId, email } = await member('Rico Santos', 'active');
