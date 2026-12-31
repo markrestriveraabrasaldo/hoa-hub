@@ -89,8 +89,8 @@ function Page({
   // The scroll effects and the 3D village are outside React: start them with the page, stop them when it goes (WEB-2).
   useEffect(() => {
     const page = root.current;
-    const village = page?.querySelector(cls('village')) ?? null;
-    if (page === null || page === undefined || village === null) {
+    const visitors = page?.querySelector(cls('visitors')) ?? null;
+    if (page === null || page === undefined || visitors === null) {
       return undefined;
     }
     let scene: VillageScene | null = null;
@@ -99,7 +99,7 @@ function Page({
     const stopVillage =
       canvas.current === null
         ? () => {}
-        : loadVillageWhenNear(village, canvas.current, {
+        : loadVillageWhenNear(visitors, canvas.current, {
             onScene(made) {
               scene = made;
               if (isCalm) {

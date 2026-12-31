@@ -16,5 +16,11 @@ export interface VillageScene {
   stop(): void;
 }
 
-/** Draws the village on the canvas. Throws when the device cannot draw 3D. */
-export function makeVillageScene(canvas: HTMLCanvasElement): VillageScene;
+/**
+ * Builds the village in small steps, so that the page can scroll meanwhile, and draws it on the
+ * canvas. Rejects when the device cannot draw 3D, and when the signal says to stop.
+ */
+export function makeVillageScene(
+  canvas: HTMLCanvasElement,
+  options?: { readonly signal?: AbortSignal },
+): Promise<VillageScene>;

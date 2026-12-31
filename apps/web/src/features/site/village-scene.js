@@ -9,6 +9,7 @@
  */
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { keepPace } from './village-pace.ts';
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
   pick = (a) => a[Math.floor(rnd() * a.length)],
@@ -67,26 +68,56 @@ const blotch = (x, s, n, r0, r1, v, a) => {
       }
   }
 };
-export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH }) {
+/* The work is done in steps of about this long, so that the page can scroll between two of them. */
+const STEP_MS = 6;
+/* Resolves at once while the step still has time, and otherwise after the page had its turn. */
+const steps = (signal) => {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < STEP_MS) return;
+    await new Promise((go) => setTimeout(go));
+    signal?.throwIfAborted();
+    since = performance.now();
+  };
+};
+/*
+ * Builds the village in small steps. It rejects when the device cannot draw 3D, and when `signal`
+ * says that the page is gone.
+ */
+export async function makeVillageScene(canvas, options = {}) {
+  const R = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance',
+  });
+  try {
+    return await build(R, canvas, options);
+  } catch (reason) {
+    R.dispose();
+    throw reason;
+  }
+}
+async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
   seed = 29;
-  const phone = innerWidth < 800,
-    R = new T.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
-  R.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.75 : 2));
+  const step = steps(signal),
+    phone = innerWidth < 800;
+  const ratio = Math.min(devicePixelRatio, phone ? 1.75 : 2);
+  R.setPixelRatio(ratio);
   R.shadowMap.enabled = true;
-  R.shadowMap.type = T.PCFSoftShadowMap;
+  R.shadowMap.type = T.PCFShadowMap;
   R.toneMapping = T.ACESFilmicToneMapping;
   R.toneMappingExposure = 1.15;
   const S = new T.Scene(),
     haze = new T.Color('#0F2A1F');
   S.fog = new T.Fog(haze, 80, 340);
   /* what things are made of */
+  const cloth = async (...how) => {
+    await step();
+    return sheet(...how);
+  };
   const tex = {
-    plaster: sheet(512, 512, (x, s) => {
+    plaster: await cloth(512, 512, (x, s) => {
       x.fillStyle = '#F2F2F2';
       x.fillRect(0, 0, s, s);
       blotch(x, s, 26, 40, 130, 175, 0.1);
@@ -103,7 +134,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
         x.fillRect(X, Y, between(2, 7), L);
       }
     }),
-    roof: sheet(512, 512, (x, s) => {
+    roof: await cloth(512, 512, (x, s) => {
       const W = 32,
         H = 64;
       for (let j = 0; j < 8; j++)
@@ -132,7 +163,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
       }
       speck(x, s, 5000, 120, 255, 0.18);
     }),
-    tar: sheet(512, 512, (x, s) => {
+    tar: await cloth(512, 512, (x, s) => {
       x.fillStyle = '#DDD';
       x.fillRect(0, 0, s, s);
       blotch(x, s, 18, 40, 140, 120, 0.14);
@@ -157,7 +188,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
         x.fillRect(rnd() * s, rnd() * s, between(40, 120), between(30, 80));
       }
     }),
-    grass: sheet(512, 512, (x, s) => {
+    grass: await cloth(512, 512, (x, s) => {
       x.fillStyle = '#CFCFCF';
       x.fillRect(0, 0, s, s);
       blotch(x, s, 26, 20, 100, 120, 0.2);
@@ -173,7 +204,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
         x.stroke();
       }
     }),
-    wood: sheet(256, 256, (x, s) => {
+    wood: await cloth(256, 256, (x, s) => {
       x.fillStyle = '#eee';
       x.fillRect(0, 0, s, s);
       for (let i = 0; i < 170; i++) {
@@ -186,7 +217,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
         x.stroke();
       }
     }),
-    leaf: sheet(
+    leaf: await cloth(
       256,
       256,
       (x, s) => {
@@ -216,7 +247,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
       },
       1,
     ),
-    bloom: sheet(
+    bloom: await cloth(
       128,
       128,
       (x, s) => {
@@ -238,7 +269,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
       },
       1,
     ),
-    frond: sheet(
+    frond: await cloth(
       256,
       96,
       (x, w, h) => {
@@ -266,7 +297,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
       1,
     ),
     /* eight windows: five rooms with the lights on, one with a television, two that are dark */
-    win: sheet(
+    win: await cloth(
       512,
       256,
       (x) => {
@@ -461,8 +492,9 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     g.translate(px, 0, pz);
     (B[m] ??= []).push(g);
   };
-  const flush = (parent) => {
+  const flush = async (parent) => {
     for (const k in B) {
+      await step();
       const m = new T.Mesh(mergeGeometries(B[k]), mat[k]);
       m.castShadow = !['grass', 'tar', 'lamp', 'win'].includes(k);
       m.receiveShadow = k !== 'lamp';
@@ -1022,6 +1054,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
   let mine;
   for (const z of [26, 14, -20.5, -32.5, -43.6])
     for (const s of [-1, 1]) {
+      await step();
       const me = s > 0 && z === -20.5,
         H = house(
           z,
@@ -1043,7 +1076,10 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
       house(z, s * 30.2, { side: pick([-1, 1]) });
     }
   for (const s of [-1, 1])
-    for (const z of [26, 14, 2, -10, -22, -34, -45]) house(z, s * 53.4, { side: pick([-1, 1]) });
+    for (const z of [26, 14, 2, -10, -22, -34, -45]) {
+      await step();
+      house(z, s * 53.4, { side: pick([-1, 1]) });
+    }
   const zone = (z, l) => {
     const [px, pz] = at(z, l),
       ry = face(z, l);
@@ -1195,6 +1231,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     put('plain', box(w + 0.1, 0.1, d + 0.1), '#DDD6C4', 0, 2.34, 0, ry, x, z);
   };
   for (const s of [-1, 1]) {
+    await step();
     const n = 25;
     for (let i = 0; i < n; i++) {
       const z = mix(43, -53, i / (n - 1)),
@@ -1211,11 +1248,13 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     }
   }
   for (let i = 0; i < (phone ? 22 : 40); i++) {
+    await step();
     const l = between(10, 66) * (i % 2 ? 1 : -1),
       [x, z] = at(between(49, 56), l);
     (i % 4 ? tree : palm)(x, z, between(0.85, 1.3));
   }
   for (let i = 0; i < (phone ? 40 : 90); i++) {
+    await step();
     const a = rnd() * 6.283,
       r = between(86, 190),
       x = Math.cos(a) * r,
@@ -1300,7 +1339,8 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
         ]);
       put('shiny', new T.TubeGeometry(c, 10, 0.025, 4), '#1D2422');
     }
-  flush(S);
+  await flush(S);
+  await step();
   const bm = new T.Mesh(mergeGeometries(blots), blot);
   bm.renderOrder = 1;
   S.add(bm);
@@ -1308,13 +1348,13 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
   const bar = new T.Group();
   for (let i = 0; i < 9; i++)
     put('shiny', box(0.84, 0.16, 0.12), i % 2 ? '#F4F4F0' : '#A33A1E', -0.5 - i * 0.84, 0, 0);
-  flush(bar);
+  await flush(bar);
   bar.position.set(gb + 4.6, 1.35, gz + 0.6);
   S.add(bar);
   const glowT = soft('rgba(255,214,150,1)', 'rgba(255,205,125,0)'),
     ride = new T.Group();
   car((m, g, c, x, y, z) => put(m, g, c, x, y, z), 0, 0, '#C9C2AE', 0, true);
-  flush(ride);
+  await flush(ride);
   const beam = new T.Mesh(
     new T.PlaneGeometry(7, 13),
     new T.MeshBasicMaterial({
@@ -1387,6 +1427,7 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     return { g, n: ix.length };
   })();
   /* light: a moon, the sky's own glow, and warm lamps */
+  await step();
   const pm = new T.PMREMGenerator(R),
     es = new T.Scene();
   es.background = new T.Color('#2A3B3A');
@@ -1499,18 +1540,20 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     cam.fov = W < H ? 64 : 32;
     want = true;
   }
+  const keeper = keepPace((part) => R.setPixelRatio(ratio * part));
   /* the stops are whole numbers of p; the camera slows down at each */
   const pace = (x) => {
     const i = Math.min(K.length - 2, Math.floor(x)),
       t = x - i;
     return (i + t * 0.25 + smooth(0, 1, t) * 0.75) / (K.length - 1);
   };
-  function draw() {
+  function draw(time) {
     raf = requestAnimationFrame(draw);
     if (!seen) return;
     yaw += (goal - yaw) * 0.09;
     if (Math.abs(goal - yaw) > 0.0004) want = true;
-    if (!want) return;
+    if (want) keeper.moves(time);
+    else if (!keeper.rests(time)) return;
     want = false;
     const t = pace(p),
       n = K.length - 1,
@@ -1542,8 +1585,36 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     R.render(S, cam);
     onframe?.();
   }
+  /*
+   * The graphics chip gets its programs, then each thing by itself, and the shadows last. Only one
+   * corner pixel is drawn, on the small canvas from before it has its size: nothing of it shows.
+   */
+  const warmUp = async () => {
+    const things = [];
+    S.traverse((o) => {
+      if (o.isMesh || o.isPoints || o.isSprite) things.push(o);
+    });
+    R.setScissor(0, 0, 1, 1);
+    R.setScissorTest(true);
+    for (const o of things) o.visible = false;
+    /* An empty map of shadows, because the programs are made for the kind of map they read. */
+    R.render(S, cam);
+    /* All programs at once where the device makes them on the side, and otherwise one by one below. */
+    if (R.extensions.has('KHR_parallel_shader_compile')) await R.compileAsync(S, cam);
+    for (const o of things) {
+      await step();
+      const { frustumCulled } = o;
+      Object.assign(o, { visible: true, frustumCulled: false });
+      R.render(S, cam);
+      Object.assign(o, { visible: false, frustumCulled });
+    }
+    for (const o of things) o.visible = true;
+    await step();
+    R.shadowMap.needsUpdate = true;
+    R.render(S, cam);
+    R.setScissorTest(false);
+  };
   const ro = new ResizeObserver(size);
-  ro.observe(canvas);
   const io = new IntersectionObserver(
     (n) => {
       seen = n[0].isIntersecting;
@@ -1551,30 +1622,34 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
     },
     { rootMargin: '100px' },
   );
-  io.observe(canvas);
-  size();
-  draw();
+  /* The page asks for all four on each scroll. Only what is new needs a new picture. */
+  const asked = {};
+  const isNew = (what, value) => {
+    if (asked[what] === value) return false;
+    asked[what] = value;
+    want = true;
+    return true;
+  };
   const api = {
     set(x) {
-      p = Math.max(0, Math.min(K.length - 1, x));
-      want = true;
+      x = Math.max(0, Math.min(K.length - 1, x));
+      if (isNew('set', x)) p = x;
     },
     dusk,
     gate(o) {
-      bar.rotation.z = -o * 1.35;
-      want = true;
+      if (isNew('gate', o)) bar.rotation.z = -o * 1.35;
     },
     ride(t) {
       t = Math.max(0, Math.min(1, t));
+      if (!isNew('ride', t)) return;
       const q = road.getPointAt(t),
         d = road.getTangentAt(Math.min(0.999, t));
       ride.position.copy(q);
       ride.rotation.y = Math.atan2(-d.x, -d.z);
-      want = true;
     },
     line(q) {
-      way.g.setDrawRange(0, Math.floor((way.n * Math.max(0, Math.min(1, q))) / 6) * 6);
-      want = true;
+      q = Math.floor((way.n * Math.max(0, Math.min(1, q))) / 6) * 6;
+      if (isNew('line', q)) way.g.setDrawRange(0, q);
     },
     turn(d) {
       goal = Math.max(-0.6, Math.min(0.6, goal + d));
@@ -1599,6 +1674,12 @@ export function makeVillageScene(canvas, { path, onframe } = { path: NIGHT_PATH 
   api.gate(0);
   api.ride(0);
   api.line(0);
+  await warmUp();
+  signal?.throwIfAborted();
+  size();
+  ro.observe(canvas);
+  io.observe(canvas);
+  raf = requestAnimationFrame(draw);
   return api;
 }
 export const NIGHT_PATH = ({ mine, gate: [gx, gz] }) => {

@@ -386,7 +386,7 @@ The home page at `/`, the privacy policy and the terms are for people who do not
 - **Name and menu.** The name of the app and the word Menu float over the page, with no bar behind them. They are white over a dark part and ink over a light one. The menu opens as a rounded dark panel with the six parts of the page and Sign in.
 - **Buttons.** One pill, white on a dark part, and beside it a text link with an arrow.
 - **Photos.** Real photos only, never drawn people. Where they come from is in [public-pages-photos.md](public-pages-photos.md). Every photo has words for people who cannot see it.
-- **The village.** A small village in 3D, at night, that the scroll flies through: from above, to the gate, to one door. A device that cannot draw it gets a flat drawing of lots with the way from the gate to one lot, and the same texts.
+- **The village.** A small village in 3D, at night, that the scroll flies through: from above, to the gate, to one door. A device that cannot draw it gets a flat drawing of lots with the way from the gate to one lot, and the same texts. A device that draws it slowly gets a less sharp village while it moves, and the sharp one once it rests.
 - **Motion.** The page is the one place in the product where scrolling moves things: photos open and gather, parts are held while their steps change, the clock counts. Someone who asked their device for less motion gets every part as a plain page, with no motion code loaded at all.
 - **Phone first.** Under 760px every part is one column, the held parts stay, and taps are at least 44 high.
 

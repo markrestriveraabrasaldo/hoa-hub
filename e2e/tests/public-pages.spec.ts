@@ -106,6 +106,12 @@ test.describe('once the pages are live', () => {
   test('a visitor reads the home page, goes to a part, reads the policy and goes to sign in', async ({
     page,
   }) => {
+    const refusedByGraphics: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('GL_INVALID')) {
+        refusedByGraphics.push(message.text());
+      }
+    });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('Maple Grove App').first()).toBeVisible();
@@ -122,6 +128,8 @@ test.describe('once the pages are live', () => {
     await expect(village).toBeInViewport({ timeout: 15_000 });
     // In 3D where the device can, and as a flat drawing where it cannot.
     await expect(village.locator('canvas, svg[role="img"]')).toBeVisible();
+    // A thing that the graphics chip refuses is left out of the picture without a word on the page.
+    expect(refusedByGraphics).toEqual([]);
 
     // The foot of the page comes in when the page gets there.
     const foot = page.getByRole('contentinfo');
