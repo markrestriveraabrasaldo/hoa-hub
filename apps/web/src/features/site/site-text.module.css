@@ -1,0 +1,41 @@
+/* A detail the owner has not filled in yet, in the draft only. */
+.blank {
+  padding: 0 5px;
+  background: var(--color-note);
+  color: var(--color-ink);
+  box-shadow: inset 0 -2px 0 var(--color-gold);
+}
+
+.dots {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.dots li {
+  margin-bottom: 6px;
+}
+
+.rows {
+  margin: 0 0 12px;
+}
+
+.row {
+  display: grid;
+  gap: 2px 20px;
+  padding: 12px 0;
+  border-bottom: var(--border-row);
+}
+
+.row dt {
+  font-weight: 700;
+}
+
+.row dd {
+  margin: 0;
+}
+
+@media (min-width: 760px) {
+  .row {
+    grid-template-columns: 210px 1fr;
+  }
+}

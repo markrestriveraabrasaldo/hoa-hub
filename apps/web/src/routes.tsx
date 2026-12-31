@@ -48,6 +48,7 @@ import { SupportPaymentsPage } from './features/payments/support-payments-page.t
 import { PaymentPage } from './features/payments/payment-page.tsx';
 import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
 import { ReviewPage } from './features/payments/review-page.tsx';
+import { FrontDoor } from './pages/front-door.tsx';
 import { GateWithMapPage } from './pages/gate-page.tsx';
 import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
@@ -59,6 +60,11 @@ import { VisitorPage } from './pages/visitor-page.tsx';
 /** The map engine is large, so it loads with the pages that need it (WEB-13). */
 const loadMapPages = () => import('./pages/edit-map-page.tsx');
 const loadMapPage = () => import('./pages/map-page.tsx');
+/** Few people read them, so they load when someone does (WEB-13). */
+const loadPolicyPages = () => import('./features/site/policy-page.tsx');
+/** Only the Product Owner opens these. */
+const loadAppPages = () => import('./features/site/app-pages-page.tsx');
+const loadSeePages = () => import('./features/site/see-pages-page.tsx');
 
 /** A page that breaks leaves the tabs and the menu around it, so that there is a way on. */
 const inFrame = (pages: RouteObject[]): RouteObject[] => [
@@ -81,121 +87,149 @@ export const routes: RouteObject[] = [
       { path: '/join/:joinCode', element: <JoinPage /> },
       // For visitors, who have no account. The address is in the link and the QR code of every pass, with the token after the `#`. Do not rename it.
       { path: '/visit', element: <VisitorPage /> },
+      // For everyone. Google's sign-in screen and the home page link to them. Do not rename them.
+      {
+        path: '/privacy',
+        lazy: async () => ({ Component: (await loadPolicyPages()).PrivacyPage }),
+      },
+      { path: '/terms', lazy: async () => ({ Component: (await loadPolicyPages()).TermsPage }) },
     ],
   },
   {
-    element: <RequireSignIn />,
+    // `/` is the public home page for someone who is not signed in. Every other address passes through.
+    element: <FrontDoor />,
     errorElement: <ProblemPage />,
     children: [
-      { path: '/', element: <HomePage /> },
       {
-        element: <MemberTabs />,
-        children: inFrame([
-          // For every role. It is here so that the tabs of a member stay where they are.
+        element: <RequireSignIn />,
+        errorElement: <ProblemPage />,
+        children: [
+          { path: '/', element: <HomePage /> },
+          // A draft or an earlier version of the public pages as a page, without the menu around it.
           {
-            element: <DeskOfAdmins />,
-            children: [{ path: '/account', element: <AccountPage /> }],
+            path: '/app-pages/see/:version/:page',
+            lazy: async () => ({ Component: (await loadSeePages()).SeePagesPage }),
           },
           {
-            element: <RequireRole only="hoa_member" />,
-            children: [
-              { path: '/passes', element: <PassesPage group="active" /> },
-              { path: '/passes/history', element: <PassesPage group="history" /> },
-              { path: '/bills', element: <BillsPage shown="bills" /> },
-              { path: '/bills/payments', element: <BillsPage shown="payments" /> },
-            ],
+            element: <MemberTabs />,
+            children: inFrame([
+              // For every role. It is here so that the tabs of a member stay where they are.
+              {
+                element: <DeskOfAdmins />,
+                children: [{ path: '/account', element: <AccountPage /> }],
+              },
+              {
+                element: <RequireRole only="hoa_member" />,
+                children: [
+                  { path: '/passes', element: <PassesPage group="active" /> },
+                  { path: '/passes/history', element: <PassesPage group="history" /> },
+                  { path: '/bills', element: <BillsPage shown="bills" /> },
+                  { path: '/bills/payments', element: <BillsPage shown="payments" /> },
+                ],
+              },
+              {
+                element: <RequireRole only="security" />,
+                children: [
+                  { path: '/gate', element: <GateWithMapPage /> },
+                  { path: '/today', element: <TodayPage /> },
+                ],
+              },
+            ]),
           },
           {
-            element: <RequireRole only="security" />,
-            children: [
-              { path: '/gate', element: <GateWithMapPage /> },
-              { path: '/today', element: <TodayPage /> },
-            ],
+            element: <RequireHoa />,
+            children: inFrame([
+              // One page for both, so that the map stays where it is between the two.
+              {
+                path: '/map/dues?',
+                lazy: async () => ({ Component: (await loadMapPage()).MapPage }),
+              },
+            ]),
           },
-        ]),
-      },
-      {
-        element: <RequireHoa />,
-        children: inFrame([
-          // One page for both, so that the map stays where it is between the two.
-          { path: '/map/dues?', lazy: async () => ({ Component: (await loadMapPage()).MapPage }) },
-        ]),
-      },
-      {
-        element: <MemberTabs isSubPage />,
-        children: inFrame([
           {
-            element: <RequireRole only="hoa_member" />,
-            children: [
-              { path: '/passes/new', element: <NewPassPage /> },
-              { path: '/passes/:id', element: <PassPage /> },
-              { path: '/bills/pay', element: <PayPage /> },
-              { path: '/bills/payments/:id', element: <PaymentPage /> },
-              { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
-            ],
+            element: <MemberTabs isSubPage />,
+            children: inFrame([
+              {
+                element: <RequireRole only="hoa_member" />,
+                children: [
+                  { path: '/passes/new', element: <NewPassPage /> },
+                  { path: '/passes/:id', element: <PassPage /> },
+                  { path: '/bills/pay', element: <PayPage /> },
+                  { path: '/bills/payments/:id', element: <PaymentPage /> },
+                  { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
+                ],
+              },
+            ]),
           },
-        ]),
-      },
-      {
-        element: <RequireRole only="product_owner" />,
-        children: inFrame([
-          { path: '/estates', element: <EstatesPage /> },
-          { path: '/hoas/new', element: <CreateHoaPage /> },
-          // One page for both, so that the list stays where it is.
-          { path: '/hoas/:id?', element: <HoasPage /> },
-          { path: '/hoas/:id/support', element: <SupportPage /> },
-          { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
-          { path: '/hoas/:id/support/gate-log', element: <SupportGateLogPage /> },
           {
-            path: '/hoas/:id/map/edit',
-            lazy: async () => ({ Component: (await loadMapPages()).SupportEditMapPage }),
+            element: <RequireRole only="product_owner" />,
+            children: inFrame([
+              { path: '/estates', element: <EstatesPage /> },
+              { path: '/hoas/new', element: <CreateHoaPage /> },
+              // One page for both, so that the list stays where it is.
+              { path: '/hoas/:id?', element: <HoasPage /> },
+              {
+                path: '/app-pages/:part?',
+                lazy: async () => ({ Component: (await loadAppPages()).AppPagesPage }),
+              },
+              { path: '/hoas/:id/support', element: <SupportPage /> },
+              { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
+              { path: '/hoas/:id/support/gate-log', element: <SupportGateLogPage /> },
+              {
+                path: '/hoas/:id/map/edit',
+                lazy: async () => ({ Component: (await loadMapPages()).SupportEditMapPage }),
+              },
+            ]),
           },
-        ]),
-      },
-      {
-        element: <RequireRole only="hoa_admin" />,
-        children: inFrame([
-          { path: '/requests', element: <RequestsPage /> },
-          { path: '/payments', element: <PaymentsToReviewPage /> },
-          { path: '/payments/:id', element: <ReviewPage /> },
-          { path: '/gate-passes', element: <PassApprovalsPage /> },
-          { path: '/gate-passes/lots', element: <PassLotsPage /> },
-          { path: '/gate-passes/rules', element: <PassRulesPage /> },
-          { path: '/gate-passes/log', element: <HoaGateLogPage /> },
-          { path: '/gate-passes/:id', element: <LotPassPage /> },
-          { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
-          { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
-          { path: '/members', element: <MembersPage part="residents" /> },
-          { path: '/members/removed', element: <MembersPage part="removed" /> },
-          { path: '/lots', element: <LotsPage /> },
-          { path: '/contact-details', element: <ContactDetailsPage /> },
           {
-            path: '/map/edit',
-            lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),
+            element: <RequireRole only="hoa_admin" />,
+            children: inFrame([
+              { path: '/requests', element: <RequestsPage /> },
+              { path: '/payments', element: <PaymentsToReviewPage /> },
+              { path: '/payments/:id', element: <ReviewPage /> },
+              { path: '/gate-passes', element: <PassApprovalsPage /> },
+              { path: '/gate-passes/lots', element: <PassLotsPage /> },
+              { path: '/gate-passes/rules', element: <PassRulesPage /> },
+              { path: '/gate-passes/log', element: <HoaGateLogPage /> },
+              { path: '/gate-passes/:id', element: <LotPassPage /> },
+              { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
+              { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
+              { path: '/members', element: <MembersPage part="residents" /> },
+              { path: '/members/removed', element: <MembersPage part="removed" /> },
+              { path: '/lots', element: <LotsPage /> },
+              { path: '/contact-details', element: <ContactDetailsPage /> },
+              {
+                path: '/map/edit',
+                lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),
+              },
+              { path: '/dues', element: <DuesPage part="balances" /> },
+              { path: '/dues/monthly', element: <DuesPage part="monthly" /> },
+              { path: '/dues/charge', element: <DuesPage part="charge" /> },
+              { path: '/dues/lots/:id', element: <LotBillsPage /> },
+            ]),
           },
-          { path: '/dues', element: <DuesPage part="balances" /> },
-          { path: '/dues/monthly', element: <DuesPage part="monthly" /> },
-          { path: '/dues/charge', element: <DuesPage part="charge" /> },
-          { path: '/dues/lots/:id', element: <LotBillsPage /> },
-        ]),
-      },
-      {
-        element: <RequireRole only="estate_admin" />,
-        children: inFrame([{ path: '/gate-log', element: <EstateGateLogPage /> }]),
-      },
-      {
-        element: <RequireNotified />,
-        children: inFrame([{ path: '/notifications', element: <NotificationsPage /> }]),
-      },
-      {
-        element: <RequireAdmin />,
-        children: inFrame([
-          { path: '/guards-and-admins', element: <GuardsAndGatesPage part="gates" /> },
-          { path: '/guards-and-admins/people', element: <GuardsAndGatesPage part="people" /> },
-          { path: '/guards-and-admins/invites', element: <GuardsAndGatesPage part="invites" /> },
-          { path: '/logbook', element: <LogbookPage /> },
-          { path: '/audit-trail', element: <AuditTrailPage /> },
-        ]),
+          {
+            element: <RequireRole only="estate_admin" />,
+            children: inFrame([{ path: '/gate-log', element: <EstateGateLogPage /> }]),
+          },
+          {
+            element: <RequireNotified />,
+            children: inFrame([{ path: '/notifications', element: <NotificationsPage /> }]),
+          },
+          {
+            element: <RequireAdmin />,
+            children: inFrame([
+              { path: '/guards-and-admins', element: <GuardsAndGatesPage part="gates" /> },
+              { path: '/guards-and-admins/people', element: <GuardsAndGatesPage part="people" /> },
+              {
+                path: '/guards-and-admins/invites',
+                element: <GuardsAndGatesPage part="invites" />,
+              },
+              { path: '/logbook', element: <LogbookPage /> },
+              { path: '/audit-trail', element: <AuditTrailPage /> },
+            ]),
+          },
+        ],
       },
     ],
   },

@@ -53,6 +53,11 @@ export type MoneyNews =
       readonly dueOn: string;
     };
 
+/** The privacy policy or the terms changed (add-public-pages). It says no more, and is not emailed. */
+export interface SiteNews {
+  readonly kind: 'pages_changed';
+}
+
 /**
  * A message in the app for one person (add-gate-pass, Decision 9), saved in the
  * transaction that it is about. It is also emailed. The gate-pass module does
@@ -67,7 +72,7 @@ export const notifications = pgTable(
     accountId: bigint({ mode: 'number' })
       .notNull()
       .references(() => accounts.id),
-    news: jsonb().$type<GateNews | MoneyNews>().notNull(),
+    news: jsonb().$type<GateNews | MoneyNews | SiteNews>().notNull(),
     // When the job may send the email. Empty once there is nothing left to send.
     emailAfter: timestamp({ withTimezone: true }),
     // When the person opened the list that it is on. Empty while it is new.

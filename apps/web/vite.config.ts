@@ -44,6 +44,15 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         // The app's fonts too, in the two alphabets it uses, so text looks right offline.
         globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-[0-9ex]*.woff2'],
+        // The public home page, the policy pages, their serif font and the 3D village are for a
+        // visitor of the site. Someone who uses the app does not download them ahead (WEB-13).
+        globIgnores: [
+          '**/front-page-*',
+          '**/front-motion-*',
+          '**/village-scene-*',
+          '**/policy-page-*',
+          '**/instrument-serif-*',
+        ],
       },
     }),
   ],

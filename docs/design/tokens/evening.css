@@ -1,0 +1,21 @@
+/* hoa-hub design tokens: the public pages (the home page, the privacy policy and the terms).
+   They sit beside the Paper pass tokens and change none of them. See "The public pages" in docs/design/paper-pass.md.
+   The app itself never uses these: it stays on Paper pass. */
+:root {
+  /* color: the greens of the home page at dusk, from the darkest up */
+  --evening-deep: #0B2118; /* The foot of a dark part, and shades over photos. */
+  --evening-night: #0F2A1F; /* The dark parts of the page, and the menu. */
+  --evening-moss: #12301F; /* The top of the menu panel. */
+  --evening-leaf: #17382A; /* Cards and panels on a dark part. */
+  --evening-fern: #1E4534; /* The band between a light part and a dark one. */
+  --evening-sage: #2E5443; /* Thin lines on a dark part. */
+  --evening-mist: #4F6B5E; /* Edges of the lots in the flat drawing of the village. */
+  /* color: the progress line at the top, from left to right */
+  --evening-gold-deep: #A8771C;
+  --evening-gold: #D4A234;
+  --evening-gold-light: #F0CF6E;
+  --evening-gold-pale: #FFE9A8;
+  /* fonts */
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif; /* Headings of the public pages. */
+  --font-wide: 'Archivo Variable', 'Archivo', system-ui, sans-serif; /* Archivo with its width axis, for the clock and the row of words. */
+}

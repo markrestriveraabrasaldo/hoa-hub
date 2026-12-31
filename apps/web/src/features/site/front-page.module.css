@@ -1,0 +1,2683 @@
+/*
+ * The public home page (add-public-pages). The look was approved as a sample
+ * page and moved here rule by rule, so the rules keep the order they had there.
+ * The page element carries three classes, `base`, `look` and `top`: a later
+ * layer of the design wins over an earlier one by naming one more of them.
+ * `calm` is added for people who ask for less motion, and `onLight` while the
+ * part under the floating name is a light one. Colors and fonts are tokens from
+ * docs/design/tokens. Sizes that follow the window are set here.
+ */
+:where(.base) * {
+  min-width: 0px;
+}
+.base {
+  background: var(--evening-night);
+  color: var(--color-surface);
+  font: 17px / 1.5 var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+:where(.base) img,
+:where(.base) svg {
+  display: block;
+  max-width: 100%;
+}
+:where(.base) h1,
+:where(.base) h2,
+:where(.base) h3,
+:where(.base) p,
+:where(.base) ol {
+  margin: 0px;
+}
+:where(.base) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:where(.base) :focus-visible {
+  outline: var(--color-status-waiting) solid 3px;
+  outline-offset: 3px;
+}
+:where(.base) mark {
+  background: var(--color-note);
+  color: var(--color-ink);
+  padding: 0px 5px;
+}
+.photo {
+  overflow: hidden;
+  margin: 0px;
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.button {
+  min-height: 50px;
+  padding: 0px 26px;
+  border: 0px;
+  border-radius: 4px;
+  background: var(--color-brand);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+.textLink {
+  min-height: 50px;
+  border: 0px;
+  background: none;
+  padding: 0px 4px;
+  font-weight: 600;
+  text-decoration: underline 1px;
+  text-underline-offset: 5px;
+}
+.bill {
+  display: grid;
+}
+.bill div {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 0px;
+  border-bottom: 1px solid;
+}
+.bill span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.joinSteps {
+  list-style: none;
+  padding: 0px;
+  counter-reset: s 0;
+}
+.joinSteps li {
+  counter-increment: s 1;
+  display: grid;
+  grid-template-columns: 2.2em 1fr;
+  padding: 18px 0px;
+  border-top: 1px solid;
+}
+.joinSteps li::before {
+  content: counter(s);
+}
+.scenes {
+  background: var(--evening-night);
+  color: var(--color-surface);
+}
+.scenes h2 {
+  font-weight: 400;
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.scenes .scene {
+  position: relative;
+  height: 100svh;
+  min-height: 600px;
+  overflow: hidden;
+}
+.scenes .scene > .photo {
+  position: absolute;
+  inset: 0px;
+}
+.scenes .scene > .photo::after {
+  content: '';
+  position: absolute;
+  inset: 0px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--evening-night) 92%, transparent),
+    color-mix(in srgb, var(--evening-night) 60%, transparent) 42%,
+    color-mix(in srgb, var(--evening-night) 5%, transparent)
+  );
+}
+.scenes .scene .inner {
+  position: relative;
+  height: 100%;
+  padding: 0px clamp(20px, 4vw, 56px) 110px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 18px;
+  max-width: 760px;
+}
+.scenes .sceneTime {
+  font-size: clamp(56px, 10vw, 150px);
+  font-weight: 300;
+  font-stretch: 112%;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.scenes .sceneTime small {
+  font-size: 0.32em;
+  letter-spacing: 0px;
+}
+.scenes .scene h2 {
+  font-size: clamp(28px, 3.4vw, 46px);
+  letter-spacing: -0.02em;
+}
+.scenes .scene p {
+  max-width: 36ch;
+}
+.scenes .sceneSlip {
+  align-self: flex-start;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  padding: 14px 18px;
+  border-radius: 6px;
+  min-width: 260px;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.scenes .sceneSlip b {
+  display: block;
+  font-weight: 700;
+}
+.scenes .sceneSlip svg {
+  width: 54px;
+}
+.scenes .sceneSlip i {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--color-status-paid);
+}
+@media (max-width: 759px) {
+  .scenes .scene > .photo::after {
+    background: linear-gradient(
+      color-mix(in srgb, var(--evening-night) 10%, transparent) 15%,
+      color-mix(in srgb, var(--evening-night) 90%, transparent) 66%
+    );
+  }
+}
+.fullScreen {
+  position: relative;
+  height: 100svh;
+  min-height: 560px;
+  overflow: hidden;
+}
+.fullScreen > .photo,
+.fullScreen > canvas,
+.fullScreen > .shade {
+  position: absolute;
+  inset: 0px;
+  width: 100%;
+  height: 100%;
+}
+.mapCaption {
+  position: absolute;
+  left: clamp(20px, 4vw, 56px);
+  bottom: 104px;
+  max-width: min(560px, 100% - 40px);
+}
+.mapCaption h2 {
+  font-size: clamp(38px, 5.4vw, 84px);
+  margin-bottom: 14px;
+}
+.mapCaption p {
+  max-width: 34ch;
+}
+.village canvas {
+  touch-action: pan-y;
+  cursor: grab;
+}
+@media (max-width: 759px) {
+  .mapCaption {
+    bottom: 96px;
+  }
+}
+.base {
+  background: var(--evening-night);
+  color: var(--color-surface);
+}
+.base h1,
+.base h2 {
+  font-weight: 400;
+  font-stretch: 112%;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.base .button {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.base .hero .shade {
+  background: linear-gradient(
+    color-mix(in srgb, var(--evening-night) 50%, transparent),
+    color-mix(in srgb, var(--evening-night) 0%, transparent) 32%,
+    color-mix(in srgb, var(--evening-night) 10%, transparent) 50%,
+    color-mix(in srgb, var(--evening-night) 86%, transparent)
+  );
+}
+.base .hero .shadeDark {
+  background: var(--evening-night);
+  opacity: 0;
+}
+.base .heroText {
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  bottom: 0px;
+  padding: 0px clamp(20px, 4vw, 56px) 96px;
+  display: grid;
+  gap: 22px;
+  align-items: end;
+}
+.base h1 {
+  font-size: clamp(50px, 9.4vw, 150px);
+}
+.base .heroText p {
+  max-width: 36ch;
+  margin-bottom: 18px;
+}
+.mist {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 75%;
+  bottom: -75%;
+  background:
+    radial-gradient(closest-side at 22% 62%, var(--evening-night) 35%, transparent),
+    radial-gradient(closest-side at 50% 52%, var(--evening-night) 40%, transparent),
+    radial-gradient(closest-side at 78% 64%, var(--evening-night) 35%, transparent),
+    linear-gradient(transparent 45%, var(--evening-night) 72%);
+}
+.base .visitors .visitLayer {
+  position: absolute;
+  inset: 0px;
+  overflow: hidden;
+}
+.base .visitors .visitLayer .photo {
+  height: 100%;
+}
+.base .visitors .shade {
+  position: absolute;
+  inset: 0px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--evening-night) 92%, transparent),
+    color-mix(in srgb, var(--evening-night) 55%, transparent) 42%,
+    color-mix(in srgb, var(--evening-night) 0%, transparent) 80%
+  );
+}
+.base .visitHud {
+  position: absolute;
+  left: clamp(20px, 4vw, 56px);
+  bottom: 104px;
+  right: 20px;
+}
+.clock {
+  display: flex;
+  align-items: baseline;
+  font-size: clamp(84px, 14vw, 220px);
+  font-weight: 300;
+  font-stretch: 112%;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.clock .digit {
+  height: 1em;
+  overflow: hidden;
+}
+.clock .digit i {
+  display: block;
+  font-style: normal;
+  height: 1em;
+}
+.clock small {
+  font-size: 0.2em;
+  letter-spacing: 0px;
+  margin-left: 0.6em;
+}
+.visitCaptions {
+  display: grid;
+}
+.visitCaptions > div {
+  grid-area: 1 / 1;
+}
+.visitCaptions h2 {
+  font-size: clamp(28px, 3.4vw, 50px);
+  margin: 12px 0px 10px;
+}
+.visitCaptions p {
+  max-width: 38ch;
+}
+.passCard {
+  position: absolute;
+  right: clamp(20px, 5vw, 80px);
+  bottom: 112px;
+  width: 300px;
+  height: 112px;
+  perspective: 1000px;
+  color: var(--color-ink);
+}
+.passCard > div {
+  position: absolute;
+  inset: 0px;
+  background: var(--color-surface);
+  border-radius: 6px;
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  line-height: 1.35;
+  backface-visibility: hidden;
+}
+.passCard b {
+  display: block;
+  font-size: 18px;
+}
+.passCard svg {
+  width: 78px;
+}
+.passCard i {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--color-status-paid);
+  font-size: 20px;
+}
+.base .ending .shade {
+  background: linear-gradient(
+    color-mix(in srgb, var(--evening-night) 10%, transparent),
+    color-mix(in srgb, var(--evening-night) 15%, transparent) 35%,
+    color-mix(in srgb, var(--evening-night) 90%, transparent)
+  );
+}
+.base .ending .inner {
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  bottom: 0px;
+  padding: 0px clamp(20px, 4vw, 56px) 100px;
+  display: grid;
+  gap: 28px;
+}
+.base .ending h2 {
+  font-size: clamp(56px, 9.4vw, 150px);
+}
+.base .joinSteps li {
+  border-color: rgba(255, 255, 255, 0.5);
+  font-size: 19px;
+}
+.base .why {
+  padding: clamp(80px, 9vw, 150px) clamp(20px, 4vw, 56px);
+  display: grid;
+  gap: 24px;
+}
+.base .why h2 {
+  font-size: clamp(30px, 3.6vw, 54px);
+}
+.why p {
+  max-width: 62ch;
+  margin-bottom: 12px;
+}
+@media (min-width: 760px) {
+  .base .heroText {
+    grid-template-columns: 1fr 340px;
+    gap: 40px;
+  }
+  .base h1 {
+    max-width: 9ch;
+  }
+  .base .ending .inner {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: end;
+  }
+  .base .why {
+    grid-template-columns: 1fr 1.6fr;
+  }
+}
+@media (max-width: 759px) {
+  .base .visitors .shade {
+    background: linear-gradient(
+      color-mix(in srgb, var(--evening-night) 5%, transparent) 20%,
+      color-mix(in srgb, var(--evening-night) 94%, transparent) 68%
+    );
+  }
+  .base .visitHud {
+    bottom: 226px;
+  }
+  .passCard {
+    left: 20px;
+    right: auto;
+    bottom: 94px;
+    width: 280px;
+    height: 104px;
+  }
+}
+.mapCaption {
+  isolation: isolate;
+}
+.mapCaption::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -70px -110px -70px -90px;
+  background: radial-gradient(closest-side, var(--fade, var(--evening-night)) 35%, transparent);
+  opacity: 0.8;
+}
+.look .label {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  font-size: 15px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.look .label b {
+  font-weight: 600;
+}
+.look .label span {
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.look .visitCount .digit {
+  display: inline-block;
+  height: 1.5em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.look .visitCount .digit i {
+  display: block;
+  height: 1.5em;
+  font-style: normal;
+}
+.look .about {
+  padding: clamp(80px, 10vw, 150px) clamp(20px, 4vw, 56px);
+}
+.look .statement {
+  position: relative;
+  font-size: clamp(27px, 3.5vw, 54px);
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  font-stretch: 112%;
+  max-width: 17em;
+}
+.look .about .audience {
+  max-width: 44ch;
+  margin-top: 22px;
+  opacity: 0.86;
+}
+.look .hero.live .about {
+  position: absolute;
+  inset: 0px;
+  padding: 0px;
+  visibility: hidden;
+  z-index: 3;
+}
+.look .quote {
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  top: clamp(84px, 13vh, 130px);
+  text-align: center;
+  font-size: clamp(20px, 2vw, 30px);
+  letter-spacing: -0.01em;
+}
+.look .scatter {
+  position: absolute;
+  margin: 0px;
+  border-radius: 12px;
+  height: auto;
+  box-shadow: rgba(0, 0, 0, 0.35) 0px 18px 50px;
+}
+.look .scatter1 {
+  left: 5%;
+  top: 22%;
+  width: 15vw;
+  aspect-ratio: 4 / 5;
+  rotate: -8deg;
+}
+.look .scatter2 {
+  left: 12%;
+  top: 60%;
+  width: 17vw;
+  aspect-ratio: 3 / 2;
+  rotate: 6deg;
+}
+.look .scatter3 {
+  left: 21%;
+  top: 9%;
+  width: 11vw;
+  aspect-ratio: 1 / 1;
+  rotate: 5deg;
+}
+.look .scatter4 {
+  right: 5%;
+  top: 20%;
+  width: 16vw;
+  aspect-ratio: 3 / 2;
+  rotate: 7deg;
+}
+.look .scatter5 {
+  right: 11%;
+  top: 56%;
+  width: 14vw;
+  aspect-ratio: 4 / 5;
+  rotate: -6deg;
+}
+.look .scatter6 {
+  right: 26%;
+  top: 74%;
+  width: 12vw;
+  aspect-ratio: 3 / 2;
+  rotate: -4deg;
+}
+.look .reel {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  overflow: hidden;
+  z-index: 2;
+  will-change: transform, width, height;
+}
+.look .reel img {
+  position: absolute;
+  inset: 0px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.look .statementBlock {
+  position: absolute;
+  left: 20%;
+  width: min(52%, 860px);
+  top: 50%;
+  translate: 0px -50%;
+}
+.look .statementBlock .label {
+  position: absolute;
+  right: calc(100% + 4vw);
+  top: 0.9em;
+  white-space: nowrap;
+  margin: 0px;
+}
+.look .statement .line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+.look .statement .lineInner {
+  display: block;
+  will-change: transform;
+}
+.look .reelSlot {
+  display: inline-block;
+  width: 1.5em;
+  height: 0.82em;
+  vertical-align: -0.04em;
+  margin-right: 0.12em;
+}
+.look .rule {
+  display: block;
+  height: 1px;
+  background: var(--evening-mist);
+  margin-top: clamp(22px, 3vw, 40px);
+  transform-origin: 0px 50%;
+}
+.look .marquee {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6vh;
+  overflow: hidden;
+}
+.look .marqueeRow {
+  display: flex;
+  white-space: nowrap;
+  width: max-content;
+  font-size: clamp(64px, 12.5vw, 200px);
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  font-stretch: 112%;
+  will-change: transform;
+}
+.look .marqueeRow span::after {
+  content: '/';
+  padding: 0px 0.3em;
+  opacity: 0.4;
+}
+.look .village .mapHint {
+  position: absolute;
+  right: clamp(20px, 4vw, 56px);
+  bottom: 108px;
+  font-size: 15px;
+  text-align: right;
+  line-height: 1.6;
+}
+.look .village {
+  background: radial-gradient(120% 70% at 50% 38%, rgb(28, 59, 46), var(--evening-night) 70%);
+}
+.look .duesStill {
+  padding: 80px clamp(20px, 4vw, 56px);
+}
+.look .duesStill .frame .photo {
+  aspect-ratio: 3 / 2;
+}
+.look .duesStill .frame .photo + .photo {
+  display: none;
+}
+.look .duesBlock {
+  margin-top: 44px;
+}
+.look .duesBlock h2,
+.look .officerSlide h2 {
+  font-size: clamp(34px, 4.4vw, 68px);
+  margin-bottom: 16px;
+}
+.look .duesBlock p,
+.look .officerSlide p {
+  max-width: 37ch;
+}
+.look .bill {
+  margin-top: 26px;
+  max-width: 420px;
+}
+.look .bill div {
+  border-color: var(--evening-mist);
+  font-size: 20px;
+  padding: 12px 0px;
+}
+.look .bill div:last-child {
+  border: 0px;
+}
+.look .paid {
+  color: var(--color-gold);
+}
+.look .tick {
+  margin-top: 26px;
+  max-width: 420px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: 6px;
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  line-height: 1.35;
+}
+.look .tick b {
+  display: block;
+  font-size: 18px;
+}
+.look .tick i {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--color-status-paid);
+}
+.look .tick u {
+  font-weight: 600;
+  text-underline-offset: 4px;
+  margin-left: 14px;
+}
+.look .dues {
+  background: var(--evening-night);
+}
+.look .dues .duesSlot,
+.look .dues .duesCard {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: calc(50% - 18px);
+  border-radius: 18px;
+  margin: 0px;
+}
+.look .dues .duesSlot {
+  visibility: hidden;
+}
+.look .dues .slotA {
+  left: 12px;
+}
+.look .dues .slotB {
+  left: calc(50% + 6px);
+}
+.look .dues .duesImage {
+  height: auto;
+  will-change: transform;
+}
+.look .dues .duesText {
+  background: var(--color-brand);
+  border: 1px solid var(--evening-sage);
+  padding: clamp(22px, 2.6vw, 40px) clamp(22px, 2.6vw, 40px) 74px;
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+.look .dues .duesText1 {
+  background: var(--bg, var(--color-bg));
+  color: var(--ink, var(--color-ink));
+  border-color: transparent;
+}
+.look .dues h2 {
+  font-size: clamp(32px, 3.7vw, 60px);
+  max-width: 11em;
+  margin-bottom: auto;
+}
+.look .dues .bill,
+.look .dues .tick {
+  margin: 26px 0px 0px;
+}
+.look .dues .duesText1 .tick {
+  border: 1px solid var(--line, var(--color-line));
+}
+.look .duesFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-top: clamp(22px, 3vw, 44px);
+}
+.look .duesFoot p {
+  max-width: 34ch;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.look .stepDots {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.look .stepDots .on {
+  opacity: 1;
+}
+.look .officersStill {
+  padding: clamp(90px, 12vw, 190px) 0px clamp(70px, 9vw, 140px);
+  overflow: hidden;
+}
+.look .officersStill .label,
+.look .officersStill h2 {
+  margin-left: clamp(20px, 4vw, 56px);
+  margin-right: 20px;
+}
+.look .officersStill h2 {
+  font-size: clamp(38px, 5.4vw, 84px);
+  max-width: 13em;
+  margin-bottom: clamp(40px, 6vw, 90px);
+}
+.look.calm .officersStill {
+  overflow-x: auto;
+}
+.look .officerSlides {
+  padding: 40px clamp(20px, 4vw, 56px);
+}
+.look .officerTrack {
+  display: grid;
+  gap: 60px;
+}
+.look .officerSlide {
+  display: grid;
+  gap: 24px;
+}
+.look .officerSlide .photo {
+  aspect-ratio: 3 / 2;
+}
+.look .officerTags {
+  margin-top: 22px;
+  font-size: 15px;
+  opacity: 0.8;
+}
+.look .officers {
+  background: var(--evening-night);
+}
+.look .officers .frame {
+  position: absolute;
+  margin: 0px;
+  height: auto;
+  inset: auto;
+  will-change: left, top, width, height;
+}
+.look .officerOver {
+  position: absolute;
+  z-index: 4;
+  left: clamp(20px, 4vw, 56px);
+  bottom: 96px;
+  right: 20px;
+  font-weight: 400;
+  font-size: clamp(44px, 7.6vw, 124px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-stretch: 112%;
+  text-shadow: color-mix(in srgb, var(--evening-night) 55%, transparent) 0px 2px 30px;
+}
+.look .officerText {
+  position: absolute;
+  left: 76%;
+  right: clamp(20px, 3vw, 48px);
+  top: 50%;
+  translate: 0px -50%;
+  z-index: 4;
+}
+.look .officerText h2 {
+  font-size: clamp(28px, 2.7vw, 44px);
+  margin-bottom: 14px;
+}
+.look .officerText p {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.look .officerCount {
+  position: absolute;
+  z-index: 4;
+  left: clamp(20px, 3vw, 48px);
+  bottom: 100px;
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.look .officerCount b {
+  font-weight: 600;
+  margin-right: 8px;
+}
+.look .officerCount span + span {
+  opacity: 0.6;
+}
+.look .ending .notYet {
+  margin-top: 22px;
+  max-width: 44ch;
+}
+.look .footer {
+  padding: 12px 12px 100px;
+}
+.look .footerPanel {
+  border: 1px solid var(--evening-sage);
+  border-radius: 22px;
+  padding: 0px clamp(20px, 3vw, 44px);
+  background: var(--evening-moss);
+}
+.look .footerPanel .footerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  min-height: 68px;
+  font-size: 14px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.look .footerPanel .footerRow:first-child {
+  border-bottom: 1px solid var(--evening-sage);
+}
+.look .footerPanel .footerRow:last-child {
+  border-top: 1px solid var(--evening-sage);
+}
+.look .footerPanel .footerRow button {
+  border: 0px;
+  background: none;
+  min-height: 44px;
+  padding: 0px;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.look .footerMiddle {
+  display: grid;
+  gap: 44px;
+  padding: clamp(50px, 8vw, 130px) 0px clamp(50px, 7vw, 110px);
+}
+.look .wordmark {
+  font-size: clamp(44px, 6.6vw, 108px);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-stretch: 112%;
+  margin-bottom: 22px;
+}
+.look .footerMiddle p {
+  max-width: 36ch;
+}
+.look .footerColumns {
+  display: grid;
+  gap: 36px;
+  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  align-content: end;
+}
+.look .footerColumns b {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.look .footerColumns :is(button, a) {
+  display: block;
+  border: 0px;
+  background: none;
+  min-height: 44px;
+  padding: 0px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (min-width: 760px) {
+  .look .footerMiddle {
+    grid-template-columns: 1.3fr 1fr;
+    align-items: end;
+  }
+}
+@media (max-width: 759px) {
+  .look .village .mapHint {
+    /* Under the floating name and menu. */
+    top: 76px;
+    bottom: auto;
+  }
+  .look .scatter1 {
+    left: -6%;
+    top: 22%;
+    width: 34vw;
+  }
+  .look .scatter2 {
+    left: 4%;
+    top: 66%;
+    width: 40vw;
+  }
+  .look .scatter4 {
+    right: -5%;
+    top: 24%;
+    width: 38vw;
+  }
+  .look .scatter5 {
+    right: 5%;
+    top: 68%;
+    width: 32vw;
+  }
+  .look .scatter3,
+  .look .scatter6 {
+    display: none;
+  }
+  .look .statementBlock {
+    left: 20px;
+    right: 20px;
+    width: auto;
+  }
+  .look .statementBlock .label {
+    position: static;
+    margin-bottom: 14px;
+  }
+  .look .statement {
+    font-size: 27px;
+  }
+  .look .dues .duesSlot,
+  .look .dues .duesCard {
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+  .look .dues .slotA {
+    top: 10px;
+    bottom: auto;
+    height: calc(38% - 46px);
+  }
+  .look .dues .slotB {
+    top: calc(38% - 26px);
+    bottom: 92px;
+  }
+  .look .dues .duesText {
+    padding: 18px;
+  }
+  .look .dues h2 {
+    font-size: 27px;
+  }
+  .look .dues .bill,
+  .look .dues .tick {
+    margin-top: 12px;
+  }
+  .look .bill div {
+    font-size: 17px;
+    padding: 6px 0px;
+  }
+  .look .duesFoot {
+    margin-top: 12px;
+    gap: 14px;
+  }
+  .look .duesFoot p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .look .officerOver {
+    bottom: 104px;
+    font-size: 44px;
+  }
+  .look .officerText {
+    left: 16px;
+    right: 104px;
+    top: calc(44% + 34px);
+    translate: none;
+  }
+  .look .officerText h2 {
+    font-size: 27px;
+    margin-bottom: 8px;
+  }
+  .look .officerText p {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .look .officerTags {
+    margin-top: 10px;
+  }
+  .look .officerCount {
+    left: 16px;
+    bottom: 98px;
+  }
+  .look .officerCount b {
+    display: none;
+  }
+  .look .footerPanel .footerRow {
+    padding: 12px 0px;
+  }
+}
+.look {
+  font-family: var(--font-wide);
+  font-size: 17px;
+  line-height: 1.6;
+  background: var(--evening-night);
+  text-rendering: optimizelegibility;
+}
+.look h1,
+.look h2,
+.look h3,
+.look .statement,
+.look .wordmark,
+.look .quote {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-stretch: normal;
+  letter-spacing: -0.012em;
+  line-height: 1;
+  margin-top: 0px;
+}
+.look h2 em {
+  font-style: italic;
+}
+.look h1 {
+  font-size: clamp(72px, 12vw, 196px);
+  line-height: 0.9;
+  max-width: none;
+}
+.look .heroText p {
+  font-size: 19px;
+  line-height: 1.5;
+}
+.look p {
+  color: rgba(255, 255, 255, 0.84);
+}
+.look .light p,
+.look .duesText1 p,
+.look .tick span,
+.look p mark {
+  color: inherit;
+}
+.look .label {
+  font-size: 12.5px;
+  letter-spacing: 0.2em;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+.look .label b {
+  font-weight: 500;
+  color: var(--color-gold);
+}
+.look .label span {
+  letter-spacing: 0.12em;
+}
+.look .button {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.look .statement {
+  font-size: clamp(34px, 5vw, 80px);
+  line-height: 1.04;
+  max-width: 15em;
+}
+.look .statementBlock {
+  width: min(60%, 1000px);
+}
+.look .about .audience {
+  font-size: 17px;
+}
+.look .quote {
+  font-size: clamp(24px, 2.4vw, 36px);
+}
+.look .marqueeRow {
+  font-stretch: 118%;
+  font-weight: 300;
+  letter-spacing: -0.045em;
+}
+.look .marqueeRow span::after {
+  color: var(--color-gold);
+  opacity: 0.9;
+  font-weight: 200;
+}
+.look .clock {
+  font-stretch: 118%;
+  font-weight: 300;
+}
+.look .visitCaptions h2,
+.look .mapCaption h2 {
+  font-size: clamp(40px, 4.6vw, 76px);
+}
+.look .visitCaptions p,
+.look .mapCaption p {
+  font-size: 17px;
+  max-width: 40ch;
+}
+.look .dues h2 {
+  font-size: clamp(40px, 4.7vw, 78px);
+  max-width: 9em;
+}
+.look .duesFoot p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.look .officerOver {
+  font-size: clamp(56px, 9.4vw, 156px);
+  letter-spacing: -0.015em;
+}
+.look .officerText h2 {
+  font-size: clamp(34px, 3.3vw, 54px);
+}
+.look .officerText p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.look .ending h2 {
+  font-size: clamp(72px, 12vw, 196px);
+  line-height: 0.9;
+}
+.look .why h2 {
+  font-size: clamp(36px, 4.2vw, 64px);
+}
+.look .joinSteps li {
+  font-size: 18px;
+}
+.look .wordmark {
+  font-size: clamp(56px, 8.6vw, 144px);
+  line-height: 0.92;
+  letter-spacing: -0.015em;
+}
+.look .footerPanel .footerRow {
+  font-size: 12.5px;
+  letter-spacing: 0.18em;
+}
+.look .light {
+  position: relative;
+  z-index: 2;
+  color: var(--color-ink);
+  background:
+    radial-gradient(60% 46% at 50% 34%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 72%),
+    var(--color-bg);
+}
+.look .light p {
+  color: var(--color-muted);
+}
+.look .light .label b {
+  color: var(--color-brand);
+}
+.look .centerHead {
+  position: relative;
+  z-index: 4;
+  text-align: center;
+  padding: 0px 24px;
+}
+.look .centerHead .label {
+  justify-content: center;
+  letter-spacing: 0.34em;
+  font-size: 12px;
+  margin-bottom: 26px;
+}
+.look .centerHead h2 {
+  font-size: clamp(54px, 8.6vw, 148px);
+  line-height: 0.96;
+  max-width: 10.5em;
+  margin: 0px auto;
+}
+.look .idea {
+  min-height: 118vh;
+  display: grid;
+  place-items: center;
+  padding: 34vh 0px 14vh;
+}
+.look .officersIntro > .centerHead {
+  padding: clamp(240px, 34vh, 400px) 24px clamp(150px, 24vh, 300px);
+}
+.look .who {
+  padding: clamp(70px, 9vw, 130px) clamp(20px, 4vw, 56px) clamp(260px, 46vh, 480px);
+  display: grid;
+  gap: clamp(36px, 5vw, 80px);
+  background: var(--color-bg);
+}
+.look .whoHead h2 {
+  font-size: clamp(42px, 5vw, 82px);
+  max-width: 9em;
+}
+.look .whoRow {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 10px 20px;
+  padding: clamp(24px, 3vw, 42px) 0px;
+  border-top: 1px solid var(--color-line);
+}
+.look .whoRow:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+.look .number {
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+.look .whoRow .number {
+  color: var(--color-brand);
+  padding-top: 1.1em;
+}
+.look .whoRow h3 {
+  font-size: clamp(36px, 3.8vw, 60px);
+  margin: 0px;
+}
+.look .whoRow p {
+  grid-column: 2;
+  max-width: 46ch;
+  margin: 0px;
+}
+.look .trust {
+  position: relative;
+  padding: clamp(60px, 8vw, 120px) clamp(20px, 4vw, 56px) clamp(90px, 11vw, 170px);
+  background:
+    radial-gradient(
+      70% 50% at 85% 8%,
+      var(--evening-fern),
+      color-mix(in srgb, var(--evening-fern) 0%, transparent) 70%
+    ),
+    radial-gradient(
+      60% 50% at 0% 100%,
+      var(--evening-deep),
+      color-mix(in srgb, var(--evening-deep) 0%, transparent) 70%
+    );
+}
+.look .trustHead {
+  margin-bottom: clamp(44px, 6vw, 90px);
+}
+.look .trustHead h2 {
+  font-size: clamp(46px, 6.4vw, 104px);
+  max-width: 9.5em;
+}
+.look .trustGrid {
+  display: grid;
+  gap: 1px;
+  background: var(--evening-sage);
+  border: 1px solid var(--evening-sage);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: rgba(0, 0, 0, 0.6) 0px 40px 90px -40px;
+}
+.look .trustItem {
+  background: linear-gradient(
+    155deg,
+    rgb(26, 63, 47),
+    var(--evening-moss) 55%,
+    var(--evening-night)
+  );
+  padding: clamp(24px, 3vw, 44px);
+  min-height: clamp(220px, 21vw, 320px);
+  display: flex;
+  flex-direction: column;
+}
+.look .trustItem .number {
+  color: var(--color-gold);
+}
+.look .trustItem h3 {
+  font-size: clamp(32px, 3.2vw, 50px);
+  margin: auto 0px 14px;
+}
+.look .trustItem p {
+  max-width: 42ch;
+  margin: 0px;
+}
+.look .reelArrows {
+  position: absolute;
+  left: 50%;
+  bottom: 104px;
+  translate: -50%;
+  display: flex;
+  gap: 10px;
+  z-index: 5;
+}
+.look .reelArrows button {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0px;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  display: grid;
+  place-items: center;
+  box-shadow: rgba(0, 0, 0, 0.35) 0px 10px 30px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.look .reelArrows button:hover {
+  background: var(--color-surface);
+  transform: scale(1.06);
+}
+.look .reelArrows button:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 3px;
+}
+.look .hero .shade {
+  background:
+    radial-gradient(
+      58% 44% at 70% 60%,
+      color-mix(in srgb, var(--color-gold) 18%, transparent),
+      color-mix(in srgb, var(--color-gold) 0%, transparent) 70%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--evening-deep) 62%, transparent),
+      color-mix(in srgb, var(--evening-night) 0%, transparent) 30%,
+      color-mix(in srgb, var(--evening-night) 12%, transparent) 50%,
+      color-mix(in srgb, var(--evening-deep) 94%, transparent)
+    );
+}
+.look .hero .shadeDark {
+  background: radial-gradient(
+    80% 70% at 28% 42%,
+    var(--evening-fern),
+    var(--evening-night) 60%,
+    var(--evening-deep)
+  );
+}
+.look .reel {
+  box-shadow: rgba(0, 0, 0, 0.65) 0px 40px 90px -30px;
+}
+.look .rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--color-gold),
+    color-mix(in srgb, var(--color-gold) 15%, transparent)
+  );
+}
+.look .dues {
+  background: radial-gradient(60% 60% at 50% 0%, var(--evening-leaf), var(--evening-night) 70%);
+}
+.look .dues .duesText {
+  background: linear-gradient(
+    155deg,
+    var(--evening-fern),
+    var(--color-brand) 50%,
+    var(--evening-moss)
+  );
+  box-shadow: rgba(0, 0, 0, 0.7) 0px 30px 80px -40px;
+}
+.look .dues .duesText1 {
+  background: linear-gradient(
+    155deg,
+    var(--color-surface),
+    var(--color-bg) 46%,
+    var(--side, var(--color-side))
+  );
+}
+.look .dues .duesImage {
+  box-shadow: rgba(0, 0, 0, 0.7) 0px 30px 80px -40px;
+}
+.look .dues .duesImage::after {
+  content: '';
+  position: absolute;
+  inset: 0px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    color-mix(in srgb, var(--evening-deep) 0%, transparent) 55%,
+    color-mix(in srgb, var(--evening-deep) 40%, transparent)
+  );
+  box-shadow: rgba(255, 255, 255, 0.1) 0px 0px 0px 1px inset;
+}
+.look .stepDots .on {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+}
+.look .duesText1 .stepDots .on {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+.look .visitors {
+  background: radial-gradient(70% 60%, var(--evening-leaf), var(--evening-night) 70%);
+}
+.look .officerOver {
+  color: var(--color-surface);
+}
+.look .officers {
+  background: none;
+}
+.look .officers .frame {
+  box-shadow: color-mix(in srgb, var(--color-ink) 55%, transparent) 0px 30px 70px -30px;
+}
+.look .officerText,
+.look .officerCount {
+  color: var(--color-ink);
+}
+.look .officerCount .officerNumber {
+  color: var(--color-brand);
+  font-weight: 600;
+}
+.look .ending .shade {
+  background:
+    radial-gradient(
+      60% 50% at 30% 70%,
+      color-mix(in srgb, var(--color-gold) 12%, transparent),
+      color-mix(in srgb, var(--color-gold) 0%, transparent) 70%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--evening-night) 10%, transparent),
+      color-mix(in srgb, var(--evening-night) 20%, transparent) 35%,
+      color-mix(in srgb, var(--evening-deep) 94%, transparent)
+    );
+}
+.look .why {
+  background: linear-gradient(var(--evening-night), var(--evening-deep));
+}
+.look .footer {
+  background: var(--evening-deep);
+}
+.look .footerPanel {
+  background: linear-gradient(
+    155deg,
+    rgb(26, 63, 47),
+    var(--evening-moss) 45%,
+    var(--evening-night)
+  );
+  border-color: var(--evening-sage);
+  box-shadow: rgba(0, 0, 0, 0.8) 0px 40px 90px -50px;
+}
+.look .footerPanel .footerRow:first-child span:last-child {
+  color: var(--color-gold);
+}
+@media (min-width: 760px) {
+  .look .who {
+    grid-template-columns: 1fr 1.45fr;
+    align-items: start;
+  }
+  .look .whoHead {
+    position: sticky;
+    top: 120px;
+  }
+  .look .trustGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 759px) {
+  .look h1 {
+    font-size: 66px;
+  }
+  .look .heroText p {
+    font-size: 18px;
+  }
+  .look .statement {
+    font-size: 34px;
+  }
+  .look .statementBlock {
+    width: auto;
+  }
+  .look .centerHead h2 {
+    font-size: 50px;
+  }
+  .look .dues h2 {
+    font-size: 32px;
+  }
+  .look .officerText h2 {
+    font-size: 32px;
+  }
+  .look .officerOver {
+    font-size: 56px;
+  }
+  .look .ending h2 {
+    font-size: 72px;
+  }
+  .look .visitCaptions h2,
+  .look .mapCaption h2 {
+    font-size: 38px;
+  }
+  .look .reelArrows {
+    bottom: 112px;
+  }
+  .look .whoRow {
+    grid-template-columns: 40px 1fr;
+  }
+  .look .trustItem {
+    min-height: 0px;
+  }
+  .look .trustItem h3 {
+    margin-top: 26px;
+  }
+}
+.look .veil {
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  top: 100%;
+  height: 165vh;
+  z-index: 8;
+  pointer-events: none;
+  will-change: transform;
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-bg) 0%, transparent) 0vh,
+    color-mix(in srgb, var(--color-bg) 3%, transparent) 6.2vh,
+    color-mix(in srgb, var(--color-bg) 11%, transparent) 13vh,
+    color-mix(in srgb, var(--color-bg) 27%, transparent) 20.5vh,
+    color-mix(in srgb, var(--color-bg) 50%, transparent) 28.5vh,
+    color-mix(in srgb, var(--color-bg) 74%, transparent) 37.2vh,
+    color-mix(in srgb, var(--color-bg) 90%, transparent) 45.9vh,
+    color-mix(in srgb, var(--color-bg) 97.6%, transparent) 53.9vh,
+    var(--color-bg) 62vh
+  );
+}
+.look .veil.veilDark {
+  background: linear-gradient(
+    color-mix(in srgb, var(--evening-night) 0%, transparent) 0vh,
+    color-mix(in srgb, var(--evening-night) 3%, transparent) 6.2vh,
+    color-mix(in srgb, var(--evening-night) 11%, transparent) 13vh,
+    color-mix(in srgb, var(--evening-night) 27%, transparent) 20.5vh,
+    color-mix(in srgb, var(--evening-night) 50%, transparent) 28.5vh,
+    color-mix(in srgb, var(--evening-night) 74%, transparent) 37.2vh,
+    color-mix(in srgb, var(--evening-night) 90%, transparent) 45.9vh,
+    color-mix(in srgb, var(--evening-night) 97.6%, transparent) 53.9vh,
+    var(--evening-night) 62vh
+  );
+}
+.look.calm .veil {
+  display: none;
+}
+.look .band {
+  height: 86vh;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--evening-night) 0%, transparent) 0%,
+      color-mix(in srgb, var(--evening-night) 3%, transparent) 10%,
+      color-mix(in srgb, var(--evening-night) 11%, transparent) 21%,
+      color-mix(in srgb, var(--evening-night) 27%, transparent) 33%,
+      color-mix(in srgb, var(--evening-night) 50%, transparent) 46%,
+      color-mix(in srgb, var(--evening-night) 74%, transparent) 60%,
+      color-mix(in srgb, var(--evening-night) 90%, transparent) 74%,
+      color-mix(in srgb, var(--evening-night) 97.5%, transparent) 87%,
+      var(--evening-night) 100%
+    ),
+    var(--color-bg);
+}
+.look .light {
+  background:
+    radial-gradient(50% 36% at 50% 50%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 70%),
+    var(--color-bg);
+}
+.look .who {
+  background: var(--color-bg);
+}
+.look .officersIntro {
+  background: var(--color-bg);
+}
+.look .idea {
+  min-height: 100vh;
+  padding: 18vh 0px;
+}
+.look .who {
+  padding-bottom: clamp(60px, 8vw, 120px);
+}
+.look .officersIntro > .centerHead {
+  padding: clamp(170px, 26vh, 300px) 24px clamp(150px, 24vh, 300px);
+}
+.look .hero .shadeDark {
+  background:
+    radial-gradient(
+      80% 60% at 28% 38%,
+      var(--evening-fern),
+      color-mix(in srgb, var(--evening-fern) 0%, transparent) 70%
+    ),
+    var(--evening-night);
+}
+.look .trust {
+  background:
+    radial-gradient(
+      60% 38% at 82% 50%,
+      var(--evening-fern),
+      color-mix(in srgb, var(--evening-fern) 0%, transparent) 70%
+    ),
+    var(--evening-night);
+}
+.look .dues {
+  background:
+    radial-gradient(
+      60% 45%,
+      var(--evening-leaf),
+      color-mix(in srgb, var(--evening-leaf) 0%, transparent) 70%
+    ),
+    var(--evening-night);
+}
+.look .visitors {
+  background:
+    radial-gradient(
+      70% 55%,
+      var(--evening-leaf),
+      color-mix(in srgb, var(--evening-leaf) 0%, transparent) 70%
+    ),
+    var(--evening-night);
+}
+.look :focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 3px;
+}
+.look .light :focus-visible {
+  outline-color: var(--focus, var(--color-status-waiting));
+}
+.look .button,
+.look .textLink,
+.look .footerColumns :is(button, a),
+.look .footerPanel .footerRow button,
+.look .reelArrows button {
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    border-color 0.25s,
+    box-shadow 0.3s,
+    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    text-underline-offset 0.25s;
+}
+.look .reelArrows svg,
+.look .whoRow h3,
+.look .whoRow .number,
+.look .trustItem h3,
+.look .trustItem .number {
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    color 0.25s;
+}
+.look .whoRow {
+  transition: border-color 0.25s;
+}
+.look .trustItem {
+  transition: background-color 0.3s;
+}
+.look .scatter {
+  transition:
+    rotate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.3s;
+}
+.look .tick {
+  transition:
+    translate 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.3s;
+}
+.look .dues .duesImage img {
+  transition: scale 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.look .trustItem {
+  position: relative;
+}
+.look .trustItem::before {
+  content: '';
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  top: 0px;
+  height: 2px;
+  background: var(--color-gold);
+  transform: scaleX(0);
+  transform-origin: 0px 50%;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.look .footerColumns :is(button, a)::after,
+.look .footerPanel .footerRow button::after {
+  display: inline-block;
+  margin-left: 0.5em;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.look .footerColumns :is(button, a)::after {
+  content: '→';
+  transform: translateX(-6px);
+}
+.look .footerPanel .footerRow button::after {
+  content: '↑';
+  transform: translateY(4px);
+}
+.look .village canvas:active {
+  cursor: grabbing;
+}
+.look .button:active {
+  transform: translateY(0px) scale(0.98);
+}
+.look .reelArrows button:active {
+  transform: scale(0.94);
+}
+@media (hover: hover) {
+  .look .button:hover {
+    background: var(--color-gold);
+    color: var(--color-ink);
+    transform: translateY(-2px);
+    box-shadow: rgba(0, 0, 0, 0.55) 0px 14px 30px -10px;
+  }
+  .look .textLink:hover {
+    color: var(--color-gold);
+    text-underline-offset: 9px;
+  }
+  .look .footerColumns :is(button, a):hover,
+  .look .footerPanel .footerRow button:hover {
+    color: var(--color-gold);
+  }
+  .look .footerColumns :is(button, a):hover::after {
+    opacity: 1;
+    transform: translateX(0px);
+  }
+  .look .footerPanel .footerRow button:hover::after {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+  .look .reelArrows button:hover {
+    background: var(--color-surface);
+    transform: scale(1.08);
+  }
+  .look .reelArrows button[data-reel='-1']:hover svg {
+    transform: translateX(-3px);
+  }
+  .look .reelArrows button[data-reel='1']:hover svg {
+    transform: translateX(3px);
+  }
+  .look .scatter:hover {
+    rotate: 0deg;
+    scale: 1.07;
+    z-index: 6;
+    box-shadow: rgba(0, 0, 0, 0.55) 0px 30px 70px;
+  }
+  .look .whoRow:hover {
+    border-top-color: var(--color-brand);
+  }
+  .look .whoRow:hover h3 {
+    transform: translateX(14px);
+  }
+  .look .whoRow:hover .number {
+    color: var(--color-ink);
+    transform: translateX(4px);
+  }
+  .look .trustItem:hover {
+    background: linear-gradient(155deg, rgb(42, 92, 72), rgb(26, 66, 49) 55%, rgb(20, 53, 36));
+  }
+  .look .trustItem:hover::before {
+    transform: scaleX(1);
+  }
+  .look .trustItem:hover h3 {
+    transform: translateX(6px);
+  }
+  .look .tick:hover {
+    translate: 0px -3px;
+    box-shadow: rgba(0, 0, 0, 0.45) 0px 16px 34px -14px;
+  }
+  .look .dues .duesImage:hover img {
+    scale: 1.045;
+  }
+}
+.look.calm .scatter:hover {
+  rotate: none;
+  scale: none;
+}
+.look.calm .button:hover {
+  transform: none;
+}
+.look.calm .tick:hover {
+  translate: none;
+}
+.look .progress {
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-gold);
+  transform: scaleX(0);
+  transform-origin: 0px 50%;
+}
+.look .reelCount {
+  align-self: center;
+  min-width: 74px;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-surface);
+  text-shadow: rgba(0, 0, 0, 0.6) 0px 1px 12px;
+}
+.look .lede {
+  max-width: 34ch;
+  margin: 28px auto 0px;
+  font-size: 19px;
+}
+.look .stepDots button {
+  font-style: inherit;
+  font-variant-ligatures: inherit;
+  font-variant-caps: inherit;
+  font-variant-east-asian: inherit;
+  font-variant-alternates: inherit;
+  font-variant-position: inherit;
+  font-variant-emoji: inherit;
+  font-weight: inherit;
+  font-stretch: inherit;
+  line-height: inherit;
+  font-family: inherit;
+  font-optical-sizing: inherit;
+  font-size-adjust: inherit;
+  font-kerning: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-language-override: inherit;
+  font-size: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid;
+  background: none;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  opacity: 0.45;
+  padding: 0px;
+  font-variant-numeric: tabular-nums;
+  transition:
+    opacity 0.25s,
+    background-color 0.25s,
+    border-color 0.25s;
+}
+.top .button {
+  border-radius: 999px;
+  padding: 0px 30px;
+}
+.top .idea {
+  min-height: 76vh;
+  padding: 2vh 0px 16vh;
+}
+.look .officers .isThumb {
+  cursor: pointer;
+}
+.look .officers .frame {
+  transition: scale 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (min-width: 760px) {
+  .top .dues .duesSlot,
+  .top .dues .duesCard {
+    top: 68px;
+  }
+  .look .officerText {
+    left: 67.5%;
+    right: clamp(24px, 3.5vw, 56px);
+  }
+  .look .officerText h2 {
+    font-size: clamp(40px, 4.1vw, 68px);
+    margin-bottom: 18px;
+  }
+  .look .officerText p {
+    font-size: 18px;
+    line-height: 1.6;
+  }
+  .top .quote {
+    top: clamp(96px, 15vh, 150px);
+  }
+}
+@media (hover: hover) {
+  .look .stepDots button:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .look .duesText1 .stepDots button:hover {
+    background: color-mix(in srgb, var(--color-brand) 12%, transparent);
+  }
+  .look .officers .isThumb:hover {
+    scale: 1.06;
+  }
+}
+@media (max-width: 759px) {
+  .top .dues .slotA {
+    top: 66px;
+    height: calc(38% - 102px);
+  }
+  .top .stepDots button:not(.on) {
+    display: none;
+  }
+  .top .quote {
+    top: 96px;
+  }
+}
+.look mark,
+.look p mark {
+  color: var(--color-ink);
+}
+.look:not(.calm) .idea {
+  margin-top: -58vh;
+  position: relative;
+  z-index: 3;
+  min-height: 0px;
+  padding: 14vh 0px clamp(70px, 13vh, 150px);
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-bg) 0%, transparent),
+    var(--color-bg) 14vh
+  );
+}
+.look.calm .idea {
+  min-height: 0px;
+  padding: clamp(70px, 12vh, 140px) 0px;
+}
+@media (max-width: 759px) {
+  .look .stepDots button:not(.on) {
+    display: none;
+  }
+}
+.look .reel,
+.look .officers .frame,
+.look .dues .duesImage,
+.look .statement .lineInner {
+  will-change: auto;
+}
+.look.calm .village.flat {
+  height: auto;
+}
+.look.calm .village.flat .mapCaption {
+  position: static;
+}
+.look .floating {
+  position: fixed;
+  z-index: 40;
+  top: 0px;
+  padding: 10px clamp(16px, 2.6vw, 40px);
+}
+.look .floating.brand {
+  left: 0px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+.look .floating.menuWrap {
+  right: 0px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.look .floating {
+  color: var(--color-surface);
+  text-shadow: rgba(0, 0, 0, 0.45) 0px 1px 18px;
+  transition:
+    color 0.35s,
+    text-shadow 0.35s;
+}
+.onLight .floating {
+  color: var(--color-ink);
+  text-shadow: none;
+}
+.look .menuButton {
+  min-height: 44px;
+  border: 0px;
+  background: none;
+  color: inherit;
+  font-style: inherit;
+  font-variant: inherit;
+  font-stretch: inherit;
+  line-height: inherit;
+  font-family: inherit;
+  font-optical-sizing: inherit;
+  font-size-adjust: inherit;
+  font-kerning: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-language-override: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0px;
+  cursor: pointer;
+}
+.look .menuButton i {
+  width: 15px;
+  height: 15px;
+  background: radial-gradient(circle, currentcolor 0px, currentcolor 2.2px, transparent 2.7px) 0px
+    0px / 7.5px 7.5px;
+  transition:
+    rotate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    scale 0.3s;
+}
+.look .menuButton[aria-expanded='true'] i {
+  rotate: 135deg;
+}
+.look .menuList button {
+  display: block;
+  border: 0px;
+  background: none;
+  color: inherit;
+  font-style: inherit;
+  font-variant: inherit;
+  font-stretch: inherit;
+  font-family: inherit;
+  font-optical-sizing: inherit;
+  font-size-adjust: inherit;
+  font-kerning: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-language-override: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0px;
+  height: 32px;
+  line-height: 32px;
+  overflow: hidden;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.look .menuList span {
+  display: block;
+  position: relative;
+  transition: translate 0.5s cubic-bezier(0.65, 0, 0.2, 1);
+}
+.look .menuList span::after {
+  content: attr(data-t);
+  position: absolute;
+  right: 0px;
+  top: 100%;
+}
+.look .menuButton:focus-visible,
+.look .menuList button:focus-visible {
+  outline: currentcolor solid 2px;
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .look .menuList button:hover span {
+    translate: 0px -100%;
+  }
+  .look .menuButton:hover i {
+    scale: 1.25;
+  }
+}
+@media (pointer: coarse) {
+  .look .menuList button {
+    height: 44px;
+    line-height: 44px;
+  }
+}
+.look .progress {
+  position: fixed;
+  z-index: 41;
+  inset: 0px 0px auto;
+  height: 3px;
+  background: var(--color-gold);
+  transform: scaleX(0);
+  transform-origin: 0px 50%;
+}
+.top .button {
+  min-height: 52px;
+  padding: 0px 34px;
+  border-radius: 999px;
+}
+.top .textLink {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0px 6px;
+}
+.top .textLink::after {
+  content: '→';
+  transition: translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (hover: hover) {
+  .top .textLink:hover::after {
+    translate: 6px;
+  }
+}
+@media (min-width: 760px) {
+  .look .officerText {
+    left: var(--tl, 60%);
+    right: clamp(24px, 3.5vw, 56px);
+    top: var(--tt, 64px);
+    bottom: var(--tb, 170px);
+    translate: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 35rem;
+  }
+  .look .officerText h2 {
+    font-size: clamp(32px, min(4.3vw, 8.4vh), 80px);
+    line-height: 1;
+    margin: 0.3em 0px 0.36em;
+    text-wrap: balance;
+  }
+  .look .officerText p {
+    font-size: clamp(16px, min(1.22vw, 2.5vh), 21px);
+    line-height: 1.55;
+    max-width: 31em;
+    text-wrap: pretty;
+  }
+  .look .officerTagList {
+    list-style: none;
+    margin: clamp(16px, 3.2vh, 36px) 0px 0px;
+    padding: 0px;
+    border-top: 1px solid var(--color-line);
+    counter-reset: tg 0;
+    max-width: 31em;
+  }
+  .look .officerTagList li {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    padding: clamp(7px, 1.25vh, 13px) 0px;
+    border-bottom: 1px solid var(--color-line);
+    font-size: clamp(12px, min(0.86vw, 1.8vh), 14.5px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 500;
+    counter-increment: tg 1;
+  }
+  .look .officerTagList li::before {
+    content: '0' counter(tg);
+    color: var(--color-brand);
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+  }
+  .look .officerCount {
+    flex-direction: column;
+    gap: 6px;
+    bottom: max(104px, var(--cb, 104px));
+  }
+  .look .officerCount b {
+    margin: 0px;
+  }
+  .look .officerCount span + span {
+    display: none;
+  }
+  .look .officerCount .officerNumber::after {
+    content: ' / 03';
+    font-weight: 400;
+    opacity: 0.6;
+    color: var(--color-ink);
+  }
+}
+@media (max-width: 759px) {
+  .look .officerTagList {
+    list-style: none;
+    margin: 12px 0px 0px;
+    padding: 0px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .look .officerTagList li + li::before {
+    content: '·';
+    margin-right: 8px;
+  }
+  .top .quote {
+    top: 84px;
+  }
+}
+.top .reel::after,
+.top .visitors .visitLayer::after,
+.top .officers .officerPhoto0::before {
+  content: '';
+  position: absolute;
+  left: 0px;
+  right: 0px;
+  top: 0px;
+  height: 150px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--evening-deep) 62%, transparent),
+    color-mix(in srgb, var(--evening-deep) 28%, transparent) 45%,
+    color-mix(in srgb, var(--evening-deep) 0%, transparent)
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+.top .reel::after {
+  opacity: var(--sc, 0);
+}
+.top .officers .officerPhoto0::before {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.top .officers.onPhoto .officerPhoto0::before {
+  opacity: 1;
+}
+.look .reelArrows {
+  align-items: center;
+}
+.look .reelArrows button {
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.3s;
+}
+.look .reelArrows button:active {
+  transform: none;
+  scale: 0.95;
+}
+@media (hover: hover) {
+  .look .reelArrows button:hover {
+    background: var(--color-gold);
+    color: var(--color-ink);
+    transform: none;
+    scale: 1.06;
+    box-shadow: rgba(0, 0, 0, 0.42) 0px 14px 34px;
+  }
+  .look .reelArrows button[data-reel='1']:hover svg {
+    transform: translateX(3px);
+  }
+  .look .reelArrows button[data-reel='-1']:hover svg {
+    transform: translateX(-3px);
+  }
+}
+.look:not(.calm) .idea {
+  margin-top: -50vh;
+  position: relative;
+  z-index: 3;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 6vh 0px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-bg) 0%, transparent),
+    var(--color-bg) 12vh
+  );
+}
+.look.calm .idea {
+  min-height: 0px;
+  padding: clamp(70px, 12vh, 140px) 0px;
+}
+.look .stepDots button {
+  opacity: 1;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 500;
+  font-size: 15px;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+.look .stepDots button.on {
+  border: 1.5px solid var(--color-gold);
+  color: var(--color-gold);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-gold) 12%, transparent);
+}
+.look .duesText1 .stepDots button {
+  border-color: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 90%, transparent);
+}
+.look .duesText1 .stepDots button.on {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+}
+@media (hover: hover) {
+  .look .stepDots button:hover {
+    opacity: 1;
+    border-color: var(--color-surface);
+    color: var(--color-surface);
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .look .duesText1 .stepDots button:hover {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--color-brand) 14%, transparent);
+  }
+}
+.look .button {
+  min-height: 52px;
+  padding: 0px 34px;
+  border-radius: 999px;
+}
+.look .textLink {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0px 6px;
+}
+.look .textLink::after {
+  content: '→';
+  transition: translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (hover: hover) {
+  .look .textLink:hover::after {
+    translate: 6px;
+  }
+}
+.look .progress {
+  position: fixed;
+  z-index: 41;
+  inset: 0px 0px auto;
+  height: 4px;
+  transform: scaleX(0);
+  transform-origin: 0px 50%;
+  background: linear-gradient(
+    90deg,
+    var(--evening-gold-deep),
+    var(--evening-gold) 30%,
+    var(--evening-gold-light) 72%,
+    var(--evening-gold-pale)
+  );
+  box-shadow:
+    color-mix(in srgb, var(--color-gold) 70%, transparent) 0px 0px 14px,
+    rgba(96, 66, 8, 0.35) 0px 1px 0px;
+}
+.look.calm .progress {
+  display: none;
+}
+.look .floating.brand {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 29px;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.look .floating.brand i {
+  font-style: normal;
+  color: var(--color-gold);
+  margin-left: 1px;
+}
+.onLight .floating.brand i {
+  color: var(--evening-gold-deep);
+}
+.look .menuButton {
+  gap: 14px;
+  min-height: 44px;
+  padding: 0px 0px 0px 4px;
+}
+.look .menuButton .menuWord {
+  display: block;
+  height: 1.3em;
+  line-height: 1.3em;
+  overflow: hidden;
+  text-align: right;
+}
+.look .menuButton .menuWord span {
+  display: block;
+  transition: translate 0.45s cubic-bezier(0.65, 0, 0.2, 1);
+}
+.look .menuButton[aria-expanded='true'] .menuWord span {
+  translate: 0px -100%;
+}
+.look .menuButton i {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid;
+  background: none;
+  rotate: none;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    scale 0.3s;
+}
+.look .menuButton i b {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: currentcolor;
+  transition:
+    translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    rotate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.look .menuButton i b:first-child {
+  translate: 0px -3px;
+}
+.look .menuButton i b:last-child {
+  translate: 0px 3px;
+}
+.look .menuButton[aria-expanded='true'] i {
+  rotate: none;
+}
+.look .menuButton[aria-expanded='true'] i b:first-child {
+  translate: 0px;
+  rotate: 45deg;
+}
+.look .menuButton[aria-expanded='true'] i b:last-child {
+  translate: 0px;
+  rotate: -45deg;
+}
+@media (hover: hover) {
+  .look .menuButton:hover i {
+    scale: 1.08;
+    background: var(--color-gold);
+    border-color: var(--color-gold);
+  }
+  .look .menuButton:hover i b {
+    background: var(--color-ink);
+  }
+  .look .menuButton:hover i b:first-child {
+    translate: 0px -4px;
+  }
+  .look .menuButton:hover i b:last-child {
+    translate: 0px 4px;
+  }
+  .look .menuButton[aria-expanded='true']:hover i b {
+    translate: 0px;
+  }
+}
+.look .menuList:not([hidden]) {
+  display: block;
+  width: min(360px, calc(100vw - 32px));
+  margin: 8px 0px 0px;
+  padding: 10px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(30, 69, 52, 0.94), rgba(11, 33, 24, 0.96));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    rgba(0, 0, 0, 0.6) 0px 30px 80px -24px,
+    rgba(255, 255, 255, 0.08) 0px 0px 0px 1px inset;
+  color: var(--color-surface);
+  text-shadow: none;
+  text-align: left;
+}
+.look .menuList button.menuItem {
+  display: grid;
+  grid-template-columns: 34px 1fr 24px;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  min-height: 54px;
+  padding: 0px 14px;
+  border: 0px;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font-style: inherit;
+  font-variant: inherit;
+  font-weight: inherit;
+  font-stretch: inherit;
+  font-size: inherit;
+  font-family: inherit;
+  font-optical-sizing: inherit;
+  font-size-adjust: inherit;
+  font-kerning: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-language-override: inherit;
+  text-transform: none;
+  letter-spacing: 0px;
+  line-height: 1;
+  overflow: visible;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.25s;
+}
+.look .menuList button.menuItem + button.menuItem {
+  box-shadow: rgba(255, 255, 255, 0.08) 0px -1px 0px;
+}
+.look .menuList .menuItem small {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--color-gold);
+  font-variant-numeric: tabular-nums;
+}
+.look .menuList .menuItem span {
+  display: block;
+  position: static;
+  font-family: var(--font-serif);
+  font-size: 29px;
+  letter-spacing: -0.01em;
+  transition: translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.look .menuList .menuItem span::after {
+  content: none;
+}
+.look .menuList .menuItem svg {
+  color: var(--color-gold);
+  opacity: 0;
+  translate: -10px;
+  transition:
+    opacity 0.25s,
+    translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.look .menuList .menuFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 14px 10px 6px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.look .menuList .menuFoot span {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.look .menuList .menuFoot .button {
+  height: auto;
+  min-height: 46px;
+  padding: 0px 28px;
+  line-height: 1;
+  overflow: visible;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  font-weight: 600;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: 999px;
+}
+.look .menuList button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .look .menuList .menuItem:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .look .menuList .menuItem:hover span {
+    translate: 6px;
+  }
+  .look .menuList .menuItem:hover svg {
+    opacity: 1;
+    translate: 0px;
+  }
+  .look .menuList .menuFoot .button:hover {
+    background: var(--color-gold);
+  }
+}
+@media (max-width: 759px) {
+  .look .floating.brand {
+    font-size: 26px;
+  }
+  .look .menuList .menuItem span {
+    font-size: 27px;
+  }
+}
+
+/* The flat drawing that stands in for the 3D village. */
+.look .village.flat > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.look.calm .village.flat > svg {
+  position: static;
+  height: auto;
+}
+
+/* Sign in is a link that looks like the button of the sample. */
+.look a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* Read out, not shown: the whole of a text that is drawn word by word. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A word of a heading, in a frame it can rise into. */
+.wordClip {
+  display: inline-block;
+  overflow: hidden;
+  margin: -0.06em 0 -0.16em;
+  padding: 0.06em 0.04em 0.16em 0;
+}
+.wordInner {
+  display: inline-block;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+/* The links of the foot look like its buttons. */
+/* A link stands like the buttons beside it, whose words sit in the middle of their height. */
+.look .footerColumns a {
+  display: flex;
+  align-items: center;
+  color: inherit;
+}
+
+/* The column of digits that rolls up inside one place of the clock. */
+.digitRoll {
+  display: block;
+}

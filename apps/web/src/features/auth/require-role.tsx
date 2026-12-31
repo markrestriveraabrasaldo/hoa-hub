@@ -21,6 +21,8 @@ const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   // In the order they are set up: an HOA needs an area to look after.
   { to: '/estates', label: 'Estates and areas', tab: { label: 'Estates', icon: 'map' } },
   { to: '/hoas', label: 'HOAs', tab: { label: 'HOAs', icon: 'house' } },
+  // The public home page, the privacy policy and the terms (add-public-pages).
+  { to: '/app-pages', label: 'App and pages' },
 ];
 const hoaAdminMenu = (waiting: WaitingCounts | undefined, news: number): readonly MenuItem[] => [
   {

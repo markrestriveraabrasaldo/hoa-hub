@@ -229,6 +229,23 @@ describe('the notifications', () => {
     }
   });
 
+  it('An important change: says that the privacy policy and the terms changed, and leads to the policy', async () => {
+    stubBackend({
+      'GET auth/me': signedIn,
+      [NEWS]: page([{ id: 4, isNew: true, kind: 'pages_changed', at: ANA.at }]),
+    });
+    openApp('/notifications');
+
+    expect(await rowsOf('Today')).toEqual([
+      '2:14 PM New Privacy policy and terms Read what is new Changed',
+    ]);
+    expect(
+      screen.getByRole('link', {
+        name: 'New, The privacy policy and the terms were changed, 2:14 PM',
+      }),
+    ).toHaveAttribute('href', '/privacy');
+  });
+
   it('are marked as new until the person has opened them', async () => {
     const backend = stubBackend({
       'GET auth/me': signedIn,

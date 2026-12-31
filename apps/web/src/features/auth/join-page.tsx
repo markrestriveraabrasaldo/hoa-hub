@@ -6,6 +6,7 @@ import { focusStep, FormPart, FormParts, StepButtons } from '../../components/fo
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
+import { SmallPrint } from '../../components/small-print.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { Steps } from '../../components/steps.tsx';
 import { TextField } from '../../components/text-field.tsx';
@@ -62,6 +63,7 @@ export function JoinPage() {
           )
         }
       </Loaded>
+      <SmallPrint inNewTab />
     </Screen>
   );
 }

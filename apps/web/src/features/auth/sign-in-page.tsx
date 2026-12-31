@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '../../components/button.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
+import { SmallPrint } from '../../components/small-print.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
@@ -96,6 +97,7 @@ export function SignInPage() {
           </p>
         </ActionArea>
       </form>
+      <SmallPrint inNewTab />
     </Screen>
   );
 }

@@ -1,0 +1,24 @@
+/* Two quiet links under a form or at the end of a page. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--size-stack-gap);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  color: var(--color-muted);
+  text-decoration-color: var(--color-line);
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .links a:hover {
+    color: var(--color-ink);
+  }
+}

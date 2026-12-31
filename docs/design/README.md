@@ -32,6 +32,7 @@ The app says things in sentences. Very large type, no boxes, statuses as words. 
 | --- | --- |
 | [foundations.md](foundations.md) | Rules shared by every direction: screen list, layout, placement rules, status colors, icons, accessibility. Read this first. |
 | [site-plan.md](site-plan.md), [paper-pass.md](paper-pass.md), [plain-talk.md](plain-talk.md) | One spec per direction: fonts, type scale, colors, shapes, and every component with its exact values. |
+| [tokens/evening.css](tokens/evening.css), [public-pages-photos.md](public-pages-photos.md) | The colours and fonts of the public pages (the home page, the privacy policy and the terms), and where the photos of the home page come from. See "The public pages" in paper-pass.md. |
 | [color-themes.md](color-themes.md) | The six brand colors we compared, with contrast numbers, and why Pine was used for the directions. |
 | [tokens/](tokens/) | The same values as CSS custom properties (`site-plan.css`, `paper-pass.css`, `plain-talk.css`) and as one `tokens.json`. |
 | [icons.svg](icons.svg) | The 22 line icons as an SVG sprite. |
