@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
   done,
@@ -29,10 +29,13 @@ const admin = (codeStep: 'set_up' | 'enter' | null) =>
     codeStep,
   });
 const button = (name: string) => screen.getByRole('button', { name });
+const way = (name: string) => screen.getByRole('radio', { name });
+const QR = { name: /QR code/ };
+const LINK = `otpauth://totp/app.example.com:b?secret=${KEY}&issuer=app.example.com`;
 const startSetup = () =>
   stubBackend({
     'GET auth/me': admin('set_up'),
-    [`POST ${CODE}/start`]: answer({ key: KEY, link: `otpauth://totp/a:b?secret=${KEY}` }),
+    [`POST ${CODE}/start`]: answer({ key: KEY, link: LINK }),
     [`POST ${CODE}/finish`]: answer({ backupCodes: BACKUPS }),
   });
 const startTyping = (reply = done) =>
@@ -48,14 +51,31 @@ const startAccount = (me = signedInAsAdmin, backupCodesLeft = 7) =>
     [`GET ${CODE}`]: answer({ isOn: true, backupCodesLeft }),
   });
 
+const onAComputer = () =>
+  vi.spyOn(window, 'matchMedia').mockImplementation((media) =>
+    Object.assign(new EventTarget(), {
+      media,
+      matches: media === '(min-width: 760px)',
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    }),
+  );
+const stepsOf = (name: string) =>
+  within(screen.getByRole('region', { name }))
+    .getAllByRole('listitem')
+    .map((step) => step.textContent);
+
 describe('setting up a sign-in code', () => {
   it('comes before every page, and leads on to the one that was asked for', async () => {
     const { sent, replies } = startSetup();
     const { user, address } = openApp('/account');
 
     expect(await screen.findByRole('heading', { name: 'Set up your sign-in code' })).toBeVisible();
-    expect(await screen.findByRole('img', { name: /QR code/ })).toBeVisible();
+    await user.click(await screen.findByRole('radio', { name: 'Scan the QR code' }));
+    expect(screen.getByRole('img', QR)).toBeVisible();
     expect(screen.queryByRole('navigation')).toBeNull();
+    await user.click(way('Use the key'));
     await user.click(button('Copy key'));
     expect(await screen.findByText('The key is copied.')).toBeVisible();
     expect(await navigator.clipboard.readText()).toBe(KEY);
@@ -82,7 +102,7 @@ describe('setting up a sign-in code', () => {
     replies[`POST ${CODE}/finish`] = WRONG;
     const { user } = openApp('/');
 
-    await screen.findByRole('img', { name: /QR code/ });
+    await screen.findByRole('radio', { name: 'Use the key' });
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Not allowed'));
     await user.click(button('Copy key'));
     expect(await screen.findByText(/could not be copied/)).toBeVisible();
@@ -91,7 +111,98 @@ describe('setting up a sign-in code', () => {
     await user.click(button('Check the code'));
     expect(await screen.findByText('That is not the code.')).toBeVisible();
     await user.click(button('Back'));
-    expect(screen.getByRole('img', { name: /QR code/ })).toBeVisible();
+    expect(button('Copy key')).toBeVisible();
+  });
+});
+
+describe('the guide for the authenticator app', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('On a phone: the steps for the key come first, without the QR code', async () => {
+    startSetup();
+    openApp('/');
+
+    expect(await screen.findByRole('radio', { name: 'Use the key' })).toBeChecked();
+    const steps = stepsOf('Use the key');
+    expect(steps).toHaveLength(5);
+    expect(steps[0]).toContain('JBSW Y3DP EHPK 3PXP');
+    expect(steps[2]).toContain('Enter a setup key');
+    expect(steps[3]).toContain('one long line');
+    expect(button('Copy key')).toBeVisible();
+    expect(screen.queryByRole('img', QR)).toBeNull();
+  });
+
+  it('On a computer: the steps for the QR code come first, with the QR code', async () => {
+    onAComputer();
+    startSetup();
+    openApp('/');
+
+    expect(await screen.findByRole('radio', { name: 'Scan the QR code' })).toBeChecked();
+    const steps = stepsOf('Scan the QR code');
+    expect(steps).toHaveLength(4);
+    expect(steps[1]).toContain('Scan a QR code');
+    expect(screen.getByRole('img', QR)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Copy key' })).toBeNull();
+  });
+
+  it('The other way: its steps take the place of the first', async () => {
+    startSetup();
+    const { user } = openApp('/');
+
+    await user.click(await screen.findByRole('radio', { name: 'Scan the QR code' }));
+    expect(screen.getByRole('region', { name: 'Scan the QR code' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Use the key' })).toBeNull();
+    expect(button('I added it')).toBeVisible();
+
+    await user.click(way('Use the key'));
+    expect(screen.getByRole('region', { name: 'Use the key' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Scan the QR code' })).toBeNull();
+  });
+
+  it('From the note: Use the key under the QR code opens the steps for the key', async () => {
+    onAComputer();
+    startSetup();
+    const { user } = openApp('/');
+
+    expect(await screen.findByText(/cannot scan its own screen/)).toBeVisible();
+    await user.click(button('Use the key'));
+    expect(way('Use the key')).toBeChecked();
+    expect(button('Copy key')).toBeVisible();
+  });
+
+  it('Back from the code: the way that was picked is still picked', async () => {
+    startSetup();
+    const { user } = openApp('/');
+
+    await user.click(await screen.findByRole('radio', { name: 'Scan the QR code' }));
+    await user.click(button('I added it'));
+    await user.click(button('Back'));
+    expect(way('Scan the QR code')).toBeChecked();
+    expect(screen.getByRole('img', QR)).toBeVisible();
+  });
+
+  it('The name from the QR code: the steps and the example say it', async () => {
+    startSetup();
+    const { user } = openApp('/');
+
+    await user.click(await screen.findByRole('radio', { name: 'Scan the QR code' }));
+    expect(stepsOf('Scan the QR code')[3]).toContain('app.example.com');
+    await user.click(button('I added it'));
+    const example = within(screen.getByRole('region', { name: 'Example' }));
+    expect(example.getByText('app.example.com')).toBeVisible();
+    expect(example.getByText(/This is an example/)).toBeVisible();
+    expect(screen.getByText(/If they change while you type/)).toBeVisible();
+  });
+
+  it('Signing in later: no example is shown', async () => {
+    startTyping();
+    openApp('/account');
+
+    expect(await screen.findByLabelText(APP_CODE)).toBeVisible();
+    expect(screen.getByText('The 6 numbers that it shows now.')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Example' })).toBeNull();
   });
 });
 
@@ -200,7 +311,8 @@ describe('the sign-in code on the account page', () => {
     await user.clear(screen.getByLabelText('Code'));
     await user.type(screen.getByLabelText('Code'), '7KQ2-M9XT');
     await user.click(button('Continue'));
-    expect(await screen.findByRole('img', { name: /QR code/ })).toBeVisible();
+    await user.click(await screen.findByRole('radio', { name: 'Scan the QR code' }));
+    expect(screen.getByRole('img', QR)).toBeVisible();
     expect(sent[`POST ${CODE}/start`]).toEqual([{ code: '000000' }, { code: '7KQ2-M9XT' }]);
   });
 
