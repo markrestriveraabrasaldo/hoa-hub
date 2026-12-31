@@ -7,6 +7,7 @@ import {
   type GateNews,
   type MoneyNews,
   notifications,
+  type SiteNews,
 } from '../notifications/notifications.schema.js';
 
 interface Told {
@@ -16,8 +17,8 @@ interface Told {
   readonly isNew: boolean;
 }
 
-/** What someone was told, about a gate or about money. */
-export type News = PassNews | (Told & MoneyNews);
+/** What someone was told, about a gate, about money or about the public pages. */
+export type News = PassNews | (Told & MoneyNews) | (Told & SiteNews);
 
 /** News of a gate or a pass with everything there is to say about it. What does not fit its `kind` is empty. */
 export interface PassNews extends Told {
@@ -82,7 +83,7 @@ export async function readNews(
     .limit(limit)
     .offset(offset);
   return rows.map(({ news, eventGate, ...row }) =>
-    isAboutMoney(news)
+    isAboutMoney(news) || news.kind === 'pages_changed'
       ? { id: row.id, at: row.at, isNew: row.isNew, ...news }
       : {
           ...row,
@@ -93,12 +94,13 @@ export async function readNews(
 }
 
 /** Only news about money has an amount. */
-function isAboutMoney(news: GateNews | MoneyNews): news is MoneyNews {
+function isAboutMoney(news: GateNews | MoneyNews | SiteNews): news is MoneyNews {
   return 'amount' in news;
 }
 
+/** Only news of a gate or a pass says which gate. */
 export function isPassNews(news: News): news is PassNews {
-  return !('amount' in news);
+  return 'gate' in news;
 }
 
 /** Where the HOA or the estate is, for the times in what it tells people. */

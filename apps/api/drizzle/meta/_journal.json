@@ -309,6 +309,13 @@
       "when": 1798662131405,
       "tag": "0043_sign_in_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798717110310,
+      "tag": "0044_add_site_versions",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,7 @@ import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
 import { PaymentsModule } from '../src/payments/payments.module.js';
+import { SiteModule } from '../src/site/site.module.js';
 import { ReceiptsService } from '../src/payments/receipts.service.js';
 import { FakeFileStorage } from './fake-file-storage.js';
 import { FakeEmailSender } from './fake-email-sender.js';
@@ -132,6 +133,7 @@ export async function startTestApp({
       PaymentsModule,
       MapModule,
       GatePassModule,
+      SiteModule,
     ],
   })
     .overrideProvider(EmailSender)
