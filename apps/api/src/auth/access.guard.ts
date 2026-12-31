@@ -3,9 +3,17 @@ import { Reflector } from '@nestjs/core';
 import { AppConfig } from '../config/app-config.js';
 import { ForbiddenError, NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
-import { type Access, ACCESS_RULE, type AccessRule, type RequestWithCaller } from './access.js';
+import {
+  type Access,
+  ACCESS_RULE,
+  type AccessRule,
+  BEFORE_CODE,
+  type RequestWithCaller,
+} from './access.js';
+import { SignInCodeNeededError } from './auth-errors.js';
 import { AUTH, type Auth } from './auth.js';
 import { type Caller, CallerService } from './caller.js';
+import { type CodeSession, SignInCodeService } from './sign-in-code.service.js';
 import { type LiveSession, SessionLimits } from './session-limits.js';
 
 /**
@@ -23,6 +31,7 @@ export class AccessGuard implements CanActivate {
     @Inject(AUTH) private readonly auth: Auth,
     private readonly callers: CallerService,
     private readonly sessionLimits: SessionLimits,
+    private readonly signInCodes: SignInCodeService,
     private readonly logger: AppLogger,
     private readonly config: AppConfig,
   ) {}
@@ -54,6 +63,17 @@ export class AccessGuard implements CanActivate {
       throw new UnauthenticatedError();
     }
 
+    const codeStep = await this.signInCodes.stepFor(session, caller, request.headers.cookie);
+    const isBeforeCode =
+      this.reflector.getAllAndOverride<true | undefined>(BEFORE_CODE, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? false;
+    if (codeStep !== undefined && !isBeforeCode) {
+      // Before anything about roles, so that a stolen password learns nothing.
+      throw new SignInCodeNeededError();
+    }
+
     if (rule === undefined) {
       // A developer forgot to say who the route is for. Closed until they do.
       this.logger.warn('route_without_access_rule', { route });
@@ -75,13 +95,14 @@ export class AccessGuard implements CanActivate {
 
     request.caller = caller;
     request.sessionId = session.id;
+    request.codeStep = codeStep;
     return true;
   }
 
   /** The session the cookie points to and its account, if it is still alive on the server. */
   private async sessionFromCookie(
     request: RequestWithCaller,
-  ): Promise<(LiveSession & { readonly accountId: number }) | undefined> {
+  ): Promise<(LiveSession & CodeSession & { readonly accountId: number }) | undefined> {
     const { cookie } = request.headers;
     if (cookie === undefined) {
       return undefined;
@@ -94,6 +115,7 @@ export class AccessGuard implements CanActivate {
     return {
       id: Number(found.session.id),
       updatedAt: found.session.updatedAt,
+      codePassedAt: found.session.codePassedAt ?? null,
       accountId: Number(found.user.id),
     };
   }

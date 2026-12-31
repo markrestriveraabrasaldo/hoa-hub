@@ -3,6 +3,7 @@ import { asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { AUDIT_ACTIONS } from './audit.js';
+import { forgetSignInCode } from './sign-in-code.service.js';
 import { LastAdminError, NotRemovedError } from './auth-errors.js';
 import {
   accountCredentials,
@@ -186,6 +187,7 @@ export class LeavingService {
     // The ways to sign in go too. A linked Google account names a person.
     await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
     await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
+    await forgetSignInCode(tx, accountId);
     await tx.insert(auditEntries).values({
       ...owner,
       actorAccountId: caller.accountId,

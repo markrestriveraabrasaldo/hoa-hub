@@ -1,13 +1,15 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { TEST_AUTH_SECRET } from '../../test/accounts.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { FakeJobsModule } from '../../test/fake-jobs.module.js';
 import { FakeFileStorage } from '../../test/fake-file-storage.js';
 import { FakeEmailSender } from '../../test/fake-email-sender.js';
 import { AUTH, type Auth } from '../auth/auth.js';
 import { AuthModule } from '../auth/auth.module.js';
-import { accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import { accounts, hoas, lots, memberships, signInCodes } from '../auth/auth.schema.js';
+import { CodeVault } from '../auth/one-time-codes.js';
 import { ConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { EmailSender } from '../email/email-sender.js';
@@ -18,7 +20,7 @@ import { LoggingModule } from '../logging/logging.module.js';
 import { asGeoJson } from '../map/geometry.js';
 import { mapLots, mapPlaces, mapRoads, mapVersions, planImages } from '../map/map.schema.js';
 import { allocations, charges, duesSettings, payments } from '../payments/payments.schema.js';
-import { SEED_PASSWORD } from './seed-data.js';
+import { SEED_CODE_KEY, SEED_PASSWORD } from './seed-data.js';
 import { assertLocalDatabase, seedDatabase, SeedNotAllowedError } from './seed-database.js';
 
 describe('seedDatabase', () => {
@@ -56,7 +58,7 @@ describe('seedDatabase', () => {
   });
 
   it('fills an empty database with an estate, five HOAs, their lots and an account for every role', async () => {
-    const summary = await seedDatabase(db, files);
+    const summary = await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     expect(summary).toEqual({
       estates: 1,
@@ -91,7 +93,7 @@ describe('seedDatabase', () => {
   });
 
   it('puts every member on a lot of their own HOA', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const members = await testDatabase.across((tx) =>
       tx
@@ -124,7 +126,7 @@ describe('seedDatabase', () => {
     ['WC-3C', 'Lot 1', ['WC Shared Gate'], ['East Outer Gate', 'West Outer Gate']],
     ['Two Thousand Lots Estate', 'Block 1, Lot 1', ['Main Gate'], []],
   ])('lets visitors of %s, %s in at its own gates', async (hoa, lot, village, outer) => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const found = await testDatabase.across(async (tx) => {
       const [row] = await tx
@@ -141,7 +143,7 @@ describe('seedDatabase', () => {
   });
 
   it('stores no phone number and only test-domain email addresses', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const rows = await db.select({ email: accounts.email, phone: accounts.phone }).from(accounts);
 
@@ -153,7 +155,10 @@ describe('seedDatabase', () => {
 
   it('bills every lot for the last months, and pays some of it', async () => {
     // Already January in Manila, still December in UTC.
-    await seedDatabase(db, files, { now: new Date('2026-12-31T17:00:00Z') });
+    await seedDatabase(db, files, {
+      now: new Date('2026-12-31T17:00:00Z'),
+      authSecret: TEST_AUTH_SECRET,
+    });
 
     const bills = await testDatabase.across((tx) =>
       tx
@@ -203,7 +208,7 @@ describe('seedDatabase', () => {
   });
 
   it('has only made-up payment references, and nothing that looks like an account number', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const rows = await testDatabase.across((tx) =>
       tx.select({ reference: payments.referenceNumber }).from(payments),
@@ -223,7 +228,7 @@ describe('seedDatabase', () => {
   });
 
   it('publishes a map for each HOA, with traced lots, a pin, places, roads and made-up plans', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const versions = await testDatabase.across((tx) =>
       tx
@@ -278,7 +283,7 @@ describe('seedDatabase', () => {
   });
 
   it('draws lots that are valid shapes and never overlap', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const [found] = await testDatabase.across((tx) =>
       tx
@@ -296,8 +301,23 @@ describe('seedDatabase', () => {
     expect(found).toEqual({ crossing: 0, overlapping: 0 });
   });
 
+  it('sets up a sign-in code for the admins and the Product Owner, and for nobody else', async () => {
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
+    const people = await db
+      .select({ email: accounts.email, accountId: accounts.id, secret: signInCodes.secret })
+      .from(signInCodes)
+      .innerJoin(accounts, eq(accounts.id, signInCodes.accountId));
+
+    expect(people.map(({ email }) => email)).toContain('sam.navarro@hoa-hub.test');
+    expect(people.map(({ email }) => email)).not.toContain('juan.cruz@hoa-hub.test');
+    const vault = new CodeVault(TEST_AUTH_SECRET);
+    for (const { secret, accountId } of people) {
+      expect(vault.open(secret ?? '', accountId)).toBe(SEED_CODE_KEY);
+    }
+  });
+
   it('creates accounts that can sign in with the seed password', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
     const signedIn = await auth.api.signInEmail({
       body: { email: 'juan.cruz@hoa-hub.test', password: SEED_PASSWORD },
@@ -312,9 +332,11 @@ describe('seedDatabase', () => {
   });
 
   it('refuses a database that already has data, and adds nothing', async () => {
-    await seedDatabase(db, files);
+    await seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET });
 
-    await expect(seedDatabase(db, files)).rejects.toBeInstanceOf(SeedNotAllowedError);
+    await expect(seedDatabase(db, files, { authSecret: TEST_AUTH_SECRET })).rejects.toBeInstanceOf(
+      SeedNotAllowedError,
+    );
     expect(await db.$count(accounts)).toBe(22);
     expect(await testDatabase.across((tx) => tx.$count(hoas))).toBe(5);
   });

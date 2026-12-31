@@ -1,7 +1,14 @@
 import type { ServerResponse } from 'node:http';
 import { Body, Controller, Get, Headers, HttpCode, Post, Res } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, Public } from './access.js';
+import {
+  Allow,
+  BeforeCode,
+  type CodeStep,
+  CurrentCaller,
+  CurrentCodeStep,
+  Public,
+} from './access.js';
 import { emailSchema } from './auth-input.js';
 import type { EstateRole, HoaRole } from './auth.schema.js';
 import type { Caller } from './caller.js';
@@ -26,6 +33,8 @@ export interface MeResponse {
   } | null;
   /** Only for the admins and guards of an estate. */
   readonly estate: { readonly estateName: string; readonly role: EstateRole } | null;
+  /** What an admin still has to do before anything else opens. Empty for everyone else. */
+  readonly codeStep: CodeStep | null;
 }
 
 @Controller('auth')
@@ -48,6 +57,7 @@ export class SignInController {
   }
 
   @Allow('signed_in')
+  @BeforeCode()
   @Post('sign-out')
   @HttpCode(204)
   async signOut(
@@ -59,8 +69,12 @@ export class SignInController {
   }
 
   @Allow('signed_in')
+  @BeforeCode()
   @Get('me')
-  me(@CurrentCaller() caller: Caller): MeResponse {
+  me(
+    @CurrentCaller() caller: Caller,
+    @CurrentCodeStep() codeStep: CodeStep | undefined,
+  ): MeResponse {
     const { membership, estateMembership } = caller;
     return {
       isProductOwner: caller.isProductOwner,
@@ -72,6 +86,7 @@ export class SignInController {
         estateMembership === undefined
           ? null
           : { estateName: estateMembership.estateName, role: estateMembership.role },
+      codeStep: codeStep ?? null,
     };
   }
 }

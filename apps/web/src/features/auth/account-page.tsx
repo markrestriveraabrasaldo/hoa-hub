@@ -13,13 +13,15 @@ import { TabIcon } from '../../components/tab-icon.tsx';
 import { useOpened } from '../../hooks/use-opened.ts';
 import styles from './account.module.css';
 import type { Me, OwnAccount } from './auth-api.ts';
+import { codeStatusQuery } from './code-api.ts';
+import { CodeDrawer, codesLeftText, TurnOffDrawer } from './code-drawer.tsx';
 import { OfficeDrawer, OfficeRow } from './hoa-office.tsx';
 import { ROLE_NAMES } from './invite-rows.tsx';
 import { fetchOwnDetails, fetchOwnGates } from './member-api.ts';
 import { PasswordDrawer } from './password-drawer.tsx';
 import { placeOf } from './person-text.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { meQuery, ownAccountQuery } from './use-me.ts';
+import { isAdminOf, meQuery, ownAccountQuery } from './use-me.ts';
 
 /** Who is signed in, and how: on a phone screen for a member or a guard, at the desk for the others. */
 export function AccountPage() {
@@ -55,14 +57,20 @@ export function AccountPage() {
 
 function Account({ me, children }: { readonly me: Me; readonly children: ReactNode }) {
   const account = useQuery(ownAccountQuery);
-  const opened = useOpened<'password' | 'office'>();
+  const opened = useOpened<'password' | 'office' | 'code' | 'help'>();
   const isOpen = opened.item === 'password';
+  const isAdmin = isAdminOf(me);
+  const code = useQuery({ ...codeStatusQuery, enabled: isAdmin });
 
   return (
     <WithDrawer
       beside={
         opened.item === 'office' ? (
           <OfficeDrawer onClose={opened.close} />
+        ) : opened.item === 'code' ? (
+          <CodeDrawer onClose={opened.close} />
+        ) : opened.item === 'help' ? (
+          <TurnOffDrawer onClose={opened.close} />
         ) : account.data === undefined ? null : isOpen ? (
           <PasswordDrawer account={account.data} onClose={opened.close} />
         ) : (
@@ -117,8 +125,53 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
                     </>
                   }
                 />
+                {isAdmin ? (
+                  <Row
+                    title="Sign-in code"
+                    line={
+                      code.data === undefined
+                        ? 'From your authenticator app'
+                        : codesLeftText(code.data.backupCodesLeft)
+                    }
+                    start={<Way icon="lock" isOn={code.data?.isOn === true} />}
+                    isPicked={opened.item === 'code'}
+                    end={
+                      <>
+                        {code.data?.isOn === true ? <On /> : null}
+                        <RowButton
+                          label="Change your sign-in code"
+                          isOpen={opened.item === 'code'}
+                          onPress={(button) => {
+                            opened.show('code', button);
+                          }}
+                        />
+                      </>
+                    }
+                  />
+                ) : null}
               </Rows>
             </Group>
+            {me.isProductOwner ? (
+              <Group title="Help an admin">
+                <Rows label="Help an admin">
+                  <Row
+                    title="An admin lost their phone"
+                    line="Turn off their sign-in code"
+                    start={<Way icon="phone" isOn />}
+                    isPicked={opened.item === 'help'}
+                    end={
+                      <RowButton
+                        label="Turn off the sign-in code of an admin"
+                        isOpen={opened.item === 'help'}
+                        onPress={(button) => {
+                          opened.show('help', button);
+                        }}
+                      />
+                    }
+                  />
+                </Rows>
+              </Group>
+            ) : null}
             <div className={styles.facts}>
               <Leaders
                 items={[whereOf(me), { label: 'Mobile number', value: own.phone ?? 'None' }]}
@@ -167,7 +220,13 @@ function whereOf({ membership, estate }: Me): { label: string; value: string } {
     : { label: 'Estate', value: estate.estateName };
 }
 
-function Way({ icon, isOn }: { readonly icon: 'google' | 'key'; readonly isOn: boolean }) {
+function Way({
+  icon,
+  isOn,
+}: {
+  readonly icon: 'google' | 'key' | 'lock' | 'phone';
+  readonly isOn: boolean;
+}) {
   return (
     <span className={isOn ? styles.badge : `${styles.badge} ${styles.empty}`}>
       <TabIcon name={icon} />

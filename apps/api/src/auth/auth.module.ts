@@ -40,6 +40,8 @@ import { PasswordResetService } from './password-reset.service.js';
 import { RemovalSteps } from './removal-steps.js';
 import { RequestDeadlinesService } from './request-deadlines.service.js';
 import { SessionLimits } from './session-limits.js';
+import { SignInCodeController } from './sign-in-code.controller.js';
+import { SignInCodeService } from './sign-in-code.service.js';
 import { SignInController } from './sign-in.controller.js';
 import { SignInLockout } from './sign-in-lockout.js';
 import { SignInService } from './sign-in.service.js';
@@ -51,6 +53,7 @@ import { SupportService } from './support.service.js';
   controllers: [
     SignInController,
     AccountController,
+    SignInCodeController,
     EmailVerificationController,
     PasswordResetController,
     PasswordChangeController,
@@ -83,6 +86,7 @@ import { SupportService } from './support.service.js';
     PasswordChangeService,
     GoogleSignInService,
     SessionLimits,
+    SignInCodeService,
     SignInService,
     HoasService,
     HoaContactService,

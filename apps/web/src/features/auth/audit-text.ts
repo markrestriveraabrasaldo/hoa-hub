@@ -27,6 +27,18 @@ const WORDING: Readonly<
     say: (_, person) => `Password sign-in for ${person} was locked for 15 minutes`,
   },
   password_reset: { area: 'Sign-in', say: (_, person) => `${person} reset their password` },
+  sign_in_code_set_up: {
+    area: 'Sign-in',
+    say: (_, person) => `${person} set up a sign-in code`,
+  },
+  sign_in_code_locked: {
+    area: 'Sign-in',
+    say: (_, person) => `Sign-in codes for ${person} were locked for 15 minutes`,
+  },
+  sign_in_code_turned_off: {
+    area: 'Sign-in',
+    say: (who, person) => `${who} turned off the sign-in code of ${person}`,
+  },
   invite_sent: {
     area: 'Invite',
     say: (who, _, { invitedEmail }) => `${who} invited ${invitedEmail ?? 'someone'}`,

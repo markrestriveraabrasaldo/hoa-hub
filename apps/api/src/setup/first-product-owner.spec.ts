@@ -1,5 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { codeAt, stepAt } from '../auth/one-time-codes.js';
 import { createAccount } from '../../test/accounts.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
@@ -42,7 +44,7 @@ describe('adding the first Product Owner', () => {
     await expect(db.$count(accountCredentials)).resolves.toBe(0);
   });
 
-  it('lets them set a password by email, sign in and see the HOAs', async () => {
+  it('lets them set a password by email, sign in with a code and see the HOAs', async () => {
     await addFirstProductOwner(db, OWNER);
 
     await testApp.send('POST', 'auth/password-reset/request', { body: { email: OWNER.email } });
@@ -56,7 +58,15 @@ describe('adding the first Product Owner', () => {
     const signIn = await testApp.send('POST', 'auth/sign-in', {
       body: { email: OWNER.email, password: PASSWORD },
     });
-    const hoas = await testApp.send('GET', 'hoas', { cookie: signIn.cookie });
+    const { cookie } = signIn;
+    // As every Product Owner, they set up a sign-in code before anything opens.
+    const setup = await testApp.send('POST', 'auth/sign-in-code/start', { cookie, body: {} });
+    const { key } = z.object({ key: z.string() }).parse(setup.body);
+    await testApp.send('POST', 'auth/sign-in-code/finish', {
+      cookie,
+      body: { code: codeAt(key, stepAt(new Date())) },
+    });
+    const hoas = await testApp.send('GET', 'hoas', { cookie });
 
     expect([reset.status, signIn.status, hoas.status]).toEqual([204, 204, 200]);
   });

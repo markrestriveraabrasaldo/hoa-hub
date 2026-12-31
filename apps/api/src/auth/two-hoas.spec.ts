@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { TEST_AUTH_SECRET, TRUSTED_COOKIE } from '../../test/accounts.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
 import { SEED_PASSWORD, TWO_SEED_HOAS } from '../seed/seed-data.js';
@@ -89,7 +90,10 @@ describe('two HOAs side by side', () => {
   beforeEach(async () => {
     await testDatabase.reset();
     testApp.emails.sent.length = 0;
-    await seedDatabase(testDatabase.db, testApp.files, { hoas: TWO_SEED_HOAS });
+    await seedDatabase(testDatabase.db, testApp.files, {
+      hoas: TWO_SEED_HOAS,
+      authSecret: TEST_AUTH_SECRET,
+    });
     greenfield = await villageNamed('Greenfield Village');
     wcVillage = await villageNamed('WC-3A');
     maria = await signedIn('maria.lim@hoa-hub.test');
@@ -115,7 +119,8 @@ describe('two HOAs side by side', () => {
   async function signedIn(email: string): Promise<string> {
     const answer = await post('auth/sign-in', undefined, { email, password: SEED_PASSWORD });
     expect(answer.status).toBe(204);
-    return answer.cookie;
+    // A browser that the seeded admins trust.
+    return `${answer.cookie}; ${TRUSTED_COOKIE}`;
   }
 
   it('takes a resident from sign-up to removal, and out of the other HOA all the way', async () => {

@@ -12,12 +12,15 @@ export const ME_KEY = ['auth', 'me'] as const;
 /** Where the cache keeps how many things wait for an admin. */
 export const WAITING_COUNTS_KEY = ['waiting-counts'] as const;
 
+/** The session has ended, or an admin has to type their sign-in code first. */
+const SIGN_IN_AGAIN: readonly string[] = ['not_signed_in', 'sign_in_code_needed'];
+
 /** The one cache for data from the backend (WEB-3). It lives in memory only, never on the device. */
 export function createQueryClient(): QueryClient {
   // When any request finds the session has ended, ask again who is signed in.
-  // The answer sends the person to the sign-in page.
+  // The answer sends the person to the sign-in page, or asks for the code.
   const noticeSessionEnd = (error: Error): void => {
-    if (error instanceof ApiError && error.code === 'not_signed_in') {
+    if (error instanceof ApiError && SIGN_IN_AGAIN.includes(error.code)) {
       void client.invalidateQueries({ queryKey: ME_KEY });
     }
   };

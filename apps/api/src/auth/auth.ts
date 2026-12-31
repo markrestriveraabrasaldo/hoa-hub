@@ -74,6 +74,10 @@ export function createAuth(db: Database, config: AppConfig) {
       // the idle limit for admins (sign-in spec, "Session limits").
       expiresIn: SESSION_DAYS * 24 * 60 * 60,
       disableSessionRefresh: true,
+      additionalFields: {
+        // Written by `SignInCodeService` alone.
+        codePassedAt: { type: 'date', required: false, input: false },
+      },
     },
     user: {
       additionalFields: {

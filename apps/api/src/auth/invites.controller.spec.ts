@@ -123,6 +123,8 @@ describe('invitations', () => {
           isProductOwner: false,
           membership: { hoaId: greenfield.hoaId, hoaName: 'Greenfield Village', role },
           estate: null,
+          // An admin sets up a sign-in code before anything else opens.
+          codeStep: role === 'hoa_admin' ? 'set_up' : null,
         });
       },
     );

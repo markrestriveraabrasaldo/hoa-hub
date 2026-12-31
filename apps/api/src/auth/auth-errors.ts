@@ -82,6 +82,28 @@ export class WrongCurrentPasswordError extends AppError {
   }
 }
 
+/** An admin has not typed their sign-in code yet, so nothing opens. */
+export class SignInCodeNeededError extends AppError {
+  override readonly name = 'SignInCodeNeededError';
+  readonly status = 403;
+  readonly code = 'sign_in_code_needed';
+
+  constructor() {
+    super('Type your sign-in code to continue.');
+  }
+}
+
+/** Too many wrong sign-in codes in a row. Not even a right one works for a while. */
+export class SignInCodeLockedError extends AppError {
+  override readonly name = 'SignInCodeLockedError';
+  readonly status = 429;
+  readonly code = 'sign_in_code_locked';
+
+  constructor() {
+    super('Too many wrong codes. Wait 15 minutes, then try again.');
+  }
+}
+
 /** Google sign-in is not set up here, or could not be started. */
 export class GoogleUnavailableError extends AppError {
   override readonly name = 'GoogleUnavailableError';

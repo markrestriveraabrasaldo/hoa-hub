@@ -1,6 +1,6 @@
 import { eq, gt } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createAccount, TEST_PASSWORD } from '../../test/accounts.js';
+import { createAccount, signInCookie, TEST_PASSWORD } from '../../test/accounts.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { type Answer, startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
@@ -159,6 +159,11 @@ describe('leaving an HOA', () => {
     it('leaves one admin when two remove each other at the same moment', async () => {
       const liza = await join('Liza Tan', 'hoa_admin');
 
+      // Both are past their sign-in code.
+      for (const { cookie } of [maria, liza]) {
+        await testApp.send('GET', 'auth/me', { cookie });
+      }
+
       const answers = await Promise.all([act('remove', liza), act('remove', maria, liza.cookie)]);
 
       const statuses = answers.map(({ status }) => status).toSorted((a, b) => a - b);
@@ -296,7 +301,7 @@ describe('leaving an HOA', () => {
 
     it('can be done by a Product Owner, in the HOA the address names', async () => {
       const sam = await createAccount(testApp.auth, db, 'Sam Navarro', { productOwner: true });
-      const { cookie } = await signIn(sam.email);
+      const cookie = await signInCookie(testApp.auth, sam.email);
       await act('remove', pedro);
       const { id } = await membershipOf(pedro);
       const erase = (hoa: TestHoa) =>

@@ -120,6 +120,21 @@ describe('signing in with Google', () => {
       await expect(db.$count(sessions, eq(sessions.accountId, accountId))).resolves.toBe(1);
     });
 
+    it('asks an admin for their sign-in code, as after a password', async () => {
+      const { accountId, email } = await createAccount(testApp.auth, db, 'Maria Lim', {
+        productOwner: true,
+      });
+      whenGoogleIsAsked(googleSays({ email }));
+
+      const { cookie } = await signInWithGoogle();
+
+      expect(await testApp.send('GET', 'hoas', { cookie })).toMatchObject({
+        status: 403,
+        body: { code: 'sign_in_code_needed' },
+      });
+      await expect(db.$count(sessions, eq(sessions.accountId, accountId))).resolves.toBe(1);
+    });
+
     it('works again the next time, and the password still works too', async () => {
       const { email } = await member('Rico Santos', 'active');
       whenGoogleIsAsked(googleSays({ email }));

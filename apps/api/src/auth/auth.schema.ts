@@ -264,6 +264,8 @@ export const sessions = pgTable(
     // network address or a browser name, so they stay empty.
     ipAddress: text(),
     userAgent: text(),
+    // When the person typed their sign-in code. Only admins and Product Owners are asked for one.
+    codePassedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -451,5 +453,71 @@ export const auditEntries = pgTable(
     index('audit_entries_actor_account_id_index').on(table.actorAccountId),
     // An entry that belongs to nobody is visible only to work across all HOAs.
     ownerRowSecurity('audit_entries_hoa_scope', table.hoaId, table.estateId),
+  ],
+);
+
+/**
+ * The code from an authenticator app that admins and Product Owners type after
+ * they sign in (add-admin-sign-in-code). One row for each account that has set
+ * it up, or has started to.
+ */
+export const signInCodes = pgTable(
+  'sign_in_codes',
+  {
+    id: id(),
+    accountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    // Encrypted, because the codes are worked out from it. Empty until the first setup is done.
+    secret: text(),
+    // The one being set up, on a first or a new phone. It opens nothing yet.
+    newSecret: text(),
+    // The session that is setting it up. Only that one is shown the same key again.
+    newSecretSessionId: bigint({ mode: 'number' }),
+    // The half minute of the last code that was used, so that no code works twice.
+    lastStep: bigint({ mode: 'number' }).notNull().default(0),
+    // Wrong codes in a row, and when a lockout ends, as for passwords.
+    failedCount: integer().notNull().default(0),
+    lockedUntil: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('sign_in_codes_account_id_unique').on(table.accountId),
+    check('sign_in_codes_failed_count_not_negative', sql`${table.failedCount} >= 0`),
+  ],
+);
+
+/** What gets an admin in who lost their phone. Each works once, and only a hash is stored. */
+export const backupCodes = pgTable(
+  'backup_codes',
+  {
+    id: id(),
+    accountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    codeHash: text().notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique('backup_codes_account_id_code_hash_unique').on(table.accountId, table.codeHash),
+  ],
+);
+
+/** A browser that an admin asked not to be asked again on, for 30 days. Only a hash of its cookie is stored. */
+export const trustedBrowsers = pgTable(
+  'trusted_browsers',
+  {
+    id: id(),
+    accountId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => accounts.id),
+    tokenHash: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique('trusted_browsers_account_id_token_hash_unique').on(table.accountId, table.tokenHash),
   ],
 );
