@@ -139,7 +139,13 @@ export type GateEntry = z.infer<typeof gateEntry>;
 
 const passEntry = z.discriminatedUnion('action', [
   common.extend({
-    action: z.enum(['pass_approved', 'pass_rejected', 'pass_cancelled']),
+    action: z.enum([
+      'pass_approved',
+      'pass_rejected',
+      'pass_cancelled',
+      'pass_paused',
+      'pass_resumed',
+    ]),
     details: z.object({ type: z.string() }),
   }),
   common.extend({

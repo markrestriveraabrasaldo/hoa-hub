@@ -185,6 +185,8 @@ const PASS_DEEDS = {
   pass_approved: 'approved',
   pass_rejected: 'rejected',
   pass_cancelled: 'cancelled',
+  pass_paused: 'paused',
+  pass_resumed: 'turned on',
 };
 
 const REFUSED_BECAUSE = {

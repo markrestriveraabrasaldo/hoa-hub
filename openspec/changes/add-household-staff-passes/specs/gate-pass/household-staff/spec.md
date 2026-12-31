@@ -82,6 +82,10 @@ The person who made the pass SHALL be able to pause it, turn it on again, and st
 - **WHEN** another member of the lot, a guard or an admin tries to pause it
 - **THEN** it is refused
 
+#### Scenario: In the audit trail
+- **WHEN** the resident pauses the pass, turns it on again or stops it, or an admin stops it
+- **THEN** the audit trail says who did it and for which lot, without the name of the staff
+
 #### Scenario: The resident leaves the HOA
 - **WHEN** the person who made it is removed from the HOA
 - **THEN** the pass stops, also when the staff came in before

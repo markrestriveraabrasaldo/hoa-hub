@@ -5,6 +5,7 @@
 - [x] 1.3 The answer at the gate: work day, hours, paused, once a day; verify API tests
 - [x] 1.4 Pause, turn on again, stop, and stopping when the resident leaves; verify API tests
 - [x] 1.5 News in the app without an email; verify API tests
+- [x] 1.6 Pausing, turning on again and stopping are in the audit trail, whoever does it; verify API and unit tests
 - [x] 2.1 The form in two steps, with the days on the ticket; verify unit and browser tests
 - [x] 2.2 The page of the pass with the days they came, and pausing or stopping; verify unit and browser tests
 - [x] 2.3 The approval, the rules and the guard's answer; verify unit and browser tests
