@@ -161,6 +161,27 @@
   stroke-linejoin: round;
 }
 
+/* Where a copy of the open lot can go. */
+.spot {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--color-on-brand);
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-family: var(--font-sans);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.spot::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
 .home {
   padding: 3px 10px;
   border-radius: 999px;

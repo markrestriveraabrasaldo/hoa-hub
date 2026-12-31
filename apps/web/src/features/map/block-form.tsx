@@ -5,6 +5,7 @@ import { RadioField } from '../../components/radio-field.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { fieldError } from '../../lib/form.ts';
+import { Check } from './check.tsx';
 import type { Lot } from './draft.ts';
 import styles from './map-editor.module.css';
 import {
@@ -208,29 +209,6 @@ function Numbers({ rows }: { readonly rows: readonly string[] }) {
         <span key={number}>{number}</span>
       ))}
     </span>
-  );
-}
-
-function Check({
-  label,
-  isOn,
-  onSwitch,
-}: {
-  readonly label: string;
-  readonly isOn: boolean;
-  readonly onSwitch: (isOn: boolean) => void;
-}) {
-  return (
-    <label className={styles.check}>
-      <input
-        type="checkbox"
-        checked={isOn}
-        onChange={(event) => {
-          onSwitch(event.target.checked);
-        }}
-      />
-      {label}
-    </label>
   );
 }
 

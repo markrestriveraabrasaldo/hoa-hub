@@ -1,4 +1,4 @@
-import { GeolocateControl, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl';
+import { GeolocateControl, type Map as MapLibreMap, type MapMouseEvent, Marker } from 'maplibre-gl';
 import {
   type GeoJSONStoreGeometries,
   type SnapToCustom,
@@ -11,19 +11,22 @@ import {
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { loadStreetTiles } from './base-map.ts';
+import type { CopySpot } from './copy-lot.ts';
 import type { Corners } from './draft.ts';
 import { toHex } from './hex-color.ts';
+import styles from './hoa-map.module.css';
 import {
   hoaMapStyle,
   notNamedByHoa,
   type HoaShapes,
   type MapColors,
   type Position,
+  positionsOf,
   readMapColors,
   type Shape,
   shapeData,
 } from './map-style.ts';
-import { boundsOf, loadMapFonts, openMap, positionsOf } from './open-map.ts';
+import { boundsOf, loadMapFonts, openMap } from './open-map.ts';
 import { PLAN, PlanLayer } from './plan-layer.ts';
 import type { Area } from './plan-placement.ts';
 
@@ -45,6 +48,8 @@ export interface CanvasView {
   readonly tool: Tool | null;
   /** The key of the shape that is open. With the select tool its corners can be moved. */
   readonly selected: string | null;
+  /** The free sides of the lot that is being copied, each with a + on it. */
+  readonly spots: readonly CopySpot[];
 }
 
 /** In the window, as the sides of a box. */
@@ -52,6 +57,7 @@ export interface ClearPart {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+  readonly left: number;
 }
 
 export interface CanvasEvents {
@@ -60,6 +66,8 @@ export interface CanvasEvents {
   readonly onDrawing: (points: number) => void;
   readonly onSelect: (key: string | null) => void;
   readonly onReshape: (key: string, shape: Shape) => void;
+  /** The + on this side of the lot was pressed. */
+  readonly onCopy: (side: number) => void;
   readonly onPlacePlan: (corners: Corners) => void;
   /** The plan picture did not load. */
   readonly onPlanMissing: () => void;
@@ -105,6 +113,12 @@ const MODE_OF_SHAPE = { Polygon: 'polygon', Point: 'point', LineString: 'linestr
 const PICKABLE = ['place-pins', 'lot-pins', 'lot-shapes', 'roads'];
 /** How near a tap or a new corner has to be, in pixels. */
 const NEAR = 14;
+/** The part of a + that takes a tap goes this far from its middle, in pixels. */
+const PLUS_REACH = 22;
+/** How far a + is from the middle of its lot at least, so that no two are under one finger. */
+const PLUS_ROOM = 2 * PLUS_REACH;
+/** The buttons of the map itself, on its right side. */
+const CONTROLS_WIDTH = 78;
 /** Our lowest layer. The plan goes right under it. */
 const LOWEST = 'roads';
 /** A block has four corners, so the last one finishes it. */
@@ -251,6 +265,8 @@ class DrawingDesk {
   private readonly events: CanvasEvents;
   private readonly draw: TerraDraw;
   private readonly plan: PlanLayer;
+  /** By side, so that the one that was pressed keeps the keyboard when it moves on. */
+  private readonly spots = new Map<number, Marker>();
   /** The corners of the shape that is being drawn, one step for each. */
   private readonly placed = new TerraDrawModeUndoRedo({ maxStackSize: MAX_POINTS });
   private points = 0;
@@ -302,6 +318,7 @@ class DrawingDesk {
   show(view: CanvasView): void {
     const before = this.shown;
     this.shown = view;
+    const held = this.inHand?.key;
     if (before?.tool !== view.tool) {
       this.putDown();
       this.draw.setMode(view.tool === null ? LOOK_ONLY : MODES[view.tool]);
@@ -313,7 +330,9 @@ class DrawingDesk {
       }
     }
     this.plan.show(view.plan, view.tool === 'plan');
-    const held = this.inHand?.key;
+    if (before?.spots !== view.spots) {
+      this.showSpots(view.spots);
+    }
     this.takeInHand(view);
     if (before?.shapes !== view.shapes || held !== this.inHand?.key) {
       this.drawShapes(view.shapes);
@@ -322,7 +341,8 @@ class DrawingDesk {
       view.tool === 'plan' &&
       view.plan !== null &&
       (before?.tool !== 'plan' || before.plan === null);
-    if (before !== undefined && (before.selected !== view.selected || isPlanNew)) {
+    const areSpotsNew = view.spots.length > 0 && before?.spots !== view.spots;
+    if (before !== undefined && (before.selected !== view.selected || isPlanNew || areSpotsNew)) {
       // The map ends its own movement after the tap that drew or picked this, so ours comes later.
       clearTimeout(this.looking);
       this.looking = setTimeout(() => {
@@ -424,6 +444,34 @@ class DrawingDesk {
     }
   }
 
+  private showSpots(spots: readonly CopySpot[]): void {
+    for (const [side, marker] of this.spots) {
+      if (!spots.some((spot) => spot.side === side)) {
+        marker.remove();
+        this.spots.delete(side);
+      }
+    }
+    for (const { side, name, middle } of spots) {
+      const marker = this.spots.get(side) ?? this.addSpot(side, middle);
+      marker.getElement().setAttribute('aria-label', `Put the copy on the ${name} side`);
+      marker.setLngLat(middle);
+    }
+  }
+
+  private addSpot(side: number, middle: Position): Marker {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = styles['spot'] ?? '';
+    element.textContent = '+';
+    element.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.events.onCopy(side);
+    });
+    const marker = new Marker({ element }).setLngLat(middle).addTo(this.map);
+    this.spots.set(side, marker);
+    return marker;
+  }
+
   private drawShapes(shapes: HoaShapes): void {
     const held = this.inHand?.key;
     const rest = <T extends { readonly id: unknown }>(items: readonly T[]) =>
@@ -445,7 +493,7 @@ class DrawingDesk {
   }
 
   /** Moves the map when what was picked, or the plan one lines up, is out of sight or under something. */
-  private bringIntoView({ shapes, selected, tool, plan }: CanvasView): void {
+  private bringIntoView({ shapes, selected, tool, plan, spots }: CanvasView): void {
     const lot = shapes.lots.filter(({ id }) => id === selected);
     const places = shapes.places.filter(({ id }) => id === selected);
     const bounds = boundsOf({ lots: lot, places, roads: [] });
@@ -458,21 +506,44 @@ class DrawingDesk {
       return;
     }
     const center = bounds.getCenter();
-    const { x, y } = this.map.project(center);
     const { left, top, width, height } = this.map.getContainer().getBoundingClientRect();
     const clear = this.events.clearTo();
     const seen = {
       top: Math.max(0, (clear?.top ?? 0) - top),
       right: Math.min(width, (clear?.right ?? Infinity) - left),
       bottom: Math.min(height, (clear?.bottom ?? Infinity) - top),
+      left: Math.max(0, (clear?.left ?? 0) - left),
     };
-    if (x < 0 || x > seen.right || y < seen.top || y > seen.bottom) {
-      // To the middle of the part that can be seen.
-      this.map.easeTo({
-        center,
-        offset: [(seen.right - width) / 2, (seen.top + seen.bottom - height) / 2],
-      });
+    const from = this.map.project(center);
+    const pluses = spots.map(({ middle }) => this.map.project(middle));
+    const isHidden =
+      from.x < seen.left || from.x > seen.right || from.y < seen.top || from.y > seen.bottom;
+    const isPlusHidden = pluses.some(
+      ({ x, y }) =>
+        x < seen.left + PLUS_REACH ||
+        x > seen.right - CONTROLS_WIDTH ||
+        y < seen.top + PLUS_REACH ||
+        y > seen.bottom - PLUS_REACH,
+    );
+    const nearest = Math.min(...pluses.map((plus) => plus.dist(from)));
+    if (!isHidden && !isPlusHidden && nearest >= PLUS_ROOM) {
+      return;
     }
+    // Closer until each + can be tapped, or further away until all of them are in sight.
+    const across = Math.max(...pluses.map(({ x }) => Math.abs(x - from.x)));
+    const down = Math.max(...pluses.map(({ y }) => Math.abs(y - from.y)));
+    const fitting = Math.min(
+      1,
+      ((seen.right - seen.left) / 2 - CONTROLS_WIDTH) / across,
+      ((seen.bottom - seen.top) / 2 - PLUS_REACH) / down,
+    );
+    const scale = pluses.length === 0 ? 1 : Math.max(PLUS_ROOM / nearest, fitting);
+    this.map.easeTo({
+      // To the middle of the part that can be seen.
+      center,
+      zoom: this.map.getZoom() + Math.log2(scale),
+      offset: [(seen.left + seen.right - width) / 2, (seen.top + seen.bottom - height) / 2],
+    });
   }
 
   private readonly notePress = (): void => {

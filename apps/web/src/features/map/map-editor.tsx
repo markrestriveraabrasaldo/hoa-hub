@@ -9,6 +9,7 @@ import { TabIcon } from '../../components/tab-icon.tsx';
 import {
   type Change,
   type Draft,
+  type DraftLot,
   fitChanges,
   type Lot,
   lotsNotOnMap,
@@ -16,6 +17,8 @@ import {
   toMapLots,
 } from './draft.ts';
 import { BlockForm } from './block-form.tsx';
+import { CopyForm } from './copy-form.tsx';
+import { copySpots, type CopySpot, lotAfter } from './copy-lot.ts';
 import { DraftSession, type SaveState } from './draft-session.ts';
 import type { ClearPart, PlanView, Tool } from './editor-canvas.ts';
 import { EditorMap } from './editor-map.tsx';
@@ -28,6 +31,7 @@ import {
   openEditor,
   type StoredPicture,
 } from './map-editor-api.ts';
+import { LotsProgress } from './lots-progress.tsx';
 import styles from './map-editor.module.css';
 import { markedKeys, sentenceOf, stillThere } from './map-problems.ts';
 import { NotOnMap } from './not-on-map.tsx';
@@ -39,6 +43,7 @@ import { ShapeForm } from './shape-form.tsx';
 import {
   type Block,
   type BlockLot,
+  type BlockLotName,
   firstNumbering,
   splitBlock,
   toOutline,
@@ -51,6 +56,7 @@ const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 /** How much a new plan covers the streets, so that both can be seen. */
 const NEW_PLAN_OPACITY = 60;
 
+const NO_SPOTS: readonly CopySpot[] = [];
 const NONE_MARKED: ReadonlySet<string> = new Set();
 
 /** How a block is split until the admin says otherwise. */
@@ -278,6 +284,8 @@ function LookOnly({
             onDrawing={ignore}
             onSelect={ignore}
             onReshape={ignore}
+            spots={NO_SPOTS}
+            onCopy={ignore}
             plan={plan}
             onPlacePlan={ignore}
             onPlanMissing={noteMissing}
@@ -295,6 +303,18 @@ function LookOnly({
 
 function ignore(): undefined {
   // Nothing on this map can be changed, and nothing lies over it.
+}
+
+/** A lot that is being copied, again and again until the admin is done. */
+interface Copying {
+  /** The first lot and its copies, by their keys. After an undo it goes on from the one before. */
+  readonly trail: readonly string[];
+  /** Only every second number, to stay on the odd or the even side. */
+  readonly isSkipping: boolean;
+  /** What the next copy is, when it is not simply the lot that follows. */
+  readonly picked: { readonly lot: BlockLotName | undefined } | null;
+  /** The village or phase of the lots that are new. */
+  readonly areaId: number | null;
 }
 
 function Workspace({
@@ -326,7 +346,8 @@ function Workspace({
     session.getView,
   );
   const [tool, setTool] = useState<Tool>('select');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setSelected] = useState<string | null>(null);
+  const [copying, setCopying] = useState<Copying | null>(null);
   /** What was asked for beside the map. A block or a shape that is open goes before it. */
   const [asked, setAsked] = useState<'lists' | 'versions' | 'plan' | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -336,7 +357,7 @@ function Workspace({
   /** The pin that gets the next traced shape. */
   const [pin, setPin] = useState<string | null>(null);
   /** The lot that was picked to be drawn. Those after it on the list follow. */
-  const [picked, setPicked] = useState<number | null>(null);
+  const [drawNext, setDrawNext] = useState<number | null>(null);
   /** An outlined block that is not on the draft yet. */
   const [block, setBlock] = useState<Block | null>(null);
   const [isBadOutline, setIsBadOutline] = useState(false);
@@ -363,6 +384,26 @@ function Workspace({
   );
   const problems = useProblems(hoaId, draft, state.kind === 'saved' ? revision : null);
   const marked = useMemo(() => markedKeys(problems), [problems]);
+  const copied = useMemo(
+    () => (copying === null || isStopped ? undefined : lastOf(copying.trail, draft)),
+    [copying, draft, isStopped],
+  );
+  const selected = copied?.key ?? picked;
+  const spots = useMemo(
+    () =>
+      copied === undefined
+        ? NO_SPOTS
+        : copySpots(
+            copied.shape,
+            draft.lots.filter(({ key }) => key !== copied.key).map(({ shape }) => shape),
+          ),
+    [copied, draft.lots],
+  );
+  const following =
+    copying === null || copied === undefined
+      ? undefined
+      : lotAfter(copied.lotName, copying.isSkipping ? 2 : 1, notOnMap, lots);
+  const nextCopy = copying?.picked === null ? following : copying?.picked?.lot;
   const drawn = useMapShapes(draft, selected, marked);
   const shapes = useMemo(
     () =>
@@ -371,19 +412,20 @@ function Workspace({
         : { ...drawn, lots: [...drawn.lots, ...toPreview(block, split)] },
     [drawn, block, split, isStopped],
   );
-  const ready = nextLot(picked, lots, notOnMap);
+  const ready = nextLot(drawNext, lots, notOnMap);
   const open = findShape(draft, selected);
 
   useEffect(() => session.start(), [session]);
 
   const pickTool = (next: Tool) => {
     setTool(next);
+    setCopying(null);
     setAsked(next === 'plan' ? 'plan' : null);
     setPin(null);
     setBlock(null);
     setIsBadOutline(false);
     if (next !== 'trace' && next !== 'pin') {
-      setPicked(null);
+      setDrawNext(null);
     }
     if (next !== 'select') {
       setSelected(null);
@@ -445,6 +487,45 @@ function Workspace({
       },
     );
   };
+  const stopCopying = () => {
+    setSelected(selected);
+    setCopying(null);
+  };
+  const putCopy = (side: number) => {
+    const spot = spots.find((each) => each.side === side);
+    if (spot === undefined || addingLots.isPending) {
+      return;
+    }
+    const put = (lot: BlockLotName | undefined) => {
+      const key = crypto.randomUUID();
+      session.change({
+        kind: 'lot',
+        item: {
+          key,
+          lotId: lot?.id ?? null,
+          lotName: lot?.name ?? null,
+          street: null,
+          shape: spot.shape,
+        },
+      });
+      setCopying((now) =>
+        now === null ? null : { ...now, trail: [...now.trail, key], picked: null },
+      );
+    };
+    if (nextCopy?.id !== null) {
+      put(nextCopy);
+      return;
+    }
+    addingLots.mutate(
+      { names: [nextCopy.name], areaId: copying?.areaId ?? null },
+      {
+        onSuccess: (added) => {
+          setNewLots((before) => [...before, ...added]);
+          put(added[0]);
+        },
+      },
+    );
+  };
   const addDrawn = (shape: Shape) => {
     if (tool === 'block') {
       startBlock(shape);
@@ -469,7 +550,7 @@ function Workspace({
       ) === undefined
     ) {
       // That was the last one on the list.
-      setPicked(null);
+      setDrawNext(null);
       setTool('select');
     }
     // Lots and roads come many in a row. A place is named first.
@@ -504,6 +585,7 @@ function Workspace({
   const openLists = (button: HTMLButtonElement) => {
     opener.current = button;
     setSelected(null);
+    setCopying(null);
     setAsked('lists');
   };
   const openFromList = (key: string) => {
@@ -515,6 +597,8 @@ function Workspace({
   const closeCard = () => {
     if (block !== null) {
       setBlock(null);
+    } else if (copied !== undefined) {
+      stopCopying();
     } else if (open !== undefined) {
       setSelected(null);
     } else {
@@ -539,6 +623,28 @@ function Workspace({
         setBlock(null);
       }}
     />
+  ) : copying !== null && copied !== undefined ? (
+    <CopyForm
+      from={copied.lotName}
+      following={following}
+      next={nextCopy}
+      notOnMap={notOnMap}
+      lotAreas={lotAreas}
+      areaId={copying.areaId}
+      isSkipping={copying.isSkipping}
+      isFull={spots.length === 0}
+      error={addingLots.error}
+      onPick={(lot) => {
+        setCopying({ ...copying, picked: { lot } });
+      }}
+      onPickArea={(areaId) => {
+        setCopying({ ...copying, areaId });
+      }}
+      onSkip={(isSkipping) => {
+        setCopying({ ...copying, isSkipping, picked: null });
+      }}
+      onDone={stopCopying}
+    />
   ) : points > 0 ? null : open !== undefined ? ( // While something is drawn, the map stays free.
     <ShapeForm
       key={`${open.item.key} ${String(undone)}`}
@@ -549,8 +655,12 @@ function Workspace({
       onPhotoAdded={addPhoto}
       onTraceShape={() => {
         pickTool('trace');
-        setPicked(null);
+        setDrawNext(null);
         setPin(open.item.key);
+      }}
+      onCopy={() => {
+        addingLots.reset();
+        setCopying({ trail: [open.item.key], isSkipping: false, picked: null, areaId: null });
       }}
     />
   ) : asked === 'plan' ? (
@@ -561,12 +671,13 @@ function Workspace({
     <>
       <ToFix problems={problems} draft={draft} onOpen={openFromList} />
       <WithoutLot lots={draft.lots} onOpen={openFromList} />
+      <LotsProgress lots={lots} notOnMap={notOnMap} />
       <NotOnMap
         lots={notOnMap}
         readyLotId={ready?.id}
         onDraw={(lotId) => {
           pickTool(tool === 'pin' ? 'pin' : 'trace');
-          setPicked(lotId);
+          setDrawNext(lotId);
         }}
       />
     </>
@@ -579,7 +690,17 @@ function Workspace({
       status={
         <p className={styles.saved}>
           <span className={styles.summary}>{page.summary}. </span>
-          <SaveWords state={state} />
+          <span>
+            <SaveWords state={state} />
+          </span>
+          {lots.length === 0 ? null : (
+            <>
+              {' '}
+              <span>
+                {lots.length - notOnMap.length} of {lots.length} lots on the map.
+              </span>
+            </>
+          )}
         </p>
       }
       actions={
@@ -604,6 +725,7 @@ function Workspace({
             onClick={({ currentTarget }) => {
               opener.current = currentTarget;
               setSelected(null);
+              setCopying(null);
               setBlock(null);
               setAsked('versions');
             }}
@@ -634,7 +756,7 @@ function Workspace({
             <EditorMap
               label="Map draft"
               shapes={shapes}
-              tool={isStopped || block !== null ? null : tool}
+              tool={isStopped || block !== null || copied !== undefined ? null : tool}
               selected={selected}
               onDraw={addDrawn}
               onDrawing={setPoints}
@@ -648,6 +770,8 @@ function Workspace({
                   session.change(reshaped);
                 }
               }}
+              spots={spots}
+              onCopy={putCopy}
               plan={plan}
               onPlacePlan={(coordinates) => {
                 if (draft.plan !== null) {
@@ -672,6 +796,7 @@ function Workspace({
                       hasOpenShape: open !== undefined,
                       hasBlock: block !== null,
                       hasPlan: draft.plan !== null,
+                      isCopying: copied !== undefined,
                     }}
                   />
                 </>
@@ -702,7 +827,8 @@ function Workspace({
         {isStopped ? null : (
           <ToolBar
             tool={tool}
-            left={notOnMap.length}
+            onMap={lots.length - notOnMap.length}
+            total={lots.length}
             isListOpen={asked === 'lists'}
             onPick={(next, button) => {
               opener.current = button;
@@ -738,27 +864,33 @@ function clearPart(
     return undefined;
   }
   // By their sizes, because the card may still be on its way in.
-  const { top, right, bottom } = work.getBoundingClientRect();
+  const { top, right, bottom, left } = work.getBoundingClientRect();
+  const notes = notesEnd?.getBoundingClientRect();
   return card.offsetWidth === work.clientWidth
     ? {
-        top: notesEnd?.getBoundingClientRect().bottom ?? top,
+        top: notes?.bottom ?? top,
         right,
         bottom: bottom - card.offsetHeight,
+        left,
       }
-    : { top, right: right - card.offsetWidth, bottom };
+    : // The notes start where the tools end.
+      { top, right: right - card.offsetWidth, bottom, left: notes?.left ?? left };
 }
 
 /** The tools, and the list of lots that still have to be drawn. The mark slides to the tool in hand. */
 function ToolBar({
   tool,
-  left,
+  onMap,
+  total,
   isListOpen,
   onPick,
   onList,
 }: {
   readonly tool: Tool;
-  /** How many lots are not on the map. */
-  readonly left: number;
+  /** How many lots are on the map. */
+  readonly onMap: number;
+  /** How many there are on the lot list. */
+  readonly total: number;
   readonly isListOpen: boolean;
   readonly onPick: (tool: Tool, button: HTMLButtonElement) => void;
   readonly onList: (button: HTMLButtonElement) => void;
@@ -794,10 +926,20 @@ function ToolBar({
         }}
       >
         <TabIcon name="list" />
-        Not on map <span className={styles.left}>{left}</span>
+        Lots{' '}
+        <span className={styles.howMany}>
+          {onMap} of {total}
+        </span>
       </button>
     </fieldset>
   );
+}
+
+/** The last of these lots that is still on the draft. */
+function lastOf(keys: readonly string[], { lots }: Draft): DraftLot | undefined {
+  return keys
+    .map((key) => lots.find((lot) => lot.key === key))
+    .findLast((lot) => lot !== undefined);
 }
 
 /** The picked lot, or the first one after it on the lot list that is not on the map. */
