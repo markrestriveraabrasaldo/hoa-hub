@@ -68,12 +68,12 @@ export function watchTone(root: HTMLElement): () => void {
 const TURN_PER_PIXEL = 0.004;
 
 /**
- * Fetches and builds the 3D village only when the reader is about two screens
- * away from it (WEB-13). `onFlat` is called instead when the file does not
- * load or the device cannot draw 3D.
+ * Fetches and builds the 3D village only when the reader comes near the part
+ * before it (WEB-13), so it is ready when they get there. `onFlat` is called
+ * instead when the file does not load or the device cannot draw 3D.
  */
 export function loadVillageWhenNear(
-  section: Element,
+  partBefore: Element,
   canvas: HTMLCanvasElement,
   { onScene, onFlat }: { onScene: (scene: VillageScene) => void; onFlat: () => void },
 ): () => void {
@@ -85,18 +85,26 @@ export function loadVillageWhenNear(
     return () => {};
   }
 
-  const start = ({ makeVillageScene }: typeof import('./village-scene.js')) => {
-    if (stop.signal.aborted || !canvas.isConnected) {
-      return;
-    }
+  const start = async () => {
+    let made: VillageScene;
     try {
-      scene = makeVillageScene(canvas);
+      const { makeVillageScene } = await import('./village-scene.js');
+      if (stop.signal.aborted) {
+        return;
+      }
+      made = await makeVillageScene(canvas, { signal: stop.signal });
     } catch {
-      // No WebGL on this device: the flat drawing says the same.
-      onFlat();
+      // The file did not arrive or the device has no WebGL: the flat drawing says the same.
+      if (!stop.signal.aborted) {
+        onFlat();
+      }
       return;
     }
-    const made = scene;
+    if (stop.signal.aborted) {
+      made.stop();
+      return;
+    }
+    scene = made;
     let lastX: number | null = null;
     const listen = { signal: stop.signal };
     canvas.addEventListener(
@@ -130,12 +138,12 @@ export function loadVillageWhenNear(
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         near.disconnect();
-        import('./village-scene.js').then(start, onFlat);
+        void start();
       }
     },
-    { rootMargin: '220% 0px' },
+    { rootMargin: '100% 0px' },
   );
-  near.observe(section);
+  near.observe(partBefore);
 
   return () => {
     stop.abort();
