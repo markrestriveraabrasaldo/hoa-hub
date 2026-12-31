@@ -59,7 +59,8 @@ const NEW_BLOCK = {
   lotsInRow: '10',
   areaId: null,
   isTurned: false,
-  goesAround: false,
+  order: 'rows',
+  isSwapped: false,
 };
 
 /** Lot 2 before Lot 14, as the backend lists them. */

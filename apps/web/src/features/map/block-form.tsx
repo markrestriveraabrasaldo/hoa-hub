@@ -1,12 +1,25 @@
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
 import { Sheet } from '../../components/desk.tsx';
+import { RadioField } from '../../components/radio-field.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { fieldError } from '../../lib/form.ts';
 import type { Lot } from './draft.ts';
 import styles from './map-editor.module.css';
-import { type Block, MAX_BLOCK_NAME, type SplitBlock } from './split-block.ts';
+import {
+  type Block,
+  canBeOddEven,
+  MAX_BLOCK_NAME,
+  orderOf,
+  type SplitBlock,
+} from './split-block.ts';
+
+const ORDERS = [
+  { value: 'rows', label: 'Row by row', picture: <Numbers rows={['123', '456']} /> },
+  { value: 'around', label: 'Around the block', picture: <Numbers rows={['123', '654']} /> },
+  { value: 'oddEven', label: 'Odd and even', picture: <Numbers rows={['135', '246']} /> },
+] as const;
 
 interface BlockFormProps {
   readonly block: Block;
@@ -37,6 +50,8 @@ export function BlockForm({
   const change = (changed: Partial<Block>) => {
     onChange({ ...block, ...changed });
   };
+  const order = orderOf(block);
+  const hasOddEven = canBeOddEven(block.rows);
   const isTyped = block.numbering === 'typed';
   const isUnnamed = isTyped && block.blockName.trim() === '';
   const isUsable = split.lots.length > 0 && !isUnnamed;
@@ -135,6 +150,17 @@ export function BlockForm({
           error={areaProblem}
         />
       ) : null}
+      <RadioField
+        legend="How the numbers go"
+        name="order"
+        look="pictures"
+        choices={hasOddEven ? ORDERS : ORDERS.filter(({ value }) => value !== 'oddEven')}
+        picked={order}
+        onPick={(value) => {
+          change({ order: ORDERS.find((one) => one.value === value)?.value ?? 'rows' });
+        }}
+      />
+      {hasOddEven ? null : <p className={styles.text}>Odd and even is for 1 or 2 rows.</p>}
       <Check
         label="Start each row from its other end"
         isOn={block.isTurned}
@@ -142,13 +168,15 @@ export function BlockForm({
           change({ isTurned });
         }}
       />
-      <Check
-        label="Number around the block"
-        isOn={block.goesAround}
-        onSwitch={(goesAround) => {
-          change({ goesAround });
-        }}
-      />
+      {order === 'oddEven' ? (
+        <Check
+          label="Swap the odd and even sides"
+          isOn={block.isSwapped}
+          onSwitch={(isSwapped) => {
+            change({ isSwapped });
+          }}
+        />
+      ) : null}
       {isUsable ? <output className={styles.text}>{summaryOf(split)}</output> : null}
       {isUnnamed ? (
         <p className={styles.text}>Type the name of the block, and its lots get their numbers.</p>
@@ -167,6 +195,17 @@ export function BlockForm({
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** A block of six lots with their numbers. */
+function Numbers({ rows }: { readonly rows: readonly string[] }) {
+  return (
+    <span aria-hidden="true" className={styles.numbers}>
+      {Array.from(rows.join(''), (number) => (
+        <span key={number}>{number}</span>
+      ))}
+    </span>
   );
 }
 

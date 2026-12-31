@@ -115,6 +115,8 @@ test('an admin splits a block into lots, and undoes it in one step', async ({ pa
   }
   await page.getByLabel('Block', { exact: true }).fill('Block 99');
   await page.getByLabel('First lot number').fill('1');
+  await page.getByRole('radio', { name: 'Odd and even' }).check();
+  await expect(page.getByText(/^From Block 99, Lot 1 to Block 99, Lot 20\./)).toBeVisible();
   const add = page.getByRole('button', { name: 'Add 20 lots' });
   await expect(add).toBeVisible();
   // An HOA with phases is asked which one the lots are in, only while they are new.

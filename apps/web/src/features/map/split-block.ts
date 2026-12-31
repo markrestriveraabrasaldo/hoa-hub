@@ -11,6 +11,15 @@ const MAX_FIRST_NUMBER = 9999;
 /** Leaves room for the number: the name of a lot has at most 100 characters. */
 export const MAX_BLOCK_NAME = 80;
 
+/**
+ * How the numbers go on after the first row: along the next row the same way,
+ * back the other way, or with the odd ones in one row and the even ones in the
+ * other, for lots that stand back to back.
+ */
+export type NumberOrder = 'rows' | 'around' | 'oddEven';
+/** A third row would be a second odd side. */
+const MAX_ODD_EVEN_ROWS = 2;
+
 /** A block that is outlined but not on the draft yet, as it is filled in. */
 export interface Block {
   readonly outline: Outline;
@@ -26,8 +35,9 @@ export interface Block {
   readonly firstLotId: number | null;
   /** Each row starts from its other end. */
   readonly isTurned: boolean;
-  /** Every second row goes back the other way. */
-  readonly goesAround: boolean;
+  readonly order: NumberOrder;
+  /** For `oddEven`: the first number goes in the second row. */
+  readonly isSwapped: boolean;
 }
 
 /** A lot by its name. A new one, which is not on the lot list yet, has no id. */
@@ -122,19 +132,68 @@ export function splitBlock(
       firstNumberProblem: `Use a whole number from 1 to ${String(MAX_FIRST_NUMBER)}.`,
     };
   }
-  const next =
+  const shapes = shapesInOrder(block, rows, lotsInRow);
+  const numbersFrom = (first: number, step: number, count: number) =>
     block.numbering === 'typed'
-      ? lotsNamedAfter(block.blockName, firstNumber ?? 1, total, notOnMap, lotList)
-      : lotsFrom(block.firstLotId, notOnMap);
+      ? lotsNamedAfter(
+          block.blockName,
+          { first: (firstNumber ?? 1) + first, step, count },
+          notOnMap,
+          lotList,
+        )
+      : lotsFrom(block.firstLotId, notOnMap).filter(
+          (_lot, index) => index >= first && (index - first) % step === 0,
+        );
+  const lots =
+    orderOf(block) === 'oddEven'
+      ? oddAndEven(shapes, block.isSwapped, (first) => numbersFrom(first, 2, lotsInRow))
+      : link(shapes.flat(), numbersFrom(0, 1, total));
   return {
-    lots: shapesInOrder(block, rows, lotsInRow).map((shape, index) => ({
-      lot: next[index],
-      shape,
-    })),
+    lots: block.numbering === 'typed' ? lots.toSorted(byNumber) : lots,
     rowsProblem: undefined,
     lotsInRowProblem: undefined,
     firstNumberProblem: undefined,
   };
+}
+
+/** Odd and even needs one row or two. Another number of rows is numbered row by row. */
+export function orderOf({ order, rows }: Block): NumberOrder {
+  return order === 'oddEven' && !canBeOddEven(rows) ? 'rows' : order;
+}
+
+/** Also while the number of rows is being typed. */
+export function canBeOddEven(rows: string): boolean {
+  return (wholeNumber(rows, MAX_ROWS) ?? 1) <= MAX_ODD_EVEN_ROWS;
+}
+
+function link(
+  shapes: readonly PolygonShape[],
+  lots: readonly (BlockLotName | undefined)[],
+): BlockLot[] {
+  return shapes.map((shape, index) => ({ lot: lots[index], shape }));
+}
+
+/** Every row counts on its own, by two. `numbersFrom` 0 has the first number, and from 1 the one after it. */
+function oddAndEven(
+  rows: readonly PolygonShape[][],
+  isSwapped: boolean,
+  numbersFrom: (first: number) => readonly BlockLotName[],
+): BlockLot[] {
+  const sides = rows.map((shapes, row) => {
+    const first = (row === 1) === isSwapped ? 0 : 1;
+    return { first, lots: link(shapes, numbersFrom(first)) };
+  });
+  // Across the block and back, so that they are in the order of the numbers.
+  const [one, other] = sides.toSorted((a, b) => a.first - b.first).map(({ lots }) => lots);
+  return (one ?? []).flatMap((lot, index) => [lot, ...(other?.slice(index, index + 1) ?? [])]);
+}
+
+/** One side can be ahead of the other, past a lot that is on the map. */
+function byNumber(a: BlockLot, b: BlockLot): number {
+  const [one, other] = [a, b].map(({ lot }) =>
+    Number(NAME.exec(lot?.name ?? '')?.groups?.['number'] ?? 0),
+  );
+  return (one ?? 0) - (other ?? 0);
 }
 
 function lotsFrom(firstLotId: number | null, notOnMap: readonly Lot[]): readonly Lot[] {
@@ -145,8 +204,7 @@ function lotsFrom(firstLotId: number | null, notOnMap: readonly Lot[]): readonly
 /** This many lots of a block, counting up from the first number and past the lots that are on the map. */
 function lotsNamedAfter(
   blockName: string,
-  firstNumber: number,
-  count: number,
+  { first, step, count }: { first: number; step: number; count: number },
   notOnMap: readonly Lot[],
   lotList: readonly Lot[],
 ): BlockLotName[] {
@@ -157,7 +215,7 @@ function lotsNamedAfter(
   const free = new Map(notOnMap.map((lot) => [lot.name.toLowerCase(), lot]));
   const listed = new Set(lotList.map(({ name }) => name.toLowerCase()));
   const named: BlockLotName[] = [];
-  for (let number = firstNumber; named.length < count; number += 1) {
+  for (let number = first; named.length < count; number += step) {
     const name = `${block}, Lot ${String(number)}`;
     const known = free.get(name.toLowerCase());
     if (known !== undefined || !listed.has(name.toLowerCase())) {
@@ -173,18 +231,18 @@ function wholeNumber(text: string, max: number): number | undefined {
 }
 
 function shapesInOrder(
-  { outline, isTurned, goesAround }: Block,
+  { outline, isTurned, order }: Block,
   rows: number,
   lotsInRow: number,
-): PolygonShape[] {
+): PolygonShape[][] {
   const corners = cornersOf(alongTheLongSide(outline), rows, lotsInRow);
   return Array.from({ length: rows }, (_row, row) => {
     const lots = Array.from({ length: lotsInRow }, (_lot, lot) =>
       shapeAt(corners, row, lot),
     ).filter((shape) => shape !== undefined);
-    const isBackwards = isTurned !== (goesAround && row % 2 === 1);
+    const isBackwards = isTurned !== (order === 'around' && row % 2 === 1);
     return isBackwards ? lots.toReversed() : lots;
-  }).flat();
+  });
 }
 
 /** The outline from the same first corner, the way around that starts with its longer side. */
