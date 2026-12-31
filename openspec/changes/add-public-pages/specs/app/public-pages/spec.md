@@ -42,12 +42,12 @@ The system SHALL show a home page at `/` to someone who is not signed in, once a
 
 ### Requirement: A home page for every device
 
-The system SHALL show every part of the home page without motion to people who ask their device for less motion, and SHALL show a flat drawing in place of the 3D village when the device cannot draw it.
+The system SHALL show each part of the home page without motion to people who ask their device for less motion, and SHALL show a flat drawing in place of the 3D village when the device cannot draw it.
 
 #### Scenario: Less motion
 
 - **WHEN** the device asks for less motion
-- **THEN** the page shows every text and photo as a plain page, and nothing moves on scroll
+- **THEN** the page shows each of its parts as a plain page, and nothing moves on scroll
 
 #### Scenario: No 3D
 

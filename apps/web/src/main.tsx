@@ -13,6 +13,8 @@ import '@fontsource/dm-mono/400.css';
 import '@fontsource/dm-mono/500.css';
 // The design tokens have one home, in docs/design. Do not copy them here.
 import '../../../docs/design/tokens/paper-pass.css';
+// The public pages have a few values of their own. The app does not use them.
+import '../../../docs/design/tokens/evening.css';
 import './base.css';
 import { NewVersion } from './components/new-version.tsx';
 import { createQueryClient } from './lib/query-client.ts';
