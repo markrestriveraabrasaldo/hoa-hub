@@ -62,8 +62,10 @@ test('a new admin sets up a sign-in code, and needs it at the next sign-in', asy
 
   await signIn(theirs, email);
   await expect(theirs.getByRole('heading', { name: 'Set up your sign-in code' })).toBeVisible();
+  // On a computer the steps for the QR code are open first.
+  await theirs.getByRole('radio', { name: 'Use the key' }).check();
   const letters = await theirs
-    .getByRole('region', { name: 'Key' })
+    .getByRole('region', { name: 'Use the key' })
     .getByText(/^([A-Z2-7]{4} ){7}/)
     .innerText();
   const key = letters.replaceAll(/\s/g, '');
