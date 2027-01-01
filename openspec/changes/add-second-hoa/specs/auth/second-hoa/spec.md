@@ -56,6 +56,18 @@ A signed-in person with an active place SHALL be able to ask to join another HOA
 - **WHEN** the same request arrives twice at the same moment
 - **THEN** one request is saved
 
+#### Scenario: Connection drops while asking
+- **WHEN** the connection drops after the person pressed send, and they send again
+- **THEN** the page says that it did not get an answer, and there is one request at the end, whether or not the first one arrived
+
+#### Scenario: Lot of another HOA or an old join link
+- **WHEN** the request names a lot of another HOA, or the join link has been replaced
+- **THEN** it is refused and nothing is saved
+
+#### Scenario: Approved
+- **WHEN** an admin of the second HOA approves the request
+- **THEN** the person's list shows that HOA as one they can open, also when the email about it does not arrive
+
 #### Scenario: Rejected
 - **WHEN** the admins of the second HOA reject the request
 - **THEN** it leaves the person's list, and their first HOA is as it was
@@ -97,6 +109,14 @@ The app SHALL show one HOA at a time. A person with several SHALL be able to cha
 #### Scenario: Change
 - **WHEN** a person chooses their other HOA in the list
 - **THEN** the app opens its first page with its own tabs, and nothing of the first HOA is on the screen
+
+#### Scenario: Different features
+- **WHEN** a feature is on in the first HOA and off in the second, and the person changes to the second
+- **THEN** its tab and pages are not there and the server refuses its routes, and they are back after changing to the first
+
+#### Scenario: Map changes that wait on the device
+- **WHEN** an admin of two HOAs has map changes of the first waiting on the device, and changes to the second
+- **THEN** none of them shows or is sent in the second, and they are still there after changing back
 
 #### Scenario: One HOA only
 - **WHEN** a person has one HOA
@@ -183,6 +203,10 @@ No admin and no Product Owner SHALL be shown that a person belongs to another HO
 - **WHEN** a person in two HOAs changes their password
 - **THEN** the trail of each HOA has its own entry, and neither names the other
 
+#### Scenario: Account locked
+- **WHEN** the account of a person in two HOAs is locked after wrong passwords
+- **THEN** the trail of each HOA has its own entry, and neither names the other
+
 #### Scenario: Member asks for the places of someone else
 - **WHEN** anyone asks the server for the HOAs of another person
 - **THEN** there is no such answer
@@ -220,6 +244,10 @@ Emails and notifications SHALL come from every HOA a person is in, with its name
 #### Scenario: Link with an HOA they are not in
 - **WHEN** a link names an HOA the person is not in
 - **THEN** the app stays in the open HOA
+
+#### Scenario: Link from before this change
+- **WHEN** a person in two HOAs opens a link of an old email, which names no HOA
+- **THEN** it opens in the HOA they used last, and the app says so when the page is not there
 
 #### Scenario: Choices
 - **WHEN** a person turns Payments and bills off in one HOA
