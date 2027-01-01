@@ -5,13 +5,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SiteContent } from '../../hooks/use-site.ts';
 import { useOpenApp } from '../../lib/opening.ts';
 import { Ending, Footer, Officers } from './front-end.tsx';
-import { Dues, Idea, Village, Visitors } from './front-middle.tsx';
+import { Dues, Idea, Village, type VillageLook, Visitors } from './front-middle.tsx';
 import type { FrontMotion } from './front-motion.ts';
 import { type FrontNav, FrontNavContext, type FrontPart, JUMP } from './front-nav.ts';
 import css from './front-page.module.css';
 import { cls, loadVillageWhenNear, watchTone } from './front-still.ts';
 import { FloatingHead, Hero } from './front-top.tsx';
-import type { VillageScene } from './village-scene.js';
+import { STILL_MOMENT, type VillageView } from './village-flight.ts';
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -63,10 +63,11 @@ function Page({
   const { home, details } = content;
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const film = useRef<HTMLCanvasElement>(null);
   const motion = useRef<FrontMotion | null>(null);
   // A part that the menu was sent to before the motion code arrived.
   const wanted = useRef<FrontPart | null>(null);
-  const [isFlat, setIsFlat] = useState(false);
+  const [look, setLook] = useState<VillageLook>('scene');
   // One object for the whole life of the page: it reads the motion code when it is asked, so it works before that arrives.
   const [nav] = useState<FrontNav>(() => ({
     go(part) {
@@ -93,33 +94,38 @@ function Page({
     if (page === null || page === undefined || visitors === null) {
       return undefined;
     }
-    let scene: VillageScene | null = null;
+    let view: VillageView | null = null;
     let isGone = false;
     const stopTone = watchTone(page);
     const stopVillage =
-      canvas.current === null
+      canvas.current === null || film.current === null
         ? () => {}
-        : loadVillageWhenNear(visitors, canvas.current, {
-            onScene(made) {
-              scene = made;
-              if (isCalm) {
-                // The still page shows the way drawn and the car at the gate.
-                made.set(0);
-                made.line(1);
-                made.ride(0.3);
-              } else {
-                motion.current?.showVillage();
-              }
+        : loadVillageWhenNear(
+            visitors,
+            { scene: canvas.current, film: film.current },
+            {
+              isMoving: !isCalm,
+              onView(made) {
+                view = made;
+                if (isCalm) {
+                  made.show(STILL_MOMENT);
+                } else {
+                  motion.current?.showVillage();
+                }
+              },
+              onFilm() {
+                setLook('film');
+              },
+              onFlat() {
+                setLook('flat');
+              },
             },
-            onFlat() {
-              setIsFlat(true);
-            },
-          });
+          );
     const startMotion = async () => {
       try {
         const { startFrontMotion } = await import('./front-motion.ts');
         if (!isGone) {
-          const started = startFrontMotion(page, () => scene);
+          const started = startFrontMotion(page, () => view);
           motion.current = started;
           // The menu may have jumped to a part a moment ago. The motion code holds parts in
           // place, which makes the page longer above it: go there again once that is done.
@@ -165,7 +171,7 @@ function Page({
           <Idea home={home} details={details} />
           <Dues home={home} isCalm={isCalm} />
           <Visitors home={home} isCalm={isCalm} />
-          <Village home={home} isCalm={isCalm} isFlat={isFlat} canvas={canvas} />
+          <Village home={home} isCalm={isCalm} look={look} canvas={canvas} film={film} />
           <Officers home={home} isCalm={isCalm} />
           <Ending home={home} details={details} />
         </main>

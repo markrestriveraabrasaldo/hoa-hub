@@ -278,22 +278,31 @@ export function Visitors({ home, isCalm }: { readonly home: HomeText; readonly i
   );
 }
 
+const VILLAGE_IN_WORDS =
+  'A village at night, seen from above, then from its gate, then at the door of one house';
+
+/** In 3D, as a film for a device that draws 3D too slowly, or as a flat drawing. */
+export type VillageLook = 'scene' | 'film' | 'flat';
+
 /**
- * The village in 3D, from above, then from its gate, then at one door. A device
- * that cannot draw it gets the flat drawing. People who ask for less motion get
+ * The village in 3D, from above, then from its gate, then at one door. A slow
+ * device gets the same as a film, and one without 3D the flat drawing. People who ask for less motion get
  * the view from above and the first caption.
  */
 export function Village({
   home,
   isCalm,
-  isFlat,
+  look,
   canvas,
+  film,
 }: {
   readonly home: HomeText;
   readonly isCalm: boolean;
-  readonly isFlat: boolean;
+  readonly look: VillageLook;
   readonly canvas: RefObject<HTMLCanvasElement | null>;
+  readonly film: RefObject<HTMLCanvasElement | null>;
 }) {
+  const isFlat = look === 'flat';
   const captions = isCalm ? home.map.slice(0, 1) : home.map;
   return (
     <section
@@ -303,9 +312,14 @@ export function Village({
       {isFlat ? (
         <FlatVillage />
       ) : (
-        <canvas ref={canvas}>
-          A village at night, seen from above, then from its gate, then at the door of one house
-        </canvas>
+        <>
+          <canvas ref={canvas} hidden={look === 'film'}>
+            {VILLAGE_IN_WORDS}
+          </canvas>
+          <canvas ref={film} hidden={look === 'scene'}>
+            {VILLAGE_IN_WORDS}
+          </canvas>
+        </>
       )}
       {captions.map(({ title, text }, index) => (
         <div key={title} className={css.mapCaption}>
@@ -322,7 +336,7 @@ export function Village({
               <br />
             </>
           )}
-          Drag to look around
+          {look === 'scene' ? 'Drag to look around' : null}
         </span>
       )}
       <div className={css.veil} />

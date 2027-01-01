@@ -9,7 +9,6 @@
  */
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { keepPace } from './village-pace.ts';
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
   pick = (a) => a[Math.floor(rnd() * a.length)],
@@ -68,6 +67,8 @@ const blotch = (x, s, n, r0, r1, v, a) => {
       }
   }
 };
+/* A frame that takes longer than this leaves too little time for the rest of the page. */
+const FRAME_MS = 12;
 /* The work is done in steps of about this long, so that the page can scroll between two of them. */
 const STEP_MS = 6;
 /* Resolves at once while the step still has time, and otherwise after the page had its turn. */
@@ -98,12 +99,11 @@ export async function makeVillageScene(canvas, options = {}) {
     throw reason;
   }
 }
-async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
+async function build(R, canvas, { path = NIGHT_PATH, onframe, signal, isMoving = false }) {
   seed = 29;
   const step = steps(signal),
     phone = innerWidth < 800;
-  const ratio = Math.min(devicePixelRatio, phone ? 1.75 : 2);
-  R.setPixelRatio(ratio);
+  R.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.75 : 2));
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.PCFShadowMap;
   R.toneMapping = T.ACESFilmicToneMapping;
@@ -1540,21 +1540,25 @@ async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
     cam.fov = W < H ? 64 : 32;
     want = true;
   }
-  const keeper = keepPace((part) => R.setPixelRatio(ratio * part));
   /* the stops are whole numbers of p; the camera slows down at each */
   const pace = (x) => {
     const i = Math.min(K.length - 2, Math.floor(x)),
       t = x - i;
     return (i + t * 0.25 + smooth(0, 1, t) * 0.75) / (K.length - 1);
   };
-  function draw(time) {
+  function draw() {
     raf = requestAnimationFrame(draw);
     if (!seen) return;
     yaw += (goal - yaw) * 0.09;
     if (Math.abs(goal - yaw) > 0.0004) want = true;
-    if (want) keeper.moves(time);
-    else if (!keeper.rests(time)) return;
+    if (!want) return;
     want = false;
+    place();
+    R.render(S, cam);
+    onframe?.();
+  }
+  /* puts the camera where it is on its way */
+  function place() {
     const t = pace(p),
       n = K.length - 1,
       q = t * n,
@@ -1582,8 +1586,6 @@ async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
       H,
     );
     cam.updateProjectionMatrix();
-    R.render(S, cam);
-    onframe?.();
   }
   /*
    * The graphics chip gets its programs, then each thing by itself, and the shadows last. Only one
@@ -1614,6 +1616,25 @@ async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
     R.render(S, cam);
     R.setScissorTest(false);
   };
+  /* How long the device takes for one frame: the best of a few, as the page is busy with more. */
+  const frameTime = async () => {
+    const gl = R.getContext(),
+      pixel = new Uint8Array(4);
+    let best = Infinity;
+    for (let i = 0; i < 5 && best > FRAME_MS; i++) {
+      await new Promise((go) => setTimeout(go));
+      signal?.throwIfAborted();
+      place();
+      const from = performance.now();
+      R.render(S, cam);
+      /* Reading a pixel waits until the graphics chip is done. */
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      best = Math.min(best, performance.now() - from);
+      /* So slow that another try would only hold up the page. */
+      if (best > FRAME_MS * 4) break;
+    }
+    return best;
+  };
   const ro = new ResizeObserver(size);
   const io = new IntersectionObserver(
     (n) => {
@@ -1634,6 +1655,12 @@ async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
     set(x) {
       x = Math.max(0, Math.min(K.length - 1, x));
       if (isNew('set', x)) p = x;
+    },
+    show({ camera, gate, car, way }) {
+      api.set(camera);
+      api.gate(gate);
+      api.ride(car);
+      api.line(way);
     },
     dusk,
     gate(o) {
@@ -1677,6 +1704,10 @@ async function build(R, canvas, { path = NIGHT_PATH, onframe, signal }) {
   await warmUp();
   signal?.throwIfAborted();
   size();
+  if (isMoving && (await frameTime()) > FRAME_MS) {
+    api.stop();
+    return null;
+  }
   ro.observe(canvas);
   io.observe(canvas);
   raf = requestAnimationFrame(draw);

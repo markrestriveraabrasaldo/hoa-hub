@@ -50,6 +50,7 @@ export default defineConfig({
           '**/front-page-*',
           '**/front-motion-*',
           '**/village-scene-*',
+          '**/village-film-*',
           '**/policy-page-*',
           '**/instrument-serif-*',
         ],

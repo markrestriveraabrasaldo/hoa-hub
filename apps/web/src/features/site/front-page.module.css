@@ -223,6 +223,11 @@
   touch-action: pan-y;
   cursor: grab;
 }
+/* The film of the village: the same flight for a slow device, without a drag. */
+.look .village canvas + canvas {
+  object-fit: cover;
+  cursor: auto;
+}
 @media (max-width: 759px) {
   .mapCaption {
     bottom: 96px;

@@ -106,12 +106,6 @@ test.describe('once the pages are live', () => {
   test('a visitor reads the home page, goes to a part, reads the policy and goes to sign in', async ({
     page,
   }) => {
-    const refusedByGraphics: string[] = [];
-    page.on('console', (message) => {
-      if (message.text().includes('GL_INVALID')) {
-        refusedByGraphics.push(message.text());
-      }
-    });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('Maple Grove App').first()).toBeVisible();
@@ -126,10 +120,8 @@ test.describe('once the pages are live', () => {
     await expect(menu).toBeHidden();
     const village = page.locator('[data-part="map"]');
     await expect(village).toBeInViewport({ timeout: 15_000 });
-    // In 3D where the device can, and as a flat drawing where it cannot.
-    await expect(village.locator('canvas, svg[role="img"]')).toBeVisible();
-    // A thing that the graphics chip refuses is left out of the picture without a word on the page.
-    expect(refusedByGraphics).toEqual([]);
+    // In 3D or as a film, and as a flat drawing where the device has no 3D.
+    await expect(village.locator('canvas:visible, svg[role="img"]')).toBeVisible();
 
     // The foot of the page comes in when the page gets there.
     const foot = page.getByRole('contentinfo');
@@ -144,6 +136,50 @@ test.describe('once the pages are live', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome home' })).toBeVisible();
     // The form links to the policy and the terms now.
     await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+  });
+
+  test('a device that draws 3D slowly gets the village as a film', async ({ page }) => {
+    // This browser has no graphics chip, and says so. Here it keeps that to itself, so the page
+    // builds the village, times it, and finds out.
+    await page.addInitScript(() => {
+      // oxlint-disable-next-line typescript/unbound-method -- The stand-in calls it on its own object.
+      HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+        apply: (getContext, canvas, [kind, options]) =>
+          Reflect.apply(getContext, canvas, [
+            kind,
+            { ...options, failIfMajorPerformanceCaveat: false },
+          ]),
+      });
+      const RENDERER_NAME = 0x9246;
+      const { prototype } = WebGL2RenderingContext;
+      // oxlint-disable-next-line typescript/unbound-method -- The stand-in calls it on its own object.
+      prototype.getParameter = new Proxy(prototype.getParameter, {
+        apply: (getParameter, gl, [name]) =>
+          name === RENDERER_NAME ? 'A graphics chip' : Reflect.apply(getParameter, gl, [name]),
+      });
+    });
+    const refusedByGraphics: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('GL_INVALID')) {
+        refusedByGraphics.push(message.text());
+      }
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const picture = page.waitForResponse(/village-film.*\.webp/, { timeout: 45_000 });
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('button', { name: /The map/ })
+      .click();
+    await picture;
+    const village = page.locator('[data-part="map"]');
+    await expect(village).toBeInViewport();
+    await expect(village.locator('canvas').nth(1)).toBeVisible();
+    // A film cannot be turned.
+    await expect(village.getByText('Drag to look around')).toBeHidden();
+    // What the graphics chip refuses is left out of the picture without a word on the page.
+    expect(refusedByGraphics).toEqual([]);
   });
 
   test('the page looks the same after the menu took it to its last part and back', async ({
