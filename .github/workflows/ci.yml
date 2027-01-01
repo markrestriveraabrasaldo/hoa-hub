@@ -17,7 +17,7 @@ jobs:
   checks:
     name: Format, lint, types, tests, build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
 
@@ -43,7 +43,7 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
 
