@@ -25,6 +25,14 @@ A resident or an HOA Admin SHALL be able to belong to up to 5 HOAs with one acco
 - **WHEN** an admin invites an email that has an account as a guard
 - **THEN** it is refused, as before this change
 
+#### Scenario: Guard or Estate Admin accepts an invite as HOA Admin
+- **WHEN** the invited email belongs to a guard or an Estate Admin, who signs in and accepts
+- **THEN** the server refuses it, no place is made, and their place stays as it is
+
+#### Scenario: Product Owner and a place in an HOA
+- **WHEN** a Product Owner asks to join through a join link, or accepts an invite as HOA Admin
+- **THEN** the server refuses it, no place is made, and they stay a Product Owner
+
 ### Requirement: Joining a second HOA
 A signed-in person with an active place SHALL be able to ask to join another HOA through its join link, and SHALL see nothing of it until an admin there approves.
 
@@ -118,7 +126,7 @@ What a person sees and may do SHALL come from the HOA that is open only. An acti
 - **THEN** the server refuses it, nothing is saved, and the tab shows what is open now
 
 #### Scenario: Change without saying which HOA
-- **WHEN** a request of a person with two places would change something and does not say which HOA its page shows
+- **WHEN** a request of a person with two active places would change something and does not say which HOA its page shows
 - **THEN** the server refuses it and nothing is saved in either HOA
 
 ### Requirement: Protection of admins
@@ -127,6 +135,14 @@ Someone who is an admin in any HOA SHALL need the sign-in code and SHALL be sign
 #### Scenario: Resident HOA was used last
 - **WHEN** a person who is an admin in one HOA and a resident in another signs in, and used the second one last
 - **THEN** they are asked for the code before anything opens
+
+#### Scenario: Idle while the resident HOA is open
+- **WHEN** an admin of Riverside Homes has Greenfield Village open, where they are a resident, and does nothing for more than 12 hours
+- **THEN** their next request asks them to sign in again
+
+#### Scenario: Resident in two HOAs
+- **WHEN** a person who is a resident in two HOAs and an admin in none comes back after 10 days
+- **THEN** they are still signed in, and no code is asked
 
 #### Scenario: Not an admin any more
 - **WHEN** a person stops being an admin anywhere
