@@ -605,8 +605,9 @@ async function savePost(
     .from(memberships)
     .innerJoin(accounts, eq(accounts.id, memberships.accountId))
     .where(isReaderOf(data, input.audience));
-  // A guard has no bell, so a guard only gets a row that carries an email.
-  const told = readers.filter(({ role }) => role !== 'security' || input.important);
+  // A guard has no bell. Their row carries the email of an Important post, and the
+  // notification on their phone of any post (add-phone-notifications, Decision 15).
+  const told = readers;
   const emailIds: number[] = [];
   for (let from = 0; from < told.length; from += 1000) {
     const saved = await data.tx

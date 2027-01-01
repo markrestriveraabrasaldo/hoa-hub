@@ -6,6 +6,7 @@ import { WrongCurrentPasswordError } from './auth-errors.js';
 import { accounts, sessions } from './auth.schema.js';
 import { findPasswordHash, savePasswordHash } from './password-credential.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
+import { type NewPassword, PasswordSteps } from './password-steps.js';
 import { SignInLockout } from './sign-in-lockout.js';
 
 /** Lets a signed-in person choose a new password (sign-in spec, "Session limits"). */
@@ -14,6 +15,7 @@ export class PasswordChangeService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly lockout: SignInLockout,
+    private readonly steps: PasswordSteps,
     private readonly logger: AppLogger,
   ) {}
 
@@ -26,7 +28,7 @@ export class PasswordChangeService {
    * at sign-in, or this would be a way around it.
    */
   async change(
-    accountId: number,
+    { accountId, deviceAddress }: NewPassword,
     sessionId: number,
     currentPassword: string,
     newPassword: string,
@@ -38,6 +40,7 @@ export class PasswordChangeService {
       await tx
         .delete(sessions)
         .where(and(eq(sessions.accountId, accountId), ne(sessions.id, sessionId)));
+      await this.steps.run(tx, { accountId, deviceAddress });
     });
     this.logger.event('password_changed', { accountId });
   }

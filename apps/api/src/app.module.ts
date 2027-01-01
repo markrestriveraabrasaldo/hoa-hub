@@ -13,6 +13,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { LoggingModule } from './logging/logging.module.js';
 import { MapModule } from './map/map.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { PushModule } from './push/push.module.js';
 import { SiteModule } from './site/site.module.js';
 
 /** The root module. Each change in `openspec/changes/` adds one module here (API-1). */
@@ -32,6 +33,7 @@ import { SiteModule } from './site/site.module.js';
     GatePassModule,
     SiteModule,
     AnnouncementsModule,
+    PushModule,
     FeaturesModule,
   ],
 })

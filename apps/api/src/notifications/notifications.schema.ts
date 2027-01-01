@@ -81,6 +81,9 @@ export const notifications = pgTable(
     news: jsonb().$type<GateNews | MoneyNews | SiteNews | AnnouncementNews>().notNull(),
     // When the job may send the email. Empty once there is nothing left to send.
     emailAfter: timestamp({ withTimezone: true }),
+    // When the phone sender may try (add-phone-notifications). Every new row starts as due, and
+    // the sender empties it once nothing is left to send, or at once where the feature is off.
+    pushAfter: timestamp({ withTimezone: true }).defaultNow(),
     // When the person opened the list that it is on. Empty while it is new.
     seenAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -96,6 +99,9 @@ export const notifications = pgTable(
     index('notifications_email_after_index')
       .on(table.emailAfter)
       .where(sql`${table.emailAfter} IS NOT NULL`),
+    index('notifications_push_after_index')
+      .on(table.pushAfter)
+      .where(sql`${table.pushAfter} IS NOT NULL`),
     ownerRowSecurity('notifications_hoa_scope', table.hoaId, table.estateId),
   ],
 );

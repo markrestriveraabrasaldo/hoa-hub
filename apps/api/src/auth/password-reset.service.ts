@@ -12,6 +12,7 @@ import { HoaScope } from './hoa-scope.js';
 import { LinkTokens } from './link-tokens.js';
 import { savePasswordHash } from './password-credential.js';
 import { hashPassword } from './password-hashing.js';
+import { PasswordSteps } from './password-steps.js';
 
 /**
  * Password reset (sign-in spec): a forgotten password is replaced through an
@@ -24,6 +25,7 @@ export class PasswordResetService {
     private readonly config: AppConfig,
     private readonly scope: HoaScope,
     private readonly linkTokens: LinkTokens,
+    private readonly steps: PasswordSteps,
     private readonly emailSender: EmailSender,
     private readonly logger: AppLogger,
   ) {}
@@ -91,6 +93,7 @@ export class PasswordResetService {
       await savePasswordHash(tx, id, passwordHash);
       // Signed out everywhere: whoever knew the old password is out too.
       await tx.delete(sessions).where(eq(sessions.accountId, id));
+      await this.steps.run(tx, { accountId: id, deviceAddress: undefined });
       // The code is still asked for, and now on every browser again.
       await tx.delete(trustedBrowsers).where(eq(trustedBrowsers.accountId, id));
       // The owner has proved who they are, so a lockout no longer protects anything.

@@ -15,6 +15,7 @@ import { AppLogger } from '../logging/app-logger.js';
 import { mapLots, mapVersions } from '../map/map.schema.js';
 import { skipMonthsOff } from '../payments/dues-settings.service.js';
 import { paidByCharge } from '../payments/ledger.js';
+import { forgetWaiting, peopleWithDevices } from '../push/push-delivery.service.js';
 import { charges, payments, refundRequests } from '../payments/payments.schema.js';
 import { waitingRefunds } from '../payments/refunds.service.js';
 import { waitingPayments } from '../payments/reviews.service.js';
@@ -29,7 +30,8 @@ export interface StillOpen {
     | 'passes_to_approve'
     | 'visitors_inside'
     | 'lots_on_map'
-    | 'posts_showing';
+    | 'posts_showing'
+    | 'people_with_notifications';
   readonly count: number;
 }
 
@@ -128,6 +130,10 @@ export class FeaturesService {
       if (feature === 'dues' && isOn && saved !== undefined) {
         await skipMonthsOff(data, saved.since, now);
       }
+      if (feature === 'phone_notifications') {
+        // What waits is not sent later, and what happened while it was off is never sent.
+        await forgetWaiting(data);
+      }
       await tx
         .insert(hoaFeatures)
         .values({ hoaId, feature, isOn, updatedAt: now })
@@ -214,5 +220,8 @@ const OPEN: Record<HoaFeature, (data: HoaData, now: Date) => Promise<readonly St
         data.owns(announcements, showing(await todayIn(data, now))),
       ),
     },
+  ],
+  phone_notifications: async (data) => [
+    { what: 'people_with_notifications', count: await peopleWithDevices(data) },
   ],
 };
