@@ -33,6 +33,16 @@ export const Allow = (first: Access, ...others: Access[]): MethodDecorator & Cla
 export const Public = (): MethodDecorator & ClassDecorator =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, 'public');
 
+export const FROM_ANY_SITE = 'hoa-hub:from-any-site';
+
+/**
+ * For a public route that something other than our own pages must be able to
+ * call, such as the one-click request of an email program, which sends no
+ * `Origin`. Only for a route that acts on a secret in the request itself and
+ * never on a session: the guard ignores it on a route that is not public.
+ */
+export const FromAnySite = (): MethodDecorator => SetMetadata(FROM_ANY_SITE, true);
+
 export const NEEDED_FEATURES = 'hoa-hub:needed-features';
 
 /**

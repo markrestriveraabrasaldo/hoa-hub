@@ -3,6 +3,8 @@ export interface EmailMessage {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
+  /** Extra headers, such as the ones that let an email program stop a kind of email. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** Thrown when an email could not be handed to the email service. */

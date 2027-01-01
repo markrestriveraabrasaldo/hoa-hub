@@ -330,6 +330,13 @@
       "when": 1798804676404,
       "tag": "0046_add_hoa_features",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798815957844,
+      "tag": "0047_add_announcements",
+      "breakpoints": true
     }
   ]
 }

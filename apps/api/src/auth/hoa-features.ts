@@ -9,12 +9,13 @@ import type { HoaData, Transaction } from './hoa-scope.js';
  * `startsOn: false`, and `@Needs` on its routes. No migration is needed: an HOA
  * without a row for a feature has it as it starts.
  */
-export const HOA_FEATURE_IDS = ['dues', 'gate_passes', 'map'] as const;
+export const HOA_FEATURE_IDS = ['dues', 'gate_passes', 'map', 'announcements'] as const;
 export type HoaFeature = (typeof HOA_FEATURE_IDS)[number];
 export const HOA_FEATURES: Readonly<Record<HoaFeature, { readonly startsOn: boolean }>> = {
   dues: { startsOn: true },
   gate_passes: { startsOn: true },
   map: { startsOn: true },
+  announcements: { startsOn: false },
 };
 
 /** The features that are on, from what is saved of an HOA. */

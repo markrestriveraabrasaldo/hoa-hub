@@ -344,6 +344,8 @@ export const memberships = pgTable(
     remindedAt: timestamp({ withTimezone: true }),
     // When an admin approved the request. Empty when the place did not begin with one.
     joinedAt: timestamp({ withTimezone: true }),
+    // The person stopped the emails of Important announcements (add-announcements, Decision 13). Nobody else is shown this.
+    announcementEmailsOff: boolean().notNull().default(false),
     createdAt: createdAt(),
     // For a removed person this is when they were removed: nothing changes the row after that.
     updatedAt: updatedAt(),
