@@ -9,6 +9,7 @@ import { type AreaView, areasOf, estatesOf, linkArea, unlessInUse } from './area
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, hoaAreas, hoas, invites, memberships } from './auth.schema.js';
 import type { Caller } from './caller.js';
+import { featuresOn, type HoaFeature, savedFeatures } from './hoa-features.js';
 import { HoaData, HoaScope, type Transaction } from './hoa-scope.js';
 import { InvitesService, type OpenInvite, openInviteColumns } from './invites.service.js';
 import { joinLink } from './join-links.service.js';
@@ -33,6 +34,8 @@ export interface HoaSearch extends PageInput {
 
 export interface HoaDetails extends HoaSummary {
   readonly joinLink: string;
+  /** What is on. */
+  readonly features: readonly HoaFeature[];
   readonly areas: readonly AreaView[];
   /** Open admin invites that a Product Owner sent. The HOA's own invites are not shown. */
   readonly adminInvites: readonly OpenInvite[];
@@ -141,7 +144,7 @@ export class HoasService {
     return this.scope.run(hoaId, async (data) => {
       const { tx } = data;
       const [hoa] = await tx
-        .select({ ...summaryColumns, joinCode: hoas.joinCode })
+        .select({ ...summaryColumns, joinCode: hoas.joinCode, features: savedFeatures(hoas.id) })
         .from(hoas)
         .leftJoin(memberships, ACTIVE_ADMIN)
         .where(eq(hoas.id, hoaId))
@@ -163,10 +166,11 @@ export class HoasService {
         )
         .orderBy(desc(invites.createdAt), desc(invites.id))
         .limit(100);
-      const { joinCode, ...summary } = hoa;
+      const { joinCode, features, ...summary } = hoa;
       return {
         ...summary,
         joinLink: joinLink(this.config.appUrl, joinCode),
+        features: featuresOn(features),
         areas: await areasOf(data),
         adminInvites,
       };

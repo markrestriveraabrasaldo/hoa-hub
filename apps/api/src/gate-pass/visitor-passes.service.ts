@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { hoas, lots } from '../auth/auth.schema.js';
+import { featureIsOn } from '../auth/hoa-features.js';
 import { HoaScope } from '../auth/hoa-scope.js';
 import { VisitorLinkExpiredError } from '../map/map-errors.js';
 import { MapVisitorAccess } from '../map/map-visitor-access.js';
@@ -101,7 +102,13 @@ export class VisitorPassesService implements OnModuleInit {
         .from(passes)
         .innerJoin(hoas, eq(hoas.id, passes.hoaId))
         .innerJoin(lots, eq(lots.id, passes.lotId))
-        .where(and(eq(passes.linkTokenHash, this.codes.hash(token)), isUsable(now)));
+        .where(
+          and(
+            eq(passes.linkTokenHash, this.codes.hash(token)),
+            isUsable(now),
+            featureIsOn(passes.hoaId, 'gate_passes'),
+          ),
+        );
       if (pass === undefined) {
         return null;
       }

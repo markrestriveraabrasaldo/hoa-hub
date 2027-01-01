@@ -12,7 +12,7 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
@@ -55,6 +55,7 @@ const MAX_PHOTO_MEGABYTES = 5;
  * it with the HOA of their session (API-9).
  */
 @Allow('hoa_admin', 'product_owner')
+@Needs('map')
 @Controller('hoas/:id/map-editor')
 export class MapEditorController {
   constructor(

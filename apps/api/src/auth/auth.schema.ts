@@ -98,6 +98,31 @@ export const hoaContacts = pgTable(
   ],
 );
 
+/**
+ * What a Product Owner turned on or off for an HOA (add-hoa-features). Without a
+ * row, a feature is as it starts: see `HOA_FEATURES`.
+ */
+export const hoaFeatures = pgTable(
+  'hoa_features',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      // It goes with an HOA that was never used.
+      .references(() => hoas.id, { onDelete: 'cascade' }),
+    // Not checked against a list, so that a new feature needs no migration.
+    feature: text().notNull(),
+    isOn: boolean().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('hoa_features_hoa_id_feature_unique').on(table.hoaId, table.feature),
+    check('hoa_features_feature_length', sql`char_length(${table.feature}) BETWEEN 1 AND 50`),
+    hoaRowSecurity('hoa_features_hoa_scope', table.hoaId),
+  ],
+);
+
 /** A group of villages inside one perimeter, such as `Greenwoods Estate`. A village needs none (add-gate-pass, Decision 1). */
 export const estates = pgTable(
   'estates',

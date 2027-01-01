@@ -3,6 +3,7 @@ import { and, eq, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { areas, hoaAreas, hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
+import { hasFeature } from '../auth/hoa-features.js';
 import {
   EstateData,
   HoaData,
@@ -291,6 +292,10 @@ export class ScansService {
           };
         }
         const data = new HoaData(tx, pass.hoaId);
+        if (!(await hasFeature(data, 'gate_passes'))) {
+          // A real pass, so it is no guess: it does not count as a wrong code.
+          return { ...none, minutes: 0, alerts: undefined };
+        }
         const shown = await shownOf(data, pass);
         const done = await work({ data, pass: { ...pass, timeZone: shown.timeZone }, gate });
         return {

@@ -125,6 +125,7 @@ describe('the pages of a Product Owner', () => {
         createdAt: '2026-12-28T00:00:00.000Z',
         adminCount: 0,
         joinLink: 'https://hoa-hub.test/join/abc123',
+        features: ['dues', 'gate_passes', 'map'],
         areas: [{ id: 5, name: 'Maple Grove, Phase 1', estateName: 'Greenwoods Estate' }],
         adminInvites: [{ ...OPEN_INVITE, role: 'hoa_admin' }],
       }),
@@ -226,6 +227,7 @@ describe('the pages of a Product Owner', () => {
         createdAt: '2026-12-28T00:00:00.000Z',
         adminCount: 0,
         joinLink: 'https://hoa-hub.test/join/abc123',
+        features: ['dues', 'gate_passes', 'map'],
         areas: [],
         adminInvites: [],
       }),
@@ -250,6 +252,7 @@ describe('the pages of a Product Owner', () => {
       createdAt: '2026-12-28T00:00:00.000Z',
       adminCount: 1,
       joinLink: 'https://hoa-hub.test/join/abc123',
+      features: ['dues', 'gate_passes', 'map'],
       areas: [],
       adminInvites: [],
     };
@@ -276,6 +279,7 @@ describe('the pages of a Product Owner', () => {
       createdAt: '2026-12-28T00:00:00.000Z',
       adminCount: 0,
       joinLink: 'https://hoa-hub.test/join/abc123',
+      features: ['dues', 'gate_passes', 'map'],
       areas: [],
     };
     const { sent, replies } = stubBackend({
@@ -333,6 +337,7 @@ describe('the pages of a Product Owner', () => {
         createdAt: '2026-12-28T00:00:00.000Z',
         adminCount: 1,
         joinLink: 'https://hoa-hub.test/join/abc123',
+        features: ['dues', 'gate_passes', 'map'],
         areas: [],
         adminInvites: [],
       }),

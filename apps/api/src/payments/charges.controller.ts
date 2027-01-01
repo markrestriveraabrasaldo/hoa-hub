@@ -1,6 +1,6 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import { idParamSchema } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { ChargesService, type NewCharge } from './charges.service.js';
@@ -18,6 +18,7 @@ const newChargeSchema = z.strictObject({
 });
 
 @Allow('hoa_admin')
+@Needs('dues')
 @Controller('charges')
 export class ChargesController {
   constructor(private readonly charges: ChargesService) {}

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
@@ -45,6 +45,7 @@ const reversalSchema = z.strictObject({ reason: reasonSchema });
 
 /** What admins record and undo, and what members ask back (Decisions 6 and 11). */
 @Allow('hoa_admin')
+@Needs('dues')
 @Controller()
 export class RecordsController {
   constructor(

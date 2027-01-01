@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import { type IdParam, idParamSchema } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { type PlaceParam, placeParamSchema, type RouteFrom, routeFromSchema } from './map-input.js';
@@ -15,6 +15,7 @@ import {
  * "not found" as for an HOA that does not exist (API-9).
  */
 @Allow('signed_in')
+@Needs('map')
 @Controller('hoas/:id/map')
 export class PublishedMapController {
   constructor(private readonly published: PublishedMapService) {}

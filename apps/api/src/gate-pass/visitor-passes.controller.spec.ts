@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { areas, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
+import { areas, hoaAreas, hoaFeatures, lots, memberships } from '../auth/auth.schema.js';
 import type { PointShape } from '../map/geometry.js';
 import { mapLots, mapPlaces, mapVersions } from '../map/map.schema.js';
 import { gateCoverages, gates, passes } from './gate-pass.schema.js';
@@ -176,6 +176,27 @@ describe('the link of a pass', () => {
       status: 200,
       body: { map: { gate: { name: 'South Gate' }, lot: { name: 'Lot 14' } } },
     });
+  });
+
+  const turnOff = (feature: string) =>
+    testDatabase.across((tx) =>
+      tx.insert(hoaFeatures).values({ hoaId: greenfield.hoaId, feature, isOn: false }),
+    );
+
+  // The hoa-features spec, "Visitor with a link from before".
+  it('has ended while the HOA has gate passes off', async () => {
+    const { token } = await newLink();
+    await turnOff('gate_passes');
+    expect(await open(token)).toMatchObject(ENDED);
+    expect(await openMap(token)).toMatchObject(ENDED);
+  });
+
+  // The hoa-features spec, "Visitor without a map".
+  it('works without a map while the HOA has it off', async () => {
+    const { token } = await newLink();
+    await turnOff('map');
+    expect((await open(token)).body).toMatchObject({ status: 'active', gates: ['South Gate'] });
+    expect(await openMap(token)).toMatchObject({ status: 200, body: { map: null } });
   });
 
   it('is for nobody but the person who made the pass', async () => {

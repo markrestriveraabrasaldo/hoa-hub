@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, CurrentSessionId } from '../auth/access.js';
+import { Allow, CurrentCaller, CurrentSessionId, Needs } from '../auth/access.js';
 import type { Caller } from '../auth/caller.js';
 import type { VisitorMap } from '../map/published-map.service.js';
 import { ID_TYPES } from './gate-pass.schema.js';
@@ -20,6 +20,7 @@ const wayParamSchema = z.object({ requestKey: z.uuid() });
 
 /** 200 also when the visitor may not come in: the answer says why, like a scan does. */
 @Allow('security', 'estate_security')
+@Needs('gate_passes')
 @Controller('check-ins')
 export class CheckInsController {
   constructor(

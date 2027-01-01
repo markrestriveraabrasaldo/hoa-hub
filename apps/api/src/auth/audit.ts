@@ -33,6 +33,12 @@ export const PRODUCT_OWNER_AUDIT_ACTIONS = {
 export type ProductOwnerAuditAction =
   (typeof PRODUCT_OWNER_AUDIT_ACTIONS)[keyof typeof PRODUCT_OWNER_AUDIT_ACTIONS];
 
+/** The switches of an HOA (add-hoa-features). Kept apart from the HOA's own trail: its admins are not told. `details` has the `feature`. */
+export const FEATURE_AUDIT_ACTIONS = {
+  turnedOn: 'hoa_feature_turned_on',
+  turnedOff: 'hoa_feature_turned_off',
+} as const;
+
 /** An unused HOA was deleted. It has no trail of its own any more, so the entry belongs to nobody. */
 export const HOA_DELETED = 'hoa_deleted';
 

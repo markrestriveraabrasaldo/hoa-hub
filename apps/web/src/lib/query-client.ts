@@ -12,27 +12,30 @@ export const ME_KEY = ['auth', 'me'] as const;
 /** Where the cache keeps how many things wait for an admin. */
 export const WAITING_COUNTS_KEY = ['waiting-counts'] as const;
 
-/** The session has ended, or an admin has to type their sign-in code first. */
-const SIGN_IN_AGAIN: readonly string[] = ['not_signed_in', 'sign_in_code_needed'];
+/**
+ * The session has ended, an admin has to type their sign-in code first, or a
+ * Product Owner turned the feature off.
+ */
+const ASK_WHO_AGAIN: readonly string[] = ['not_signed_in', 'sign_in_code_needed', 'feature_off'];
 
 /** The one cache for data from the backend (WEB-3). It lives in memory only, never on the device. */
 export function createQueryClient(): QueryClient {
-  // When any request finds the session has ended, ask again who is signed in.
-  // The answer sends the person to the sign-in page, or asks for the code.
-  const noticeSessionEnd = (error: Error): void => {
-    if (error instanceof ApiError && SIGN_IN_AGAIN.includes(error.code)) {
+  // When any request finds one of these, ask again who is signed in. The answer
+  // sends the person to the sign-in page, asks for the code, or hides the feature.
+  const noticeChange = (error: Error): void => {
+    if (error instanceof ApiError && ASK_WHO_AGAIN.includes(error.code)) {
       void client.invalidateQueries({ queryKey: ME_KEY });
     }
   };
   const onMutationError = (error: Error): void => {
-    noticeSessionEnd(error);
+    noticeChange(error);
     showProblem();
   };
   const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         if (query.queryKey[1] !== ME_KEY[1]) {
-          noticeSessionEnd(error);
+          noticeChange(error);
         }
       },
     }),

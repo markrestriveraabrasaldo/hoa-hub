@@ -8,11 +8,13 @@ import {
   ACCESS_RULE,
   type AccessRule,
   BEFORE_CODE,
+  NEEDED_FEATURES,
   type RequestWithCaller,
 } from './access.js';
-import { SignInCodeNeededError } from './auth-errors.js';
+import { FeatureOffError, SignInCodeNeededError } from './auth-errors.js';
 import { AUTH, type Auth } from './auth.js';
 import { type Caller, CallerService } from './caller.js';
+import type { HoaFeature } from './hoa-features.js';
 import { type CodeSession, SignInCodeService } from './sign-in-code.service.js';
 import { type LiveSession, SessionLimits } from './session-limits.js';
 
@@ -91,6 +93,18 @@ export class AccessGuard implements CanActivate {
       throw caller.estateMembership !== undefined && isClosedToEstates
         ? new NotFoundError()
         : new ForbiddenError();
+    }
+
+    const { membership } = caller;
+    if (membership !== undefined) {
+      const needed =
+        this.reflector.getAllAndOverride<readonly HoaFeature[] | undefined>(NEEDED_FEATURES, [
+          context.getHandler(),
+          context.getClass(),
+        ]) ?? [];
+      if (!needed.every((feature) => membership.features.includes(feature))) {
+        throw new FeatureOffError();
+      }
     }
 
     request.caller = caller;

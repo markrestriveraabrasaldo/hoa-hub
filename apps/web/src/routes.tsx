@@ -16,6 +16,7 @@ import {
   DeskOfAdmins,
   MemberTabs,
   RequireAdmin,
+  RequireFeature,
   RequireHoa,
   RequireNotified,
   RequireRole,
@@ -49,6 +50,7 @@ import { SupportPaymentsPage } from './features/payments/support-payments-page.t
 import { PaymentPage } from './features/payments/payment-page.tsx';
 import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
 import { ReviewPage } from './features/payments/review-page.tsx';
+import type { HoaFeature } from './lib/hoa-features.ts';
 import { FrontDoor } from './pages/front-door.tsx';
 import { GateWithMapPage } from './pages/gate-page.tsx';
 import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
@@ -70,6 +72,11 @@ const loadSeePages = () => import('./features/site/see-pages-page.tsx');
 /** A page that breaks leaves the tabs and the menu around it, so that there is a way on. */
 const inFrame = (pages: RouteObject[]): RouteObject[] => [
   { errorElement: <ProblemPage />, children: pages },
+];
+
+/** Pages that an HOA has only while the feature is on. */
+const ifOn = (needs: HoaFeature, pages: RouteObject[]): RouteObject[] => [
+  { element: <RequireFeature needs={needs} />, children: pages },
 ];
 
 /** Every page of the app. A page that needs a session goes under `RequireSignIn`. */
@@ -122,17 +129,22 @@ export const routes: RouteObject[] = [
               {
                 element: <RequireRole only="hoa_member" />,
                 children: [
-                  { path: '/passes', element: <PassesPage group="active" /> },
-                  { path: '/passes/history', element: <PassesPage group="history" /> },
-                  { path: '/bills', element: <BillsPage shown="bills" /> },
-                  { path: '/bills/payments', element: <BillsPage shown="payments" /> },
+                  ...ifOn('gate_passes', [
+                    { path: '/passes', element: <PassesPage group="active" /> },
+                    { path: '/passes/history', element: <PassesPage group="history" /> },
+                  ]),
+                  ...ifOn('dues', [
+                    { path: '/bills', element: <BillsPage shown="bills" /> },
+                    { path: '/bills/payments', element: <BillsPage shown="payments" /> },
+                  ]),
                 ],
               },
               {
                 element: <RequireRole only="security" />,
                 children: [
+                  // It says so itself while the HOA has gate passes off: a guard has no other first page.
                   { path: '/gate', element: <GateWithMapPage /> },
-                  { path: '/today', element: <TodayPage /> },
+                  ...ifOn('gate_passes', [{ path: '/today', element: <TodayPage /> }]),
                 ],
               },
             ]),
@@ -140,11 +152,13 @@ export const routes: RouteObject[] = [
           {
             element: <RequireHoa />,
             children: inFrame([
-              // One page for both, so that the map stays where it is between the two.
-              {
-                path: '/map/dues?',
-                lazy: async () => ({ Component: (await loadMapPage()).MapPage }),
-              },
+              ...ifOn('map', [
+                // One page for both, so that the map stays where it is between the two.
+                {
+                  path: '/map/dues?',
+                  lazy: async () => ({ Component: (await loadMapPage()).MapPage }),
+                },
+              ]),
             ]),
           },
           {
@@ -153,11 +167,15 @@ export const routes: RouteObject[] = [
               {
                 element: <RequireRole only="hoa_member" />,
                 children: [
-                  { path: '/passes/new', element: <NewPassPage /> },
-                  { path: '/passes/:id', element: <PassPage /> },
-                  { path: '/bills/pay', element: <PayPage /> },
-                  { path: '/bills/payments/:id', element: <PaymentPage /> },
-                  { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
+                  ...ifOn('gate_passes', [
+                    { path: '/passes/new', element: <NewPassPage /> },
+                    { path: '/passes/:id', element: <PassPage /> },
+                  ]),
+                  ...ifOn('dues', [
+                    { path: '/bills/pay', element: <PayPage /> },
+                    { path: '/bills/payments/:id', element: <PaymentPage /> },
+                    { path: '/bills/payments/:id/edit', element: <EditPaymentPage /> },
+                  ]),
                 ],
               },
             ]),
@@ -187,27 +205,35 @@ export const routes: RouteObject[] = [
             element: <RequireRole only="hoa_admin" />,
             children: inFrame([
               { path: '/requests', element: <RequestsPage /> },
-              { path: '/payments', element: <PaymentsToReviewPage /> },
-              { path: '/payments/:id', element: <ReviewPage /> },
-              { path: '/gate-passes', element: <PassApprovalsPage /> },
-              { path: '/gate-passes/lots', element: <PassLotsPage /> },
-              { path: '/gate-passes/rules', element: <PassRulesPage /> },
-              { path: '/gate-passes/log', element: <HoaGateLogPage /> },
-              { path: '/gate-passes/:id', element: <LotPassPage /> },
-              { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
-              { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
+              ...ifOn('dues', [
+                { path: '/payments', element: <PaymentsToReviewPage /> },
+                { path: '/payments/:id', element: <ReviewPage /> },
+              ]),
+              ...ifOn('gate_passes', [
+                { path: '/gate-passes', element: <PassApprovalsPage /> },
+                { path: '/gate-passes/lots', element: <PassLotsPage /> },
+                { path: '/gate-passes/rules', element: <PassRulesPage /> },
+                { path: '/gate-passes/log', element: <HoaGateLogPage /> },
+                { path: '/gate-passes/:id', element: <LotPassPage /> },
+                { path: '/gate-passes/lots/:id', element: <LotPassesPage /> },
+                { path: '/gate-passes/lots/:id/new', element: <NewLotPassPage /> },
+              ]),
               { path: '/members', element: <MembersPage part="residents" /> },
               { path: '/members/removed', element: <MembersPage part="removed" /> },
               { path: '/lots', element: <LotsPage /> },
               { path: '/contact-details', element: <ContactDetailsPage /> },
-              {
-                path: '/map/edit',
-                lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),
-              },
-              { path: '/dues', element: <DuesPage part="balances" /> },
-              { path: '/dues/monthly', element: <DuesPage part="monthly" /> },
-              { path: '/dues/charge', element: <DuesPage part="charge" /> },
-              { path: '/dues/lots/:id', element: <LotBillsPage /> },
+              ...ifOn('map', [
+                {
+                  path: '/map/edit',
+                  lazy: async () => ({ Component: (await loadMapPages()).EditMapPage }),
+                },
+              ]),
+              ...ifOn('dues', [
+                { path: '/dues', element: <DuesPage part="balances" /> },
+                { path: '/dues/monthly', element: <DuesPage part="monthly" /> },
+                { path: '/dues/charge', element: <DuesPage part="charge" /> },
+                { path: '/dues/lots/:id', element: <LotBillsPage /> },
+              ]),
             ]),
           },
           {
@@ -227,7 +253,7 @@ export const routes: RouteObject[] = [
                 path: '/guards-and-admins/invites',
                 element: <GuardsAndGatesPage part="invites" />,
               },
-              { path: '/logbook', element: <LogbookPage /> },
+              ...ifOn('gate_passes', [{ path: '/logbook', element: <LogbookPage /> }]),
               { path: '/audit-trail', element: <AuditTrailPage /> },
             ]),
           },

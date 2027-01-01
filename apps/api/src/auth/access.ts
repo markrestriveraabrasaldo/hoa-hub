@@ -3,6 +3,7 @@ import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestj
 import { UnauthenticatedError } from '../errors/app-errors.js';
 import type { HoaRole } from './auth.schema.js';
 import type { Caller } from './caller.js';
+import type { HoaFeature } from './hoa-features.js';
 
 /**
  * Who a route is for. The three HOA roles need an active membership with
@@ -31,6 +32,19 @@ export const Allow = (first: Access, ...others: Access[]): MethodDecorator & Cla
 /** Marks a route that needs no sign-in, such as the sign-in page's own calls. */
 export const Public = (): MethodDecorator & ClassDecorator =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, 'public');
+
+export const NEEDED_FEATURES = 'hoa-hub:needed-features';
+
+/**
+ * Closes a route to everyone in an HOA that has one of these features off. A
+ * route without it is always on, so every route of a feature needs it. Someone
+ * who is in no HOA, such as a Product Owner or a guard of an estate, can go on.
+ */
+export const Needs = (
+  first: HoaFeature,
+  ...others: HoaFeature[]
+): MethodDecorator & ClassDecorator =>
+  SetMetadata<string, readonly HoaFeature[]>(NEEDED_FEATURES, [first, ...others]);
 
 export const BEFORE_CODE = 'hoa-hub:before-code';
 

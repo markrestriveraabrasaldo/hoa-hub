@@ -1,10 +1,11 @@
 import { Controller, Get, Header } from '@nestjs/common';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import type { Caller } from '../auth/caller.js';
 import { PaymentReportService } from './payment-report.service.js';
 
 /** The report an HOA Admin downloads. */
 @Allow('hoa_admin')
+@Needs('dues')
 @Controller('payment-report')
 export class PaymentReportController {
   constructor(private readonly report: PaymentReportService) {}

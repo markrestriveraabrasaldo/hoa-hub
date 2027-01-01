@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, CurrentSessionId } from '../auth/access.js';
+import { Allow, CurrentCaller, CurrentSessionId, Needs } from '../auth/access.js';
 import type { Caller } from '../auth/caller.js';
 import { type CheckOutView, ScansService } from './scans.service.js';
 
@@ -14,6 +14,7 @@ type CheckOutBody = z.infer<typeof checkOutSchema>;
 
 /** 200 also when there is nobody to check out: the answer says how the pass is, like a scan does. */
 @Allow('security', 'estate_security')
+@Needs('gate_passes')
 @Controller('check-outs')
 export class CheckOutsController {
   constructor(private readonly scans: ScansService) {}

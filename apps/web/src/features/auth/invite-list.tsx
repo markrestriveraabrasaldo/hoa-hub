@@ -35,13 +35,15 @@ interface InviteListProps {
   /** The email address of an invite, or the form that sends a new one. */
   readonly opened: Opened<string>;
   readonly isEstate: boolean;
+  /** Not in an HOA that has its gate passes off. Then only admins are invited. */
+  readonly hasGuards: boolean;
 }
 
 /** What is opened when it is not an invite. No email address is only this. */
 export const NEW_INVITE = 'new';
 
 /** The open invites, as letters. Pressing one shows how it stands and can send it again. */
-export function InviteList({ opened, isEstate }: InviteListProps) {
+export function InviteList({ opened, isEstate, hasGuards }: InviteListProps) {
   const [page, setPage] = useState(1);
   const invites = useInvites(page);
   const items = invites.data?.items ?? [];
@@ -52,7 +54,7 @@ export function InviteList({ opened, isEstate }: InviteListProps) {
     <WithDrawer
       beside={
         opened.item === NEW_INVITE ? (
-          <InviteDrawer isEstate={isEstate} onClose={opened.close} />
+          <InviteDrawer isEstate={isEstate} hasGuards={hasGuards} onClose={opened.close} />
         ) : invite !== undefined ? (
           <Drawer label={invite.email} onClose={opened.close}>
             <OpenedInvite key={invite.email} invite={invite} />
@@ -138,9 +140,11 @@ function OpenedInvite({ invite }: { readonly invite: OpenInvite }) {
 /** The form that invites a guard or an admin. */
 export function InviteDrawer({
   isEstate,
+  hasGuards,
   onClose,
 }: {
   readonly isEstate: boolean;
+  readonly hasGuards: boolean;
   readonly onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -161,7 +165,10 @@ export function InviteDrawer({
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          invite.mutate({ email: textOf(form, 'email'), role: textOf(form, 'role') });
+          invite.mutate({
+            email: textOf(form, 'email'),
+            role: hasGuards ? textOf(form, 'role') : adminRole,
+          });
         }}
       >
         <TextField
@@ -169,20 +176,22 @@ export function InviteDrawer({
           name="email"
           type="email"
           autoComplete="off"
-          placeholder="guard@example.com"
+          placeholder={hasGuards ? 'guard@example.com' : 'admin@example.com'}
           error={fieldError(invite.error, 'email')}
         />
-        <RadioField
-          legend="Role"
-          name="role"
-          look="tabs"
-          choices={(['security', adminRole] as const).map((role) => ({
-            value: role,
-            label: ROLE_NAMES[role],
-          }))}
-          initial="security"
-          error={fieldError(invite.error, 'role')}
-        />
+        {hasGuards ? (
+          <RadioField
+            legend="Role"
+            name="role"
+            look="tabs"
+            choices={(['security', adminRole] as const).map((role) => ({
+              value: role,
+              label: ROLE_NAMES[role],
+            }))}
+            initial="security"
+            error={fieldError(invite.error, 'role')}
+          />
+        ) : null}
         {warning === null ? null : <Warning>{warning}</Warning>}
         {invite.isSuccess ? (
           <Confirmation>We sent an invite to {invite.variables.email}.</Confirmation>

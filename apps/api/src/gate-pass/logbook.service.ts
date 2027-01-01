@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
+import { featureIsOn } from '../auth/hoa-features.js';
 import {
   EstateData,
   HoaData,
@@ -164,7 +165,7 @@ export class LogbookService {
 /** An HOA Admin enters visits to any lot of their HOA, and an Estate Admin only to those their gate is for. */
 function allowedLots(data: OwnerData, gateId: number) {
   return data.owner.hoaId === null
-    ? gateCoversLot(data.tx, gateId)
+    ? and(gateCoversLot(data.tx, gateId), featureIsOn(lots.hoaId, 'gate_passes'))
     : eq(lots.hoaId, data.owner.hoaId);
 }
 

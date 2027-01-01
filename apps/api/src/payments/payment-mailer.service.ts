@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, eq, lte } from 'drizzle-orm';
 import { accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import { featureIsOn } from '../auth/hoa-features.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { AppConfig } from '../config/app-config.js';
 import { EmailSender } from '../email/email-sender.js';
@@ -55,7 +56,7 @@ export class PaymentMailerService implements OnModuleInit {
           createdAt: paymentEmails.createdAt,
         })
         .from(paymentEmails)
-        .where(lte(paymentEmails.retryAfter, now))
+        .where(and(lte(paymentEmails.retryAfter, now), featureIsOn(paymentEmails.hoaId, 'dues')))
         .orderBy(asc(paymentEmails.retryAfter))
         .limit(BATCH),
     );

@@ -8,6 +8,8 @@ const meSchema = z.object({
       hoaId: z.number(),
       hoaName: z.string(),
       role: z.enum(['hoa_admin', 'hoa_member', 'security']),
+      /** What is on in the HOA. One that this version does not know can be among them. */
+      features: z.array(z.string()),
     })
     .nullable(),
   /** For the admins and guards of an estate, who are in no HOA. */

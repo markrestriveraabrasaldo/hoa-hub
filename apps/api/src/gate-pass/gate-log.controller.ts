@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, CurrentSessionId } from '../auth/access.js';
+import { Allow, CurrentCaller, CurrentSessionId, Needs } from '../auth/access.js';
 import { type IdParam, idParamSchema, type PageInput, pageSchema } from '../auth/auth-input.js';
 import type { Named } from '../auth/areas.service.js';
 import type { Caller } from '../auth/caller.js';
@@ -19,6 +19,7 @@ const logSchema = daySchema.extend({
 type LogQuery = z.infer<typeof logSchema>;
 
 /** Who came in and out (gate-check spec, "Gate log visibility"). Each role sees its own part. */
+@Needs('gate_passes')
 @Controller('gate-log')
 export class GateLogController {
   constructor(private readonly log: GateLogService) {}

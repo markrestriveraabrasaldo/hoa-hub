@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
@@ -97,6 +97,7 @@ export const passListSchema = pageSchema.extend({
 
 /** Members make passes for the visitors of their lot. Guards have no route here. */
 @Allow('hoa_member')
+@Needs('gate_passes')
 @Controller()
 export class PassesController {
   constructor(

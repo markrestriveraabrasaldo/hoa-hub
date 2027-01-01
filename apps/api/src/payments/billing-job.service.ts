@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { accounts, hoas, lots, memberships } from '../auth/auth.schema.js';
+import { featureIsOn } from '../auth/hoa-features.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { AppConfig } from '../config/app-config.js';
 import { EmailSender } from '../email/email-sender.js';
@@ -65,7 +66,12 @@ export class BillingJobService implements OnModuleInit {
   /** One HOA at a time, so trouble in one does not stop the others. */
   async run(now: Date): Promise<void> {
     const all = await this.scope.runAcrossHoas((tx) =>
-      tx.select({ hoaId: hoas.id }).from(hoas).orderBy(asc(hoas.id)),
+      tx
+        .select({ hoaId: hoas.id })
+        .from(hoas)
+        // The months of an HOA with its dues off are never billed: see `skipMonthsOff`.
+        .where(featureIsOn(hoas.id, 'dues'))
+        .orderBy(asc(hoas.id)),
     );
     for (const { hoaId } of all) {
       try {

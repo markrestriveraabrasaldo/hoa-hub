@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import { type IdParam, idParamSchema, type PageInput } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { MOST_PASS_LIMIT, USUAL_PASS_LIMIT } from './gate-pass.schema.js';
@@ -25,6 +25,7 @@ const limitSchema = z.strictObject({
 
 /** The passes of any lot of the HOA, for its admins. */
 @Allow('hoa_admin')
+@Needs('gate_passes')
 @Controller('lots/:id')
 export class LotPassesController {
   constructor(

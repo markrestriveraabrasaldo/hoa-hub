@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
+import type { HoaFeature } from '../../lib/hoa-features.ts';
 import { ME_KEY, WAITING_COUNTS_KEY } from '../../lib/query-client.ts';
 import { fetchMe, fetchOwnAccount, fetchWaitingCounts, type Me } from './auth-api.ts';
 
@@ -13,6 +14,11 @@ export const ownAccountQuery = queryOptions({
   queryKey: ['own-account'],
   queryFn: ({ signal }) => fetchOwnAccount(signal),
 });
+
+/** Whether the HOA of whoever is signed in has the feature on. An estate and a Product Owner have no switches. */
+export function hasFeature(me: Me | undefined, feature: HoaFeature): boolean {
+  return me?.membership?.features.includes(feature) ?? true;
+}
 
 const MINUTE_MS = 60_000;
 

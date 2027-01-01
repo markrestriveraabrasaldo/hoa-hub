@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, CurrentSessionId } from '../auth/access.js';
+import { Allow, CurrentCaller, CurrentSessionId, Needs } from '../auth/access.js';
 import type { Caller } from '../auth/caller.js';
 import { MAX_REFUSAL_NOTE, REFUSAL_REASONS } from './gate-pass.schema.js';
 import { type RefusalView, ScansService } from './scans.service.js';
@@ -28,6 +28,7 @@ type RefusalBody = z.infer<typeof refusalSchema>;
 
 /** 200 also when the pass is no good any more: the answer says why, like a scan does. */
 @Allow('security', 'estate_security')
+@Needs('gate_passes')
 @Controller('refusals')
 export class RefusalsController {
   constructor(private readonly scans: ScansService) {}

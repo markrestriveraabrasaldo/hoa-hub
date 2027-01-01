@@ -13,6 +13,8 @@ export type HoaInList = z.infer<typeof hoaInList>;
 const hoaDetails = hoaSummary.extend({
   createdAt: z.coerce.date(),
   joinLink: z.string(),
+  /** What is on. One that this version does not know can be among them. */
+  features: z.array(z.string()),
   areas: z.array(area),
   adminInvites: z.array(openInvite),
 });

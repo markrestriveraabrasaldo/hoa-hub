@@ -5,7 +5,15 @@ import { z } from 'zod';
 import { createHoa, signedInAs } from '../../test/hoas.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { areas, auditEntries, estates, hoaAreas, lots, memberships } from '../auth/auth.schema.js';
+import {
+  areas,
+  auditEntries,
+  estates,
+  hoaAreas,
+  hoaFeatures,
+  lots,
+  memberships,
+} from '../auth/auth.schema.js';
 import type { PointShape } from '../map/geometry.js';
 import { mapLots, mapPlaces, mapRoads, mapVersions } from '../map/map.schema.js';
 import {
@@ -307,6 +315,19 @@ describe('scanning a pass', () => {
     expect((await scan(backupCode)).body).toEqual(body);
     const typed = ` ${backupCode.slice(0, 4).toLowerCase()} ${backupCode.slice(4)} `;
     expect((await scan(typed)).body).toEqual(body);
+  });
+
+  // The hoa-features spec, "Gate of an estate".
+  it('does not know a pass of an HOA that has them off, and counts no wrong code', async () => {
+    await goOnDuty(nilo, outer);
+    const { linkToken } = await newPass();
+    expect((await scan(linkToken, nilo)).body).toMatchObject({ result: 'valid' });
+
+    await testDatabase.across((tx) =>
+      tx.insert(hoaFeatures).values({ hoaId, feature: 'gate_passes', isOn: false }),
+    );
+    expect((await scan(linkToken, nilo)).body).toMatchObject({ result: 'not_found', pass: null });
+    expect(await testDatabase.across((tx) => tx.select().from(wrongScans))).toEqual([]);
   });
 
   it('names the right gates at a wrong one', async () => {

@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { ErrorsModule } from './errors/errors.module.js';
+import { FeaturesModule } from './features/features.module.js';
 import { FilesModule } from './files/files.module.js';
 import { GatePassModule } from './gate-pass/gate-pass.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -29,6 +30,7 @@ import { SiteModule } from './site/site.module.js';
     MapModule,
     GatePassModule,
     SiteModule,
+    FeaturesModule,
   ],
 })
 export class AppModule {}

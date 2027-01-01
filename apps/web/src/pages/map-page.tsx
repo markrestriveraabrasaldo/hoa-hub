@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMatch } from 'react-router';
+import { Navigate, useMatch } from 'react-router';
 import { ButtonLink } from '../components/button.tsx';
 import { DeskPage } from '../components/desk.tsx';
 import { Screen } from '../components/screen.tsx';
 import { IndexTabs } from '../components/tabs.tsx';
-import { meQuery } from '../features/auth/use-me.ts';
+import { hasFeature, meQuery } from '../features/auth/use-me.ts';
 import { MapView } from '../features/map/map-view.tsx';
 
 const VIEWS = [
@@ -21,6 +21,10 @@ export function MapPage() {
     return null;
   }
   const { hoaId, hoaName, role } = membership;
+  const hasDues = hasFeature(me, 'dues');
+  if (isDuesView && !hasDues) {
+    return <Navigate to="/map" replace />;
+  }
   return role === 'hoa_admin' ? (
     <DeskPage
       title="Map"
@@ -33,12 +37,12 @@ export function MapPage() {
         </ButtonLink>
       }
     >
-      <IndexTabs label="Views of the map" tabs={VIEWS} />
-      <MapView hoaId={hoaId} role={role} isDuesView={isDuesView} />
+      {hasDues ? <IndexTabs label="Views of the map" tabs={VIEWS} /> : null}
+      <MapView hoaId={hoaId} role={role} isDuesView={isDuesView} hasBills={false} />
     </DeskPage>
   ) : (
     <Screen title="Map" kicker={hoaName} isFull>
-      <MapView hoaId={hoaId} role={role} />
+      <MapView hoaId={hoaId} role={role} hasBills={role === 'hoa_member' && hasDues} />
     </Screen>
   );
 }

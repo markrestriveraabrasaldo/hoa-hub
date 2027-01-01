@@ -66,6 +66,7 @@ function memberOf(hoa: SeededHoa): Caller {
       hoaName: 'Greenfield Village',
       role: 'hoa_member',
       lotId: hoa.lotId,
+      features: ['dues', 'gate_passes', 'map'],
     },
     estateMembership: undefined,
   };
@@ -326,6 +327,7 @@ describe('HoaScope', () => {
       { name: 'guard_assignments', enabled: true, forced: true },
       { name: 'hoa_areas', enabled: true, forced: true },
       { name: 'hoa_contacts', enabled: true, forced: true },
+      { name: 'hoa_features', enabled: true, forced: true },
       { name: 'hoas', enabled: true, forced: true },
       { name: 'id_checks', enabled: true, forced: true },
       { name: 'invites', enabled: true, forced: true },

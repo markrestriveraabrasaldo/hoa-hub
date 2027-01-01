@@ -1,0 +1,12 @@
+.open {
+  font-size: var(--text-body-small-size);
+}
+
+.open p {
+  margin: 0;
+}
+
+.open ul {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+}

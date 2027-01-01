@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import type { Caller } from '../auth/caller.js';
 import {
   type DuesSettingsChange,
@@ -23,6 +23,7 @@ const changeSchema = z.strictObject({
 
 /** The caller's own HOA's dues settings. No request can name another HOA. */
 @Allow('hoa_admin')
+@Needs('dues')
 @Controller('dues-settings')
 export class DuesSettingsController {
   constructor(private readonly settings: DuesSettingsService) {}
