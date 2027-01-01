@@ -56,6 +56,18 @@ The server SHALL only accept a device whose address is a secure address of a kno
 - **WHEN** the address or a key is missing, too long or not in the shape of the standard
 - **THEN** the server refuses, and nothing is saved
 
+#### Scenario: Look-alike host
+- **WHEN** a device is sent with a host that only holds the name of a known carrying service, such as `push.apple.com.example.net` or `notpush.apple.com`
+- **THEN** the server refuses, nothing is saved, and the server calls nothing
+
+#### Scenario: Name, password or port in the address
+- **WHEN** a device is sent with an address that has a user name or password in it, or a port other than the usual one
+- **THEN** the server refuses, and nothing is saved
+
+#### Scenario: Carrying service redirects
+- **WHEN** a carrying service answers a notification with a redirect to another address
+- **THEN** the server does not call that other address, and does not try that notification for that device again
+
 ### Requirement: What is sent
 What is saved for the bell of a person in an HOA SHALL also be sent to each device that person turned on. Nothing else SHALL be sent.
 
@@ -217,6 +229,10 @@ The server SHALL check again just before it sends, and SHALL NOT send to a perso
 - **WHEN** a person signs out on a device
 - **THEN** that device gets nothing any more, and their other devices still do
 
+#### Scenario: Signed out without a connection
+- **WHEN** a person presses Sign out while the server cannot be reached, or after their session has ended
+- **THEN** the device ends its own address, nothing shows on it any more, and the server takes it off the list at its next try
+
 #### Scenario: Password changed
 - **WHEN** a person changes or resets their password
 - **THEN** every other device of theirs is taken off the list, with the other sessions
@@ -247,6 +263,18 @@ Sending SHALL never hold up or undo what happened. The server SHALL try again fo
 #### Scenario: One of two devices failed
 - **WHEN** a person has two devices, and the carrying service of one could not be reached for news about a payment
 - **THEN** the later try goes to that one device only, and the other device does not show the notification twice
+
+#### Scenario: Answer that will not change
+- **WHEN** the carrying service refuses a notification with an answer other than "gone", such as a refused key or a message that is too large
+- **THEN** it is not tried again for that device, the device stays on the list, and the log has a line with ids only
+
+#### Scenario: Too many at once
+- **WHEN** the carrying service answers that there are too many requests, for news about a payment
+- **THEN** it is tried again later, like a carrying service that is down
+
+#### Scenario: Server stops in the middle
+- **WHEN** the server stops after it started a try for a device and before the answer came, for news about a payment
+- **THEN** a later run tries that device again, and the phone shows the notification once
 
 #### Scenario: Large post
 - **WHEN** an admin posts for 2,000 people

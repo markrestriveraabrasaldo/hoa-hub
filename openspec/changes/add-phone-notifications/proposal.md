@@ -67,6 +67,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - **The service of Apple, Google or Mozilla that carries notifications is down or slow.** What happened is saved and shows in the bell as today. Sending never holds up a check-in, a payment or a post. News about money, announcements and the policy is tried again every hour for up to 24 hours. News from the gate is not tried again, because it would come too late to help. Handled.
 - **The phone is off or has no signal.** The carrying service keeps a notification for a while: 1 hour for the gate, 24 hours for the rest. After that it is dropped, and the bell still has it. Handled.
 - **A notification never arrives.** Battery savers, Focus modes and the carrying services can delay or drop one. Accepted risk: the phone is an extra way to find out, never the only record. The bell and the emails stay.
+- **Sign out is pressed with no connection.** The device ends its own address first, so nothing shows on it any more, and our server takes it off the list at its next try. Handled.
 - **A device stopped accepting notifications**, such as after the app was removed. The carrying service says so on the next try, and the device is taken off the list. Handled.
 - **The server secret is changed.** Every device then has to be turned on again, because the key the devices trust is made from it. The app does that by itself the next time it is opened, as long as the phone still allows notifications. Accepted risk: until then nothing arrives.
 - **An iPhone older than iOS 16.4, or a browser that cannot do this.** No card and no switch. The person uses the bell and the emails. Accepted risk.
@@ -74,7 +75,8 @@ Each item says how the change handles it, or marks it as an accepted risk.
 ### Bad input
 
 - What a device sends when it is turned on (an address of the carrying service and two keys) is checked for its shape and length. Handled.
-- The address must be a secure address at one of the known carrying services (Apple, Google, Mozilla, Microsoft). Anything else is refused, so nobody can make our server call an address of their choice. Handled.
+- The address must be a secure address at one of the known carrying services (Apple, Google, Mozilla, Microsoft). Anything else is refused, so nobody can make our server call an address of their choice. That includes a host that only looks like one of them, an address with a name and password in it, and a carrying service that answers with a redirect, which is never followed. Calling an address that a person's browser gave is an exception to the rule SEC-11, the only one, and the design says how narrow it is kept. Handled.
+- A carrying service that answers something other than "taken" or "gone", such as a refused key, is not tried again every hour. A server that stops in the middle of sending tries that device again later. Handled.
 
 ### Misuse and abuse
 
