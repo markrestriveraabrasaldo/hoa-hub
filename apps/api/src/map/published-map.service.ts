@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
+import { hasFeature } from '../auth/hoa-features.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { FileStorage } from '../files/file-storage.js';
@@ -167,6 +168,9 @@ export class PublishedMapService {
     gateNames,
   }: Omit<VisitorPass, 'expiresAt'>): Promise<VisitorMap | null> {
     return this.scope.run(hoaId, async (data) => {
+      if (!(await hasFeature(data, 'map'))) {
+        return null;
+      }
       const version = await findPublished(data);
       const drawing = version === undefined ? undefined : await this.drawingOf(data, version);
       const drawn = drawing?.lots.find((lot) => lot.lotId === lotId);

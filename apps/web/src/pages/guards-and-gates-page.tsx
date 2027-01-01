@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import { Navigate } from 'react-router';
 import { Button } from '../components/button.tsx';
 import { DeskPage } from '../components/desk.tsx';
 import { IndexTabs } from '../components/tabs.tsx';
 import { InviteList, NEW_INVITE, useInviteCount } from '../features/auth/invite-list.tsx';
 import { Staff } from '../features/auth/staff.tsx';
-import { meQuery } from '../features/auth/use-me.ts';
+import { hasFeature, meQuery } from '../features/auth/use-me.ts';
 import { GateList, useGuardPlaces } from '../features/gate-pass/gate-list.tsx';
 import { useOpened } from '../hooks/use-opened.ts';
 import styles from '../features/auth/auth.module.css';
@@ -20,10 +21,12 @@ export function GuardsAndGatesPage({ part }: { readonly part: Part }) {
 function OnePart({ part }: { readonly part: Part }) {
   const { data: me } = useQuery(meQuery);
   const isEstate = me?.estate?.role === 'estate_admin';
+  // Without gate passes there are no gates and no guards: what is left is who the HOA Admins are.
+  const hasGates = hasFeature(me, 'gate_passes');
   const gate = useOpened<number | 'new'>();
   const person = useOpened<number | 'invite'>();
   const invite = useOpened<string>();
-  const places = useGuardPlaces();
+  const places = useGuardPlaces(hasGates);
   const inviteCount = useInviteCount();
   const add = {
     gates: {
@@ -46,13 +49,19 @@ function OnePart({ part }: { readonly part: Part }) {
     },
   }[part];
 
+  if (part === 'gates' && !hasGates) {
+    return <Navigate to="/guards-and-admins/people" replace />;
+  }
+  const title = isEstate ? 'Gates and guards' : hasGates ? 'Guards and gates' : 'HOA Admins';
   return (
     <DeskPage
-      title={isEstate ? 'Gates and guards' : 'Guards and gates'}
+      title={title}
       summary={
         isEstate
           ? 'Outer gates and gates shared by several HOAs'
-          : 'What each gate covers, and who works there'
+          : hasGates
+            ? 'What each gate covers, and who works there'
+            : 'Who runs your HOA in the app'
       }
       action={
         <div className={styles.actions}>
@@ -61,16 +70,20 @@ function OnePart({ part }: { readonly part: Part }) {
       }
     >
       <IndexTabs
-        label="Guards and gates"
+        label={title}
         tabs={[
-          { to: '/guards-and-admins', label: 'Gates' },
+          ...(hasGates ? [{ to: '/guards-and-admins', label: 'Gates' }] : []),
           { to: '/guards-and-admins/people', label: 'People' },
           { to: '/guards-and-admins/invites', label: 'Invites', count: inviteCount },
         ]}
       />
       {part === 'gates' ? <GateList isEstate={isEstate} opened={gate} /> : null}
-      {part === 'people' ? <Staff isEstate={isEstate} opened={person} places={places} /> : null}
-      {part === 'invites' ? <InviteList isEstate={isEstate} opened={invite} /> : null}
+      {part === 'people' ? (
+        <Staff isEstate={isEstate} hasGuards={hasGates} opened={person} places={places} />
+      ) : null}
+      {part === 'invites' ? (
+        <InviteList isEstate={isEstate} hasGuards={hasGates} opened={invite} />
+      ) : null}
     </DeskPage>
   );
 }

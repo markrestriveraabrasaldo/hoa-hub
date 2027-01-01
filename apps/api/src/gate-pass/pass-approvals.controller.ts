@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import { type IdParam, idParamSchema, type PageInput, pageSchema } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { PASS_TYPES } from './gate-pass.schema.js';
@@ -21,6 +21,7 @@ const settingsSchema = z.strictObject({
 
 /** Admins decide about passes. Members and guards have no route here. */
 @Allow('hoa_admin')
+@Needs('gate_passes')
 @Controller()
 export class PassApprovalsController {
   constructor(

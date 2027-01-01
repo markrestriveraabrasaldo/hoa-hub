@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Put } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import { type IdParam, idParamSchema } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { type CustomAmount, LotAmountsService } from './lot-amounts.service.js';
@@ -17,6 +17,7 @@ const customAmountSchema = z.strictObject({
 
 /** What one lot pays each month, when it is not what the others pay. */
 @Allow('hoa_admin')
+@Needs('dues')
 @Controller('lots/:id/monthly-amounts')
 export class LotAmountsController {
   constructor(private readonly lotAmounts: LotAmountsService) {}

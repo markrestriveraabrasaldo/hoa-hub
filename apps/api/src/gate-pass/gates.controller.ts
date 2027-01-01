@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import type { Named } from '../auth/areas.service.js';
 import {
   type IdParam,
@@ -28,6 +28,7 @@ type GateBody = z.infer<typeof gateSchema>;
 
 /** An HOA Admin manages the gates of their own HOA, and an Estate Admin those of their estate. */
 @Allow('hoa_admin', 'estate_admin')
+@Needs('gate_passes')
 @Controller('gates')
 export class GatesController {
   constructor(private readonly gates: GatesService) {}

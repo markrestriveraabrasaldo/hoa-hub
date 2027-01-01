@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq, lte } from 'drizzle-orm';
+import { hoasWithout } from '../auth/hoa-features.js';
 import { HoaScope } from '../auth/hoa-scope.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
@@ -36,7 +37,12 @@ export class LateApprovalsService implements OnModuleInit {
           hoaId: passes.hoaId,
           accountId: passes.createdByAccountId,
         });
-      return notifyLate(tx, late);
+      // Nobody is told about a pass of an HOA that has them off.
+      const without = await hoasWithout(tx, 'gate_passes');
+      return notifyLate(
+        tx,
+        late.filter(({ hoaId }) => !without.has(hoaId)),
+      );
     });
     for (const alerts of saved) {
       this.notifications.sendSoon(alerts);

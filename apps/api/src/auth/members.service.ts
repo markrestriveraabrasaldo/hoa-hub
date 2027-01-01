@@ -5,7 +5,7 @@ import { type Named, placesForLots } from './areas.service.js';
 import { AUDIT_ACTIONS } from './audit.js';
 import type { Page, PageInput } from './auth-input.js';
 import { accounts, auditEntries, lots, memberships, type Residency } from './auth.schema.js';
-import { type Caller, type CallerMembership, placeIdOf } from './caller.js';
+import { type Caller, type CallerMembership, hasGuards, placeIdOf } from './caller.js';
 import { HoaData, HoaScope, type OwnerData } from './hoa-scope.js';
 import { byPlace } from './lots.service.js';
 import { peopleOf, type PersonView, selectPeople } from './people.js';
@@ -68,7 +68,13 @@ export class MembersService {
     group: MemberGroup,
     { page, pageSize }: PageInput,
   ): Promise<Page<MemberInList>> {
-    const { where, first, order } = GROUPS[group];
+    const { where: inGroup, first, order } = GROUPS[group];
+    const where = [
+      ...inGroup,
+      group === 'guards_and_admins' && !hasGuards(caller)
+        ? ne(memberships.role, 'security')
+        : undefined,
+    ];
     return this.scope.runForOwner(caller, async (data) => {
       // An estate has no lots.
       const places = data instanceof HoaData ? await placesForLots(data) : [];

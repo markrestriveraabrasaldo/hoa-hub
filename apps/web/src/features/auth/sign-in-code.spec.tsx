@@ -24,7 +24,7 @@ const LOCKED = refused(429, 'sign_in_code_locked', 'Too many wrong codes. Try ag
 const admin = (codeStep: 'set_up' | 'enter' | null) =>
   answer({
     isProductOwner: false,
-    membership: { hoaId: 1, hoaName: 'Greenfield Village', role: 'hoa_admin' },
+    membership: { hoaId: 1, hoaName: 'Greenfield Village', role: 'hoa_admin', features: [] },
     estate: null,
     codeStep,
   });

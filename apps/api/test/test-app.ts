@@ -24,6 +24,7 @@ import { PaymentMailerService } from '../src/payments/payment-mailer.service.js'
 import { PaymentsModule } from '../src/payments/payments.module.js';
 import { SiteModule } from '../src/site/site.module.js';
 import { ReceiptsService } from '../src/payments/receipts.service.js';
+import { FeaturesModule } from '../src/features/features.module.js';
 import { FakeFileStorage } from './fake-file-storage.js';
 import { FakeEmailSender } from './fake-email-sender.js';
 import { FakeJobsModule, FakeScheduledJobs } from './fake-jobs.module.js';
@@ -134,6 +135,7 @@ export async function startTestApp({
       MapModule,
       GatePassModule,
       SiteModule,
+      FeaturesModule,
     ],
   })
     .overrideProvider(EmailSender)

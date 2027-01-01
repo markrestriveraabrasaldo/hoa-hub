@@ -1,8 +1,9 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { and, asc, eq, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, estates, hoas, memberships } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
+import { featureIsOn } from '../auth/hoa-features.js';
 import {
   type HoaData,
   HoaScope,
@@ -15,7 +16,11 @@ import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { newsEmail } from './gate-emails.js';
-import { type GateNews, notifications } from '../notifications/notifications.schema.js';
+import {
+  type GateNews,
+  type MoneyNews,
+  notifications,
+} from '../notifications/notifications.schema.js';
 import { isPassNews, type News, readNews, timeZoneOf } from './news.js';
 
 const MINUTE_MS = 60 * 1000;
@@ -53,7 +58,7 @@ export class NotificationsService implements OnModuleInit {
   /** What the caller was told, the newest first. Never anyone else's. */
   list(caller: Caller, { page, pageSize }: PageInput): Promise<NewsList> {
     return this.scope.runForOwner(caller, async (data) => {
-      const own = eq(notifications.accountId, caller.accountId);
+      const own = shownTo(caller);
       return {
         items: await readNews(data, own, { limit: pageSize, offset: (page - 1) * pageSize }),
         total: await data.tx.$count(notifications, data.owns(notifications, own)),
@@ -99,7 +104,12 @@ export class NotificationsService implements OnModuleInit {
           createdAt: notifications.createdAt,
         })
         .from(notifications)
-        .where(lte(notifications.emailAfter, now))
+        .where(
+          and(
+            lte(notifications.emailAfter, now),
+            or(isNull(notifications.hoaId), featureIsOn(notifications.hoaId, 'gate_passes')),
+          ),
+        )
         .orderBy(asc(notifications.emailAfter))
         .limit(BATCH),
     );
@@ -153,12 +163,39 @@ export class NotificationsService implements OnModuleInit {
   }
 }
 
-function newTo(data: OwnerData, { accountId }: Caller) {
-  return data.owns(
-    notifications,
-    eq(notifications.accountId, accountId),
-    isNull(notifications.seenAt),
-  );
+function newTo(data: OwnerData, caller: Caller) {
+  return data.owns(notifications, shownTo(caller), isNull(notifications.seenAt));
+}
+
+const NEWS_OF_DUES = {
+  payment_approved: true,
+  payment_rejected: true,
+  payment_reversed: true,
+  refund_recorded: true,
+  refund_reversed: true,
+  bills_overdue: true,
+} as const satisfies Record<MoneyNews['kind'], true>;
+const NEWS_OF_PASSES = {
+  scans_paused: true,
+  checked_in: true,
+  checked_out: true,
+  entry_refused: true,
+  pass_approved: true,
+  pass_rejected: true,
+  pass_not_approved: true,
+} as const satisfies Record<GateNews['kind'], true>;
+
+/** The caller's own, without those about a feature that is off in their HOA. They are back when it is on. */
+function shownTo({ accountId, membership }: Caller): SQL {
+  const own = eq(notifications.accountId, accountId);
+  if (membership === undefined) {
+    return own;
+  }
+  const hidden = [
+    ...(membership.features.includes('dues') ? [] : Object.keys(NEWS_OF_DUES)),
+    ...(membership.features.includes('gate_passes') ? [] : Object.keys(NEWS_OF_PASSES)),
+  ];
+  return and(own, notInArray(sql`${notifications.news} ->> 'kind'`, hidden)) ?? own;
 }
 
 /** Saves a notification for each admin of this HOA or estate, in the transaction that it is about. */

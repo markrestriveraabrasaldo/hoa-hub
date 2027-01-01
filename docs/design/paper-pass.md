@@ -223,6 +223,14 @@ Mark chose these on December 30, 2026, from a page of samples.
 - Logbook: a calendar leaf for each day at the left, which stays in view, and the entries on a sheet with a double red margin line. An entry has its icon and part of the app, the time in DM Mono at the right, and the sentence with who did it in bold. A refusal or a locked sign-in has a 3px red edge.
 - The count on an index tab: white on waiting blue, 10.5 / 800.
 
+### Switches
+
+Mark chose these on January 1, 2027, from a page of samples. They turn a feature of an HOA on and off.
+
+- Switch: a track of 52 by 30 with a 2px edge and an 18 dot, and the word On or Off at 14 / 700 before it. Pine with a white dot when on, white with a muted edge and dot when off. The whole of it is 44 tall.
+- Turning one off asks under its row first. It says in a short list what is still open, and then has the red and the quiet button side by side. Turning one on does not ask.
+- What is off is left out of menus, tabs and pages, without a word about it. Only a guard without gate passes gets one sentence, because there is nothing else to open.
+
 ### Motion
 
 Mark chose this on December 30, 2026, from a page of samples. Everything behaves like paper on a desk: it slides, gets stamped and gets printed. The times and curves are tokens (`--time-…`, `--ease-…`). They are all 0 for people who ask their device for less motion, so never write a time in a component.

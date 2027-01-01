@@ -11,6 +11,7 @@ import {
   hoas,
   memberships,
 } from './auth.schema.js';
+import { featuresOn, type HoaFeature, savedFeatures } from './hoa-features.js';
 import { HoaScope } from './hoa-scope.js';
 
 /** The caller's place in their HOA. Only an active membership counts. */
@@ -21,6 +22,8 @@ export interface CallerMembership {
   readonly role: HoaRole;
   /** The resident's lot. Admins and guards have none. */
   readonly lotId: number | null;
+  /** What the HOA can use (add-hoa-features). */
+  readonly features: readonly HoaFeature[];
 }
 
 /** The caller's place in an estate, for its admins and guards (add-gate-pass, Decision 3). */
@@ -60,6 +63,11 @@ export function placeIdOf({ membership, estateMembership }: Caller): number | un
   return membership?.id ?? estateMembership?.id;
 }
 
+/** An HOA without gate passes has no work for guards, and is not told of them (add-hoa-features). */
+export function hasGuards({ membership }: Caller): boolean {
+  return membership?.features.includes('gate_passes') ?? true;
+}
+
 @Injectable()
 export class CallerService {
   constructor(private readonly scope: HoaScope) {}
@@ -85,6 +93,7 @@ export class CallerService {
           estateName: estates.name,
           role: memberships.role,
           lotId: memberships.lotId,
+          features: savedFeatures(memberships.hoaId),
         })
         .from(accounts)
         .leftJoin(
@@ -105,7 +114,14 @@ export class CallerService {
       const membership =
         membershipId === null || hoaId === null || hoaName === null || hoaRole === undefined
           ? undefined
-          : { id: membershipId, hoaId, hoaName, role: hoaRole, lotId };
+          : {
+              id: membershipId,
+              hoaId,
+              hoaName,
+              role: hoaRole,
+              lotId,
+              features: featuresOn(row.features),
+            };
       const estateMembership =
         membershipId === null ||
         estateId === null ||

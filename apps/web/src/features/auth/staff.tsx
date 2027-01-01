@@ -25,12 +25,14 @@ interface StaffProps {
     | undefined;
   /** For an Estate Admin, who also finds those removed here. An HOA has them under Members. */
   readonly isEstate: boolean;
+  /** Not in an HOA that has its gate passes off. */
+  readonly hasGuards: boolean;
 }
 
 const isGuard = ({ role, removedAt }: MemberInList) => role === 'security' && removedAt === null;
 
 /** The people who work for an HOA or an estate. */
-export function Staff({ opened, places, isEstate }: StaffProps) {
+export function Staff({ opened, places, isEstate, hasGuards }: StaffProps) {
   const actions = usePeopleActions();
   const staff = usePeople('guards_and_admins');
   const removed = usePeople('removed', isEstate);
@@ -97,7 +99,7 @@ export function Staff({ opened, places, isEstate }: StaffProps) {
       <WithDrawer
         beside={
           opened.item === 'invite' ? (
-            <InviteDrawer isEstate={isEstate} onClose={opened.close} />
+            <InviteDrawer isEstate={isEstate} hasGuards={hasGuards} onClose={opened.close} />
           ) : person === undefined ? (
             <DrawerHint>Press a person to see how to reach them, or to remove them.</DrawerHint>
           ) : (

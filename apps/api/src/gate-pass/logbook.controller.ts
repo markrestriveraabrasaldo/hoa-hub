@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import { idSchema, nameSchema, type Page, searchSchema } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { clockTime } from './clock-time.js';
@@ -25,6 +25,7 @@ type VisitBody = z.infer<typeof visitSchema>;
 
 /** Visits that a guard wrote on paper, such as while the gate had no connection. Never for a guard or a member. */
 @Allow('hoa_admin', 'estate_admin')
+@Needs('gate_passes')
 @Controller('logbook')
 export class LogbookController {
   constructor(private readonly logbook: LogbookService) {}

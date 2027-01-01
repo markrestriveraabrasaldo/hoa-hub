@@ -3,9 +3,10 @@ import { Navigate, Outlet } from 'react-router';
 import { Desk, type MenuItem } from '../../components/desk.tsx';
 import { type Tab, WithTabs } from '../../components/tabs.tsx';
 import { useNewNews } from '../../hooks/use-new-news.ts';
+import type { HoaFeature } from '../../lib/hoa-features.ts';
 import type { Me, WaitingCounts } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { isAdminOf, meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
+import { hasFeature, isAdminOf, meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
 
 // The Gates page of an admin, the same for an HOA and an estate.
 const GATES_PAGE = '/guards-and-admins';
@@ -25,7 +26,15 @@ const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   { to: '/app-pages', label: 'App and pages' },
   { to: '/product-owners', label: 'Product owners' },
 ];
-const hoaAdminMenu = (waiting: WaitingCounts | undefined, news: number): readonly MenuItem[] => [
+/** Left out while the HOA has the feature off. */
+interface Needing {
+  readonly needs?: HoaFeature;
+}
+const hoaAdminMenu = (
+  waiting: WaitingCounts | undefined,
+  news: number,
+  hasGuards: boolean,
+): readonly (MenuItem & Needing)[] => [
   {
     to: '/requests',
     label: 'Join requests',
@@ -37,18 +46,21 @@ const hoaAdminMenu = (waiting: WaitingCounts | undefined, news: number): readonl
     label: 'Payments',
     tab: { label: 'Payments', icon: 'bill' },
     count: waiting?.payments,
+    needs: 'dues',
   },
   {
     to: '/gate-passes',
     label: 'Gate passes',
     tab: { label: 'Passes', icon: 'pass' },
     count: waiting?.passes,
+    needs: 'gate_passes',
   },
-  { to: '/map', label: 'Map', tab: { label: 'Map', icon: 'map' } },
+  { to: '/map', label: 'Map', tab: { label: 'Map', icon: 'map' }, needs: 'map' },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
-  { to: '/dues', label: 'Dues' },
-  { to: GATES_PAGE, label: 'Guards and gates' },
+  { to: '/dues', label: 'Dues', needs: 'dues' },
+  // Without gate passes, only the other admins are left on that page.
+  { to: GATES_PAGE, label: hasGuards ? 'Guards and gates' : 'HOA Admins' },
   { to: '/contact-details', label: 'Contact details' },
   { to: '/notifications', label: 'Notifications', count: news },
   { to: '/audit-trail', label: 'Audit trail' },
@@ -59,21 +71,26 @@ const estateAdminMenu = (news: number): readonly MenuItem[] => [
   { to: '/notifications', label: 'Notifications', count: news },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
-const MEMBER_TABS: readonly Tab[] = [
-  { to: '/passes', label: 'Passes', icon: 'pass' },
-  { to: '/bills', label: 'Bills', icon: 'bill' },
-  { to: '/map', label: 'Map', icon: 'map' },
+const MEMBER_TABS: readonly (Tab & Needing)[] = [
+  { to: '/passes', label: 'Passes', icon: 'pass', needs: 'gate_passes' },
+  { to: '/bills', label: 'Bills', icon: 'bill', needs: 'dues' },
+  { to: '/map', label: 'Map', icon: 'map', needs: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];
-const GUARD_TABS: readonly Tab[] = [
-  { to: '/gate', label: 'Gate', icon: 'gate' },
-  { to: '/today', label: 'Today', icon: 'list' },
-  { to: '/map', label: 'Map', icon: 'map' },
+const GUARD_TABS: readonly (Tab & Needing)[] = [
+  { to: '/gate', label: 'Gate', icon: 'gate', needs: 'gate_passes' },
+  { to: '/today', label: 'Today', icon: 'list', needs: 'gate_passes' },
+  { to: '/map', label: 'Map', icon: 'map', needs: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];
 
 // An estate has no map.
 const ESTATE_GUARD_TABS = GUARD_TABS.filter(({ to }) => to !== '/map');
+
+/** What is left of a menu or of tabs in this person's HOA. */
+function shownTo<T extends Needing>(me: Me | undefined, items: readonly T[]): readonly T[] {
+  return items.filter(({ needs }) => needs === undefined || hasFeature(me, needs));
+}
 
 /** The first page of someone's role. There is none for a person nobody has let in. */
 export function firstPage(me: Me): string | null {
@@ -81,6 +98,10 @@ export function firstPage(me: Me): string | null {
     return '/estates';
   }
   const role = me.membership?.role ?? me.estate?.role;
+  if (role === 'hoa_member' && !hasFeature(me, 'dues')) {
+    // The account is always there.
+    return shownTo(me, MEMBER_TABS)[0]?.to ?? '/account';
+  }
   return role === undefined ? null : FIRST_PAGES[role];
 }
 
@@ -124,7 +145,7 @@ export function RequireRole({
       <Desk
         kicker="HOA Admin"
         organisation={me.membership.hoaName}
-        menu={hoaAdminMenu(waiting, news)}
+        menu={shownTo(me, hoaAdminMenu(waiting, news, hasFeature(me, 'gate_passes')))}
         person={person}
         foot={<SignOutButton />}
       >
@@ -154,6 +175,12 @@ export function RequireRole({
   return <Navigate to="/" replace />;
 }
 
+/** Pages of a feature that the HOA can have off. Then they are not there, and the person goes to their first page. */
+export function RequireFeature({ needs }: { readonly needs: HoaFeature }) {
+  const { data: me } = useQuery(meQuery);
+  return hasFeature(me, needs) ? <Outlet /> : <Navigate to="/" replace />;
+}
+
 /** The tabs or the side menu of a member or a guard, around the pages they lead to. Nobody else gets them. */
 export function MemberTabs({
   isSubPage = false,
@@ -177,14 +204,15 @@ export function MemberTabs({
   );
 }
 
-function tabsOf({ membership, estate }: Me): readonly Tab[] | undefined {
+function tabsOf(me: Me): readonly Tab[] | undefined {
+  const { membership, estate } = me;
   if (estate?.role === 'security') {
     return ESTATE_GUARD_TABS;
   }
   if (membership?.role === 'security') {
-    return GUARD_TABS;
+    return shownTo(me, GUARD_TABS);
   }
-  return membership?.role === 'hoa_member' ? MEMBER_TABS : undefined;
+  return membership?.role === 'hoa_member' ? shownTo(me, MEMBER_TABS) : undefined;
 }
 
 /** A page for the admins of an HOA and of an estate, in the frame of theirs. */

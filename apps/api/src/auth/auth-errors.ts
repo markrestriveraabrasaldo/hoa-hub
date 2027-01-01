@@ -14,6 +14,17 @@ export class WrongEmailOrPasswordError extends AppError {
   }
 }
 
+/** A Product Owner turned the feature off for this HOA. It says no more: nobody there is told about it. */
+export class FeatureOffError extends AppError {
+  override readonly name = 'FeatureOffError';
+  readonly status = 404;
+  readonly code = 'feature_off';
+
+  constructor() {
+    super('Not found.');
+  }
+}
+
 /** The password was right, but the email has not been verified yet. */
 export class EmailNotVerifiedError extends AppError {
   override readonly name = 'EmailNotVerifiedError';

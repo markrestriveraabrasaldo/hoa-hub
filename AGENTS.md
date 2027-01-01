@@ -63,6 +63,7 @@ We are four people running different agents (Claude Code, Codex, Cursor and othe
 - **Tests.** Every behaviour in a spec delta gets a test. Run tests and lint before saying a task is done, and report real output.
 - **Secrets and resident data.** Never commit `.env` files, API keys or real resident data (names, addresses, emails, payment details). Use fake seed data.
 - **No third-party memory tools.** Don't send this repo's code or resident data to external memory or indexing services. Project knowledge lives in this repo.
+- **Every feature of an HOA has a switch.** A new feature that an HOA could do without gets one (`openspec/changes/add-hoa-features/`), and it starts off for every HOA until a Product Owner turns it on. Add it to `HOA_FEATURES` in `apps/api/src/auth/hoa-features.ts` and in `apps/web/src/lib/hoa-features.ts`, put `@Needs` on its routes, and pause its jobs while it is off.
 - **Ask when unsure.** If a requirement is ambiguous, stop and ask in the PR or change folder instead of guessing.
 
 ## Code standards

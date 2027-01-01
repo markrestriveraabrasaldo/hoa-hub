@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, isNotNull, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm';
 import { AppConfig } from '../config/app-config.js';
 import { EmailSender } from '../email/email-sender.js';
 import { AppLogger } from '../logging/app-logger.js';
@@ -23,7 +23,7 @@ import {
   invites,
   memberships,
 } from './auth.schema.js';
-import type { Caller } from './caller.js';
+import { type Caller, hasGuards } from './caller.js';
 import { HoaScope, type Owner, type OwnerData, type Transaction } from './hoa-scope.js';
 import { InvalidInputError } from '../errors/app-errors.js';
 import { findExisting, startOver } from './join-request.js';
@@ -97,6 +97,9 @@ export class InvitesService {
    * in the list, to be sent again.
    */
   async invite(caller: Caller, request: InviteRequest): Promise<void> {
+    if (request.role === 'security' && !hasGuards(caller)) {
+      throw new InvalidInputError([{ field: 'role', message: 'Choose HOA Admin.' }]);
+    }
     const prepared = await this.scope.runForOwner(caller, (data) =>
       this.prepare(data, request, caller.accountId),
     );
@@ -106,7 +109,11 @@ export class InvitesService {
   /** The open invites of the caller's HOA or estate, newest first. */
   list(caller: Caller, { page, pageSize }: PageInput): Promise<Page<OpenInvite>> {
     return this.scope.runForOwner(caller, async (data) => {
-      const open = data.owns(invites, isNull(invites.acceptedAt));
+      const open = data.owns(
+        invites,
+        isNull(invites.acceptedAt),
+        hasGuards(caller) ? undefined : ne(invites.role, 'security'),
+      );
       const items = await data.tx
         .select(openInviteColumns)
         .from(invites)

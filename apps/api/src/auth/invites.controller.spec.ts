@@ -121,7 +121,12 @@ describe('invitations', () => {
         const me = await testApp.send('GET', 'auth/me', { cookie: signedIn.cookie });
         expect(me.body).toEqual({
           isProductOwner: false,
-          membership: { hoaId: greenfield.hoaId, hoaName: 'Greenfield Village', role },
+          membership: {
+            hoaId: greenfield.hoaId,
+            hoaName: 'Greenfield Village',
+            role,
+            features: ['dues', 'gate_passes', 'map'],
+          },
           estate: null,
           // An admin sets up a sign-in code before anything else opens.
           codeStep: role === 'hoa_admin' ? 'set_up' : null,

@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
+import { HOA_FEATURES } from '../lib/hoa-features.ts';
 import { createQueryClient } from '../lib/query-client.ts';
 import { routes } from '../routes.tsx';
 
@@ -48,10 +49,13 @@ export function answer(body: object): Reply {
   return () => Response.json(body);
 }
 
-function signedInWithRole(role: string): Reply {
+const ALL_FEATURES: readonly string[] = HOA_FEATURES;
+
+/** Somebody of Greenfield Village, where everything is on unless it says otherwise. */
+export function signedInWithRole(role: string, features = ALL_FEATURES): Reply {
   return answer({
     isProductOwner: false,
-    membership: { hoaId: 1, hoaName: 'Greenfield Village', role },
+    membership: { hoaId: 1, hoaName: 'Greenfield Village', role, features },
     estate: null,
   });
 }

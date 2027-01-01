@@ -25,12 +25,15 @@ export function MapView({
   hoaId,
   role,
   isDuesView = false,
+  hasBills,
 }: {
   readonly hoaId: number;
-  /** Who looks. Only a member has bills of their own. */
+  /** Who looks. */
   readonly role: 'hoa_admin' | 'hoa_member' | 'security';
   /** For an admin: colors each lot by its dues, and says who lives there. */
   readonly isDuesView?: boolean;
+  /** Whether the person who looks has a page with their own bills. */
+  readonly hasBills: boolean;
 }) {
   const published = useQuery({
     queryKey: ['map', 'published', hoaId],
@@ -50,6 +53,7 @@ export function MapView({
             homeKey={homeKey}
             role={role}
             isDuesView={isDuesView && role === 'hoa_admin'}
+            hasBills={hasBills}
           />
         )
       }
@@ -63,9 +67,10 @@ interface PublishedProps {
   readonly homeKey: string | null;
   readonly role: Parameters<typeof MapView>[0]['role'];
   readonly isDuesView: boolean;
+  readonly hasBills: boolean;
 }
 
-function Published({ hoaId, map, homeKey, role, isDuesView }: PublishedProps) {
+function Published({ hoaId, map, homeKey, role, isDuesView, hasBills }: PublishedProps) {
   const [tapped, setTapped] = useState<ShapeId | null>(null);
   // Guards and admins find lots. Gate Pass will open this address after a scan.
   const canFindLots = role !== 'hoa_member' && !isDuesView;
@@ -128,7 +133,7 @@ function Published({ hoaId, map, homeKey, role, isDuesView }: PublishedProps) {
           <Warning>That lot is not on the map.</Warning>
         )}
         {lot === undefined || lotDues !== undefined ? null : (
-          <LotSheet lot={lot} isHome={lot.key === homeKey} hasBills={role === 'hoa_member'}>
+          <LotSheet lot={lot} isHome={lot.key === homeKey} hasBills={hasBills}>
             {goal === null ? null : <RouteNote query={route.query} />}
             {goal === null && canFindLots ? (
               <ButtonLink

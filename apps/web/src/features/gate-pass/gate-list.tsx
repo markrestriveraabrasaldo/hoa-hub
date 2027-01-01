@@ -71,8 +71,8 @@ export interface GuardPlace {
 }
 
 /** Where each guard works and is now, by the guard's id. Left out until it is known. */
-export function useGuardPlaces(): ReadonlyMap<number, GuardPlace> | undefined {
-  const { data, dataUpdatedAt } = useQuery(gatesQuery(1));
+export function useGuardPlaces(hasGates: boolean): ReadonlyMap<number, GuardPlace> | undefined {
+  const { data, dataUpdatedAt } = useQuery({ ...gatesQuery(1), enabled: hasGates });
   // With more than a page of gates, saying nothing is better than saying half.
   if (data === undefined || data.total > data.items.length) {
     return undefined;

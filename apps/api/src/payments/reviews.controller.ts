@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
@@ -44,6 +44,7 @@ const rejectionSchema = z.strictObject({
 
 /** Admins check what members sent in. Nobody else has a route here. */
 @Allow('hoa_admin')
+@Needs('dues')
 @Controller()
 export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}

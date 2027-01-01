@@ -97,6 +97,22 @@ export async function lockSettings(data: HoaData): Promise<SettingsRow> {
   return { ...settings, billedThrough };
 }
 
+/**
+ * For when the dues are turned on again (hoa-features spec, "Dues that are
+ * off"). The months that began since they were turned off are left out for good.
+ */
+export async function skipMonthsOff(data: HoaData, offSince: Date, now: Date): Promise<void> {
+  const { billedThrough, timeZone } = await lockSettings(data);
+  const thisMonth = monthOf(dayIn(timeZone, now));
+  const isLater = billedThrough === null || billedThrough < thisMonth;
+  if (isLater && monthOf(dayIn(timeZone, offSince)) < thisMonth) {
+    await data.tx
+      .update(duesSettings)
+      .set({ billedThrough: thisMonth })
+      .where(data.owns(duesSettings));
+  }
+}
+
 /** Of an HOA that has not saved any settings, and of an estate, which has none. */
 export const USUAL_TIME_ZONE = 'Asia/Manila';
 

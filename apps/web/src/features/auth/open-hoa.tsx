@@ -14,6 +14,7 @@ import { type Area, areaLabel } from './area-api.ts';
 import styles from './auth.module.css';
 import { DeleteQuestion } from './delete-unused.tsx';
 import { deleteHoa, fetchHoa, type HoaDetails, inviteFirstAdmin } from './hoa-api.ts';
+import { featuresLine, HoaFeatures } from './hoa-features.tsx';
 import folderStyles from './hoas.module.css';
 import { InviteRows } from './invite-rows.tsx';
 import { adminsOf } from './person-text.ts';
@@ -21,6 +22,7 @@ import { adminsOf } from './person-text.ts';
 const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 const TITLES = {
   invite: 'Invite an HOA Admin',
+  features: 'Features',
   areas: 'Areas it owns',
   link: 'Join link',
   delete: 'Delete this HOA',
@@ -60,7 +62,7 @@ export function OpenHoa({ id, onClose }: { readonly id: string; readonly onClose
 /** Everything a Product Owner can do with it, a line each. */
 function Overview({
   id,
-  hoa: { name, createdAt, adminCount, adminInvites, areas },
+  hoa: { name, createdAt, adminCount, adminInvites, areas, features },
   listKey,
   onPart,
 }: {
@@ -104,6 +106,12 @@ function Overview({
           line="Its admins, members, payments and gate log. Every look is recorded."
           start={<Badge icon="eye" />}
           end={<RowLink to={`/hoas/${id}/support`} label="Support view" />}
+        />
+        <Row
+          title={TITLES.features}
+          line={featuresLine(features)}
+          start={<Badge icon="list" />}
+          end={open('features', TITLES.features)}
         />
         <Row
           title="Edit map"
@@ -177,6 +185,8 @@ function OpenPart({
     <>
       {part === 'invite' ? (
         <InviteAdmin hoaId={id} listKey={listKey} onDone={onBack} />
+      ) : part === 'features' ? (
+        <HoaFeatures hoaId={id} name={name} hoaKey={listKey} />
       ) : part === 'areas' ? (
         <OwnedAreas areas={areas} />
       ) : (

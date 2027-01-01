@@ -11,7 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
@@ -53,6 +53,7 @@ const editSchema = claimSchema.extend({ version: z.coerce.number().int().positiv
 
 /** What members send in for their own lot. Guards have no route here (design Decision 11). */
 @Allow('hoa_member')
+@Needs('dues')
 @Controller()
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}

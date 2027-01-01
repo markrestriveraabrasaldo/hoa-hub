@@ -12,6 +12,7 @@ import {
 import { emailSchema } from './auth-input.js';
 import type { EstateRole, HoaRole } from './auth.schema.js';
 import type { Caller } from './caller.js';
+import type { HoaFeature } from './hoa-features.js';
 import { MAX_PASSWORD_LENGTH } from './password-rules.js';
 import { SignInService } from './sign-in.service.js';
 
@@ -30,6 +31,8 @@ export interface MeResponse {
     readonly hoaId: number;
     readonly hoaName: string;
     readonly role: HoaRole;
+    /** What is on in the HOA. What is off is hidden, so the app is not told of it. */
+    readonly features: readonly HoaFeature[];
   } | null;
   /** Only for the admins and guards of an estate. */
   readonly estate: { readonly estateName: string; readonly role: EstateRole } | null;
@@ -81,7 +84,12 @@ export class SignInController {
       membership:
         membership === undefined
           ? null
-          : { hoaId: membership.hoaId, hoaName: membership.hoaName, role: membership.role },
+          : {
+              hoaId: membership.hoaId,
+              hoaName: membership.hoaName,
+              role: membership.role,
+              features: membership.features,
+            },
       estate:
         estateMembership === undefined
           ? null

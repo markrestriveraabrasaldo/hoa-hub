@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller } from '../auth/access.js';
+import { Allow, CurrentCaller, Needs } from '../auth/access.js';
 import {
   type IdParam,
   idParamSchema,
@@ -23,6 +23,7 @@ import {
 const balancesSchema = searchSchema.extend({ owes: z.enum(OWES).optional() });
 
 /** Bills and balances. Guards have no route here (design Decision 11). */
+@Needs('dues')
 @Controller()
 export class BillsController {
   constructor(private readonly bills: BillsService) {}
