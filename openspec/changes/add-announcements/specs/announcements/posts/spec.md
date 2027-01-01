@@ -25,6 +25,10 @@ An HOA Admin SHALL be able to post an announcement for their own HOA with a titl
 - **WHEN** the same post is sent twice because the network dropped
 - **THEN** there is one post
 
+#### Scenario: Request key of someone else
+- **WHEN** an admin sends a post with a request key that an admin of another HOA used
+- **THEN** a new post is saved in their own HOA, and nothing of the other HOA is returned
+
 #### Scenario: Text with code in it
 - **WHEN** the text holds HTML or a script
 - **THEN** readers see it as plain text, and nothing runs
@@ -85,6 +89,10 @@ The app SHALL mark a post that a person has not seen yet, and the bell SHALL tel
 #### Scenario: Seen
 - **WHEN** the member has opened the list
 - **THEN** the post is no longer marked as new
+
+#### Scenario: Posts from before someone joined
+- **WHEN** a person is approved into an HOA that has posts from before that day, and opens the list for the first time
+- **THEN** none of those posts is marked as new, and a post that goes out afterwards is
 
 ### Requirement: Important announcements
 An admin SHALL be able to mark a post Important when they post it. Only then it SHALL also be emailed, once, to everyone who may see it and has not stopped these emails. An edit SHALL NOT change whether a post is Important. An HOA SHALL have at most 3 Important posts a day.
@@ -166,6 +174,14 @@ A post MAY have an end date. After the end of that day in the HOA's time, member
 - **WHEN** the end date of a post has passed
 - **THEN** a member does not see it, and an admin finds it under Ended
 
+#### Scenario: Ended by hand
+- **WHEN** an admin ends a post that has no end date, or a later one
+- **THEN** members and guards no longer see it at once, the admin finds it under Ended, and the audit trail says who ended it
+
+#### Scenario: Shown again
+- **WHEN** an admin saves an ended post with an end date of today or later, or with none
+- **THEN** members and guards see it again
+
 #### Scenario: End date in the past
 - **WHEN** an admin sets an end date before today
 - **THEN** the post is not saved, and the form says to choose today or later
@@ -176,6 +192,10 @@ One post of an HOA at a time MAY be pinned. It SHALL be first in the list.
 #### Scenario: Pinning another one
 - **WHEN** an admin pins a post while another is pinned
 - **THEN** only the new one is pinned
+
+#### Scenario: Pinning is recorded
+- **WHEN** an admin pins a post or takes it down
+- **THEN** the audit trail of the HOA says who did it and when
 
 #### Scenario: Two admins pin at once
 - **WHEN** two admins pin different posts at the same moment

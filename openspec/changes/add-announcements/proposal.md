@@ -26,7 +26,7 @@ It builds on `add-auth` for roles, HOA isolation and the audit trail, on `add-ho
 - **Important.** The admin can mark a post Important. Only then it is also emailed, once, to everyone who may see it. The email has the title, the start of the text and a link into the app. It never has the photo. Important is set when the post goes out, and an edit cannot change it.
 - **Stopping the emails.** Every Important email has a link that stops them for that person, without signing in. The Account page has a switch to stop them or get them again. Such a person still sees every post in the app and the bell.
 - **Read only.** Nobody can comment or react. Under each post is the HOA office contact, for questions.
-- **End date.** Optional. At the end of that day the post leaves the list of residents and guards. Admins still find it under Ended.
+- **End date.** Optional. At the end of that day the post leaves the list of residents and guards. Admins still find it under Ended. An admin can also end a post by hand at any time, and show it again later.
 - **Pinned.** One post at a time can be pinned on top. Pinning another one takes the first one down.
 - **Edit and delete.** An admin can change or delete any post of the HOA. A changed post says "Edited" with the day. A deleted post is gone for everyone, with its photo.
 - **Seen.** The admin sees a count under each post, such as "84 of 120 have seen it". Never names.
