@@ -22,8 +22,8 @@ A resident or an HOA Admin SHALL be able to belong to up to 5 HOAs with one acco
 - **THEN** the server refuses it, and their place stays as it is
 
 #### Scenario: Account invited as a guard
-- **WHEN** an admin invites an email that has an account as a guard
-- **THEN** it is refused, as before this change
+- **WHEN** an admin invites as a guard an email whose account has a place in another HOA, and the person opens the invite
+- **THEN** the page tells only them that a guard needs an email of their own, no place is made, and their place stays as it is
 
 #### Scenario: Guard or Estate Admin accepts an invite as HOA Admin
 - **WHEN** the invited email belongs to a guard or an Estate Admin, who signs in and accepts
@@ -84,8 +84,12 @@ An invite for an HOA Admin SHALL be accepted by the account with the invited ema
 - **THEN** they cannot accept it
 
 #### Scenario: Inviting tells nothing
-- **WHEN** an admin invites as HOA Admin an email that has an account in another HOA
-- **THEN** the answer is the same as for an email without one
+- **WHEN** an admin invites, as HOA Admin or as a guard, an email that has an account in another HOA
+- **THEN** the invite is sent, and the answer and the list of invites are the same as for an email without an account
+
+#### Scenario: Already in the same HOA
+- **WHEN** an admin invites an email that is in their own HOA already
+- **THEN** it is refused with the reason, which tells the admin nothing that their member list does not
 
 ### Requirement: Changing between HOAs
 The app SHALL show one HOA at a time. A person with several SHALL be able to change, and SHALL find the one they used last when they sign in.
@@ -155,6 +159,10 @@ Someone who is an admin in any HOA SHALL need the sign-in code and SHALL be sign
 #### Scenario: Not an admin any more
 - **WHEN** a person stops being an admin anywhere
 - **THEN** the rules for residents count from their next sign-in
+
+#### Scenario: Becomes an admin while signed in
+- **WHEN** a resident with a session of 30 days accepts an invite as HOA Admin
+- **THEN** from the next request on, on every device, the code is asked and the limit of 12 hours counts
 
 ### Requirement: Privacy between HOAs
 No admin and no Product Owner SHALL be shown that a person belongs to another HOA.

@@ -93,7 +93,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 
 - **That someone is in another HOA is private.** No admin sees it: not in the member list, a request, the audit trail, a refusal or the count of anything. A Product Owner sees people by HOA, as today, and is not shown that two are the same person. Handled, with tests.
 - **Name, email and phone are the same in both HOAs.** The join page says so before the request is sent: "The admins of this HOA will see your name, email and mobile." Handled.
-- **Inviting an admin no longer says whether an email has an account.** Today it does. The invite is now always sent. For guards it stays as it is. Handled.
+- **Inviting no longer says whether an email has an account somewhere else.** Today it does. An invite for an admin or a guard is now always sent. Someone invited as a guard who has a place in another HOA reads on the page of the invite that they need another email for it, and the admin only sees that the invite is not accepted. Handled, with tests.
 - **Erasing someone who is still in another HOA.** That HOA then shows "Former resident" in place of their name, and has no email or phone of theirs. The account itself stays for the other HOA. The admin sees the same answer either way. Handled.
 - **Notes about the account in audit trails.** A changed password or a locked account is written in the trail of each HOA the person is in, without a word about the others. Handled.
 - Nothing of one HOA stays on the screen or in the memory of the app after changing to the other. Handled.
