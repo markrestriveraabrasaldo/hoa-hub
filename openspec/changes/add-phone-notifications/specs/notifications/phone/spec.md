@@ -91,6 +91,21 @@ What is saved for the bell of a person in an HOA SHALL also be sent to each devi
 - **WHEN** news that is emailed today happens for a person who has a device on
 - **THEN** the email is still sent
 
+### Requirement: Guards and announcements
+A guard SHALL get a notification for every post they may see. Nothing else about announcements SHALL change for a guard: no email for a post that is not Important, and no bell.
+
+#### Scenario: Post that is not Important
+- **WHEN** an admin posts for everyone without marking it Important, and a guard has a device on
+- **THEN** the guard gets the notification, and no email
+
+#### Scenario: Guard asks for the bell
+- **WHEN** a guard asks the server for the news of the bell or its number
+- **THEN** the server refuses, as it did before this change
+
+#### Scenario: Count of readers
+- **WHEN** an admin looks at how many have seen a post
+- **THEN** the count is as before: the rows made for guards change nothing in it
+
 ### Requirement: What a notification says
 A notification SHALL say what happened and where, under the name of the HOA. It SHALL never hold the name of a visitor, a plate number, a note, a reason, an amount or the text of a post.
 
@@ -228,6 +243,10 @@ Sending SHALL never hold up or undo what happened. The server SHALL try again fo
 #### Scenario: Job runs twice
 - **WHEN** the job that tries again runs twice at the same moment
 - **THEN** each device gets the notification once
+
+#### Scenario: One of two devices failed
+- **WHEN** a person has two devices, and the carrying service of one could not be reached for news about a payment
+- **THEN** the later try goes to that one device only, and the other device does not show the notification twice
 
 #### Scenario: Large post
 - **WHEN** an admin posts for 2,000 people

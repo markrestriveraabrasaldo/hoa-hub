@@ -4,7 +4,7 @@
 
 Today a person learns that their visitor is at the gate, that a payment was rejected or that the HOA posted something only when they open the app or read an email. The proposals for gate passes, payment news and announcements each left "notifications on the phone" for later, and `add-announcements` lists it as an open risk: someone who does not open the app or the email learns nothing.
 
-This change sends what is in the bell to the phone as well, also while the app is closed. Mark asked for it on January 2, 2027 and answered the questions in the grill log below.
+This change sends what is in the bell to the phone as well, also while the app is closed. Mark asked for it on January 2, 2027 (Manila time) and answered the questions in the grill log below.
 
 It builds on `add-gate-pass`, `add-hoa-contact-and-payment-news` and `add-announcements` for the news itself, on `add-auth` for roles and sessions, and on `add-hoa-features` for the switch.
 
@@ -55,7 +55,7 @@ It builds on `add-gate-pass`, `add-hoa-contact-and-payment-news` and `add-announ
 None as spec deltas. This change adds to what earlier changes built:
 
 - `add-hoa-features`: one more feature, Phone notifications, that starts off.
-- `add-announcements`: a guard gets a row of news for every post they may see, not only for an Important one, so that it can be sent to their phone. A guard still has no bell.
+- `add-announcements`: inside the server, a guard gets a row of news for every post they may see, not only for an Important one, so that it can be sent to their phone. No requirement of its spec changes: a guard still has no bell, and still gets an email for an Important post only. The spec of this change has a requirement and tests for exactly that, so its folder stays untouched.
 - `add-auth`: signing out, a changed or reset password and removing a member also turn notifications off for the devices concerned.
 
 ## What can go wrong
@@ -116,7 +116,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 
 ## Grill log
 
-Mark answered these as multiple choice on January 2, 2027.
+Mark answered these as multiple choice on January 2, 2027 (Manila time).
 
 **Decisions**
 
@@ -151,7 +151,7 @@ Mark answered these as multiple choice on January 2, 2027.
 ## Impact
 
 - Depends on `add-auth`, `add-hoa-features`, `add-gate-pass`, `add-hoa-contact-and-payment-news` and `add-announcements`.
-- New data: the devices of a person, and which groups a person turned off.
+- New data: the devices of a person, which groups a person turned off, and which device already got which notification.
 - New background work: sending the notifications, and trying some of them again.
 - The part of the app that runs while it is closed (the service worker) gets two more jobs: showing a notification and opening the app on a tap. It still stores only the app's own files (WEB-12).
 - One new library on the server. No new paid service: the carrying services of Apple, Google, Mozilla and Microsoft are free.
