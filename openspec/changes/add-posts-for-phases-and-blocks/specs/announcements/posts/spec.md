@@ -65,7 +65,7 @@ The app SHALL mark a post that a person has not seen yet, and the bell SHALL tel
 - **THEN** their bell no longer has that news
 
 ### Requirement: How many have seen it
-An HOA Admin SHALL see, for each post, how many of the people who may see it have seen it, except for a post for phases or blocks that fewer than 5 people may see (`announcements/places`). The server SHALL never give out who they are.
+An HOA Admin SHALL see, for each post, how many of the people who may see it have seen it, except for a post for phases or blocks with fewer than 5 residents in them (`announcements/places`). The server SHALL never give out who they are.
 
 #### Scenario: Count
 - **WHEN** 84 of the 120 people who may see a post have opened the list

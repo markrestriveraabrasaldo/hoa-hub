@@ -131,15 +131,19 @@ The app SHALL read the block of a lot from its name. The same block in two phase
 - **THEN** it is in Block 4 from then on
 
 ### Requirement: Count of a small group
-For a post for places, the server SHALL NOT give the seen count while fewer than 5 people may see the post.
+For a post for places, the server SHALL NOT give the seen count while fewer than 5 active members have a lot in its places. Admins and guards SHALL NOT count towards the 5.
 
-#### Scenario: Four readers
-- **WHEN** an admin looks at a post that 4 people may see
+#### Scenario: Four residents
+- **WHEN** an admin looks at a post whose places have 4 active members
 - **THEN** there is no count, and it says that the group is too small for one
 
-#### Scenario: Five readers
-- **WHEN** an admin looks at a post that 5 people may see, of whom 2 have seen it
-- **THEN** it says 2 of 5
+#### Scenario: One household with admins and guards
+- **WHEN** a post goes to a block with one resident, guards see it too, and the HOA has 4 admins and guards
+- **THEN** there is no count, whoever has seen it
+
+#### Scenario: Five residents
+- **WHEN** an admin looks at a post whose places have 5 active members, in an HOA with 1 admin, and 2 of these 6 people have seen it
+- **THEN** it says 2 of 6
 
 ### Requirement: Limits and records
 A post for places SHALL follow the limits and records of every other post.

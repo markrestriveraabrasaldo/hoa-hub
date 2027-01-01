@@ -51,7 +51,7 @@ It builds on `add-announcements` for posts, on `add-gate-pass` for the phases of
 - `announcements/posts`, from `add-announcements`, which has to be archived before this change:
   - "Who sees an announcement" gets the third choice. Guards still never see a post for residents only.
   - "New announcements": what the bell holds also depends on the reader's lot.
-  - "How many have seen it": no count for a post for phases or blocks with fewer than 5 readers.
+  - "How many have seen it": no count for a post for phases or blocks with fewer than 5 residents.
 
 The two choices of today work as before.
 
@@ -87,7 +87,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 
 ### Resident privacy
 
-- **The count of a small group gives away who read.** "1 of 1 has seen it" names a person in all but the name. With fewer than 5 readers the admin sees no count, only that it is a small group. Handled.
+- **The count of a small group gives away who read.** "1 of 1 has seen it" names a person in all but the name. With fewer than 5 residents in its places the admin sees no count, only that it is a small group. Admins and guards do not count towards the 5. Handled.
 - The number of people a choice reaches tells an admin nothing new: admins have the list of members.
 - A reader sees which phases and blocks a post is for, and nothing about who lives there.
 - The audit trail holds which places were chosen. Logs hold ids only.
@@ -121,7 +121,7 @@ Mark answered these as multiple choice on January 2, 2027.
 - The places and the switch for guards are fixed once a post is out, like who sees it today.
 - At most 50 places for a post.
 - Readers see who a post is for.
-- With fewer than 5 readers there is no count of who has seen it. This is for posts to phases and blocks only. The other posts keep their count.
+- With fewer than 5 residents in the places, not counting admins and guards, there is no count of who has seen it. This is for posts to phases and blocks only. The other posts keep their count.
 - It is part of Announcements and has no switch of its own.
 
 **Open risks**
