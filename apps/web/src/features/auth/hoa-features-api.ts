@@ -11,6 +11,7 @@ const STILL_OPEN = [
   'passes_to_approve',
   'visitors_inside',
   'lots_on_map',
+  'posts_showing',
 ] as const;
 const featureView = z.object({
   id: z.enum(HOA_FEATURES),

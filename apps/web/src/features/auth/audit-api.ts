@@ -176,8 +176,29 @@ const passEntry = z.discriminatedUnion('action', [
 /** What an admin or a guard decided about a gate pass, a visit from the paper logbook, a look at the gate log, or about which ones need approval and how many a lot can have. */
 export type PassEntry = z.infer<typeof passEntry>;
 
+/** What an admin did with an announcement. The trail holds no title and no text. */
+const announcementEntry = z.discriminatedUnion('action', [
+  common.extend({
+    action: z.literal('announcement_posted'),
+    details: z.object({ important: z.boolean() }),
+  }),
+  common.extend({
+    action: z.enum([
+      'announcement_edited',
+      'announcement_pinned',
+      'announcement_unpinned',
+      'announcement_ended',
+      'announcement_shown_again',
+      'announcement_deleted',
+      'support_announcements_viewed',
+    ]),
+  }),
+]);
+export type AnnouncementEntry = z.infer<typeof announcementEntry>;
+
 const auditEntry = z.discriminatedUnion('action', [
   personEntry,
+  announcementEntry,
   paymentEntry,
   mapEntry,
   areaEntry,

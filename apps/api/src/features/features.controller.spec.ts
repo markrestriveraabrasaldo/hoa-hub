@@ -3,10 +3,15 @@ import { Reflector } from '@nestjs/core';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, signInCookie } from '../../test/accounts.js';
+import { idOf, postFields, turnAnnouncements } from '../../test/announcements.js';
+import { formOf } from '../../test/forms.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { addCharge } from '../../test/payments.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
+import { AnnouncementEmailsController } from '../announcements/announcement-emails.controller.js';
+import { AnnouncementsModule } from '../announcements/announcements.module.js';
+import { SupportAnnouncementsController } from '../announcements/support-announcements.controller.js';
 import { type Access, ACCESS_RULE, type AccessRule, NEEDED_FEATURES } from '../auth/access.js';
 import { accounts, auditEntries, hoaFeatures } from '../auth/auth.schema.js';
 import {
@@ -38,13 +43,18 @@ interface Person {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const ALL_ON: readonly string[] = ['dues', 'gate_passes', 'map'];
+/** What came later starts off, until a Product Owner turns it on for an HOA. */
+const STARTS_OFF: readonly string[] = ['announcements'];
 const testDatabase = openTestDatabase();
 
-/** Routes of the three modules that stay open, and why. */
+/** Routes of the modules with features that stay open, and why. */
 const ALWAYS_OPEN: ReadonlySet<unknown> = new Set([
   // For Product Owners, who can help an HOA with what is off.
   SupportGateLogController,
   SupportPaymentsController,
+  SupportAnnouncementsController,
+  // For the link in an email, which works without signing in. It can only stop the emails of one person.
+  AnnouncementEmailsController,
   // About more than one feature. They leave out what is off.
   NotificationsController,
   WaitingCountsController,
@@ -64,7 +74,7 @@ const METHODS = new Map([
 const reflector = new Reflector();
 
 /** Every route of the modules that hold features, as Nest knows them. */
-const ROUTES = [PaymentsModule, GatePassModule, MapModule].flatMap((module) =>
+const ROUTES = [PaymentsModule, GatePassModule, MapModule, AnnouncementsModule].flatMap((module) =>
   reflector.get<Type[]>('controllers', module).flatMap((controller) => {
     const handlers = Object.values(Object.getOwnPropertyDescriptors(controller.prototype)).flatMap(
       ({ value }: PropertyDescriptor) => (isHandler(value) ? [value] : []),
@@ -186,10 +196,14 @@ describe('the features of an HOA', () => {
 
   it('starts with the three of today, and with nothing that comes later', async () => {
     expect((await list()).body).toEqual({
-      features: ALL_ON.map((id) => ({ id, isOn: true, open: [] })),
+      features: [
+        ...ALL_ON.map((id) => ({ id, isOn: true, open: [] })),
+        ...STARTS_OFF.map((id) => ({ id, isOn: false, open: [] })),
+      ],
     });
     expect(featuresOn({})).toEqual(ALL_ON);
     const later = HOA_FEATURE_IDS.filter((id) => !ALL_ON.includes(id));
+    expect(later).toEqual(STARTS_OFF);
     expect(later.map((id) => HOA_FEATURES[id].startsOn)).toEqual(later.map(() => false));
   });
 
@@ -278,6 +292,31 @@ describe('the features of an HOA', () => {
           ],
         },
         { id: 'map', isOn: true, open: [{ what: 'lots_on_map', count: 1 }] },
+        { id: 'announcements', isOn: false, open: [] },
+      ],
+    });
+  });
+
+  it('says how many announcements are showing before they are turned off', async () => {
+    await turn('announcements', true);
+    const send = (more: Parameters<typeof postFields>[0]) =>
+      testApp.send('POST', 'announcements', {
+        cookie: maria.cookie,
+        body: formOf(postFields(more)),
+      });
+    await send({ title: 'Showing' });
+    await send({ title: 'Also showing', audience: 'residents', endsOn: '2999-12-31' });
+    const ended = await send({ title: 'Ended by hand' });
+    await testApp.send('POST', `announcements/${String(idOf(ended.body))}/end`, maria);
+
+    const { body } = await list();
+
+    expect(body).toMatchObject({
+      features: [
+        {},
+        {},
+        {},
+        { id: 'announcements', isOn: true, open: [{ what: 'posts_showing', count: 2 }] },
       ],
     });
   });
@@ -292,7 +331,7 @@ describe('the features of an HOA', () => {
     expect(body).toMatchObject({ features: ['gate_passes', 'map'] });
   });
 
-  it('has a feature on every route of the three, or a reason', () => {
+  it('has a feature on every route of the modules with features, or a reason', () => {
     const forgotten = ROUTES.filter(
       ({ controller, needed }) => needed.length === 0 && !ALWAYS_OPEN.has(controller),
     );
@@ -300,40 +339,51 @@ describe('the features of an HOA', () => {
     expect(ROUTES.length).toBeGreaterThan(50);
   });
 
-  it.each(ALL_ON)('refuses every route of %s while it is off, in this HOA only', async (id) => {
-    await turn(id, false);
-    const people = new Map<Access, Person>([
-      ['hoa_admin', maria],
-      ['hoa_member', juan],
-      ['security', rico],
-      ['signed_in', juan],
-    ]);
-    const answers = new Set<string>();
-    for (const { method, path, rule, needed } of ROUTES) {
-      if (!needed.some((feature) => feature === id)) {
-        continue;
+  it.each([...ALL_ON, ...STARTS_OFF])(
+    'refuses every route of %s while it is off, in this HOA only',
+    async (id) => {
+      if (STARTS_OFF.includes(id)) {
+        await turn(id, true);
+        await turnAnnouncements(testDatabase, riverside.hoaId, true);
       }
-      const someone = rule === 'public' ? undefined : rule.find((who) => people.has(who));
-      const { cookie } = people.get(someone ?? 'signed_in') ?? juan;
-      const at = path.replaceAll(/:\w+/g, '1');
-      const { status, body } = await testApp.send(method, at, {
-        cookie,
-        ...(method === 'GET' ? {} : { body: {} }),
-      });
-      answers.add(`${String(status)} ${JSON.stringify(body)}`);
-    }
-    expect([...answers]).toEqual([
-      `404 ${JSON.stringify({ code: 'feature_off', message: 'Not found.' })}`,
-    ]);
+      await turn(id, false);
+      const people = new Map<Access, Person>([
+        ['hoa_admin', maria],
+        ['hoa_member', juan],
+        ['security', rico],
+        ['signed_in', juan],
+      ]);
+      const answers = new Set<string>();
+      for (const { method, path, rule, needed } of ROUTES) {
+        if (!needed.some((feature) => feature === id)) {
+          continue;
+        }
+        const someone = rule === 'public' ? undefined : rule.find((who) => people.has(who));
+        const { cookie } = people.get(someone ?? 'signed_in') ?? juan;
+        const at = path.replaceAll(/:\w+/g, '1');
+        const { status, body } = await testApp.send(method, at, {
+          cookie,
+          ...(method === 'GET' ? {} : { body: {} }),
+        });
+        answers.add(`${String(status)} ${JSON.stringify(body)}`);
+      }
+      expect([...answers]).toEqual([
+        `404 ${JSON.stringify({ code: 'feature_off', message: 'Not found.' })}`,
+      ]);
 
-    const elsewhere = { dues: 'dues-settings', gate_passes: 'pass-settings' }[id];
-    const open = await testApp.send(
-      'GET',
-      elsewhere ?? `hoas/${String(riverside.hoaId)}/map`,
-      liza,
-    );
-    expect(open.status).toBe(200);
-  });
+      const elsewhere = {
+        dues: 'dues-settings',
+        gate_passes: 'pass-settings',
+        announcements: 'announcements',
+      }[id];
+      const open = await testApp.send(
+        'GET',
+        elsewhere ?? `hoas/${String(riverside.hoaId)}/map`,
+        liza,
+      );
+      expect(open.status).toBe(200);
+    },
+  );
 
   it('has everything again when it is turned on', async () => {
     await testDatabase.across((tx) => tx.insert(passes).values(pass()));

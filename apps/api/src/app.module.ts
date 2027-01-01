@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AnnouncementsModule } from './announcements/announcements.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -30,6 +31,7 @@ import { SiteModule } from './site/site.module.js';
     MapModule,
     GatePassModule,
     SiteModule,
+    AnnouncementsModule,
     FeaturesModule,
   ],
 })

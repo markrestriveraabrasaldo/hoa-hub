@@ -317,6 +317,9 @@ describe('HoaScope', () => {
 
     expect(result.rows).toEqual([
       { name: 'allocations', enabled: true, forced: true },
+      { name: 'announcement_photos', enabled: true, forced: true },
+      { name: 'announcement_views', enabled: true, forced: true },
+      { name: 'announcements', enabled: true, forced: true },
       { name: 'audit_entries', enabled: true, forced: true },
       { name: 'charges', enabled: true, forced: true },
       { name: 'dues_settings', enabled: true, forced: true },

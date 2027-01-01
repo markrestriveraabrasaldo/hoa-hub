@@ -3,7 +3,9 @@ import { accounts, lots } from '../auth/auth.schema.js';
 import { HoaData, type OwnerData } from '../auth/hoa-scope.js';
 import { billingBasics, USUAL_TIME_ZONE } from '../payments/dues-settings.service.js';
 import { gateEvents, passes, type RefusalReason } from './gate-pass.schema.js';
+import { announcements } from '../announcements/announcements.schema.js';
 import {
+  type AnnouncementNews,
   type GateNews,
   type MoneyNews,
   notifications,
@@ -18,7 +20,13 @@ interface Told {
 }
 
 /** What someone was told, about a gate, about money or about the public pages. */
-export type News = PassNews | (Told & MoneyNews) | (Told & SiteNews);
+export type News = PassNews | (Told & MoneyNews) | (Told & SiteNews) | PostNews;
+
+/** News of an announcement, with its title as it is now. */
+export interface PostNews extends Told, AnnouncementNews {
+  readonly title: string;
+  readonly isImportant: boolean;
+}
 
 /** News of a gate or a pass with everything there is to say about it. What does not fit its `kind` is empty. */
 export interface PassNews extends Told {
@@ -62,6 +70,8 @@ export async function readNews(
       reason: gateEvents.reason,
       note: gateEvents.note,
       rejectionReason: passes.rejectionReason,
+      postTitle: announcements.title,
+      postIsImportant: announcements.isImportant,
     })
     .from(notifications)
     // The ids come from the notification's own JSON, so each row must also be of its HOA.
@@ -78,23 +88,34 @@ export async function readNews(
     )
     .leftJoin(lots, and(eq(lots.id, passes.lotId), eq(lots.hoaId, notifications.hoaId)))
     .leftJoin(accounts, eq(accounts.id, idIn('guardAccountId')))
+    .leftJoin(
+      announcements,
+      and(
+        eq(announcements.id, idIn('announcementId')),
+        eq(announcements.hoaId, notifications.hoaId),
+      ),
+    )
     .where(data.owns(notifications, which))
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
     .limit(limit)
     .offset(offset);
-  return rows.map(({ news, eventGate, ...row }) =>
-    isAboutMoney(news) || news.kind === 'pages_changed'
-      ? { id: row.id, at: row.at, isNew: row.isNew, ...news }
+  return rows.map(({ news, eventGate, postTitle, postIsImportant, ...row }) => {
+    const told = { id: row.id, at: row.at, isNew: row.isNew };
+    if (news.kind === 'announcement') {
+      return { ...told, ...news, title: postTitle ?? '', isImportant: postIsImportant ?? false };
+    }
+    return isAboutMoney(news) || news.kind === 'pages_changed'
+      ? { ...told, ...news }
       : {
           ...row,
           kind: news.kind,
           gate: news.kind === 'scans_paused' ? news.gateName : eventGate,
-        },
-  );
+        };
+  });
 }
 
 /** Only news about money has an amount. */
-function isAboutMoney(news: GateNews | MoneyNews | SiteNews): news is MoneyNews {
+function isAboutMoney(news: GateNews | MoneyNews | SiteNews | AnnouncementNews): news is MoneyNews {
   return 'amount' in news;
 }
 

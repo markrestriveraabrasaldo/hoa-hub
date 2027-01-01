@@ -24,6 +24,9 @@ import { PaymentMailerService } from '../src/payments/payment-mailer.service.js'
 import { PaymentsModule } from '../src/payments/payments.module.js';
 import { SiteModule } from '../src/site/site.module.js';
 import { ReceiptsService } from '../src/payments/receipts.service.js';
+import { AnnouncementMailerService } from '../src/announcements/announcement-mailer.service.js';
+import { AnnouncementsModule } from '../src/announcements/announcements.module.js';
+import { AnnouncementsService } from '../src/announcements/announcements.service.js';
 import { FeaturesModule } from '../src/features/features.module.js';
 import { FakeFileStorage } from './fake-file-storage.js';
 import { FakeEmailSender } from './fake-email-sender.js';
@@ -44,7 +47,7 @@ export interface Answer {
 }
 
 export interface SendOptions {
-  /** Sent as JSON, or as a form when it is a `FormData`. */
+  /** Sent as JSON, or as a form when it is a `FormData` or a `URLSearchParams`. */
   readonly body?: unknown;
   readonly cookie?: string;
   /** Left out, the request comes from the PWA. `null` sends no `Origin` at all. */
@@ -93,6 +96,12 @@ export interface TestApp {
   cleanUpReceipts(now: Date): Promise<void>;
   /** Deletes the map pictures that are due as if it were this moment. */
   cleanUpMapPictures(now: Date): Promise<void>;
+  /** Sends the announcement emails that wait as if it were this moment. */
+  retryAnnouncementEmails(now: Date): Promise<void>;
+  /** Done when the emails of the posts so far have been tried. */
+  announcementEmailsTried(): Promise<void>;
+  /** Removes the photos of announcements that were left behind as if it were this moment. */
+  cleanUpAnnouncementPhotos(now: Date): Promise<void>;
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
@@ -135,6 +144,7 @@ export async function startTestApp({
       MapModule,
       GatePassModule,
       SiteModule,
+      AnnouncementsModule,
       FeaturesModule,
     ],
   })
@@ -164,6 +174,12 @@ export async function startTestApp({
     forgetVisitors: (now) => moduleRef.get(VisitorPrivacyService, { strict: false }).forget(now),
     cleanUpReceipts: (now) => moduleRef.get(ReceiptsService, { strict: false }).cleanUp(now),
     cleanUpMapPictures: (now) => moduleRef.get(MapPicturesService, { strict: false }).cleanUp(now),
+    retryAnnouncementEmails: (now) =>
+      moduleRef.get(AnnouncementMailerService, { strict: false }).retry(now),
+    announcementEmailsTried: () =>
+      moduleRef.get(AnnouncementMailerService, { strict: false }).whenSent(),
+    cleanUpAnnouncementPhotos: (now) =>
+      moduleRef.get(AnnouncementsService, { strict: false }).cleanUpPhotos(now),
     logged: logger.lines,
     async send(method, path, options = {}) {
       const headers = new Headers();
@@ -174,7 +190,8 @@ export async function startTestApp({
         headers.set('cookie', options.cookie);
       }
       const { body } = options;
-      const isForm = body instanceof FormData;
+      // `fetch` names the type of a form itself, also of the plain kind an email program sends.
+      const isForm = body instanceof FormData || body instanceof URLSearchParams;
       if (body !== undefined && !isForm) {
         headers.set('content-type', 'application/json');
       }

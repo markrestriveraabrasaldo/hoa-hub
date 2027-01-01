@@ -1,0 +1,450 @@
+.board {
+  display: grid;
+  gap: 16px;
+}
+
+.kicker {
+  margin: 0 0 10px;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+}
+
+.post {
+  position: relative;
+  display: block;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition:
+    transform var(--time-quick) var(--ease-out),
+    box-shadow var(--time-quick);
+}
+
+a.post:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lifted);
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 14px 0;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font-size: var(--text-label-size);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-total-row-size);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.text {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  margin: 8px 14px 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--text-body-small-size);
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 14px 0;
+  padding: 10px 0 12px;
+  border-top: var(--border-row);
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+}
+
+.foot b {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+/* The pinned one: a note held by a pin. */
+.pinned {
+  margin-top: 6px;
+  background: var(--color-note);
+  box-shadow: var(--shadow-slip);
+}
+
+.pin {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border: 2px solid var(--color-ink);
+  border-radius: 50%;
+  background: var(--color-status-overdue);
+  box-shadow: var(--shadow-slip);
+}
+
+.pinWord {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--color-ink);
+}
+
+.pinWord svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.isNew::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--color-status-waiting);
+  content: '';
+}
+
+.newWord {
+  color: var(--color-status-waiting);
+}
+
+.important {
+  color: var(--color-status-overdue);
+}
+
+/* An opened post. */
+.letter {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.letter .head {
+  padding: 18px 16px 0;
+}
+
+.letter h2 {
+  margin: 0;
+  font-size: var(--text-page-title-phone-size);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.body {
+  padding: 14px 16px 18px;
+  font-size: var(--text-body-size);
+  line-height: 1.55;
+}
+
+.body p {
+  margin: 0;
+  /* Plain text as it was typed: its line breaks stay, and a long web address wraps. */
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sign {
+  margin: 0 16px;
+  padding: 12px 0 14px;
+  border-top: var(--border-perforation);
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+}
+
+.gap {
+  height: 18px;
+}
+
+/* How many have seen it. */
+.seen {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 14px 0;
+  font-size: var(--text-caption-size);
+}
+
+.seen b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.track {
+  flex: none;
+  width: 88px;
+  height: 8px;
+  border: 1.5px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--color-brand);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 14px 0;
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1.5px solid var(--color-control-border);
+  border-radius: var(--radius-small);
+  font-size: var(--text-label-size);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chip.gold {
+  border-color: var(--color-status-review);
+  background: var(--color-note);
+}
+
+.form {
+  display: grid;
+  gap: 18px;
+}
+
+.switchRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-control-border);
+  background: var(--color-surface);
+}
+
+.switchRow p {
+  margin: 0;
+}
+
+.switchRow .hint,
+.hint {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  line-height: 1.45;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.picked {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border: 1.5px solid var(--color-control-border);
+  background: var(--color-surface);
+  font-size: var(--text-body-small-size);
+}
+
+.picked img {
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+}
+
+.count {
+  margin: -12px 0 0;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  text-align: right;
+}
+
+.empty {
+  padding: 36px 20px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  text-align: center;
+}
+
+.empty svg {
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.empty h2 {
+  margin: 10px 0 6px;
+  font-size: var(--text-total-row-size);
+}
+
+.empty p {
+  margin: 0 0 14px;
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+}
+
+.stop {
+  display: grid;
+  max-width: 420px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 20px;
+  align-content: center;
+  gap: 14px;
+}
+
+.stop h1 {
+  margin: 0;
+  font-size: var(--text-bar-title-size);
+  line-height: 1.15;
+}
+
+.stop p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.stop .small {
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+}
+
+.hoaName {
+  color: var(--color-muted);
+  font-size: var(--text-label-size);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.fieldLabel {
+  margin: 0 0 8px;
+  font-size: var(--text-label-size);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 760px) {
+  .board {
+    display: block;
+    padding-top: 10px;
+    column-count: 2;
+    column-gap: 16px;
+  }
+
+  .board .post {
+    margin: 0 0 16px;
+    break-inside: avoid;
+  }
+}
+
+/* A photo that is still loading, or that did not load. */
+.photoBox {
+  display: grid;
+  margin-top: 12px;
+  background: var(--color-tab-idle);
+  aspect-ratio: 16 / 9;
+  place-items: center;
+}
+
+.photoBox .photo {
+  height: 100%;
+  margin: 0;
+}
+
+.letter .photoBox {
+  margin: 14px 0 0;
+}
+
+.letter .photo {
+  aspect-ratio: auto;
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+.noPhoto {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  text-align: center;
+  justify-items: center;
+}
+
+.noPhoto p {
+  margin: 0;
+}
+
+.ended {
+  color: var(--color-muted);
+}
+
+.more {
+  margin-top: 16px;
+}
+
+.intro {
+  margin: 0 0 12px;
+  color: var(--color-muted);
+  font-size: var(--text-caption-size);
+  line-height: 1.45;
+}

@@ -22,6 +22,7 @@ export class SmtpEmailSender extends EmailSender implements OnApplicationShutdow
         to: message.to,
         subject: message.subject,
         text: message.text,
+        ...(message.headers === undefined ? {} : { headers: { ...message.headers } }),
       });
     } catch (error) {
       throw new EmailNotSentError({ cause: error });

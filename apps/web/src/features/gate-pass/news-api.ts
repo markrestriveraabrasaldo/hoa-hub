@@ -54,7 +54,16 @@ export type MoneyNews = z.infer<typeof moneyNews>;
 const siteNews = common.extend({ kind: z.literal('pages_changed') });
 export type SiteNews = z.infer<typeof siteNews>;
 
-const news = z.discriminatedUnion('kind', [passNews, moneyNews, siteNews]);
+/** The HOA office posted an announcement (add-announcements). The title is the one the post has now. */
+const postNews = common.extend({
+  kind: z.literal('announcement'),
+  announcementId: z.number(),
+  title: z.string(),
+  isImportant: z.boolean(),
+});
+export type PostNews = z.infer<typeof postNews>;
+
+const news = z.discriminatedUnion('kind', [passNews, moneyNews, siteNews, postNews]);
 export type News = z.infer<typeof news>;
 
 export function isAboutMoney(item: News): item is MoneyNews {

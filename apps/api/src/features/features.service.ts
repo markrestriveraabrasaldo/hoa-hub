@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { announcements } from '../announcements/announcements.schema.js';
+import { showing, todayIn } from '../announcements/readers.js';
 import { FEATURE_AUDIT_ACTIONS } from '../auth/audit.js';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, auditEntries, hoaFeatures, hoas } from '../auth/auth.schema.js';
@@ -26,7 +28,8 @@ export interface StillOpen {
     | 'active_passes'
     | 'passes_to_approve'
     | 'visitors_inside'
-    | 'lots_on_map';
+    | 'lots_on_map'
+    | 'posts_showing';
   readonly count: number;
 }
 
@@ -203,4 +206,13 @@ const OPEN: Record<HoaFeature, (data: HoaData, now: Date) => Promise<readonly St
       .where(data.owns(mapLots, eq(mapVersions.status, 'published')));
     return [{ what: 'lots_on_map', count: onMap?.count ?? 0 }];
   },
+  announcements: async (data, now) => [
+    {
+      what: 'posts_showing',
+      count: await data.tx.$count(
+        announcements,
+        data.owns(announcements, showing(await todayIn(data, now))),
+      ),
+    },
+  ],
 };

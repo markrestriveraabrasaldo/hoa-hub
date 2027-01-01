@@ -80,6 +80,14 @@ A post MAY have one photo, a JPEG or a PNG. The server SHALL check that it is a 
 - **WHEN** the daily job finds a stored photo that no post points to and that is older than a day
 - **THEN** it removes it, and a photo of a post is never removed by it
 
+#### Scenario: Photo replaced by an edit
+- **WHEN** an admin edits a post and picks another photo
+- **THEN** readers get the new photo, and the old file is removed from the storage
+
+#### Scenario: Photo removed by an edit
+- **WHEN** an admin edits a post and removes its photo
+- **THEN** the post shows without a photo, and the file is removed from the storage
+
 #### Scenario: Someone from another HOA asks for the photo
 - **WHEN** a person who may not see the post asks the server for its photo
 - **THEN** the server refuses
@@ -261,6 +269,10 @@ A post MAY have an end date. After the end of that day in the HOA's time, member
 #### Scenario: Shown again
 - **WHEN** an admin saves an ended post with an end date of today or later, or with none
 - **THEN** members and guards see it again
+
+#### Scenario: Typo fixed in an ended post
+- **WHEN** an admin changes the text of a post whose end date has passed, and leaves the end date as it is
+- **THEN** the change is saved, and the post stays ended
 
 #### Scenario: End date in the past
 - **WHEN** an admin sets an end date before today

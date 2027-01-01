@@ -34,7 +34,7 @@ export function openTestDatabase(): TestDatabase {
     pool,
     async reset() {
       await db.execute(sql`
-        TRUNCATE site_versions, notifications, logbook_entries, wrong_scans, id_checks, gate_events, visits, passes, lot_pass_limits, pass_settings, sign_up_attempts, map_visitor_requests, audit_entries, gate_duties, guard_assignments, gate_coverages, gates, invites, memberships, lots, hoa_areas, areas, estates, hoas, sessions, sign_in_codes, backup_codes, trusted_browsers, link_tokens,
+        TRUNCATE announcement_link_tries, site_versions, notifications, logbook_entries, wrong_scans, id_checks, gate_events, visits, passes, lot_pass_limits, pass_settings, sign_up_attempts, map_visitor_requests, audit_entries, gate_duties, guard_assignments, gate_coverages, gates, invites, memberships, lots, hoa_areas, areas, estates, hoas, sessions, sign_in_codes, backup_codes, trusted_browsers, link_tokens,
           account_credentials, accounts
         RESTART IDENTITY CASCADE
       `);

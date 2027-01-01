@@ -8,6 +8,7 @@ import {
   ACCESS_RULE,
   type AccessRule,
   BEFORE_CODE,
+  FROM_ANY_SITE,
   NEEDED_FEATURES,
   type RequestWithCaller,
 } from './access.js';
@@ -45,7 +46,10 @@ export class AccessGuard implements CanActivate {
     ]);
     const request = context.switchToHttp().getRequest<RequestWithCaller>();
     const route = `${context.getClass().name}.${context.getHandler().name}`;
-    if (changesData(request) && request.headers.origin !== this.config.appUrl) {
+    const fromAnySite =
+      rule === 'public' &&
+      this.reflector.get<true | undefined>(FROM_ANY_SITE, context.getHandler()) === true;
+    if (changesData(request) && !fromAnySite && request.headers.origin !== this.config.appUrl) {
       // A request that changes something must come from our own pages (SEC-6).
       this.logger.warn('request_from_another_site_refused', { route });
       throw new ForbiddenError();

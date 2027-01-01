@@ -55,6 +55,12 @@ const ICONS = {
   ),
   list: <path pathLength="1" d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
   house: <path pathLength="1" d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  megaphone: (
+    <>
+      <path pathLength="1" d="M4 10v4h3l8 4V6l-8 4z" />
+      <path pathLength="1" d="M18 9.5a3.6 3.6 0 0 1 0 5M7.5 14v5h2.8v-3.6" />
+    </>
+  ),
   map: (
     <>
       <path pathLength="1" d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z" />

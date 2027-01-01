@@ -12,6 +12,7 @@ import {
   signedInAsGuard,
   signedInAsProductOwner,
   signedInToEstate,
+  signedInWithRole,
   stubBackend,
 } from '../../test/open-app.tsx';
 
@@ -205,6 +206,77 @@ describe('who is signed in, in the frame of an admin', () => {
     expect(
       await screen.findByRole('heading', { name: 'No connection' }, { timeout: 4000 }),
     ).toBeVisible();
+  });
+
+  it('Getting them again: turns the emails of Important announcements off and on, for a member and a guard', async () => {
+    const EMAILS = 'GET announcements/emails';
+    const TURN = 'PUT announcements/emails';
+    for (const me of [signedIn, signedInAsGuard]) {
+      const { sent, replies } = stubBackend({
+        'GET auth/me': me,
+        [ACCOUNT]: answer(PEDRO_ACCOUNT),
+        [EMAILS]: answer({ isOn: true }),
+        [TURN]: done,
+      });
+      const app = openApp('/account');
+
+      const emails = await screen.findByRole('switch', {
+        name: 'Emails about Important announcements',
+      });
+      expect(emails).toBeChecked();
+      expect(screen.getByText('Emailed to you when your HOA marks one Important')).toBeVisible();
+
+      replies[EMAILS] = answer({ isOn: false });
+      await app.user.click(emails);
+      expect(await screen.findByText('Not emailed. You still see them in the app.')).toBeVisible();
+      expect(emails).not.toBeChecked();
+
+      replies[EMAILS] = answer({ isOn: true });
+      await app.user.click(emails);
+      await waitFor(() => {
+        expect(emails).toBeChecked();
+      });
+      expect(sent[TURN]).toEqual([{ isOn: false }, { isOn: true }]);
+      app.close();
+    }
+  });
+
+  it('says so when the choice about the emails was not saved, and leaves it as it is', async () => {
+    stubBackend({
+      'GET auth/me': signedIn,
+      [ACCOUNT]: answer(PEDRO_ACCOUNT),
+      'GET announcements/emails': answer({ isOn: true }),
+      'PUT announcements/emails': refused(
+        500,
+        'internal_error',
+        'Something went wrong. Try again.',
+      ),
+    });
+    const { user } = openApp('/account');
+
+    const emails = await screen.findByRole('switch', {
+      name: 'Emails about Important announcements',
+    });
+    await user.click(emails);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(emails).toBeChecked();
+  });
+
+  it('HOA where nobody turned it on: has no choice about emails, and none for a Product Owner', async () => {
+    for (const me of [signedInWithRole('hoa_member', ['dues']), signedInAsProductOwner]) {
+      const { sent } = stubBackend({
+        'GET auth/me': me,
+        [ACCOUNT]: answer(PEDRO_ACCOUNT),
+        'GET members/own': answer(HOME),
+      });
+      const app = openApp('/account');
+
+      expect((await screen.findAllByText('Pedro Cruz'))[0]).toBeVisible();
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+      expect(sent['GET announcements/emails']).toBeUndefined();
+      app.close();
+    }
   });
 
   it('is not there for a member, who has an Account tab', async () => {

@@ -2,6 +2,7 @@ import type { IconName } from '../../components/tab-icon.tsx';
 import { formatDay, formatMonth } from '../../lib/dates.ts';
 import { formatAmount } from '../../lib/money.ts';
 import type {
+  AnnouncementEntry,
   AreaEntry,
   AuditEntry,
   GateEntry,
@@ -224,6 +225,29 @@ function passSentence(who: string, entry: PassEntry): string {
   return `${who} ${PASS_DEEDS[entry.action]} a ${entry.details.type} pass`;
 }
 
+const ANNOUNCEMENT_WORDS: Record<AnnouncementEntry['action'], string> = {
+  announcement_posted: 'posted an announcement',
+  announcement_edited: 'edited an announcement',
+  announcement_pinned: 'pinned an announcement to the top',
+  announcement_unpinned: 'took the pin off an announcement',
+  announcement_ended: 'ended an announcement',
+  announcement_shown_again: 'showed an ended announcement again',
+  announcement_deleted: 'deleted an announcement',
+  support_announcements_viewed: 'opened the announcements',
+};
+
+/** Without the title: the trail holds none, so that it says nothing about a post that was deleted. */
+function announcementSentence(who: string, entry: AnnouncementEntry): string {
+  const isImportant = entry.action === 'announcement_posted' && entry.details.important;
+  return `${who} ${ANNOUNCEMENT_WORDS[entry.action]}${isImportant ? ', marked Important' : ''}`;
+}
+
+function isAboutAnnouncements(entry: AuditEntry): entry is AnnouncementEntry {
+  return (
+    entry.action.startsWith('announcement_') || entry.action === 'support_announcements_viewed'
+  );
+}
+
 function isAboutPasses(entry: AuditEntry): entry is PassEntry {
   return (
     entry.action.startsWith('pass_') ||
@@ -250,7 +274,8 @@ function isAboutPayments(entry: AuditEntry): entry is PaymentEntry {
     !isAboutMap(entry) &&
     !isAboutAreas(entry) &&
     !isAboutGates(entry) &&
-    !isAboutPasses(entry)
+    !isAboutPasses(entry) &&
+    !isAboutAnnouncements(entry)
   );
 }
 
@@ -274,6 +299,9 @@ export function sentenceFor(entry: AuditEntry): string {
   }
   if (isAboutPayments(entry)) {
     return paymentSentence(who, entry);
+  }
+  if (isAboutAnnouncements(entry)) {
+    return announcementSentence(who, entry);
   }
   const former =
     lotName === null
@@ -303,6 +331,9 @@ export function areaOf(entry: AuditEntry): string {
   if (isAboutPasses(entry)) {
     return 'Gate passes';
   }
+  if (isAboutAnnouncements(entry)) {
+    return 'Announcements';
+  }
   return isAboutPayments(entry) ? 'Dues' : WORDING[entry.action].area;
 }
 
@@ -328,6 +359,7 @@ const ICONS: Readonly<Record<string, IconName>> = {
   'Gate passes': 'pass',
   Dues: 'bill',
   'Contact details': 'phone',
+  Announcements: 'megaphone',
 };
 
 /** The icon of the part of the app. For the rest, which is about people, it is a person. */

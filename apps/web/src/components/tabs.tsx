@@ -9,6 +9,7 @@ export interface Tab {
   readonly to: string;
   readonly label: string;
   readonly icon: IconName;
+  readonly count?: number;
 }
 
 interface WithTabsProps {
@@ -40,10 +41,11 @@ export function WithTabs({
           <p className={styles.organisation}>{organisation}</p>
         </div>
         <nav aria-label="Main" className={at < 0 ? styles.tabs : `${styles.tabs} ${styles.lit}`}>
-          {tabs.map(({ to, label, icon }) => (
+          {tabs.map(({ to, label, icon, count }) => (
             <NavLink key={to} to={to} className={styles.tab}>
               <TabIcon name={icon} />
               {label}
+              {count === undefined ? null : <span className={styles.badge}>{count}</span>}
             </NavLink>
           ))}
         </nav>

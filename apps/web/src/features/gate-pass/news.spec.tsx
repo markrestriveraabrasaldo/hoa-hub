@@ -246,6 +246,46 @@ describe('the notifications', () => {
     ).toHaveAttribute('href', '/privacy');
   });
 
+  it('New post: has the title of an announcement, says when it is Important, and leads to the post', async () => {
+    stubBackend({
+      'GET auth/me': signedIn,
+      [NEWS]: page([
+        {
+          id: 6,
+          isNew: true,
+          kind: 'announcement',
+          at: ANA.at,
+          announcementId: 4,
+          title: 'No water on Saturday',
+          isImportant: true,
+        },
+        {
+          id: 5,
+          isNew: false,
+          kind: 'announcement',
+          at: ANA.at,
+          announcementId: 3,
+          title: 'The pool is closed',
+          isImportant: false,
+        },
+      ]),
+    });
+    openApp('/notifications');
+
+    expect(await rowsOf('Today')).toEqual([
+      '2:14 PM New No water on Saturday Announcement · Important News',
+      '2:14 PM The pool is closed Announcement News',
+    ]);
+    expect(
+      screen.getByRole('link', {
+        name: 'New, Important announcement: No water on Saturday, 2:14 PM',
+      }),
+    ).toHaveAttribute('href', '/announcements/4');
+    expect(
+      screen.getByRole('link', { name: 'Announcement: The pool is closed, 2:14 PM' }),
+    ).toHaveAttribute('href', '/announcements/3');
+  });
+
   it('are marked as new until the person has opened them', async () => {
     const backend = stubBackend({
       'GET auth/me': signedIn,

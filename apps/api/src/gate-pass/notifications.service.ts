@@ -1,5 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { and, asc, eq, isNull, lte, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, not, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { IS_ANNOUNCEMENT } from '../announcements/announcement-mailer.service.js';
+import { newsIsReadable } from '../announcements/readers.js';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, estates, hoas, memberships } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
@@ -21,6 +23,7 @@ import {
   type MoneyNews,
   notifications,
 } from '../notifications/notifications.schema.js';
+import { type Day, dayIn } from '../payments/hoa-calendar.js';
 import { isPassNews, type News, readNews, timeZoneOf } from './news.js';
 
 const MINUTE_MS = 60 * 1000;
@@ -56,9 +59,9 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /** What the caller was told, the newest first. Never anyone else's. */
-  list(caller: Caller, { page, pageSize }: PageInput): Promise<NewsList> {
+  list(caller: Caller, { page, pageSize }: PageInput, now = new Date()): Promise<NewsList> {
     return this.scope.runForOwner(caller, async (data) => {
-      const own = shownTo(caller);
+      const own = shownTo(caller, await todayFor(data, caller, now));
       return {
         items: await readNews(data, own, { limit: pageSize, offset: (page - 1) * pageSize }),
         total: await data.tx.$count(notifications, data.owns(notifications, own)),
@@ -68,19 +71,24 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /** How many of them came since the caller last looked. */
-  countNew(caller: Caller): Promise<number> {
-    return this.scope.runForOwner(caller, (data) =>
-      data.tx.$count(notifications, newTo(data, caller)),
+  countNew(caller: Caller, now = new Date()): Promise<number> {
+    return this.scope.runForOwner(caller, async (data) =>
+      data.tx.$count(notifications, newTo(data, caller, await todayFor(data, caller, now))),
     );
   }
 
   /** The caller has seen the list up to this one. What came after it stays new. */
   async markSeen(caller: Caller, upToId: number, now = new Date()): Promise<void> {
-    await this.scope.runForOwner(caller, (data) =>
+    await this.scope.runForOwner(caller, async (data) =>
       data.tx
         .update(notifications)
         .set({ seenAt: now })
-        .where(and(newTo(data, caller), lte(notifications.id, upToId))),
+        .where(
+          and(
+            newTo(data, caller, await todayFor(data, caller, now)),
+            lte(notifications.id, upToId),
+          ),
+        ),
     );
   }
 
@@ -107,6 +115,8 @@ export class NotificationsService implements OnModuleInit {
         .where(
           and(
             lte(notifications.emailAfter, now),
+            // The announcements module emails its own.
+            not(IS_ANNOUNCEMENT),
             or(isNull(notifications.hoaId), featureIsOn(notifications.hoaId, 'gate_passes')),
           ),
         )
@@ -163,8 +173,15 @@ export class NotificationsService implements OnModuleInit {
   }
 }
 
-function newTo(data: OwnerData, caller: Caller) {
-  return data.owns(notifications, shownTo(caller), isNull(notifications.seenAt));
+function newTo(data: OwnerData, caller: Caller, today: Day | undefined) {
+  return data.owns(notifications, shownTo(caller, today), isNull(notifications.seenAt));
+}
+
+/** What day it is in the caller's HOA, for the end dates of announcements. Nothing where there are none. */
+async function todayFor(data: OwnerData, caller: Caller, now: Date): Promise<Day | undefined> {
+  return caller.membership?.features.includes('announcements') === true
+    ? dayIn(await timeZoneOf(data), now)
+    : undefined;
 }
 
 const NEWS_OF_DUES = {
@@ -185,8 +202,12 @@ const NEWS_OF_PASSES = {
   pass_not_approved: true,
 } as const satisfies Record<GateNews['kind'], true>;
 
-/** The caller's own, without those about a feature that is off in their HOA. They are back when it is on. */
-function shownTo({ accountId, membership }: Caller): SQL {
+/**
+ * The caller's own, without those about a feature that is off in their HOA.
+ * They are back when it is on. News of an announcement shows only while the
+ * caller may see that post.
+ */
+function shownTo({ accountId, membership }: Caller, today: Day | undefined): SQL {
   const own = eq(notifications.accountId, accountId);
   if (membership === undefined) {
     return own;
@@ -194,8 +215,15 @@ function shownTo({ accountId, membership }: Caller): SQL {
   const hidden = [
     ...(membership.features.includes('dues') ? [] : Object.keys(NEWS_OF_DUES)),
     ...(membership.features.includes('gate_passes') ? [] : Object.keys(NEWS_OF_PASSES)),
+    ...(today === undefined ? ['announcement'] : []),
   ];
-  return and(own, notInArray(sql`${notifications.news} ->> 'kind'`, hidden)) ?? own;
+  return (
+    and(
+      own,
+      notInArray(sql`${notifications.news} ->> 'kind'`, hidden),
+      today === undefined ? undefined : newsIsReadable(membership.role, today),
+    ) ?? own
+  );
 }
 
 /** Saves a notification for each admin of this HOA or estate, in the transaction that it is about. */
