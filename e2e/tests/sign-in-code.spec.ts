@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { createHmac } from 'node:crypto';
+import { shown } from './authenticator.js';
 import { openPage } from './open-page.js';
 
 // Made up by `pnpm db:seed`, for local use and CI only.
@@ -11,19 +11,6 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-}
-
-/** What an authenticator app shows for this key, `ahead` half minutes from now. */
-function shown(key: string, ahead = 0): string {
-  const bits = Array.from(key, (letter) =>
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0'),
-  ).join('');
-  const bytes = (bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + ahead));
-  const mac = createHmac('sha1', Buffer.from(bytes)).update(counter).digest();
-  const number = mac.readUInt32BE(mac.readUInt8(19) % 16) % 2 ** 31;
-  return String(number % 1_000_000).padStart(6, '0');
 }
 
 test('a new admin sets up a sign-in code, and needs it at the next sign-in', async ({

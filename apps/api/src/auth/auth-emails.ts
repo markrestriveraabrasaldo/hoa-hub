@@ -138,6 +138,23 @@ export function inviteEmail(
   };
 }
 
+/** Invites someone to become a Product Owner, who is in no HOA. */
+export function productOwnerInviteEmail(to: string, appUrl: string, token: string): EmailMessage {
+  return {
+    to,
+    subject: 'You are invited to HOA Hub as a Product Owner',
+    text: [
+      'You are invited to become a Product Owner of HOA Hub.',
+      'Open this link to create your account:',
+      '',
+      `${appUrl}/invite#token=${token}`,
+      '',
+      `The link works once and expires in ${String(INVITE_LINK_DAYS)} days.`,
+      'If you did not expect this, you can ignore this email.',
+    ].join('\n'),
+  };
+}
+
 /**
  * For someone whose email already has an account when a sign-up arrives with
  * it. The sign-up page never says so, because anyone can type any address

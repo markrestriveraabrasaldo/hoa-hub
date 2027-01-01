@@ -13,6 +13,9 @@ export const ROLE_NAMES: Readonly<Record<InviteRole, string>> = {
 
 const DAY = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 
+/** How an invite stands, whoever it is for. */
+type InviteState = Pick<OpenInvite, 'emailSent' | 'expired' | 'expiresAt'>;
+
 interface InviteRowsProps {
   readonly invites: readonly OpenInvite[];
   /** Inviting the same person again is how an invite is sent again. */
@@ -65,18 +68,18 @@ export function InviteRows({ invites, sendAgain, listKey }: InviteRowsProps) {
   );
 }
 
-export function isWaiting(invite: OpenInvite): boolean {
+export function isWaiting(invite: InviteState): boolean {
   return invite.emailSent && !invite.expired;
 }
 
-export function wordFor(invite: OpenInvite): string {
+export function wordFor(invite: InviteState): string {
   if (!invite.emailSent) {
     return 'Not sent';
   }
   return invite.expired ? 'Expired' : 'Invited';
 }
 
-export function stateOf(invite: OpenInvite): string {
+export function stateOf(invite: InviteState): string {
   if (!invite.emailSent) {
     return 'the email could not be sent';
   }

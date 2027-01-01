@@ -37,6 +37,8 @@ import { PasswordChangeController } from './password-change.controller.js';
 import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { ProductOwnersController } from './product-owners.controller.js';
+import { ProductOwnersService } from './product-owners.service.js';
 import { RemovalSteps } from './removal-steps.js';
 import { RequestDeadlinesService } from './request-deadlines.service.js';
 import { SessionLimits } from './session-limits.js';
@@ -68,6 +70,7 @@ import { SupportService } from './support.service.js';
     MemberRequestsController,
     MembersController,
     SupportController,
+    ProductOwnersController,
     AuditTrailController,
   ],
   providers: [
@@ -100,6 +103,7 @@ import { SupportService } from './support.service.js';
     LeavingService,
     RemovalSteps,
     SupportService,
+    ProductOwnersService,
     AuditTrailService,
     RequestDeadlinesService,
     // In front of every route in the app, not only this module's (API-8).

@@ -75,6 +75,7 @@ The examples use `hoa-test.example.com`. Use your own domain wherever it says `e
 1. Choose **Forgot password** and type the first Product Owner's email.
 2. Set a password through the link in the email, then sign in. The app asks to set up a sign-in code. Have a free authenticator app ready on your phone, and keep the 8 backup codes somewhere else.
 3. Create a made-up HOA and invite its first HOA Admin.
+4. To add another Product Owner, open **Product owners** in the menu and choose **Invite**. Changing `FIRST_PRODUCT_OWNER_EMAIL` adds nobody once there is one.
 
 If no email comes, look in the service's **Logs** for the line `first_product_owner`. `added` or `already_there` is right. `email_in_use` means the address already belongs to an account that is not a Product Owner.
 

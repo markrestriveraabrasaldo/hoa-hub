@@ -292,11 +292,12 @@ export class SignInCodeService {
   }
 
   /**
-   * Checks a code, uses it up and does `work` in the same transaction. Tries
+   * Checks a code, uses it up and does `work` in the same transaction. For
+   * what needs a code each time, such as adding a Product Owner, too. Tries
    * on one account wait for each other here, so however many arrive at once,
    * five wrong ones lock it.
    */
-  private async use(
+  async use(
     accountId: number,
     code: string,
     work: (tx: Transaction) => Promise<void>,

@@ -10,6 +10,7 @@ import { InvitePage } from './features/auth/invite-page.tsx';
 import { JoinPage } from './features/auth/join-page.tsx';
 import { LotsPage } from './features/auth/lots-page.tsx';
 import { MembersPage } from './features/auth/members-page.tsx';
+import { ProductOwnersPage } from './features/auth/product-owners-page.tsx';
 import { RequestsPage } from './features/auth/requests-page.tsx';
 import {
   DeskOfAdmins,
@@ -165,6 +166,7 @@ export const routes: RouteObject[] = [
             element: <RequireRole only="product_owner" />,
             children: inFrame([
               { path: '/estates', element: <EstatesPage /> },
+              { path: '/product-owners', element: <ProductOwnersPage /> },
               { path: '/hoas/new', element: <CreateHoaPage /> },
               // One page for both, so that the list stays where it is.
               { path: '/hoas/:id?', element: <HoasPage /> },

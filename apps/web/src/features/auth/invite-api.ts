@@ -15,7 +15,11 @@ export const openInvite = z.object({
 });
 export type OpenInvite = z.infer<typeof openInvite>;
 
-const inviteDetails = z.object({ organisation: z.string(), role: inviteRole, email: z.string() });
+const inviteDetails = z.object({
+  organisation: z.string(),
+  role: z.enum([...inviteRole.options, 'product_owner']),
+  email: z.string(),
+});
 
 export function fetchInvites(page: number, signal: AbortSignal) {
   return apiGet(listPath('invites', page), pageOf(openInvite), signal);

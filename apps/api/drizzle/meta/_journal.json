@@ -316,6 +316,13 @@
       "when": 1798717110310,
       "tag": "0044_add_site_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798797526384,
+      "tag": "0045_add_product_owners",
+      "breakpoints": true
     }
   ]
 }

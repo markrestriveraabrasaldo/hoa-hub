@@ -5,7 +5,7 @@ import { codeAt, stepAt } from '../auth/one-time-codes.js';
 import { createAccount } from '../../test/accounts.js';
 import { startTestApp, type TestApp } from '../../test/test-app.js';
 import { openTestDatabase } from '../../test/test-database.js';
-import { accountCredentials, accounts } from '../auth/auth.schema.js';
+import { accountCredentials, accounts, auditEntries } from '../auth/auth.schema.js';
 import { addFirstProductOwner } from './first-product-owner.js';
 
 const OWNER = { name: 'Ana Reyes', email: 'ana.reyes@hoa-hub.test' };
@@ -42,6 +42,9 @@ describe('adding the first Product Owner', () => {
       db.select({ email: accounts.email, isProductOwner: accounts.isProductOwner }).from(accounts),
     ).resolves.toEqual([{ email: OWNER.email, isProductOwner: true }]);
     await expect(db.$count(accountCredentials)).resolves.toBe(0);
+    await expect(
+      testDatabase.across((tx) => tx.select({ action: auditEntries.action }).from(auditEntries)),
+    ).resolves.toEqual([{ action: 'first_product_owner_added' }]);
   });
 
   it('lets them set a password by email, sign in with a code and see the HOAs', async () => {

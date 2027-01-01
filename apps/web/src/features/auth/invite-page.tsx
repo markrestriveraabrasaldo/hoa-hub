@@ -17,6 +17,7 @@ const INVITED_AS = {
   hoa_admin: 'Become an HOA Admin of',
   estate_admin: 'Become an Estate Admin of',
   security: 'Work as a guard at',
+  product_owner: 'Become a Product Owner of',
 };
 const NOT_VALID =
   'This invite has expired or was already used. Ask whoever invited you for a new one.';

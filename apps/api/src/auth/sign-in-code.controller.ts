@@ -11,7 +11,7 @@ import {
   CurrentSessionId,
 } from './access.js';
 import { SignInCodeNeededError } from './auth-errors.js';
-import { emailSchema } from './auth-input.js';
+import { emailSchema, typedCodeSchema } from './auth-input.js';
 import type { Caller } from './caller.js';
 import {
   BROWSER_COOKIE,
@@ -21,10 +21,9 @@ import {
   TRUST_DAYS,
 } from './sign-in-code.service.js';
 
-const code = z.string().trim().min(1, 'Type the code.').max(20, 'That code is too long.');
-const codeSchema = z.strictObject({ code });
-const startSchema = z.strictObject({ code: code.optional() });
-const enterSchema = z.strictObject({ code, remember: z.boolean() });
+const codeSchema = z.strictObject({ code: typedCodeSchema });
+const startSchema = z.strictObject({ code: typedCodeSchema.optional() });
+const enterSchema = z.strictObject({ code: typedCodeSchema, remember: z.boolean() });
 const turnOffSchema = z.strictObject({ email: emailSchema });
 
 /** Only ever the caller's own code, except where a Product Owner turns one off. */

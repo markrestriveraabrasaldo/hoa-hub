@@ -18,3 +18,8 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* Under a field. The legend has room of its own. */
+.question > :not(legend) + .answers {
+  margin-top: var(--size-stack-gap);
+}
