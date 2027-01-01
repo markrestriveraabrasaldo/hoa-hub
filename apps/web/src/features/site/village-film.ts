@@ -20,6 +20,9 @@ const AT_ONCE = 6;
 /** Every 16th picture comes first, so that the whole flight can be seen early, and then the ones between. */
 const FIRST_GAP = 16;
 
+/** This many pictures before and after the one on show are kept ready to draw. */
+const READY = 6;
+
 /** The order in which the pictures are fetched: far apart first, then closer and closer. */
 export function fetchOrder(count: number): number[] {
   const order = new Set<number>([0]);
@@ -64,23 +67,78 @@ export async function makeVillageFilm(
     throw new Error('This device cannot draw.');
   }
   let shape: Shape = 'wide';
-  let pictures = new Map<number, HTMLImageElement>();
+  let pictures = new Map<number, Blob>();
   let files: string[] = [];
   let time = 0;
-  let drawn: HTMLImageElement | null = null;
+  let drawn: number | null = null;
   let frame = 0;
+  /**
+   * The pictures near the one on show, unpacked. A browser unpacks a picture when it is drawn,
+   * which takes a slow computer longer than a frame, and forgets it again soon after.
+   */
+  let ready = new Map<number, ImageBitmap | null>();
+
+  const letGo = () => {
+    for (const bitmap of ready.values()) {
+      bitmap?.close();
+    }
+    ready = new Map();
+    drawn = null;
+  };
+
+  /** Unpacks the pictures around this one, the nearest first, and lets the far ones go. */
+  const prepare = async (around: number) => {
+    const mine = ready;
+    for (const [index, bitmap] of mine) {
+      if (bitmap !== null && Math.abs(index - around) > READY) {
+        bitmap.close();
+        mine.delete(index);
+      }
+    }
+    // Early on there may be none that near, and then the nearest one does.
+    const closest = nearest((index) => pictures.has(index), around, files.length);
+    const near = [...pictures.keys()]
+      .filter((index) => Math.abs(index - around) <= READY || index === closest)
+      .filter((index) => !mine.has(index))
+      .toSorted((a, b) => Math.abs(a - around) - Math.abs(b - around));
+    await Promise.all(
+      near.map(async (index) => {
+        const picture = pictures.get(index);
+        if (picture === undefined) {
+          return;
+        }
+        mine.set(index, null);
+        let bitmap: ImageBitmap;
+        try {
+          bitmap = await createImageBitmap(picture);
+        } catch {
+          // A broken picture: the one beside it is shown in its place.
+          return;
+        }
+        if (signal.aborted || ready !== mine) {
+          bitmap.close();
+          return;
+        }
+        mine.set(index, bitmap);
+        drawSoon();
+      }),
+    );
+  };
 
   const draw = () => {
     frame = 0;
-    const index = nearest((at) => pictures.has(at), pictureAt(time, files.length), files.length);
-    const picture = index === null ? undefined : pictures.get(index);
-    if (picture === undefined || picture === drawn) {
+    const count = files.length;
+    const wanted = pictureAt(time, count);
+    void prepare(wanted);
+    const index = nearest((at) => (ready.get(at) ?? null) !== null, wanted, count);
+    const picture = index === null ? null : (ready.get(index) ?? null);
+    if (picture === null || index === drawn) {
       return;
     }
-    drawn = picture;
-    if (canvas.width !== picture.naturalWidth || canvas.height !== picture.naturalHeight) {
-      canvas.width = picture.naturalWidth;
-      canvas.height = picture.naturalHeight;
+    drawn = index;
+    if (canvas.width !== picture.width || canvas.height !== picture.height) {
+      canvas.width = picture.width;
+      canvas.height = picture.height;
     }
     pen.drawImage(picture, 0, 0);
   };
@@ -90,11 +148,12 @@ export async function makeVillageFilm(
     }
   };
 
-  const fetchPicture = async (index: number, into: Map<number, HTMLImageElement>) => {
-    const picture = new Image();
-    picture.src = files[index] ?? '';
-    await picture.decode();
-    into.set(index, picture);
+  const fetchPicture = async (index: number, into: Map<number, Blob>) => {
+    const response = await fetch(files[index] ?? '', { signal });
+    if (!response.ok) {
+      throw new Error('A picture of the village did not arrive.');
+    }
+    into.set(index, await response.blob());
     drawSoon();
   };
 
@@ -106,8 +165,9 @@ export async function makeVillageFilm(
     }
     shape = wanted;
     files = filmOf(shape);
-    const mine = new Map<number, HTMLImageElement>();
+    const mine = new Map<number, Blob>();
     pictures = mine;
+    letGo();
     const [first = 0, ...others] = fetchOrder(files.length);
     await fetchPicture(first, mine);
     const fetchOthers = async () => {
@@ -149,6 +209,7 @@ export async function makeVillageFilm(
     stop() {
       cancelAnimationFrame(frame);
       pictures = new Map();
+      letGo();
     },
   };
 }

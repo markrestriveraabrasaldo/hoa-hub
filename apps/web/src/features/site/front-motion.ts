@@ -32,6 +32,8 @@ export interface FrontMotion {
   stop(): void;
 }
 
+/** How long the page takes to a part that was picked in the menu. */
+const MENU_SECONDS = 1.7;
 /** Below the floating name, where a part that is held in place starts. */
 const TOP = 64;
 const FULL = 'inset(0% 0% 0% 0%)';
@@ -111,6 +113,18 @@ export function startFrontMotion(
   gsap.ticker.lagSmoothing(0);
 
   const stopListening = new AbortController();
+  // A finger on the screen takes the page over at once. Lenis waits until the finger moves, and
+  // the page would go on by itself under it.
+  window.addEventListener(
+    'touchstart',
+    () => {
+      if (lenis.isScrolling === 'smooth') {
+        lenis.stop();
+        lenis.start();
+      }
+    },
+    { passive: true, signal: stopListening.signal },
+  );
   let showVillage = nothing;
   const media = gsap.matchMedia();
   // The first of the two is always true, so the page is built once, and again when it crosses 760px (UI-9).
@@ -160,7 +174,7 @@ export function startFrontMotion(
       // Lenis measures the page a moment after it changed. Until then it would stop at the old end.
       lenis.resize();
       lenis.scrollTo(held.getBoundingClientRect().top + window.scrollY + 2, {
-        duration: 2.4,
+        duration: MENU_SECONDS,
         force: true,
       });
     },
@@ -175,7 +189,7 @@ export function startFrontMotion(
       });
     },
     toTop() {
-      lenis.scrollTo(0, { duration: 2.4, force: true });
+      lenis.scrollTo(0, { duration: MENU_SECONDS, force: true });
     },
     reveal(list) {
       gsap.fromTo(
@@ -868,11 +882,48 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
   gsap.set([over, count], { autoAlpha: 0 });
 
   /** While the full photo shows, it and the line over it follow the scroll. */
-  const follow = () => {
-    const grown = smooth(Math.min(1, scrolled / 0.18));
-    gsap.set(firstPhoto ?? null, frameAt(between(places.small(), places.full(), grown)));
+  const frameNow = (): Frame =>
+    between(places.small(), places.full(), smooth(Math.min(1, scrolled / 0.18)));
+  const showLine = () => {
     const line = share((scrolled - 0.18) / 0.05);
     gsap.set(over, { autoAlpha: line, y: (1 - line) * 40 });
+  };
+  const follow = () => {
+    gsap.set(firstPhoto ?? null, frameAt(frameNow()));
+    showLine();
+  };
+
+  /**
+   * From a slide back to the full photo. Where the photo ends moves with the scroll meanwhile,
+   * so a reader who leaves the part at once, or whom the menu takes past it, does not see it
+   * fill the screen.
+   */
+  let back: gsap.core.Tween | null = null;
+  const goBack = (photo: HTMLElement) => {
+    const from: Frame = [
+      photo.offsetLeft,
+      photo.offsetTop,
+      photo.offsetWidth,
+      photo.offsetHeight,
+      Number(gsap.getProperty(photo, 'borderTopLeftRadius')),
+    ];
+    const alpha = Number(gsap.getProperty(photo, 'opacity'));
+    const way = { part: 0 };
+    gsap.killTweensOf([photo, over]);
+    back = gsap.to(way, {
+      part: 1,
+      duration: 0.95,
+      ease: 'power3.inOut',
+      onUpdate() {
+        const { part } = way;
+        gsap.set(photo, frameAt(between(from, frameNow(), part), alpha + (1 - alpha) * part));
+        showLine();
+      },
+      onComplete() {
+        isMoving = false;
+        follow();
+      },
+    });
   };
 
   const show = (at: number) => {
@@ -881,6 +932,8 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
     }
     current = at;
     isMoving = true;
+    back?.kill();
+    back = null;
     photos.forEach((photo, index) => {
       photo.classList.toggle(thumbClass, at > 0 && index !== at - 1);
     });
@@ -890,6 +943,10 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
         return;
       }
       gsap.set(photo, { zIndex: place === 'main' || place === 'full' ? 2 : 3 });
+      if (place === 'full') {
+        goBack(photo);
+        return;
+      }
       gsap.to(photo, {
         ...frameAt(places[place](), alpha),
         duration: 0.95,
@@ -899,17 +956,14 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
           ? {
               onComplete: () => {
                 isMoving = false;
-                // The menu can pass this part faster than a photo moves. The scroll may be
-                // somewhere else by now, and the photo would wait there at the wrong size.
-                if (current === 0) {
-                  follow();
-                }
               },
             }
           : {}),
       });
     });
-    gsap.to(over, { autoAlpha: at === 0 ? 1 : 0, duration: 0.3, overwrite: true });
+    if (at > 0) {
+      gsap.to(over, { autoAlpha: 0, duration: 0.3, overwrite: true });
+    }
     texts.forEach((text, index) => {
       if (index === at - 1) {
         gsap.set(text, { autoAlpha: 1 });
@@ -954,6 +1008,10 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
       show(progress < 0.3 ? 0 : progress < 0.48 ? 1 : progress < 0.66 ? 2 : 3);
       section.classList.toggle(onPhotoClass, current === 0 && progress > 0.1);
       gsap.set(veil, { yPercent: -97 * smooth(share((progress - 0.84) / 0.15)) });
+      if (progress === 0) {
+        // Above the part, nobody waits for a photo that is still on its way.
+        back?.progress(1);
+      }
       if (current === 0 && !isMoving) {
         follow();
       }
@@ -975,6 +1033,7 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
   });
 
   return () => {
+    back?.kill();
     section.classList.remove(onPhotoClass);
     for (const photo of photos) {
       photo.classList.remove(thumbClass);
