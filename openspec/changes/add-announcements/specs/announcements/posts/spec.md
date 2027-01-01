@@ -1,0 +1,203 @@
+# Spec Delta: announcements/posts
+
+## Purpose
+
+Lets the HOA Admins of a village tell its residents and guards something in the app, and by email when it is important.
+
+## ADDED Requirements
+
+### Requirement: Posting an announcement
+An HOA Admin SHALL be able to post an announcement for their own HOA with a title of at most 100 characters, a text of at most 2,000 characters and at most one photo. It SHALL go out at once. Nobody else SHALL be able to post.
+
+#### Scenario: Admin posts
+- **WHEN** an HOA Admin posts a title and a text
+- **THEN** the post is in the list of their HOA, with the day and "HOA office" as the sender
+
+#### Scenario: Member or guard tries to post
+- **WHEN** a member, a guard, an Estate Admin or a Product Owner sends a post to the server
+- **THEN** the server refuses, and nothing is saved
+
+#### Scenario: Missing or too long
+- **WHEN** the title or the text is empty or too long
+- **THEN** the post is not saved, and the form says what to change
+
+#### Scenario: Sent twice
+- **WHEN** the same post is sent twice because the network dropped
+- **THEN** there is one post
+
+#### Scenario: Text with code in it
+- **WHEN** the text holds HTML or a script
+- **THEN** readers see it as plain text, and nothing runs
+
+### Requirement: Photo of an announcement
+A post MAY have one photo, a JPEG or a PNG. The server SHALL check that it is a real picture, make it smaller and remove its hidden details before storing it. Only people who may see the post SHALL be able to load it.
+
+#### Scenario: Post with a photo
+- **WHEN** an admin adds a JPEG to a post
+- **THEN** readers see the photo under the text
+
+#### Scenario: File that is not a picture
+- **WHEN** an admin adds a PDF, or a file that only has the name of a picture
+- **THEN** the post is not saved, and the form says to use a JPEG or PNG
+
+#### Scenario: Storage is down
+- **WHEN** the photo cannot be stored
+- **THEN** the post is not saved, what was typed stays, and the admin is told to try again
+
+#### Scenario: Someone from another HOA asks for the photo
+- **WHEN** a person who may not see the post asks the server for its photo
+- **THEN** the server refuses
+
+### Requirement: Who sees an announcement
+For each post the admin SHALL choose Everyone or Residents only. Members and HOA Admins SHALL see both kinds. Guards SHALL see only posts for everyone. Nobody outside the HOA SHALL see any post.
+
+#### Scenario: Post for everyone
+- **WHEN** a post is for everyone
+- **THEN** members, guards and admins of that HOA see it
+
+#### Scenario: Guard and a post for residents
+- **WHEN** a post is for residents only
+- **THEN** a guard does not see it in the list, in the bell or by its address, and gets no email about it
+
+#### Scenario: Another HOA
+- **WHEN** a person of another HOA asks for the posts of this HOA
+- **THEN** they get nothing of it
+
+#### Scenario: Not approved, removed or locked
+- **WHEN** a person who waits for approval, was removed or is locked asks for the posts
+- **THEN** the server refuses
+
+#### Scenario: Joined later
+- **WHEN** a person is approved after a post went out
+- **THEN** they see the post while it has not ended, not marked as new, and get no email about it
+
+### Requirement: New announcements
+The app SHALL mark a post that a person has not seen yet, and the bell SHALL tell them about it.
+
+#### Scenario: New post
+- **WHEN** an admin posts, and a member opens the app
+- **THEN** the bell has news with the title of the post, and the post is marked as new in the list
+
+#### Scenario: Seen
+- **WHEN** the member has opened the list
+- **THEN** the post is no longer marked as new
+
+### Requirement: Important announcements
+An admin SHALL be able to mark a post Important. Only then it SHALL also be emailed, once, to everyone who may see it. An HOA SHALL have at most 3 Important posts a day.
+
+#### Scenario: Important post
+- **WHEN** an admin posts an Important announcement
+- **THEN** each person who may see it gets one email with the title, the start of the text and a link into the app, and without the photo
+
+#### Scenario: Not important
+- **WHEN** a post is not marked Important
+- **THEN** no email is sent
+
+#### Scenario: Email service is down
+- **WHEN** the email service does not answer
+- **THEN** the post shows in the app at once, and the emails are tried again every hour for at most 3 days
+
+#### Scenario: Fourth Important post of a day
+- **WHEN** an admin marks a fourth post of the same day Important
+- **THEN** the post is not saved, and the form says to post it without Important or tomorrow
+
+#### Scenario: Edited
+- **WHEN** an Important post is edited
+- **THEN** no second email is sent
+
+#### Scenario: Removed before the email went out
+- **WHEN** a person is removed, or the post is deleted, before their email was sent
+- **THEN** that email is not sent
+
+### Requirement: Reading only
+Nobody SHALL be able to comment on or react to a post. Each post SHALL show the HOA office contact for questions.
+
+#### Scenario: Member reads a post
+- **WHEN** a member opens a post
+- **THEN** there is no field to answer, and the HOA office contact is under it
+
+#### Scenario: HOA without a contact
+- **WHEN** the HOA has not filled in its contact
+- **THEN** the post shows without it
+
+### Requirement: End date
+A post MAY have an end date. After the end of that day in the HOA's time, members and guards SHALL no longer see it. Admins SHALL still find it under Ended.
+
+#### Scenario: Day after the end date
+- **WHEN** the end date of a post has passed
+- **THEN** a member does not see it, and an admin finds it under Ended
+
+#### Scenario: End date in the past
+- **WHEN** an admin sets an end date before today
+- **THEN** the post is not saved, and the form says to choose today or later
+
+### Requirement: Pinned announcement
+One post of an HOA at a time MAY be pinned. It SHALL be first in the list.
+
+#### Scenario: Pinning another one
+- **WHEN** an admin pins a post while another is pinned
+- **THEN** only the new one is pinned
+
+#### Scenario: Two admins pin at once
+- **WHEN** two admins pin different posts at the same moment
+- **THEN** one post is pinned
+
+#### Scenario: Member tries to pin
+- **WHEN** a member sends a pin to the server
+- **THEN** the server refuses
+
+### Requirement: Changing and deleting
+An HOA Admin SHALL be able to edit, end or delete any post of their own HOA. An edited post SHALL say that it was edited. A deleted post SHALL be gone for everyone, with its photo and with who has seen it. Each of these SHALL be in the audit trail of the HOA.
+
+#### Scenario: Edited post
+- **WHEN** an admin changes the text of a post
+- **THEN** readers see the new text with "Edited" and the day
+
+#### Scenario: Deleted post
+- **WHEN** an admin deletes a post
+- **THEN** nobody sees it any more, its photo cannot be loaded, and the audit trail says who deleted it
+
+#### Scenario: Post of another HOA
+- **WHEN** an admin tries to edit or delete a post of another HOA
+- **THEN** the server refuses, and the post is as it was
+
+### Requirement: How many have seen it
+An HOA Admin SHALL see, for each post, how many of the people who may see it have seen it. The server SHALL never give out who they are.
+
+#### Scenario: Count
+- **WHEN** 84 of the 120 people who may see a post have opened the list
+- **THEN** the admin sees "84 of 120 have seen it"
+
+#### Scenario: Member asks for the count
+- **WHEN** a member or a guard asks the server for the count
+- **THEN** the server refuses
+
+#### Scenario: No names
+- **WHEN** an admin or a Product Owner reads a post by any route
+- **THEN** the answer holds no names or ids of readers
+
+### Requirement: Announcements as a feature of an HOA
+Announcements SHALL be a feature with a switch, and SHALL start off for every HOA. While it is off, everyone in that HOA SHALL be refused, nothing about it SHALL show, and no email SHALL be sent. Nothing SHALL be deleted.
+
+#### Scenario: HOA where nobody turned it on
+- **WHEN** an admin or a member of such an HOA opens the app
+- **THEN** there is nothing about announcements, and the server refuses its routes
+
+#### Scenario: Turned off with posts
+- **WHEN** a Product Owner turns it off while posts are showing
+- **THEN** they first see how many, and after that the posts and their news in the bell are hidden
+
+#### Scenario: Turned on again
+- **WHEN** it is turned on again
+- **THEN** the posts are back as they were
+
+### Requirement: Support view
+A Product Owner SHALL be able to read the announcements of an HOA through the support view. They SHALL NOT be able to change them, and each look SHALL be recorded.
+
+#### Scenario: Product Owner reads
+- **WHEN** a Product Owner opens the announcements of an HOA in the support view
+- **THEN** they see the posts, and the look is in the audit trail
+
+#### Scenario: Product Owner tries to post
+- **WHEN** a Product Owner sends a post for an HOA
+- **THEN** the server refuses

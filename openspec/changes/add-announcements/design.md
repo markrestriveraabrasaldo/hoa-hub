@@ -1,0 +1,41 @@
+# Design: add-announcements
+
+## Context
+
+A new module `announcements` in the backend and a new feature folder in the PWA. It follows what the other modules do: data of an HOA under row security through `HoaScope`, routes with `@Allow` and `@Needs('announcements')`, files through `FileStorage`, emails through `EmailSender`, jobs through `ScheduledJobs`.
+
+## Decisions
+
+1. **Two tables.** `announcements` (HOA, title, text, audience, important, pinned, ends on, photo key, who wrote it, created, edited, a request key) and `announcement_views` (announcement, account, when). Both have row security on the HOA, forced, like every other table of an HOA. Views are deleted with the post (cascade) and with the membership.
+2. **Audience is checked in the query.** The list, one post, its photo, the bell and the emails all read through one function that takes the caller's role. A guard never gets a row for residents only, so nothing about it can leak through a count or a title.
+3. **One action, one transaction (API-13).** Posting saves the post, the bell news for everyone who may see it, the email jobs and the audit entry together. A request key makes a second try return the first post.
+4. **Pinned.** A partial unique index allows one pinned post for each HOA. Pinning unpins the other one in the same transaction, so two admins at once end with one.
+5. **Photo.** Checked by its first bytes, then re-encoded with `sharp` to at most 1600 pixels wide, which also drops its metadata. Stored under a random key. It is served by a route that checks the audience, never by a public address.
+6. **Emails.** One row for each reader in the notifications table, with the hourly retry and the 3 days that gate and payment emails already have. The sender skips a reader who was removed, a post that was deleted, and an HOA whose switch is off. The limit of 3 Important posts a day is counted in the HOA's time.
+7. **Seen.** Opening the list marks the posts on that page as seen by the caller, in one statement that ignores what is already there. The count for an admin is one query: views of people who may see the post today, out of the people who may see it today.
+8. **End date.** Nothing runs at midnight. The query of readers leaves out posts whose end date has passed in the HOA's time. Admins get them under Ended.
+9. **The switch.** `announcements` is added to `HOA_FEATURES` in both apps with `startsOn: false`. Before it is turned off, the Product Owner sees how many posts are showing.
+10. **Text.** Stored and returned as plain text, and rendered by React as text (WEB-10). No HTML and no links.
+11. **Audit and logs.** The audit entry holds the action, the id of the post and the admin. Logs hold ids only (SEC-13).
+12. **Support view.** A read-only route for Product Owners under the existing support view, which records each look.
+
+## What can go wrong, and where it is handled
+
+| From the proposal | Handled by |
+| --- | --- |
+| Network drops while posting, double posts | Decision 3 |
+| Photo cannot be stored | Decision 3: the file is saved first, and the post fails with it |
+| Email service down, plan limit | Decision 6. The plan limit is an accepted risk |
+| Bad title, text, photo, end date | Strict input schemas (API-5) and Decision 5 |
+| Text that runs as code | Decision 10 |
+| Too many Important posts | Decision 6 |
+| Naming a resident, bad links | Accepted risk, with the audit trail (Decision 11) and Decision 10 |
+| Permissions | `@Allow`, `@Needs`, row security, and Decision 2 |
+| Privacy of who has seen what | Decision 7: only a count is ever returned |
+| Two admins at once | Decisions 3 and 4. Last save counts on an edit |
+| Removed people, deleted posts, switch off | Decisions 1, 6 and 9 |
+| Very many posts | Pages of 10 |
+
+## Open questions
+
+- The size of the paid email plan for a real launch. It is a release decision.
