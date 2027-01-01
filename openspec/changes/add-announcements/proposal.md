@@ -81,7 +81,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 
 ### Misuse and abuse
 
-- **An admin fills inboxes with Important posts.** At most 3 Important posts a day for each HOA. Editing a post never emails again, and an edit cannot turn Important on or off, so the limit cannot be got around. Two admins who post at the same moment cannot pass the limit together. Handled.
+- **An admin fills inboxes with Important posts.** At most 3 Important posts a day for each HOA, and a post that was deleted still counts for its day. Editing a post never emails again, and an edit cannot turn Important on or off, so the limit cannot be got around. Two admins who post at the same moment cannot pass the limit together. Handled.
 - **An admin names or shames a resident**, such as a list of who has not paid. The form says not to name residents, and every post is in the audit trail with who wrote it. Accepted risk: the app cannot judge what a post says. The rules of the HOA handle it.
 - **A link in a post leads somewhere bad.** Web addresses are shown as text and cannot be pressed. Accepted risk: a reader can still copy one.
 - **A false post in the name of the HOA.** Only HOA Admins can post, each post is in the audit trail, and admins sign in with a code (`add-admin-sign-in-code`). Handled.

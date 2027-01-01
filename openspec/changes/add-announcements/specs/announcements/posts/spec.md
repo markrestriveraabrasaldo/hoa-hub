@@ -11,7 +11,15 @@ An HOA Admin SHALL be able to post an announcement for their own HOA with a titl
 
 #### Scenario: Admin posts
 - **WHEN** an HOA Admin posts a title and a text
-- **THEN** the post is in the list of their HOA, with the day and "HOA office" as the sender
+- **THEN** the post is in the list of their HOA, with the day and "HOA office" as the sender, and the audit trail says who posted it
+
+#### Scenario: Form for a post
+- **WHEN** an admin opens the form for a new post
+- **THEN** it says not to name residents in a post
+
+#### Scenario: Web address in the text
+- **WHEN** the text holds a web address
+- **THEN** readers see it as text that cannot be pressed
 
 #### Scenario: Member or guard tries to post
 - **WHEN** a member, a guard, an Estate Admin or a Product Owner sends a post to the server
@@ -43,6 +51,18 @@ A post MAY have one photo, a JPEG or a PNG. The server SHALL check that it is a 
 #### Scenario: Post with a photo
 - **WHEN** an admin adds a JPEG to a post
 - **THEN** readers see the photo under the text
+
+#### Scenario: Photo with hidden details
+- **WHEN** an admin adds a photo that holds where and when it was taken
+- **THEN** the stored photo holds none of that, and is at most 1600 pixels wide
+
+#### Scenario: Photo that is too big
+- **WHEN** an admin adds a picture of more than 10 MB
+- **THEN** the post is not saved, nothing is stored, and the form says to use a file of at most 10 MB
+
+#### Scenario: Photo does not load for a reader
+- **WHEN** a reader opens a post and its photo cannot be loaded
+- **THEN** the title and the text still show, with a way to try the photo again
 
 #### Scenario: File that is not a picture
 - **WHEN** an admin adds a PDF, or a file that only has the name of a picture
@@ -96,11 +116,19 @@ For each post the admin SHALL choose Everyone or Residents only when they post i
 - **THEN** they see the post while it has not ended, not marked as new, and get no email about it
 
 ### Requirement: New announcements
-The app SHALL mark a post that a person has not seen yet, and the bell SHALL tell them about it.
+The app SHALL mark a post that a person has not seen yet, and the bell SHALL tell them about it. The bell SHALL only hold news of posts that the person may see now.
 
 #### Scenario: New post
 - **WHEN** an admin posts, and a member opens the app
 - **THEN** the bell has news with the title of the post, and the post is marked as new in the list
+
+#### Scenario: News of a post that is gone
+- **WHEN** a post is deleted, or has ended
+- **THEN** the bell of a member no longer has news about it
+
+#### Scenario: No posts yet
+- **WHEN** an HOA has no posts
+- **THEN** the list says so, and for an admin it has the button to write the first one
 
 #### Scenario: Many posts
 - **WHEN** an HOA has 25 posts and a member opens the list
@@ -119,7 +147,7 @@ An admin SHALL be able to mark a post Important when they post it. Only then it 
 
 #### Scenario: Important post
 - **WHEN** an admin posts an Important announcement
-- **THEN** each person who may see it gets one email with the title, the start of the text and a link into the app, and without the photo
+- **THEN** each person who may see it gets one email with the title, the start of the text and a link into the app, and without the photo. Each email is addressed to that one person only
 
 #### Scenario: Not important
 - **WHEN** a post is not marked Important
@@ -132,6 +160,10 @@ An admin SHALL be able to mark a post Important when they post it. Only then it 
 #### Scenario: Fourth Important post of a day
 - **WHEN** an admin marks a fourth post of the same day Important
 - **THEN** the post is not saved, and the form says to post it without Important or tomorrow
+
+#### Scenario: Important post deleted, then another posted
+- **WHEN** an HOA has posted 3 Important posts today and deleted one of them, and an admin posts another Important one
+- **THEN** it is refused, because deleted posts still count for that day
 
 #### Scenario: Two admins post the third and fourth at once
 - **WHEN** an HOA has 2 Important posts today, and two admins post an Important one at the same moment
@@ -167,6 +199,14 @@ Every Important email SHALL have a link that stops these emails for the person i
 #### Scenario: Second email
 - **WHEN** a person gets a second Important email
 - **THEN** its link works like the one in the first
+
+#### Scenario: Pressed twice
+- **WHEN** the button is pressed again by someone whose emails are already stopped
+- **THEN** they stay stopped, and the page says so
+
+#### Scenario: Button of an email program
+- **WHEN** an email program sends its one-click request to stop the emails
+- **THEN** the emails of that person are stopped, as with the button on the page
 
 #### Scenario: Only opened
 - **WHEN** the link is opened and the button is not pressed
@@ -205,6 +245,10 @@ Nobody SHALL be able to comment on or react to a post. Each post SHALL show the 
 
 ### Requirement: End date
 A post MAY have an end date. After the end of that day in the HOA's time, members and guards SHALL no longer see it. Admins SHALL still find it under Ended.
+
+#### Scenario: Last hour of the end date
+- **WHEN** it is 11 in the evening of the end date in the HOA's time
+- **THEN** a member still sees the post
 
 #### Scenario: Day after the end date
 - **WHEN** the end date of a post has passed
@@ -250,11 +294,15 @@ An HOA Admin SHALL be able to edit, end or delete any post of their own HOA. An 
 
 #### Scenario: Edited post
 - **WHEN** an admin changes the text of a post
-- **THEN** readers see the new text with "Edited" and the day
+- **THEN** readers see the new text with "Edited" and the day, and the audit trail says who edited it
+
+#### Scenario: Two admins edit the same post
+- **WHEN** two admins save different texts for the same post one after the other
+- **THEN** readers see the text that was saved last, and the audit trail has both edits
 
 #### Scenario: Deleted post
 - **WHEN** an admin deletes a post
-- **THEN** nobody sees it any more, its photo cannot be loaded, and the audit trail says who deleted it
+- **THEN** nobody sees it any more, its photo cannot be loaded, what the server knew about who had seen it is gone, and the audit trail says who deleted it
 
 #### Scenario: Post of another HOA
 - **WHEN** an admin tries to edit, end or delete a post of another HOA
@@ -275,6 +323,10 @@ An HOA Admin SHALL see, for each post, how many of the people who may see it hav
 - **WHEN** 84 of the 120 people who may see a post have opened the list
 - **THEN** the admin sees "84 of 120 have seen it"
 
+#### Scenario: Someone who has seen it is removed
+- **WHEN** 84 of 120 people have seen a post, and one of those 84 is removed from the HOA
+- **THEN** what the server knew about which posts they had seen is deleted, and the count is 83 of 119
+
 #### Scenario: Member asks for the count
 - **WHEN** a member or a guard asks the server for the count
 - **THEN** the server refuses
@@ -282,6 +334,13 @@ An HOA Admin SHALL see, for each post, how many of the people who may see it hav
 #### Scenario: No names
 - **WHEN** an admin or a Product Owner reads a post by any route
 - **THEN** the answer holds no names or ids of readers
+
+### Requirement: Logs without content
+Logs SHALL hold ids only for announcements. They SHALL never hold a title, a text, an email address or a link that stops the emails.
+
+#### Scenario: Post, email and link in the logs
+- **WHEN** a post is saved, an email is sent or fails, and a link that stops the emails is used, right or wrong
+- **THEN** the log lines of these hold ids only
 
 ### Requirement: Announcements as a feature of an HOA
 Announcements SHALL be a feature with a switch, and SHALL start off for every HOA. While it is off, everyone in that HOA SHALL be refused, nothing about it SHALL show, and no email SHALL be sent. Nothing SHALL be deleted.
