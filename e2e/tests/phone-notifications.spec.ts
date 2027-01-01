@@ -106,8 +106,11 @@ test('a member turns notifications on, turns a group off, and signs out', async 
   await bills.click();
   await expect(bills).toBeChecked();
 
-  const told = page.waitForRequest(/\/api\/push\/device\/off$/);
+  const told = page.waitForRequest(/\/api\/auth\/sign-out$/);
   await page.getByRole('button', { name: 'Sign out' }).click();
-  expect((await (await told).response())?.status()).toBe(204);
+  const signOut = await told;
+  // With the address of this device, which gets nothing of any HOA any more.
+  expect(signOut.postData()).toContain('hoa-hub-test.notify.windows.com');
+  expect((await signOut.response())?.status()).toBe(204);
   await expect(page).toHaveURL(/\/sign-in$/);
 });
