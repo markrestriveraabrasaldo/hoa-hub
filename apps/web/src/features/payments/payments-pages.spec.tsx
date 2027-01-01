@@ -243,6 +243,16 @@ describe('the dues page of an HOA Admin', () => {
     expect(query()).toBe('');
   });
 
+  it('never shows the other lots under the title of the late ones while those load', async () => {
+    const { user, replies } = openDues();
+    await screen.findByRole('link', { name: 'Bills of Lot 15' });
+    replies[`${BALANCES}&owes=overdue`] = () => new Promise(() => undefined);
+
+    await user.click(screen.getByRole('button', { name: /^Overdue/ }));
+    expect(screen.getByRole('heading', { name: 'Overdue lots, longest first' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /^Bills of/ })).not.toBeInTheDocument();
+  });
+
   it('opens on the late lots from an address, and says what is due of a lot', async () => {
     const { replies } = openDues('/dues?owes=not_due');
     replies[`${BALANCES}&owes=not_due`] = answer({ total: 1, items: [LOT_14] });
