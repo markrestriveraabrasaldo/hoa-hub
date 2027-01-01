@@ -2,6 +2,7 @@ import { type ReactNode, use } from 'react';
 import { type BackTo, BackLink } from './back-link.tsx';
 import { InFrame } from './in-frame.ts';
 import { PageProblem } from './page-problem.tsx';
+import { PageTop } from './page-top.ts';
 import styles from './screen.module.css';
 
 interface ScreenProps {
@@ -37,6 +38,7 @@ export function Screen({
   children,
 }: ScreenProps) {
   const isInFrame = use(InFrame);
+  const pageTop = use(PageTop);
   const look = isInFrame ? styles.framed : isOpen ? styles.open : styles.paper;
   return (
     <div className={[styles.screen, look, isFull ? styles.full : ''].join(' ')}>
@@ -57,6 +59,8 @@ export function Screen({
         </header>
       )}
       <main className={styles.main}>
+        {/* A page that fills the screen, such as a map, has no room for it. */}
+        {isFull ? null : pageTop}
         <PageProblem>{children}</PageProblem>
       </main>
     </div>

@@ -15,6 +15,12 @@ export default defineConfig({
       // someone presses Update (`new-version.tsx`), so a form that is being
       // filled in is never reloaded.
       registerType: 'prompt',
+      // Our own file, because it also shows notifications. The plugin builds it and fills in
+      // the files to store, which are the app's own only (WEB-12).
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      // It has to stay `/sw.js`: the app on people's phones looks there for a new version.
+      filename: 'sw.ts',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'HOA Hub',
@@ -38,10 +44,7 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
-        // The service worker stores the app's own files only. It never answers
-        // for /api and never stores an API response (WEB-12).
-        navigateFallbackDenylist: [/^\/api\//],
+      injectManifest: {
         // The app's fonts too, in the two alphabets it uses, so text looks right offline.
         globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-[0-9ex]*.woff2'],
         // The public home page, the policy pages, their serif font and the 3D village are for a

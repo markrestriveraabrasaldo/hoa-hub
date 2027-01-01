@@ -1,5 +1,17 @@
 // `pathLength` lets a tab draw the lines with one motion, however long they are.
 const ICONS = {
+  bell: (
+    <>
+      <path pathLength="1" d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4z" />
+      <path pathLength="1" d="M10 21h4" />
+    </>
+  ),
+  bell_off: (
+    <>
+      <path pathLength="1" d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4z" />
+      <path pathLength="1" d="M10 21h4M4 4l16 16" />
+    </>
+  ),
   box: <path pathLength="1" d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9" />,
   eye: (
     <>

@@ -4,19 +4,12 @@ import { Navigate, Outlet, useMatch } from 'react-router';
 import { meQuery } from '../features/auth/use-me.ts';
 import { siteQuery } from '../hooks/use-site.ts';
 import { ApiError } from '../lib/api-client.ts';
+import { isInstalledApp } from '../lib/this-device.ts';
 
 /** The home page is large, and only people who are not signed in see it (WEB-13). */
 const FrontPage = lazy(async () => ({
   default: (await import('../features/site/front-page.tsx')).FrontPage,
 }));
-
-/** An app that was installed opens in a window of its own. iPhones say so in their own way. */
-function isInstalledApp(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    ('standalone' in navigator && navigator.standalone === true)
-  );
-}
 
 /**
  * Decides what `/` is (add-public-pages). Someone who is not signed in gets

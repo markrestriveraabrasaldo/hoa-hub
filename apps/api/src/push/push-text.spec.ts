@@ -98,6 +98,22 @@ describe('what a notification says', () => {
     },
   );
 
+  it('Visitor checked in, Payment approved, Entry refused or payment rejected: no name, plate, reason or amount', () => {
+    for (const kind of [
+      'checked_in',
+      'payment_approved',
+      'entry_refused',
+      'payment_rejected',
+    ] as const) {
+      const [news, sentence] = EVERY_KIND[kind];
+      // The whole sentence is fixed, so nothing of the person or the payment can be in it.
+      expect(PUSH_RULES[kind].words(news, FACTS, 'hoa_member').body).toBe(sentence);
+      expect(sentence).toMatch(
+        /^Your (visitor (checked in|was refused entry) at North Gate|payment was (approved|rejected))\.$/,
+      );
+    }
+  });
+
   it('has a rule for every kind of this test, and no other', () => {
     expect(Object.keys(PUSH_RULES).toSorted()).toEqual(Object.keys(EVERY_KIND).toSorted());
   });

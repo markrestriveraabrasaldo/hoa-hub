@@ -330,6 +330,15 @@ Mark chose this look from samples on January 1, 2027 (`add-announcements`, Look 
 - **The email.** Plain text, like the other emails of the app: the title, the first 300 characters, a link to the post, and the link that stops these emails.
 - Only tokens of the theme are used. Nothing here has a color, size or time of its own.
 
+### Phone notifications (the card and its switches)
+
+Mark chose this look from samples on January 2, 2027 (`add-phone-notifications`, Look A).
+
+- **The card.** The first sheet on the first page after sign-in, above what the page is about, never over it. A group called "Notifications on this phone": the bell on its tint circle beside one sentence, a caption about the locked screen, then the main button and "Not now" under each other. On a wide screen the text and the buttons stay within 440px.
+- **On an iPhone in Safari** the same card has two numbered steps on tint in place of the main button, and "Not now".
+- **On the Account page.** A group "Notifications" above "Emails". First this phone with its switch. Then "What to tell you about" in small mono capitals, and a row with an icon and a switch for each group. Last "Turn off everywhere" with an arrow, which asks first.
+- **Off and blocked.** The circle of what is off is dashed and empty. A phone that does not allow notifications has no switch. It has the crossed bell and a red-edged slip that starts with "Blocked." and says where to allow them.
+
 ### Day bar and the way of a visitor
 
 - Day bar: a calendar leaf with the month and the day, the name of the day with the number of visits under it, and an arrow at each side. The leaf opens the calendar.

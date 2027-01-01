@@ -17,6 +17,7 @@ import '../../../docs/design/tokens/paper-pass.css';
 import '../../../docs/design/tokens/evening.css';
 import './base.css';
 import { NewVersion } from './components/new-version.tsx';
+import { followTaps } from './lib/follow-taps.ts';
 import { createQueryClient } from './lib/query-client.ts';
 import { routes } from './routes.tsx';
 
@@ -25,10 +26,13 @@ if (root === null) {
   throw new Error('index.html has no #root element.');
 }
 
+const router = createBrowserRouter(routes);
+followTaps((address) => void router.navigate(address));
+
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={createQueryClient()}>
-      <RouterProvider router={createBrowserRouter(routes)} />
+      <RouterProvider router={router} />
     </QueryClientProvider>
     {/* Outside the pages, so it shows on one that failed to draw too. */}
     <NewVersion />

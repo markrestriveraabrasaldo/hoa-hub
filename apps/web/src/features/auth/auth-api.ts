@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiGet, apiPost, readJson } from '../../lib/api-client.ts';
+import { addressOfDevice } from '../../lib/this-device.ts';
 
 const meSchema = z.object({
   isProductOwner: z.boolean(),
@@ -58,7 +59,12 @@ export async function changePassword(input: {
   currentPassword: string;
   newPassword: string;
 }): Promise<void> {
-  await apiPost('auth/password/change', input);
+  // The other devices stop getting notifications too, so the server has to know which one this is.
+  const deviceAddress = await addressOfDevice();
+  await apiPost('auth/password/change', {
+    ...input,
+    ...(deviceAddress === null ? {} : { deviceAddress }),
+  });
 }
 
 export async function signIn(input: { email: string; password: string }): Promise<void> {

@@ -162,6 +162,33 @@ describe('the switches of an HOA', () => {
     expect(sent[ANNOUNCEMENTS]).toEqual([{ isOn: false }]);
   });
 
+  it('Turned off with devices on: has a switch for Phone notifications, and says how many people have them on', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas?page=1&pageSize=50': NONE,
+      'GET hoas/3': hoaWith('dues', 'phone_notifications'),
+      'GET hoas/3/features': answer({
+        features: [
+          {
+            id: 'phone_notifications',
+            isOn: true,
+            open: [{ what: 'people_with_notifications', count: 12 }],
+          },
+        ],
+      }),
+      [HISTORY]: NONE,
+    });
+    const { user } = openApp('/hoas/3');
+    await user.click(await screen.findByRole('button', { name: 'Features' }));
+    const phones = await screen.findByRole('switch', { name: 'Phone notifications' });
+    expect(
+      screen.getByText('Notifications on the phones of members, admins and guards'),
+    ).toBeVisible();
+    await user.click(phones);
+    expect(screen.getByText('12 people with notifications on')).toBeVisible();
+    expect(screen.getByText(/No phone gets a notification\./)).toBeVisible();
+  });
+
   it('says on the page of the HOA what is off', async () => {
     stubBackend({
       'GET auth/me': signedInAsProductOwner,
@@ -169,7 +196,9 @@ describe('the switches of an HOA', () => {
       'GET hoas/3': hoaWith('dues'),
     });
     openApp('/hoas/3');
-    expect(await screen.findByText('Off: Gate passes, Map, Announcements')).toBeVisible();
+    expect(
+      await screen.findByText('Off: Gate passes, Map, Announcements, Phone notifications'),
+    ).toBeVisible();
   });
 });
 
