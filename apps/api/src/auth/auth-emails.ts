@@ -190,7 +190,7 @@ export function requestApprovedEmail(
     text: [
       `${hoa.name} approved your request to join on HOA Hub.`,
       '',
-      `Open it here: ${appUrl}${pageOf('/sign-in', hoa.id)}`,
+      `Open it here: ${appUrl}${pageOf('/', hoa.id)}`,
     ].join('\n'),
   };
 }

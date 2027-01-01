@@ -9,7 +9,9 @@ import { Waiting } from '../../components/waiting.tsx';
 import { keepForAfterSignIn } from '../../lib/after-sign-in.ts';
 import { ApiError } from '../../lib/api-client.ts';
 import { useOpenApp } from '../../lib/opening.ts';
+import { addressIn, hoaInAddress } from '../../lib/page-hoa.ts';
 import { FROM_NOTIFICATION } from '../../lib/phone-news.ts';
+import { HoaPages } from './open-hoa-pages.tsx';
 import { AskAboutNotifications } from './notifications-card.tsx';
 import { SignInCodePage } from './sign-in-code-page.tsx';
 import { meQuery } from './use-me.ts';
@@ -19,6 +21,15 @@ import { meQuery } from './use-me.ts';
  * backend checks the session again on every request.
  */
 export function RequireSignIn() {
+  return (
+    // Around it all, so that what it says stays while another HOA opens.
+    <DoneSlips>
+      <SignedIn />
+    </DoneSlips>
+  );
+}
+
+function SignedIn() {
   const me = useQuery(meQuery);
   const problem = useProblem(me);
   useOpenApp(me.data !== undefined || problem !== null);
@@ -51,22 +62,23 @@ export function RequireSignIn() {
     return <SignInCodePage step={me.data.codeStep} />;
   }
   return (
-    <DoneSlips>
+    <HoaPages me={me.data}>
       <AskAboutNotifications me={me.data}>
         <Outlet />
       </AskAboutNotifications>
-    </DoneSlips>
+    </HoaPages>
   );
 }
 
-/** Someone who tapped a notification gets to its page after they have signed in. */
+/** Someone who tapped a notification, or a link that names an HOA, gets to its page after they have signed in. */
 function ToSignIn() {
-  const { pathname, hash } = useLocation();
-  const isFromTap = hash === FROM_NOTIFICATION;
+  const { pathname, search, hash } = useLocation();
+  const hoaId = hoaInAddress(search);
+  const isKept = hash === FROM_NOTIFICATION || hoaId !== null;
   useEffect(() => {
-    if (isFromTap) {
-      keepForAfterSignIn(pathname);
+    if (isKept) {
+      keepForAfterSignIn(hoaId === null ? pathname : addressIn(hoaId, pathname));
     }
-  }, [isFromTap, pathname]);
+  }, [isKept, hoaId, pathname]);
   return <Navigate to="/sign-in" replace />;
 }

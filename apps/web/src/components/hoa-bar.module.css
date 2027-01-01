@@ -1,0 +1,192 @@
+/* The pine bar over the page. The frame says with `--hoa-bar` how much of the window it takes. */
+.bar {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--size-hoa-bar);
+  padding: 8px 16px;
+  border: 0;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bar:focus-visible {
+  outline-color: var(--color-on-brand);
+  outline-offset: -4px;
+}
+
+.bar:active .plate {
+  transform: translateY(1px);
+}
+
+.plate {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-size: var(--text-row-title-size);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  transition: transform var(--time-press);
+}
+
+/* The two screws. */
+.plate::before,
+.plate::after {
+  position: absolute;
+  top: 3px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.plate::before {
+  left: 3px;
+}
+
+.plate::after {
+  right: 3px;
+}
+
+.filled {
+  border-color: var(--color-on-brand);
+  background: var(--color-on-brand);
+  color: var(--color-brand);
+}
+
+.dashed {
+  border-style: dashed;
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-row-title-size);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.name svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--time-quick) var(--ease-out);
+}
+
+.bar[aria-expanded='true'] .name svg {
+  transform: rotate(180deg);
+}
+
+.line {
+  margin-top: 1px;
+  color: var(--color-tint);
+  font-size: var(--text-caption-size);
+  line-height: 1.3;
+}
+
+.other {
+  position: relative;
+  flex: none;
+}
+
+.other .plate {
+  width: 36px;
+  height: 36px;
+  border-width: 1.5px;
+  color: var(--color-tint);
+  font-size: var(--text-caption-size);
+}
+
+.count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-brand);
+  color: var(--color-status-waiting);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  animation: count var(--time-settle) var(--ease-out);
+}
+
+@keyframes count {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+@media (hover: hover) {
+  .bar:hover .name svg {
+    transform: translateY(2px);
+  }
+
+  .bar[aria-expanded='true']:hover .name svg {
+    transform: rotate(180deg);
+  }
+}
+
+/* At the top of the side menu there is no room for the other plate. Its number stays. */
+@media (min-width: 760px) {
+  .bar {
+    flex: none;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-small);
+  }
+
+  .plate {
+    width: 38px;
+    height: 38px;
+  }
+
+  .name {
+    font-size: var(--text-body-size);
+  }
+
+  /* On the corner, so that the name has the whole line. */
+  .other {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
+
+  .other .plate {
+    display: none;
+  }
+
+  .count {
+    top: -8px;
+    right: -8px;
+    display: block;
+    box-shadow: 0 0 0 2px var(--color-side);
+  }
+}

@@ -97,7 +97,7 @@
 
 /* As high as the window without the tabs, so that nothing is under them. */
 .full {
-  height: calc(100dvh - var(--size-tabs-height));
+  height: calc(100dvh - var(--size-tabs-height) - var(--hoa-bar, 0px));
   min-height: 0;
 }
 

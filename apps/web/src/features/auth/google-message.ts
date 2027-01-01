@@ -23,7 +23,10 @@ export function googleMessage(outcome: string | null): string | null {
 
 /** The same for someone signing up, whom the backend sends back to `/join/<code>?google=`. */
 const SIGN_UP_MESSAGES: ReadonlyMap<string, string> = new Map([
-  ['has_account', 'This email already has an account, and an account can belong to one HOA only.'],
+  [
+    'has_account',
+    'This email already has an account. Sign in first, then open this join link again.',
+  ],
   [
     'google_email_not_verified',
     'Google has not verified that email address. Fill in the form instead.',

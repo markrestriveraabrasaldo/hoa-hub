@@ -33,6 +33,8 @@ interface DeskProps {
   /** The line above the name, such as `HOA Admin`. */
   readonly kicker: string;
   readonly organisation: string;
+  /** Stands in for the two lines above, for someone in several HOAs. */
+  readonly bar?: ReactNode;
   readonly menu: readonly MenuItem[];
   readonly person: DeskPerson;
   /** What the person can see here, for a role that sees little. */
@@ -47,7 +49,7 @@ interface DeskProps {
  * the page beside it. Under 760px the menu becomes bottom tabs, what has no tab
  * is under More, and the initials of who is signed in hang in the top bar.
  */
-export function Desk({ kicker, organisation, menu, person, note, foot, children }: DeskProps) {
+export function Desk({ kicker, organisation, bar, menu, person, note, foot, children }: DeskProps) {
   const { pathname } = useLocation();
   // Where More was opened. Going to another page closes it.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -86,11 +88,13 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
 
   return (
     <div className={styles.desk} style={motion}>
-      <header className={styles.side}>
-        <div>
-          <p className={styles.kicker}>{kicker}</p>
-          <p className={styles.organisation}>{organisation}</p>
-        </div>
+      <header className={bar === undefined ? styles.side : `${styles.side} ${styles.withBar}`}>
+        {bar ?? (
+          <div>
+            <p className={styles.kicker}>{kicker}</p>
+            <p className={styles.organisation}>{organisation}</p>
+          </div>
+        )}
         <Link
           to={person.to}
           aria-label="Your account"

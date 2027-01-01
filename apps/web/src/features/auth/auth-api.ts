@@ -1,6 +1,20 @@
 import { z } from 'zod';
-import { apiGet, apiPost, readJson } from '../../lib/api-client.ts';
+import { apiGet, apiPost, apiPut, readJson } from '../../lib/api-client.ts';
 import { addressOfDevice } from '../../lib/this-device.ts';
+
+const ownPlace = z.object({
+  hoaId: z.number(),
+  hoaName: z.string(),
+  role: z.enum(['hoa_admin', 'hoa_member', 'security']),
+  /** A resident's lot. */
+  lotName: z.string().nullable(),
+  /** One that waits opens once an admin there has approved the person. */
+  status: z.enum(['active', 'waiting']),
+  /** What is new in its bell. Nothing for the one that is open, whose bell says it. */
+  newThings: z.number().nullable(),
+});
+/** One HOA of the person who is signed in. */
+export type OwnPlace = z.infer<typeof ownPlace>;
 
 const meSchema = z.object({
   isProductOwner: z.boolean(),
@@ -19,6 +33,8 @@ const meSchema = z.object({
     .nullable(),
   /** What an admin has to do before anything else opens: set up a sign-in code, or type one. */
   codeStep: z.enum(['set_up', 'enter']).nullable().default(null),
+  /** All HOAs of the person, in the order they joined. `membership` is the open one. */
+  places: z.array(ownPlace).default([]),
 });
 /** Who is signed in, as far as the app needs to know. */
 export type Me = z.infer<typeof meSchema>;
@@ -43,6 +59,11 @@ const googleStartSchema = z.object({ url: z.url() });
 
 export function fetchMe(signal: AbortSignal): Promise<Me> {
   return apiGet('auth/me', meSchema, signal);
+}
+
+/** Opens another HOA of the person on this device. */
+export async function openHoa(hoaId: number): Promise<void> {
+  await apiPut('auth/open-hoa', { hoaId });
 }
 
 /** How many things wait for an HOA Admin, by the page they are on. */
@@ -71,8 +92,9 @@ export async function signIn(input: { email: string; password: string }): Promis
   await apiPost('auth/sign-in', input);
 }
 
-export async function signOut(): Promise<void> {
-  await apiPost('auth/sign-out');
+/** `deviceAddress` is where this device got notifications. They end with the session, of every HOA. */
+export async function signOut(deviceAddress: string | null): Promise<void> {
+  await apiPost('auth/sign-out', deviceAddress === null ? {} : { deviceAddress });
 }
 
 /** Gives the address of Google's page. */

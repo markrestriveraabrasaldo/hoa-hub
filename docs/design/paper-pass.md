@@ -398,6 +398,17 @@ Mark chose it on January 1, 2027, from a page of samples. Eight homes in one gol
 - Its page has "Days they came" and "Pause or stop". Stop asks first. Pause does not, because it can be turned on again.
 - In the list they come after the visitors, and are never "Next to come".
 
+### Several HOAs
+
+Only for someone who is in two or more. With one HOA there is no bar, and a page looks as it always did.
+
+- The bar: Pine, 64 high, over every page on a phone. It is one button that opens the list. The name at 15.5 / 800 with an arrow down, and under it the role and the lot at 13 in `--color-tint`. On a wide screen it stands at the top of the side menu, in place of the role and the name.
+- The plate: the initials of the HOA at 15.5 / 800 in a square of 42 with a 2px edge, corners 4, and two screws of 3 in the top corners. White for the HOA that is open. At the right end of the bar is the plate of another one, 36 and only an outline, with the number of new things in blue on a white pill.
+- For an admin, the button to the account is in the same bar, so there is one bar and not two.
+- The list: a sheet on manila with top corners of 14 and a handle, which rises from below on a phone. One card of at least 76 for each HOA. The open one is Pine with the stamp OPEN, the others are white with an arrow, and one that waits has a dashed edge and the blue stamp WAITING.
+- After changing, the slip "Done. You are in Riverside Homes now, as a resident." lies under the bar, and goes by itself.
+- A page does not repeat the name of the HOA or the lot above its title.
+
 ### Map
 
 Ground `#E4DCC6`, roads white, lots white with a 1px `#8C8672` outline, your lot Pine with a white number, route a dotted Pine line (4 wide, round dots 7 apart), places `#E2E8DC` with a Pine outline.

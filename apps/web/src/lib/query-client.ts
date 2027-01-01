@@ -13,10 +13,15 @@ export const ME_KEY = ['auth', 'me'] as const;
 export const WAITING_COUNTS_KEY = ['waiting-counts'] as const;
 
 /**
- * The session has ended, an admin has to type their sign-in code first, or a
- * Product Owner turned the feature off.
+ * The session has ended, an admin has to type their sign-in code first, a
+ * Product Owner turned the feature off, or another HOA of the person is open now.
  */
-const ASK_WHO_AGAIN: readonly string[] = ['not_signed_in', 'sign_in_code_needed', 'feature_off'];
+const ASK_WHO_AGAIN: readonly string[] = [
+  'not_signed_in',
+  'sign_in_code_needed',
+  'feature_off',
+  'other_hoa_open',
+];
 
 /** The one cache for data from the backend (WEB-3). It lives in memory only, never on the device. */
 export function createQueryClient(): QueryClient {

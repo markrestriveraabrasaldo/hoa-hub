@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageHoa } from './page-hoa.ts';
 
 /** What is wrong with one field of a form, as the backend reports it. */
 export interface FieldProblem {
@@ -29,6 +30,17 @@ const errorBody = z.object({
   fields: z.array(z.object({ field: z.string(), message: z.string() })).default([]),
 });
 
+/** Says which HOA the page shows, for the server to compare with the one that is open. */
+function withPageHoa(init: RequestInit): RequestInit {
+  const hoaId = pageHoa();
+  if (hoaId === null) {
+    return init;
+  }
+  const headers = new Headers(init.headers);
+  headers.set('x-page-hoa', String(hoaId));
+  return { ...init, headers };
+}
+
 /**
  * The only place that calls `fetch` (WEB-7). Sends a request to a path under
  * `/api` and gives back the response. Throws `ApiError` for anything else,
@@ -37,7 +49,7 @@ const errorBody = z.object({
 async function request(path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api/${path}`, init);
+    response = await fetch(`/api/${path}`, withPageHoa(init));
   } catch (error) {
     if (init.signal?.aborted === true) {
       throw error;

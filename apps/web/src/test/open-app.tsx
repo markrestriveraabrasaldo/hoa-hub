@@ -1,15 +1,18 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { HOA_FEATURES } from '../lib/hoa-features.ts';
+import { setPageHoa } from '../lib/page-hoa.ts';
 import { createQueryClient } from '../lib/query-client.ts';
 import { routes } from '../routes.tsx';
 
 /** Opens the whole app at an address, as a browser would. */
 export function openApp(address: string) {
+  // As in a tab that was just opened.
+  setPageHoa(null);
   const router = createMemoryRouter(routes, { initialEntries: [address] });
   const { unmount } = render(
     <StrictMode>
@@ -23,6 +26,11 @@ export function openApp(address: string) {
     user: userEvent.setup({ advanceTimers: advanceSetClock }),
     address: () => router.state.location.pathname,
     query: () => router.state.location.search,
+    goTo: async (path: string) => {
+      await act(async () => {
+        await router.navigate(path);
+      });
+    },
     /** Closes the app, as when someone closes the tab. */
     close: unmount,
   };
@@ -96,18 +104,21 @@ function bodyOf(body: BodyInit | null | undefined): unknown {
 
 /**
  * Answers in the backend's place, by method and path, such as
- * `'POST auth/sign-in'`. Gives back the bodies sent to each. A request with
+ * `'POST auth/sign-in'`. Gives back the bodies sent to each, and the HOA that
+ * the page said it shows. A request with
  * no answer here fails like a lost connection. Change `replies` to change
  * what comes next.
  */
 export function stubBackend(replies: Record<string, Reply>) {
   const sent: Record<string, unknown[]> = {};
+  const pageHoas: Record<string, (string | null)[]> = {};
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>(async (input, init) => {
       const path = typeof input === 'string' ? input.replace('/api/', '') : '';
       const key = `${init?.method ?? 'GET'} ${path}`;
       (sent[key] ??= []).push(bodyOf(init?.body));
+      (pageHoas[key] ??= []).push(new Headers(init?.headers).get('x-page-hoa'));
       const reply = replies[key];
       if (reply === undefined) {
         throw new TypeError('Failed to fetch');
@@ -115,5 +126,5 @@ export function stubBackend(replies: Record<string, Reply>) {
       return reply();
     }),
   );
-  return { sent, replies };
+  return { sent, pageHoas, replies };
 }

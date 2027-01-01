@@ -177,7 +177,7 @@ describe('joining another HOA', () => {
       expect(told?.text).not.toMatch(/Greenfield|Riverside/);
     });
 
-    it('tells them so by email at most once a minute, with the same answer on the page', async () => {
+    it('Many sign-ups with the same email: one email a minute at most, and the same answer every time', async () => {
       const answers = [await signUp(juan.email), await signUp(juan.email)];
 
       expect(answers[1]).toEqual(answers[0]);
@@ -260,7 +260,7 @@ describe('joining another HOA', () => {
 
       const [email] = testApp.emails.sentTo(juan.email);
       expect(email?.subject).toBe('You are approved for Riverside Homes');
-      expect(email?.text).toContain(`/sign-in?hoa=${String(riverside.hoaId)}`);
+      expect(email?.text).toContain(`localhost:5173/?hoa=${String(riverside.hoaId)}`);
     });
 
     it('Rejected', async () => {

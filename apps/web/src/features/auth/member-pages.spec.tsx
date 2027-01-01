@@ -23,9 +23,10 @@ const MEMBERS = 'GET members?page=1&pageSize=50&group=residents';
 const REMOVED = 'GET members?page=1&pageSize=50&group=removed';
 const STAFF = 'GET members?page=1&pageSize=50&group=guards_and_admins';
 const SUPPORT = 'GET hoas/1/members?page=1&pageSize=50';
+const ME = 'GET auth/me';
 const NONE = answer({ items: [], total: 0 });
 
-const hoa = answer({ hoaName: 'Greenfield Village', hasLots: true });
+const hoa = answer({ hoaId: 1, hoaName: 'Greenfield Village', hasLots: true });
 const lots = answer({
   items: [
     { id: 1, name: 'Lot 2' },
@@ -62,7 +63,7 @@ afterEach(() => {
 
 describe('the join page', () => {
   it('sends everything in the form, then says to check the email', async () => {
-    const { sent } = stubBackend({ [JOIN]: hoa, [LOTS]: lots, [SIGN_UP]: done });
+    const { sent } = stubBackend({ [ME]: notSignedIn, [JOIN]: hoa, [LOTS]: lots, [SIGN_UP]: done });
     const { user, address } = openApp('/join/abc123');
     expect(await heading('Join Greenfield Village')).toBeVisible();
 
@@ -92,7 +93,7 @@ describe('the join page', () => {
   });
 
   it('Before signing in: links to the privacy policy and the terms, which open beside the form', async () => {
-    stubBackend({ [JOIN]: hoa, [LOTS]: lots, 'GET site': answer(LIVE_SITE) });
+    stubBackend({ [ME]: notSignedIn, [JOIN]: hoa, [LOTS]: lots, 'GET site': answer(LIVE_SITE) });
     openApp('/join/abc123');
     expect(await heading('Join Greenfield Village')).toBeVisible();
 
@@ -103,7 +104,7 @@ describe('the join page', () => {
   });
 
   it('stays on the first step until a lot and owner or tenant are picked', async () => {
-    const { sent } = stubBackend({ [JOIN]: hoa, [LOTS]: lots });
+    const { sent } = stubBackend({ [ME]: notSignedIn, [JOIN]: hoa, [LOTS]: lots });
     const { user } = openApp('/join/abc123');
 
     await user.click(await screen.findByRole('button', { name: 'Next' }));
@@ -118,6 +119,7 @@ describe('the join page', () => {
 
   it('goes back to the step with a problem, and keeps what was typed', async () => {
     stubBackend({
+      [ME]: notSignedIn,
       [JOIN]: hoa,
       [LOTS]: lots,
       [SIGN_UP]: refused(400, 'invalid_input', 'Check the details and try again.', [
@@ -143,6 +145,7 @@ describe('the join page', () => {
 
   it('keeps the picked lot while searching on, and Enter there does not send the form', async () => {
     const { sent } = stubBackend({
+      [ME]: notSignedIn,
       [JOIN]: hoa,
       [LOTS]: lots,
       [`${LOTS}30`]: answer({ items: [{ id: 3, name: 'Lot 30' }], total: 40 }),
@@ -163,6 +166,7 @@ describe('the join page', () => {
     const assign = vi.fn<(url: string) => void>();
     vi.stubGlobal('location', { assign });
     const { sent } = stubBackend({
+      [ME]: notSignedIn,
       [JOIN]: hoa,
       [LOTS]: lots,
       [GOOGLE]: answer({ url: 'https://accounts.google.com/made-up' }),
@@ -186,7 +190,7 @@ describe('the join page', () => {
     ['too_many_sign_ups', /Try again in an hour/],
     ['unavailable', /Fill in the form instead/],
   ])('explains why Google sent them back: %s', async (word, message) => {
-    stubBackend({ [JOIN]: hoa, [LOTS]: lots });
+    stubBackend({ [ME]: notSignedIn, [JOIN]: hoa, [LOTS]: lots });
 
     openApp(`/join/abc123?google=${word}`);
 
@@ -205,7 +209,10 @@ describe('the join page', () => {
   });
 
   it('offers no form while the HOA has no lots', async () => {
-    stubBackend({ [JOIN]: answer({ hoaName: 'New HOA', hasLots: false }) });
+    stubBackend({
+      [ME]: notSignedIn,
+      [JOIN]: answer({ hoaId: 1, hoaName: 'New HOA', hasLots: false }),
+    });
 
     openApp('/join/abc123');
 
