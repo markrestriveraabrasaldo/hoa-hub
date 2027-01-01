@@ -342,6 +342,14 @@ Tabs and the side menu stay where they are, so there is always a way on. When no
 
 Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on their outer edge. No name and no letter, because the name of the app is not decided. After 5 seconds one line comes in near the bottom: "Still starting up. This can take a minute." It is drawn in `apps/web/index.html`, before anything else has loaded.
 
+### App icon
+
+Mark chose it on January 1, 2027, from a page of samples. Eight homes in one gold line, joined around a shared middle, on Pine. No letter, because the name of the app is not decided. The light and the shade are lighter and darker shades of Pine and gold, and are for the icon only.
+
+- The drawing is `docs/design/icon/app-icon.svg`. The files in `apps/web/public/icons/` are made from it.
+- In a browser tab it is `apps/web/public/favicon.svg`: six homes and thicker lines, so that it stays clear at 16 by 16.
+- The maskable one is 88% as large, so that a round mask cuts nothing off. It and the one for iPhone fill the whole square. The other two have round corners.
+
 ### Ticket (the pass)
 
 - Top part: Pine, 13px top corners, padding 16 18 18. A row with GATE PASS (11 / 800, .18em, gold) and the village name (DM Mono 11, white at 85%). Visitor name at 35 / 800 white. One line at 14, white at 85%. Then three fields (Date, Time, People): DM Mono 10 gold label, value 18 / 800 white.
