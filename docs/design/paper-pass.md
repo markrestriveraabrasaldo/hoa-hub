@@ -313,6 +313,23 @@ A few short answers side by side, each in the same 1.5px frame as a button and 4
 - **New.** The bell of a member has a number at its corner, in the blue of what waits. For an admin it is at the end of Notifications, and on a phone also on More. A new stub has a blue edge of 4px on the left and the word **New** above its title. Opening the list clears the number. The marks stay until the list is opened again.
 - **Money.** News about payments is in the same list. The title is what it is about, the line is the amount, and the stamp says what happened: Approved, Rejected, Reversed, Sent or Overdue. Why a payment was rejected is on its own page, so the list does not say it.
 
+### Announcements (the notice board)
+
+Mark chose this look from samples on January 1, 2027 (`add-announcements`, Look A).
+
+- **The list of members and guards.** Each post is a sheet of its own, 16 apart, and the whole sheet is the link. At the top left is the day it was posted as a calendar leaf. Beside it are small capitals, **HOA office** or the marks below, and the title at 18 / 800. Under them is the start of the text, three lines at most, then the photo from edge to edge if there is one, and a foot over a hairline with "Posted" or "Edited" and the day on the left and **Read** with an arrow on the right. Two columns from 760px.
+- **Pinned.** The pinned post is first, as a yellow note (`--color-note`) with the slip shadow and a round red pin at the top in the middle. Its mark is a small pin and **Pinned**. There is one at most.
+- **New.** A 4px edge in the blue of what waits on the left, and **New** in that blue in place of "HOA office". A line above the list says how many are new. The News tab has the number at the corner of its icon, as on the bell. The marks stay while the list is open, and are gone the next time.
+- **Important.** The word **Important** in the red of a problem beside the other marks. Nothing else is red: the sheet stays white, or yellow when pinned.
+- **One post.** A letter on one sheet: the leaf, the marks and the title, the text at 16 with its line breaks kept, the photo from edge to edge, and under a dashed line who it is from, when it was posted, edited, and until when it shows. A web address in the text is text. Under the letter is **Questions?** with the HOA office row. There is nothing to answer with.
+- **A photo that does not load.** A tinted box of the same shape says so, with **Try the photo again** in the opened post. The title and the text stay.
+- **The list of admins.** The same sheets without the text. Under the title are chips in small capitals with a 1px ink line: **Pinned** on yellow, **Everyone** or **Residents only**, **Important · emailed**, **Photo**, **Edited**. Then the count: a track of 8 high with a Pine fill and "84 of 120 have seen it". The foot has who posted it and until when it shows. **Showing now** and **Ended** are index tabs.
+- **One post for an admin.** The letter as readers see it, and a sheet **About this post** with lines on dots (who sees it, Important, posted by, shown until, seen by) and four buttons in two rows: pin, edit, end, and delete in red. Delete asks first.
+- **The form.** Two sheets, **What you want to say** and **How it goes out**. Who sees it is a list of two choices with how many people each reaches. Important is a box with a 1px ink line, a sentence and a switch, and says how many of the 3 are left today. The end date is a date field with a quiet button to take it off. A yellow note says **Do not name residents.** The main button asks once, "Post this to 112 people now?", before anything goes out.
+- **Stopping the emails.** The page of the link in an email is outside the app: the name of the HOA in small capitals, one question at 28 / 800, two sentences and one main button, in a column of at most 420 wide on paper. Once stopped it says so, with a secondary link into the app. On the Account page it is a row **Important announcements** with a switch, under **Emails**.
+- **The email.** Plain text, like the other emails of the app: the title, the first 300 characters, a link to the post, and the link that stops these emails.
+- Only tokens of the theme are used. Nothing here has a color, size or time of its own.
+
 ### Day bar and the way of a visitor
 
 - Day bar: a calendar leaf with the month and the day, the name of the day with the number of visits under it, and an arrow at each side. The leaf opens the calendar.
