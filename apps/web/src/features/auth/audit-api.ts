@@ -180,7 +180,12 @@ export type PassEntry = z.infer<typeof passEntry>;
 const announcementEntry = z.discriminatedUnion('action', [
   common.extend({
     action: z.literal('announcement_posted'),
-    details: z.object({ important: z.boolean() }),
+    details: z.object({
+      important: z.boolean(),
+      /** What the phases and blocks it is for were called. Left out for everyone or all residents. */
+      places: z.string().optional(),
+      guardsSee: z.boolean().optional(),
+    }),
   }),
   common.extend({
     action: z.enum([

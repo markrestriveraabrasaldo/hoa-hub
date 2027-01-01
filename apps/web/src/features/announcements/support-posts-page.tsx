@@ -9,6 +9,7 @@ import { fetchHoaName } from '../../lib/hoa-name.ts';
 import { endLine, Seen } from './admin-board.tsx';
 import { fetchSupportPosts, type Post, POSTS_A_PAGE } from './announcements-api.ts';
 import styles from './announcements.module.css';
+import { ForWhom, ReaderChip } from './post-parts.tsx';
 
 /** A Product Owner's look at the announcements of one HOA, also what has ended. There is nothing to change here. */
 export function SupportPostsPage() {
@@ -55,13 +56,12 @@ function SupportCard({ post }: { readonly post: Post }) {
         <Leaf day={post.postedOn} />
         <div className={styles.words}>
           <h2 className={styles.title}>{post.title}</h2>
+          <ForWhom post={post} />
         </div>
       </div>
       <p className={styles.chips}>
         {post.isPinned ? <span className={`${styles.chip} ${styles.gold}`}>Pinned</span> : null}
-        <span className={styles.chip}>
-          {admin?.audience === 'residents' ? 'Residents only' : 'Everyone'}
-        </span>
+        <ReaderChip admin={admin} />
         {post.isImportant ? <span className={styles.chip}>Important · emailed</span> : null}
         {post.hasPhoto ? <span className={styles.chip}>Has a photo</span> : null}
         {admin?.hasEnded === true ? <span className={styles.chip}>Ended</span> : null}
@@ -69,7 +69,7 @@ function SupportCard({ post }: { readonly post: Post }) {
       <div className={styles.body}>
         <p>{post.text}</p>
       </div>
-      {admin === undefined ? null : <Seen seen={admin.seen} readers={admin.readers} />}
+      {admin === undefined ? null : <Seen admin={admin} />}
       <div className={styles.foot}>
         <span>
           {admin?.postedBy ?? 'An admin'} · {endLine(post)}

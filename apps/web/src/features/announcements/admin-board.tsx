@@ -8,12 +8,16 @@ import { Loaded } from '../../components/loaded.tsx';
 import { Pager } from '../../components/rows.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
 import { formatDay } from '../../lib/dates.ts';
-import { fetchPosts, type Post, POSTS_A_PAGE } from './announcements-api.ts';
+import { type AdminPost, fetchPosts, type Post, POSTS_A_PAGE } from './announcements-api.ts';
 import styles from './announcements.module.css';
-import { NoPosts } from './post-parts.tsx';
+import { ForWhom, NoPosts, ReaderChip } from './post-parts.tsx';
 
 /** How many of the people who may see a post have seen it. A count, never names. */
-export function Seen({ seen, readers }: { readonly seen: number; readonly readers: number }) {
+export function Seen({ admin: { seenBy } }: Pick<AdminPost, 'admin'>) {
+  if (seenBy === null) {
+    return <p className={styles.seen}>Not counted: fewer than 5 residents live there.</p>;
+  }
+  const { seen, readers } = seenBy;
   const share = readers === 0 ? 0 : Math.min(100, Math.round((seen / readers) * 100));
   return (
     <p className={styles.seen}>
@@ -100,21 +104,18 @@ function AdminCard({ post }: { readonly post: Post }) {
         <Leaf day={post.postedOn} />
         <div className={styles.words}>
           <h2 className={styles.title}>{post.title}</h2>
+          <ForWhom post={post} isShort />
         </div>
         <Arrow points="on" />
       </div>
       <p className={styles.chips}>
         {post.isPinned ? <span className={`${styles.chip} ${styles.gold}`}>Pinned</span> : null}
-        {admin === undefined ? null : (
-          <span className={styles.chip}>
-            {admin.audience === 'residents' ? 'Residents only' : 'Everyone'}
-          </span>
-        )}
+        <ReaderChip admin={admin} />
         {post.isImportant ? <span className={styles.chip}>Important · emailed</span> : null}
         {post.hasPhoto ? <span className={styles.chip}>Photo</span> : null}
         {post.editedOn === null ? null : <span className={styles.chip}>Edited</span>}
       </p>
-      {admin === undefined ? null : <Seen seen={admin.seen} readers={admin.readers} />}
+      {admin === undefined ? null : <Seen admin={admin} />}
       <div className={styles.foot}>
         <span>
           {admin?.hasEnded === true ? ends : `${admin?.postedBy ?? 'An admin'} · ${ends}`}

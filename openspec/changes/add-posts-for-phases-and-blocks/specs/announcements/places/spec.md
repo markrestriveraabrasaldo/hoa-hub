@@ -41,6 +41,10 @@ An HOA Admin SHALL be able to send a post to one or several phases and blocks of
 - **WHEN** a request for Everyone or Residents only also names places
 - **THEN** the server refuses it
 
+#### Scenario: Guards switch with another choice
+- **WHEN** a request for Everyone or Residents only also has the choice about guards
+- **THEN** the server refuses it
+
 #### Scenario: Edit tries to change the places
 - **WHEN** an edit of a post names places or the choice about guards
 - **THEN** the server refuses it, and the same people see the post as before
@@ -155,6 +159,10 @@ A post for places SHALL follow the limits and records of every other post.
 #### Scenario: Audit trail
 - **WHEN** a post for places goes out
 - **THEN** the audit trail of the HOA says who posted it and for which places, and logs hold ids only
+
+#### Scenario: Support view
+- **WHEN** a Product Owner opens the announcements of an HOA in the support view
+- **THEN** each such post says which places it is for and whether guards see it, and the look is in the audit trail of the HOA
 
 #### Scenario: Announcements off
 - **WHEN** Announcements is off for the HOA

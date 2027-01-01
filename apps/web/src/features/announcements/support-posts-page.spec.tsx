@@ -20,14 +20,15 @@ const WATER = {
   editedOn: null,
   endsOn: '2027-01-09',
   isNew: false,
+  places: [],
   admin: {
     audience: 'residents',
+    guardsSee: false,
     hasEnded: false,
     endDatePassed: false,
     endedOn: null,
     postedBy: 'Maria Lim',
-    seen: 84,
-    readers: 120,
+    seenBy: { seen: 84, readers: 120 },
   },
 };
 const ENDED = {

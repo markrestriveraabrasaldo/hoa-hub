@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createAccount, signInCookie } from '../../test/accounts.js';
 import { idOf, membershipIdOf, type Person, postFields } from '../../test/announcements.js';
@@ -74,6 +74,10 @@ describe('sending to phones', () => {
     });
     sam = { ...owner, cookie: await signInCookie(testApp.auth, owner.email) };
     testApp.logged.length = 0;
+  });
+
+  afterEach(async () => {
+    await testApp.announcementEmailsTried();
   });
 
   afterAll(async () => {
@@ -360,9 +364,9 @@ describe('sending to phones', () => {
       const count = async () =>
         (await testApp.send('GET', `announcements/${String(id)}`, maria)).body;
       // Maria, who wrote it, out of herself, Juan, Ana and Rico.
-      expect(await count()).toMatchObject({ admin: { seen: 1, readers: 4 } });
+      expect(await count()).toMatchObject({ admin: { seenBy: { seen: 1, readers: 4 } } });
       await testApp.send('GET', `announcements/${String(id)}`, juan);
-      expect(await count()).toMatchObject({ admin: { seen: 2, readers: 4 } });
+      expect(await count()).toMatchObject({ admin: { seenBy: { seen: 2, readers: 4 } } });
     });
   });
 
@@ -621,6 +625,9 @@ describe('sending to phones', () => {
       expect(sentTo(phone)).toEqual([]);
       held.abort();
       await expect.poll(() => sentTo(phone)).toEqual(['No water on Saturday']);
+      // The phone has it before the server has written that down. This waits for that too, or
+      // the next test would empty the tables in the middle of it.
+      await testApp.send('GET', 'notifications', { cookie: juan.cookie });
     });
 
     it('goes through more rows than one look takes, news of a gate first', async () => {

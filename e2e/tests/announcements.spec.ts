@@ -12,6 +12,21 @@ async function pageOf(browser: Browser, name: string): Promise<Page> {
   return page;
 }
 
+/** It starts off for every HOA, until a Product Owner turns it on. */
+async function turnOn(browser: Browser): Promise<void> {
+  const owner = await pageOf(browser, 'sam.navarro');
+  await owner.goto('/hoas');
+  await owner.getByRole('button', { name: 'Open WC-3A' }).click();
+  await owner.getByRole('button', { name: 'Features' }).click();
+  const announcements = owner.getByRole('switch', { name: 'Announcements' });
+  await expect(announcements).toBeVisible();
+  if (!(await announcements.isChecked())) {
+    await announcements.click();
+  }
+  await expect(announcements).toBeChecked();
+  await owner.context().close();
+}
+
 async function post(
   admin: Page,
   { title, text, forResidents }: { title: string; text: string; forResidents: boolean },
@@ -43,18 +58,7 @@ test('an admin posts, a member reads it, and a guard does not see a post for res
   const forAll = `Car stickers are ready, ${stamp}`;
   const forResidents = `General assembly, ${stamp}`;
 
-  // It starts off for every HOA, until a Product Owner turns it on.
-  const owner = await pageOf(browser, 'sam.navarro');
-  await owner.goto('/hoas');
-  await owner.getByRole('button', { name: 'Open WC-3A' }).click();
-  await owner.getByRole('button', { name: 'Features' }).click();
-  const announcements = owner.getByRole('switch', { name: 'Announcements' });
-  await expect(announcements).toBeVisible();
-  if (!(await announcements.isChecked())) {
-    await announcements.click();
-  }
-  await expect(announcements).toBeChecked();
-  await owner.context().close();
+  await turnOn(browser);
 
   const admin = await pageOf(browser, 'liza.tan');
   await openPage(admin, 'Announcements');
@@ -121,4 +125,74 @@ test('an admin posts, a member reads it, and a guard does not see a post for res
     await expect(admin.getByRole('link', { name: new RegExp(title) })).toHaveCount(0);
   }
   await admin.context().close();
+});
+
+/** Gives a lot of the admin's HOA another name, in the lot list. */
+async function renameLot(admin: Page, from: string, to: string): Promise<void> {
+  await admin.goto('/lots');
+  await admin.getByRole('button', { name: `Open ${from}`, exact: true }).click();
+  await admin.getByLabel('Lot name').fill(to);
+  await admin.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(admin.getByText(`${to} is saved.`)).toBeVisible();
+}
+
+// add-posts-for-phases-and-blocks, task 2.3.
+test('an admin posts to one block, and only a member who lives there sees it', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'Both sizes would rename the same lot.');
+  test.slow();
+  const title = `No water in Block 2, ${String(Date.now())}`;
+  await turnOn(browser);
+  const admin = await pageOf(browser, 'liza.tan');
+  await renameLot(admin, 'Lot 2', 'Block 2, Lot 2');
+  try {
+    await admin.goto('/announcements/new');
+    await admin.getByLabel('Title').fill(title);
+    await admin.getByLabel('Text').fill('The pipe of your block is repaired on Saturday.');
+    await admin.getByRole('radio', { name: /Some (phases or )?blocks/ }).check();
+    const toBlocks = admin.getByRole('button', { name: /Show the blocks/ });
+    if ((await toBlocks.count()) > 0) {
+      await toBlocks.first().click();
+    }
+    await admin.getByRole('button', { name: 'Block 2', exact: true }).click();
+    await expect(admin.getByText('Reaches').locator('..')).toContainText('1 resident');
+    await admin.getByRole('button', { name: 'Post announcement' }).click();
+    await admin.getByRole('button', { name: 'Post now' }).click();
+    await expect(admin.getByRole('heading', { level: 2, name: title })).toBeVisible();
+    await expect(admin.getByRole('article')).toContainText(/For .*Block.2/);
+    await expect(admin.getByText('Not counted', { exact: true })).toBeVisible();
+
+    const inside = await pageOf(browser, 'ana.cruz');
+    await inside.goto('/announcements');
+    await inside.getByRole('link', { name: new RegExp(title) }).click();
+    await expect(inside.getByRole('article')).toContainText(/For .*Block.2/);
+    await inside.context().close();
+
+    const address = new URL(admin.url()).pathname;
+    for (const name of ['maria.lopez', 'ben.aquino']) {
+      const outside = await pageOf(browser, name);
+      await outside.goto('/announcements');
+      await expect(outside.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(
+        outside.getByText(/From your HOA office|has not posted anything yet/).first(),
+      ).toBeVisible();
+      await expect(outside.getByRole('link', { name: new RegExp(title) })).toHaveCount(0);
+      // Nor by its address.
+      await outside.goto(address);
+      await expect(outside.getByRole('alert')).toBeVisible();
+      await expect(outside.getByText(title)).toHaveCount(0);
+      await outside.context().close();
+    }
+
+    await admin.getByRole('button', { name: 'Delete' }).click();
+    await admin
+      .getByRole('group', { name: 'Delete this announcement?' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await expect(admin).toHaveURL(/\/announcements$/);
+  } finally {
+    await renameLot(admin, 'Block 2, Lot 2', 'Lot 2');
+    await admin.context().close();
+  }
 });

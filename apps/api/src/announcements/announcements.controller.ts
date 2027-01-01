@@ -30,6 +30,7 @@ import {
   postSchema,
   type PostView,
 } from './announcements.service.js';
+import type { PlaceChoices } from './places.js';
 import { EmailChoiceService } from './email-choice.service.js';
 
 const PhotoUpload = uploadOf('photo', MAX_PHOTO_MEGABYTES);
@@ -87,6 +88,13 @@ export class AnnouncementsController {
   @Get('about-new')
   aboutNew(@CurrentCaller() caller: Caller): Promise<NewPostFacts> {
     return this.announcements.aboutNew(caller);
+  }
+
+  /** The phases and blocks that a new post can go to. Counts only. */
+  @Allow('hoa_admin')
+  @Get('places')
+  places(@CurrentCaller() caller: Caller): Promise<PlaceChoices> {
+    return this.announcements.places(caller);
   }
 
   @Allow('hoa_admin')

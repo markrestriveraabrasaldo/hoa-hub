@@ -44,12 +44,12 @@ export async function membershipIdOf(database: TestDatabase, accountId: number):
 
 const adminFacts = z.object({
   audience: z.string(),
+  guardsSee: z.boolean(),
   hasEnded: z.boolean(),
   endDatePassed: z.boolean(),
   endedOn: z.string().nullable(),
   postedBy: z.string().nullable(),
-  seen: z.number(),
-  readers: z.number(),
+  seenBy: z.strictObject({ seen: z.number(), readers: z.number() }).nullable(),
 });
 
 /** A post as the server answers it. Strict, so a test fails when an answer holds more than this. */
@@ -64,6 +64,7 @@ export const postView = z.strictObject({
   editedOn: z.string().nullable(),
   endsOn: z.string().nullable(),
   isNew: z.boolean(),
+  places: z.array(z.string()),
   admin: z.strictObject(adminFacts.shape).optional(),
 });
 export type PostAnswer = z.infer<typeof postView>;

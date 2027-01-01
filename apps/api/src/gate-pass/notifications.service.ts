@@ -221,7 +221,9 @@ function shownTo({ accountId, membership }: Caller, today: Day | undefined): SQL
     and(
       own,
       notInArray(sql`${notifications.news} ->> 'kind'`, hidden),
-      today === undefined ? undefined : newsIsReadable(membership.role, today),
+      today === undefined
+        ? undefined
+        : newsIsReadable({ role: membership.role, membershipId: membership.id }, today),
     ) ?? own
   );
 }

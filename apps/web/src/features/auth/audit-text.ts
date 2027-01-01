@@ -238,8 +238,12 @@ const ANNOUNCEMENT_WORDS: Record<AnnouncementEntry['action'], string> = {
 
 /** Without the title: the trail holds none, so that it says nothing about a post that was deleted. */
 function announcementSentence(who: string, entry: AnnouncementEntry): string {
-  const isImportant = entry.action === 'announcement_posted' && entry.details.important;
-  return `${who} ${ANNOUNCEMENT_WORDS[entry.action]}${isImportant ? ', marked Important' : ''}`;
+  const did = `${who} ${ANNOUNCEMENT_WORDS[entry.action]}`;
+  if (entry.action !== 'announcement_posted') {
+    return did;
+  }
+  const { important, places } = entry.details;
+  return `${did}${places === undefined ? '' : ` for ${places}`}${important ? ', marked Important' : ''}`;
 }
 
 function isAboutAnnouncements(entry: AuditEntry): entry is AnnouncementEntry {
@@ -341,6 +345,9 @@ export function areaOf(entry: AuditEntry): string {
 export function detailOf(entry: AuditEntry): string {
   const { action, role, lotName, personErased } = entry;
   return [
+    action === 'announcement_posted' && entry.details.places !== undefined
+      ? `Guards ${entry.details.guardsSee === true ? 'see it too' : 'do not see it'}`
+      : null,
     action === 'account_locked_out' ? '5 wrong passwords in a row' : null,
     role === null || role === 'hoa_member' ? null : ROLE_NAMES[role],
     // For an erased person and for dues the sentence already says the lot.
