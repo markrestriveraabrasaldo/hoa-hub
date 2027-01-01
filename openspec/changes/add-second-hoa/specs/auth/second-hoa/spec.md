@@ -161,6 +161,14 @@ What a person sees and may do SHALL come from the HOA that is open only. An acti
 - **WHEN** a request of a person with two active places would change something and does not say which HOA its page shows
 - **THEN** the server refuses it and nothing is saved in either HOA
 
+#### Scenario: Joining a third HOA
+- **WHEN** a person with two HOAs, one of them open, asks to join a third, or accepts an invite to it
+- **THEN** it is saved for the HOA of the join link or the invite, and neither of the two is changed
+
+#### Scenario: Signing out from an old tab
+- **WHEN** a person changes HOA in one tab and signs out in a tab that still shows the other one
+- **THEN** they are signed out
+
 ### Requirement: Protection of admins
 Someone who is an admin in any HOA SHALL need the sign-in code and SHALL be signed out after 12 hours without use, whichever HOA is open.
 
