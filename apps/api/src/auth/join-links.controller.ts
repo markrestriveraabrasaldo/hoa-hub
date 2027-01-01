@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import { Body, Controller, Get, HttpCode, Ip, Param, Post, Query, Res } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, Public } from './access.js';
+import { AboutTheAccount, Allow, CurrentCaller, Public } from './access.js';
 import {
   emailSchema,
   type HomeInput,
@@ -12,7 +12,7 @@ import {
   type Page,
 } from './auth-input.js';
 import type { Caller } from './caller.js';
-import { JoinLinksService } from './join-links.service.js';
+import { type JoinPage, JoinLinksService } from './join-links.service.js';
 import type { LotSearch, LotView } from './lots.service.js';
 import { MemberSignUpService } from './member-sign-up.service.js';
 
@@ -31,7 +31,13 @@ const signUpSchema = homeSchema.extend({
 });
 type SignUpInput = z.infer<typeof signUpSchema>;
 
-/** For residents who have the link and no account yet, so every route here is public. */
+const requestSchema = z.strictObject({
+  lotId: homeSchema.shape.lotId,
+  residency: homeSchema.shape.residency,
+});
+type RequestInput = z.infer<typeof requestSchema>;
+
+/** For residents who have the link. Most have no account yet, so every route here but one is public. */
 @Public()
 @Controller('join/:joinCode')
 export class JoinLinksController {
@@ -41,9 +47,7 @@ export class JoinLinksController {
   ) {}
 
   @Get()
-  open(
-    @Param({ schema: joinCodeSchema }) { joinCode }: JoinCodeParam,
-  ): Promise<{ hoaName: string; hasLots: boolean }> {
+  open(@Param({ schema: joinCodeSchema }) { joinCode }: JoinCodeParam): Promise<JoinPage> {
     return this.joinLinks.open(joinCode);
   }
 
@@ -64,6 +68,23 @@ export class JoinLinksController {
     @Ip() address: string,
   ): Promise<void> {
     await this.signUps.withPassword(joinCode, body, address);
+  }
+
+  /**
+   * For someone who has an account and is signed in. The link names the HOA,
+   * and not the one that is open (add-second-hoa, Decision 7).
+   */
+  @Allow('signed_in')
+  @AboutTheAccount()
+  @Post('request')
+  @HttpCode(204)
+  async askToJoin(
+    @CurrentCaller() caller: Caller,
+    @Param({ schema: joinCodeSchema }) { joinCode }: JoinCodeParam,
+    @Body({ schema: requestSchema }) body: RequestInput,
+    @Ip() address: string,
+  ): Promise<void> {
+    await this.signUps.another(caller, { ...body, joinCode }, address);
   }
 
   /** Gives the address of Google's page. The request to join is made when Google sends them back. */

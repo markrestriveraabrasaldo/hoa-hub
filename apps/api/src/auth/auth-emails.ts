@@ -1,5 +1,6 @@
 import type { EmailMessage } from '../email/email-sender.js';
 import type { InviteRole } from './auth.schema.js';
+import { pageOf } from './page-link.js';
 
 /**
  * The emails add-auth sends, as plain text. Each one is a function from what
@@ -128,7 +129,7 @@ export function inviteEmail(
     subject: `You are invited to ${invite.organisation} on HOA Hub`,
     text: [
       `You are invited to join ${invite.organisation} on HOA Hub as ${INVITED_AS[invite.role]}.`,
-      'Open this link to create your account:',
+      'Open this link to accept. If you have no account yet, you make one there:',
       '',
       `${appUrl}/invite#token=${invite.token}`,
       '',
@@ -166,9 +167,10 @@ export function emailHasAccountEmail(to: string, appUrl: string): EmailMessage {
     subject: 'This email already has an HOA Hub account',
     text: [
       'Someone asked to join an HOA on HOA Hub with this email address.',
-      'This email already has an account, so no new one was made. An account can belong to one HOA only.',
+      'This email already has an account, so no new one was made, and nobody was asked to let you in.',
       '',
-      `If this was you, sign in here: ${appUrl}/sign-in`,
+      `If this was you, sign in first: ${appUrl}/sign-in`,
+      'Then open the join link of the HOA again. You can be in more than one HOA with one account.',
       `If you forgot your password, choose a new one here: ${appUrl}/forgot-password`,
       '',
       'If this was not you, you can ignore this email.',
@@ -177,14 +179,18 @@ export function emailHasAccountEmail(to: string, appUrl: string): EmailMessage {
 }
 
 /** Tells a resident that they are in. */
-export function requestApprovedEmail(to: string, appUrl: string, hoaName: string): EmailMessage {
+export function requestApprovedEmail(
+  to: string,
+  appUrl: string,
+  hoa: { readonly id: number; readonly name: string },
+): EmailMessage {
   return {
     to,
-    subject: `You are approved for ${hoaName}`,
+    subject: `You are approved for ${hoa.name}`,
     text: [
-      `${hoaName} approved your request to join on HOA Hub.`,
+      `${hoa.name} approved your request to join on HOA Hub.`,
       '',
-      `Sign in here: ${appUrl}/sign-in`,
+      `Open it here: ${appUrl}${pageOf('/sign-in', hoa.id)}`,
     ].join('\n'),
   };
 }
@@ -205,9 +211,9 @@ export function requestRejectedEmail(to: string, hoaName: string): EmailMessage 
 export function requestsWaitingEmail(
   to: string,
   appUrl: string,
-  waiting: { readonly hoaName: string; readonly count: number },
+  waiting: { readonly hoaId: number; readonly hoaName: string; readonly count: number },
 ): EmailMessage {
-  const { hoaName, count } = waiting;
+  const { hoaId, hoaName, count } = waiting;
   return {
     to,
     subject: `Join requests are waiting at ${hoaName}`,
@@ -217,7 +223,7 @@ export function requestsWaitingEmail(
         : `${String(count)} requests to join ${hoaName} have been waiting for 3 days or more.`,
       'A request expires after 30 days, and the person must then sign up again.',
       '',
-      `Approve or reject them here: ${appUrl}/requests`,
+      `Approve or reject them here: ${appUrl}${pageOf('/requests', hoaId)}`,
     ].join('\n'),
   };
 }

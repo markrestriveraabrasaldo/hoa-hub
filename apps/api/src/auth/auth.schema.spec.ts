@@ -88,32 +88,34 @@ describe('accounts', () => {
 });
 
 describe('memberships', () => {
-  it('allows one membership per account that has not been removed', async () => {
+  it('allows one membership per account in each HOA that has not been removed', async () => {
     const accountId = await createAccount('ana.reyes@hoa-hub.test');
     const first = await createHoaWithLot('Greenfield Village');
     const second = await createHoaWithLot('Riverside Homes');
-    await addMembership({
-      accountId,
-      hoaId: first.hoaId,
-      role: 'hoa_member',
-      status: 'active',
-      lotId: first.lotId,
-      residency: 'owner',
-    });
+    const member = { accountId, role: 'hoa_member', residency: 'owner' } as const;
+    await addMembership({ ...member, ...first, status: 'active' });
+    await addMembership({ ...member, ...second, status: 'pending' });
 
     const rejectedBy = await constraintThatRejects(
-      addMembership({
-        accountId,
-        hoaId: second.hoaId,
-        role: 'hoa_member',
-        status: 'pending',
-        lotId: second.lotId,
-        residency: 'tenant',
-      }),
+      addMembership({ ...member, ...first, status: 'pending' }),
     );
 
-    expect(rejectedBy).toBe('memberships_one_per_account');
-    await expect(countMemberships()).resolves.toBe(1);
+    expect(rejectedBy).toBe('memberships_one_per_account_and_hoa');
+    await expect(countMemberships()).resolves.toBe(2);
+  });
+
+  it('allows a guard no more than one place', async () => {
+    const accountId = await createAccount('rico.santos@hoa-hub.test');
+    const first = await createHoaWithLot('Greenfield Village');
+    const second = await createHoaWithLot('Riverside Homes');
+    const guard = { accountId, role: 'security', status: 'active' } as const;
+    await addMembership({ ...guard, hoaId: first.hoaId });
+
+    const rejectedBy = await constraintThatRejects(
+      addMembership({ ...guard, hoaId: second.hoaId }),
+    );
+
+    expect(rejectedBy).toBe('memberships_one_for_guards_and_estates');
   });
 
   it('allows a new membership once the earlier one is removed', async () => {

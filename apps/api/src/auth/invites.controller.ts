@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, Public } from './access.js';
+import { AboutTheAccount, Allow, CurrentCaller, CurrentSessionId, Public } from './access.js';
 import {
   emailSchema,
   linkTokenSchema,
@@ -72,5 +72,18 @@ export class InvitesController {
   @HttpCode(204)
   async accept(@Body({ schema: acceptSchema }) body: AcceptInput): Promise<void> {
     await this.invites.accept(body.token, { name: body.name, password: body.password });
+  }
+
+  /** For someone who has an account. The invite names the HOA, and not the one that is open. */
+  @Allow('signed_in')
+  @AboutTheAccount()
+  @Post('accept-signed-in')
+  @HttpCode(204)
+  async acceptSignedIn(
+    @CurrentCaller() caller: Caller,
+    @CurrentSessionId() sessionId: number,
+    @Body({ schema: lookUpSchema }) body: LookUpInput,
+  ): Promise<void> {
+    await this.invites.acceptSignedIn(caller, sessionId, body.token);
   }
 }

@@ -10,6 +10,7 @@ import { ForbiddenError, InvalidInputError, NotFoundError } from '../errors/app-
 import { type Day, dayIn } from './hoa-calendar.js';
 import { type LotMoney, lockLots, moneyOf } from './ledger.js';
 import { sinceTheyJoined } from '../auth/since-joined.js';
+import { nameUnlessErased } from '../auth/erased.js';
 import { type PaymentStory, storyOf } from './payment-story.js';
 import { type Centavos, formatAmount } from './money.js';
 import {
@@ -494,6 +495,4 @@ export function fieldProblem(field: string, message: string): InvalidInputError 
 }
 
 /** Who sent it. Empty when the person's details were erased. Join `accounts` to it. */
-export const submittedBy = sql<
-  string | null
->`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`;
+export const submittedBy = nameUnlessErased(accounts, payments.hoaId, payments.createdAt);

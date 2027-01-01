@@ -302,12 +302,17 @@ export const sessions = pgTable(
     userAgent: text(),
     // When the person typed their sign-in code. Only admins and Product Owners are asked for one.
     codePassedAt: timestamp({ withTimezone: true }),
+    // The place whose HOA is open on this device (add-second-hoa, Decision 2). Only the server writes it.
+    openMembershipId: bigint({ mode: 'number' }).references((): AnyPgColumn => memberships.id, {
+      onDelete: 'set null',
+    }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     unique('sessions_token_unique').on(table.token),
     index('sessions_account_id_index').on(table.accountId),
+    index('sessions_open_membership_id_index').on(table.openMembershipId),
   ],
 );
 
@@ -355,6 +360,10 @@ export const memberships = pgTable(
     joinedAt: timestamp({ withTimezone: true }),
     // The person stopped the emails of Important announcements (add-announcements, Decision 13). Nobody else is shown this.
     announcementEmailsOff: boolean().notNull().default(false),
+    // When the person last changed to this HOA. The newest opens at their next sign-in (add-second-hoa, Decision 2).
+    lastOpenedAt: timestamp({ withTimezone: true }),
+    // When this HOA erased the person's details (Decision 10). The account may still be in use in another HOA.
+    erasedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     // For a removed person this is when they were removed: nothing changes the row after that.
     updatedAt: updatedAt(),
@@ -382,12 +391,20 @@ export const memberships = pgTable(
       columns: [table.lotId, table.hoaId],
       foreignColumns: [lots.id, lots.hoaId],
     }),
-    // Design Decision 1: one membership per account. A rejected or
+    // One place for an account in each HOA (add-second-hoa, Decision 1). A rejected or
     // expired request does not count, because the person may ask to join again. A
-    // removed one does not either.
-    uniqueIndex('memberships_one_per_account')
-      .on(table.accountId)
+    // removed one does not either. `addPlace` checks what an index cannot.
+    uniqueIndex('memberships_one_per_account_and_hoa')
+      .on(table.accountId, table.hoaId)
       .where(sql`${table.status} NOT IN ('removed', 'rejected', 'expired')`),
+    // A guard and the people of an estate have one such place at most.
+    uniqueIndex('memberships_one_for_guards_and_estates')
+      .on(table.accountId)
+      .where(
+        sql`(${table.role} = 'security' OR ${table.estateId} IS NOT NULL) AND ${table.status} NOT IN ('removed', 'rejected', 'expired')`,
+      ),
+    // Every place an account has or had, such as to sign in.
+    index('memberships_account_id_index').on(table.accountId),
     index('memberships_hoa_id_status_index').on(table.hoaId, table.status),
     index('memberships_estate_id_status_index').on(table.estateId, table.status),
     index('memberships_lot_id_index').on(table.lotId),

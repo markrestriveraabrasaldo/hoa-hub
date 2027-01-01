@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS = {
   signInCodeLocked: 'sign_in_code_locked',
   signInCodeTurnedOff: 'sign_in_code_turned_off',
   passwordReset: 'password_reset',
+  passwordChanged: 'password_changed',
   inviteSent: 'invite_sent',
   inviteAccepted: 'invite_accepted',
   memberApproved: 'member_approved',
@@ -55,14 +56,26 @@ export const AREA_AUDIT_ACTIONS = {
 } as const;
 export type AreaAuditAction = (typeof AREA_AUDIT_ACTIONS)[keyof typeof AREA_AUDIT_ACTIONS];
 
+/** What only an admin has. The trail of an HOA where they are a resident says nothing of it. */
+const ONLY_OF_ADMINS: ReadonlySet<AuditAction> = new Set<AuditAction>([
+  AUDIT_ACTIONS.signInCodeSetUp,
+  AUDIT_ACTIONS.signInCodeLocked,
+  AUDIT_ACTIONS.signInCodeTurnedOff,
+]);
+
 /**
- * Records something that happened to an account while nobody was signed in,
- * such as a lockout, in the audit trail of the HOA or estate the account belongs
- * to (design Decision 10). An account with neither, such as a Product Owner's,
- * gets an entry that belongs to nobody.
+ * Records something that happened to an account and not in an HOA, such as a
+ * lockout or a new password. Each HOA where the person has an active place gets
+ * an entry of its own, and none names another (add-second-hoa, Decision 13).
+ * An entry about a sign-in code goes only to where they are an admin: a
+ * resident has none, so it would say that they are an admin somewhere else.
+ *
+ * Without an active place it goes to the HOA of their newest request. An
+ * account with neither, such as a Product Owner's, gets an entry that belongs
+ * to nobody.
  *
  * `tx` must be a transaction across all HOAs (`HoaScope.runAcrossHoas`): the
- * account's HOA is what is being looked up.
+ * account's HOAs are what is being looked up.
  */
 export async function recordAccountEvent(
   tx: Transaction,
@@ -73,19 +86,31 @@ export async function recordAccountEvent(
     readonly actorAccountId: number | null;
   },
 ): Promise<void> {
-  const [membership] = await tx
-    .select({ hoaId: memberships.hoaId, estateId: memberships.estateId })
+  const places = await tx
+    .select({
+      hoaId: memberships.hoaId,
+      estateId: memberships.estateId,
+      role: memberships.role,
+      status: memberships.status,
+    })
     .from(memberships)
     .where(and(eq(memberships.accountId, event.accountId), ne(memberships.status, 'removed')))
     // Someone whose request was rejected or expired may have signed up again. The newest one counts.
-    .orderBy(desc(memberships.id))
-    .limit(1);
-  await tx.insert(auditEntries).values({
-    hoaId: membership?.hoaId ?? null,
-    estateId: membership?.estateId ?? null,
-    actorAccountId: event.actorAccountId,
-    action: event.action,
-    targetType: 'account',
-    targetId: event.accountId,
-  });
+    .orderBy(desc(memberships.id));
+  const active = places.filter(({ status }) => status === 'active');
+  const told = ONLY_OF_ADMINS.has(event.action)
+    ? active.filter(({ role }) => role === 'hoa_admin' || role === 'estate_admin')
+    : active.length > 0
+      ? active
+      : places.slice(0, 1);
+  const owners = told.map(({ hoaId, estateId }) => ({ hoaId, estateId }));
+  await tx.insert(auditEntries).values(
+    (owners.length > 0 ? owners : [{ hoaId: null, estateId: null }]).map((owner) => ({
+      ...owner,
+      actorAccountId: event.actorAccountId,
+      action: event.action,
+      targetType: 'account',
+      targetId: event.accountId,
+    })),
+  );
 }

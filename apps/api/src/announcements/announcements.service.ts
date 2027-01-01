@@ -6,6 +6,7 @@ import { accounts, auditEntries, type HoaRole, hoas, memberships } from '../auth
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { RemovalSteps } from '../auth/removal-steps.js';
+import { nameUnlessErased } from '../auth/erased.js';
 import { ForbiddenError, InvalidInputError, NotFoundError } from '../errors/app-errors.js';
 import { FileStorage, newFileKey } from '../files/file-storage.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
@@ -196,7 +197,7 @@ export class AnnouncementsService implements OnModuleInit {
   onModuleInit(): void {
     this.jobs.everyHour('announcement_photo_cleanup', () => this.cleanUpPhotos(new Date()));
     // What the server knew about which posts a person had seen goes with them (Decision 1).
-    this.removalSteps.add(async (data, accountId) => {
+    this.removalSteps.add(async (data, { accountId }) => {
       await data.tx
         .delete(announcementViews)
         .where(data.owns(announcementViews, eq(announcementViews.accountId, accountId)));
@@ -812,9 +813,7 @@ async function readPosts(
       hasEnded: sql<boolean>`${ended(today)}`,
       endDatePassed: sql<boolean>`coalesce(${lt(announcements.endsOn, today)}, false)`,
       endedAt: announcements.endedAt,
-      postedBy: sql<
-        string | null
-      >`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`,
+      postedBy: nameUnlessErased(accounts, announcements.hoaId, announcements.createdAt),
       seen: sql<number>`(
         SELECT count(*)::int FROM ${announcementViews}
         INNER JOIN ${memberships} ON ${memberships.accountId} = ${announcementViews.accountId}

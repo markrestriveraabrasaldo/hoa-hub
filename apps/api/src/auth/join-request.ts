@@ -1,5 +1,11 @@
 import { and, desc, eq, gt, like, lt, sql } from 'drizzle-orm';
-import { EmailHasAccountError, JoinLinkNotValidError, TooManySignUpsError } from './auth-errors.js';
+import { addPlace, lockAccount } from './add-place.js';
+import {
+  EmailHasAccountError,
+  JoinLinkNotValidError,
+  NoActivePlaceError,
+  TooManySignUpsError,
+} from './auth-errors.js';
 import {
   accountCredentials,
   accounts,
@@ -62,16 +68,7 @@ export async function requestToJoin(
   request: JoinRequest,
   applicant: Applicant,
 ): Promise<JoinRequestResult> {
-  const [hoa] = await tx
-    .select({ id: hoas.id })
-    .from(hoas)
-    .where(eq(hoas.joinCode, request.joinCode))
-    .limit(1);
-  if (hoa === undefined) {
-    throw new JoinLinkNotValidError();
-  }
-  const lot = await lotForSignUp(new HoaData(tx, hoa.id), request.lotId);
-  await countSignUp(tx, request.networkHash);
+  const { hoa, lot } = await openJoinLink(tx, request);
 
   const details = { name: applicant.name, phone: request.phone };
   const emailVerified = 'googleId' in applicant;
@@ -89,7 +86,7 @@ export async function requestToJoin(
         outcome: 'has_account',
         accountId: existing.accountId,
         hoaId: hoa.id,
-        inThisHoa: existing.hoaId === hoa.id,
+        inThisHoa: existing.hoaIds.includes(hoa.id),
       };
     }
     accountId = existing.accountId;
@@ -131,15 +128,71 @@ export async function requestToJoin(
   } else {
     await savePasswordHash(tx, accountId, applicant.passwordHash);
   }
-  await tx.insert(memberships).values({
+  await addPlace(tx, {
     accountId,
     hoaId: hoa.id,
+    estateId: null,
     role: 'hoa_member',
     status: 'pending',
     lotId: lot.id,
     residency: request.residency,
   });
   return { outcome: 'requested', accountId, hoaId: hoa.id };
+}
+
+/** Where a signed-in person lives in the HOA they ask to join. The rest is in their account. */
+export type SecondJoinRequest = Omit<JoinRequest, 'phone'>;
+
+/**
+ * The same for someone who is signed in and has an HOA already
+ * (add-second-hoa, Decision 7). No account is made and none is changed. Asked
+ * twice, such as after the connection dropped, there is one request.
+ *
+ * `tx` must be a transaction across all HOAs: it is about another HOA than the
+ * one that is open.
+ */
+export async function requestToJoinAnother(
+  tx: Transaction,
+  request: SecondJoinRequest,
+  accountId: number,
+): Promise<{ readonly hoaId: number }> {
+  const { hoa, lot } = await openJoinLink(tx, request);
+  const { places, isProductOwner } = await lockAccount(tx, accountId);
+  const here = places.find(({ hoaId }) => hoaId === hoa.id);
+  if (here?.status === 'pending') {
+    return { hoaId: hoa.id };
+  }
+  if (!isProductOwner && here === undefined && !places.some(({ status }) => status === 'active')) {
+    throw new NoActivePlaceError();
+  }
+  await addPlace(tx, {
+    accountId,
+    hoaId: hoa.id,
+    estateId: null,
+    role: 'hoa_member',
+    status: 'pending',
+    lotId: lot.id,
+    residency: request.residency,
+  });
+  return { hoaId: hoa.id };
+}
+
+/** The HOA of the link and the lot in it. Counts the try, so nobody asks without end. */
+async function openJoinLink(
+  tx: Transaction,
+  { joinCode, lotId, networkHash }: Pick<JoinRequest, 'joinCode' | 'lotId' | 'networkHash'>,
+) {
+  const [hoa] = await tx
+    .select({ id: hoas.id })
+    .from(hoas)
+    .where(eq(hoas.joinCode, joinCode))
+    .limit(1);
+  if (hoa === undefined) {
+    throw new JoinLinkNotValidError();
+  }
+  const lot = await lotForSignUp(new HoaData(tx, hoa.id), lotId);
+  await countSignUp(tx, networkHash);
+  return { hoa, lot };
 }
 
 /** Refuses the 11th sign-up in an hour. Counts every one, so the refusal says nothing about the email. */
@@ -157,23 +210,28 @@ async function countSignUp(tx: Transaction, hash: string): Promise<void> {
   await tx.insert(signUpAttempts).values({ networkHash: hash });
 }
 
-type ExistingAccount =
-  | { readonly state: 'taken'; readonly accountId: number; readonly hoaId: number | undefined }
+export type ExistingAccount =
+  /** `hoaIds` are the HOAs it is in or asked to join. */
+  | { readonly state: 'taken'; readonly accountId: number; readonly hoaIds: readonly number[] }
   /** Signed up less than a minute ago and has not opened the link yet. */
-  | { readonly state: 'just_asked'; readonly accountId: number; readonly wasRemoved: boolean }
+  | ({ readonly state: 'just_asked' } & CanComeBack)
   /** Its request was rejected or expired, this HOA or estate removed the person, or nobody ever proved the email is theirs. */
-  | {
-      readonly state: 'can_start_over';
-      readonly accountId: number;
-      readonly wasRemoved: boolean;
-    };
+  | ({ readonly state: 'can_start_over' } & CanComeBack);
+
+interface CanComeBack {
+  readonly accountId: number;
+  readonly wasRemoved: boolean;
+  /** Whether the email was ever proved to be theirs. */
+  readonly isProven: boolean;
+}
 
 /**
  * The account that has this email, as someone who wants to join this HOA or
  * estate finds it. Locks it until the transaction ends.
  *
- * Only the one that removed a person can take them back. Another HOA would
- * share one account with it, and so the person's details (design Decision 9a).
+ * Only one that removed a person can take them back this way, and only when no
+ * other still has them. Whoever is in an HOA signs in instead, and asks from
+ * there (`requestToJoinAnother`).
  */
 export async function findExisting(
   tx: Transaction,
@@ -203,19 +261,26 @@ export async function findExisting(
     .where(eq(memberships.accountId, accountId))
     .orderBy(desc(memberships.id));
 
-  const isOver = (place: (typeof places)[number]): boolean =>
-    place.status === 'rejected' ||
-    place.status === 'expired' ||
-    (place.status === 'removed' &&
-      place.hoaId === owner.hoaId &&
-      place.estateId === owner.estateId);
-  const maySignUpAgain = places.length > 0 && places.every(isOver);
+  const removedFrom = places.filter(({ status }) => status === 'removed');
+  const wasRemovedElsewhereOnly =
+    removedFrom.length > 0 &&
+    !removedFrom.some(
+      ({ hoaId, estateId }) => hoaId === owner.hoaId && estateId === owner.estateId,
+    );
+  const has = (one: (typeof places)[number]['status']): boolean =>
+    places.some(({ status }) => status === one);
+  const maySignUpAgain = places.length > 0 && !has('active') && !has('pending');
   // Without this, anyone could keep a resident out by signing up with their
   // address first, or wait inside the account until the resident verifies it.
-  const unproven =
-    !account.emailVerified && places.every((place) => isOver(place) || place.status === 'pending');
-  if (account.isProductOwner || !(maySignUpAgain || unproven)) {
-    return { state: 'taken', accountId, hoaId: places[0]?.hoaId ?? undefined };
+  const unproven = !account.emailVerified && !has('active');
+  if (account.isProductOwner || wasRemovedElsewhereOnly || !(maySignUpAgain || unproven)) {
+    return {
+      state: 'taken',
+      accountId,
+      hoaIds: places.flatMap(({ hoaId, status }) =>
+        hoaId !== null && (status === 'active' || status === 'pending') ? [hoaId] : [],
+      ),
+    };
   }
   const recentLinks = await tx.$count(
     linkTokens,
@@ -228,7 +293,8 @@ export async function findExisting(
   return {
     state: recentLinks > 0 ? 'just_asked' : 'can_start_over',
     accountId,
-    wasRemoved: places.some(({ status }) => status === 'removed'),
+    wasRemoved: removedFrom.length > 0,
+    isProven: account.emailVerified,
   };
 }
 

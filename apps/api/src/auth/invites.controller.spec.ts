@@ -130,6 +130,20 @@ describe('invitations', () => {
           estate: null,
           // An admin sets up a sign-in code before anything else opens.
           codeStep: role === 'hoa_admin' ? 'set_up' : null,
+          // The list of HOAs waits for the code too.
+          places:
+            role === 'hoa_admin'
+              ? []
+              : [
+                  {
+                    hoaId: greenfield.hoaId,
+                    hoaName: 'Greenfield Village',
+                    role,
+                    lotName: null,
+                    status: 'active',
+                    newThings: null,
+                  },
+                ],
         });
       },
     );
@@ -197,7 +211,7 @@ describe('invitations', () => {
 
       const answer = await accept(tokenSentTo(guard.email));
 
-      expect(answer).toMatchObject({ status: 409, body: { code: 'email_has_account' } });
+      expect(answer).toMatchObject({ status: 409, body: { code: 'sign_in_to_accept' } });
       expect(JSON.stringify(answer.body)).not.toContain('WC Village');
       await expect(membershipOf(guard.email)).resolves.toMatchObject([{ hoaId: other.hoaId }]);
     });

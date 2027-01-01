@@ -3,6 +3,7 @@ import { desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, memberships } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
+import { featureIsOn } from '../auth/hoa-features.js';
 import { HoaScope, type Transaction } from '../auth/hoa-scope.js';
 import { DATABASE, type Database } from '../database/database.js';
 import { InvalidInputError, NotFoundError } from '../errors/app-errors.js';
@@ -211,11 +212,19 @@ function isSamePolicy(one: SiteContent, other: SiteContent): boolean {
   );
 }
 
-/** One line in the bell of each active member and admin, in one statement (Decision 7). Not emailed. */
+/**
+ * One line in the bell of each active member and admin, in one statement
+ * (Decision 7). Not emailed. The pages are of the whole app, so the phone of
+ * someone in several HOAs is told once, by one that has phone notifications on.
+ */
 async function tellPeople(tx: Transaction): Promise<void> {
   await tx.execute(sql`
-    INSERT INTO ${notifications} (hoa_id, estate_id, account_id, news)
-    SELECT ${memberships.hoaId}, ${memberships.estateId}, ${memberships.accountId}, '{"kind":"pages_changed"}'::jsonb
+    INSERT INTO ${notifications} (hoa_id, estate_id, account_id, news, push_after)
+    SELECT ${memberships.hoaId}, ${memberships.estateId}, ${memberships.accountId}, '{"kind":"pages_changed"}'::jsonb,
+      CASE WHEN row_number() OVER (
+        PARTITION BY ${memberships.accountId}
+        ORDER BY ${featureIsOn(memberships.hoaId, 'phone_notifications')} DESC, ${memberships.id}
+      ) = 1 THEN now() END
     FROM ${memberships}
     WHERE ${memberships.status} = 'active' AND ${inArray(memberships.role, TOLD_ROLES)}
   `);

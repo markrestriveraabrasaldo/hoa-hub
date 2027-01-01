@@ -151,7 +151,9 @@ export class MemberRequestsService {
             eq(memberships.role, 'hoa_member'),
             eq(accounts.emailVerified, true),
           ),
-        );
+        )
+        // Waits for a removal of the same person in another HOA, which ends this request.
+        .for('update', { of: accounts });
       if (request === undefined) {
         throw new NotFoundError();
       }
@@ -188,7 +190,7 @@ export class MemberRequestsService {
 
     const message =
       decision === 'approved'
-        ? requestApprovedEmail(email, this.config.appUrl, hoaName)
+        ? requestApprovedEmail(email, this.config.appUrl, { id: hoaId, name: hoaName })
         : requestRejectedEmail(email, hoaName);
     return { emailSent: await this.tell(message, { accountId, hoaId }) };
   }

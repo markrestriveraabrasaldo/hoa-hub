@@ -3,6 +3,8 @@ import { and, desc, eq, gt, isNotNull, isNull, lte, ne, or, type SQL, sql } from
 import { AppConfig } from '../config/app-config.js';
 import { EmailSender } from '../email/email-sender.js';
 import { AppLogger } from '../logging/app-logger.js';
+import { accessHasEnded } from './access-ended.js';
+import { addPlace, lockAccount, standsAlone } from './add-place.js';
 import { AUDIT_ACTIONS, PRODUCT_OWNER_AUDIT_ACTIONS } from './audit.js';
 import { INVITE_LINK_DAYS, inviteEmail } from './auth-emails.js';
 import {
@@ -10,7 +12,9 @@ import {
   EmailCouldNotBeSentError,
   EmailHasAccountError,
   EmailSentRecentlyError,
+  InviteForSomeoneElseError,
   InviteNotValidError,
+  SignInToAcceptError,
 } from './auth-errors.js';
 import type { Page, PageInput } from './auth-input.js';
 import {
@@ -26,8 +30,9 @@ import {
 import { type Caller, hasGuards } from './caller.js';
 import { HoaScope, type Owner, type OwnerData, type Transaction } from './hoa-scope.js';
 import { InvalidInputError } from '../errors/app-errors.js';
-import { findExisting, startOver } from './join-request.js';
+import { type ExistingAccount, findExisting, startOver } from './join-request.js';
 import { EMAIL_RESEND_WAIT_SECONDS, hashLinkToken, newLinkToken } from './link-tokens.js';
+import { openPlace } from './places.service.js';
 import { savePasswordHash } from './password-credential.js';
 import { hashPassword } from './password-hashing.js';
 import { forgetSignInCode } from './sign-in-code.service.js';
@@ -44,7 +49,22 @@ export interface InviteDetails {
   readonly role: InvitedRole;
   /** The HOA or the estate it is for. The app itself for a Product Owner. */
   readonly organisation: string;
+  readonly accept: HowToAccept;
 }
+
+/**
+ * How the invited person accepts. Only whoever holds the secret of the link is
+ * told, and that is the owner of the email (add-second-hoa, Decision 8).
+ */
+export type HowToAccept =
+  /** They choose a name and a password: there is no account, or it has nobody's way in any more. */
+  | 'new_password'
+  /** Their account is there, so they sign in to it. */
+  | 'sign_in'
+  /** It is for a guard, and the account is used in another HOA. */
+  | 'needs_own_email'
+  /** The email belongs to an account that somebody else ended, or that cannot have this role. */
+  | 'not_possible';
 
 /** An invite that is stored but not emailed yet. Only `deliver` may see the token. */
 export interface PreparedInvite extends InviteRequest {
@@ -233,6 +253,8 @@ export class InvitesService {
           organisation: sql<string>`coalesce(${hoas.name}, ${estates.name}, 'HOA Hub')`,
           role: invites.role,
           email: invites.email,
+          hoaId: invites.hoaId,
+          estateId: invites.estateId,
         })
         .from(invites)
         .leftJoin(hoas, eq(hoas.id, invites.hoaId))
@@ -242,7 +264,8 @@ export class InvitesService {
       if (invite === undefined) {
         throw new InviteNotValidError();
       }
-      return invite;
+      const { organisation, role, email } = invite;
+      return { organisation, role, email, accept: await howToAccept(tx, invite) };
     });
   }
 
@@ -251,29 +274,16 @@ export class InvitesService {
    * email all come from the invite. In one transaction the link is used up and the
    * account, its password and its membership are made, or none of it is.
    *
-   * Someone the same HOA or estate removed gets their account back, with the name its history
-   * knows them by and the new password.
+   * Someone the same HOA or estate removed, and nobody else has, gets their account back, with the
+   * name its history knows them by and the new password. Whoever can sign in does that instead
+   * (`acceptSignedIn`): an invite is no way around a password.
    */
   async accept(token: string, person: { name: string; password: string }): Promise<void> {
     const passwordHash = await hashPassword(person.password);
 
     // Across HOAs, for the same reason as `lookUp`.
     const accepted = await this.scope.runAcrossHoas(async (tx) => {
-      // Marking it used is what makes it single-use: of two at once, one finds no row.
-      const [invite] = await tx
-        .update(invites)
-        .set({ acceptedAt: sql`now()` })
-        .where(usable(token))
-        .returning({
-          hoaId: invites.hoaId,
-          estateId: invites.estateId,
-          role: invites.role,
-          email: invites.email,
-        });
-      if (invite === undefined) {
-        throw new InviteNotValidError();
-      }
-
+      const invite = await useUp(tx, token);
       if (invite.role === 'product_owner') {
         const accountId = await becomeProductOwner(tx, invite.email, person.name);
         await savePasswordHash(tx, accountId, passwordHash);
@@ -288,26 +298,129 @@ export class InvitesService {
         .returning({ id: accounts.id });
       const accountId = account?.id ?? (await takeBack(tx, invite));
       await savePasswordHash(tx, accountId, passwordHash);
-      await tx.insert(memberships).values({
-        accountId,
-        hoaId: invite.hoaId,
-        estateId: invite.estateId,
-        role: invite.role,
-        status: 'active',
-      });
-      await tx.insert(auditEntries).values({
-        hoaId: invite.hoaId,
-        estateId: invite.estateId,
-        actorAccountId: accountId,
-        action: AUDIT_ACTIONS.inviteAccepted,
-        targetType: 'account',
-        targetId: accountId,
-        details: { role: invite.role },
-      });
+      await takePlace(tx, accountId, invite, invite.role);
       return { accountId, hoaId: invite.hoaId, estateId: invite.estateId };
     });
     this.logger.event('invite_accepted', accepted);
   }
+
+  /**
+   * The same for someone who has an account and is signed in to it. Their name
+   * and password stay. The new place opens on this device, because that is
+   * what they came for.
+   */
+  async acceptSignedIn({ accountId }: Caller, sessionId: number, token: string): Promise<void> {
+    // Across HOAs: the invite names the HOA, and it is not the one that is open.
+    const accepted = await this.scope.runAcrossHoas(async (tx) => {
+      const invite = await useUp(tx, token);
+      const [account] = await tx
+        .select({ email: accounts.email })
+        .from(accounts)
+        .where(eq(accounts.id, accountId));
+      if (account?.email !== invite.email) {
+        throw new InviteForSomeoneElseError();
+      }
+      if (invite.role === 'product_owner') {
+        // They would have both, and a Product Owner has no place in an HOA.
+        throw new EmailHasAccountError();
+      }
+      await lockAccount(tx, accountId);
+      const placeId = await takePlace(tx, accountId, invite, invite.role);
+      await openPlace(tx, { accountId, sessionId, placeId });
+      return { accountId, hoaId: invite.hoaId, estateId: invite.estateId };
+    });
+    this.logger.event('invite_accepted', accepted);
+  }
+}
+
+/** What an invite says about the place it gives. */
+type UsedInvite = Pick<typeof invites.$inferSelect, 'email' | 'hoaId' | 'estateId' | 'role'>;
+
+/** Marking it used is what makes it single-use: of two at once, one finds no row. */
+async function useUp(tx: Transaction, token: string): Promise<UsedInvite> {
+  const [invite] = await tx
+    .update(invites)
+    .set({ acceptedAt: sql`now()` })
+    .where(usable(token))
+    .returning({
+      hoaId: invites.hoaId,
+      estateId: invites.estateId,
+      role: invites.role,
+      email: invites.email,
+    });
+  if (invite === undefined) {
+    throw new InviteNotValidError();
+  }
+  return invite;
+}
+
+/** Makes the place of the invite, and tells the trail of that HOA or estate. */
+async function takePlace(
+  tx: Transaction,
+  accountId: number,
+  { hoaId, estateId }: UsedInvite,
+  role: InviteRole,
+): Promise<number> {
+  const owner = ownerFrom(hoaId, estateId);
+  // They asked to join as a resident there, and an admin answered with more than that.
+  if (owner.hoaId !== null) {
+    await tx
+      .delete(memberships)
+      .where(
+        and(
+          eq(memberships.accountId, accountId),
+          eq(memberships.hoaId, owner.hoaId),
+          eq(memberships.status, 'pending'),
+        ),
+      );
+  }
+  const placeId = await addPlace(tx, { accountId, ...owner, role, status: 'active' });
+  await tx.insert(auditEntries).values({
+    ...owner,
+    actorAccountId: accountId,
+    action: AUDIT_ACTIONS.inviteAccepted,
+    targetType: 'account',
+    targetId: accountId,
+    details: { role },
+  });
+  return placeId;
+}
+
+function ownerFrom(hoaId: number | null, estateId: number | null): Owner {
+  if (hoaId !== null) {
+    return { hoaId, estateId: null };
+  }
+  if (estateId !== null) {
+    return { hoaId: null, estateId };
+  }
+  throw new Error('This invite is for an HOA or an estate.');
+}
+
+/** Changes nothing. What is said here is checked again when the person accepts. */
+async function howToAccept(tx: Transaction, invite: UsedInvite): Promise<HowToAccept> {
+  const [account] = await tx
+    .select({ id: accounts.id, productOwnerUntil: accounts.productOwnerUntil })
+    .from(accounts)
+    .where(eq(accounts.email, invite.email));
+  if (account === undefined) {
+    return 'new_password';
+  }
+  if (invite.role === 'product_owner') {
+    return account.productOwnerUntil === null ? 'not_possible' : 'new_password';
+  }
+  if (canTakeBack(await findExisting(tx, invite.email, invite))) {
+    return 'new_password';
+  }
+  if (await accessHasEnded(tx, account.id)) {
+    return 'not_possible';
+  }
+  const { places } = await lockAccount(tx, account.id);
+  const isElsewhere = places.some(
+    ({ hoaId, estateId }) => hoaId !== invite.hoaId || estateId !== invite.estateId,
+  );
+  return isElsewhere && standsAlone({ role: invite.role, estateId: invite.estateId })
+    ? 'needs_own_email'
+    : 'sign_in';
 }
 
 /** The account of a new Product Owner, or the one of someone who was one before and was removed. Refuses any other. */
@@ -348,14 +461,20 @@ async function becomeProductOwner(tx: Transaction, email: string, name: string):
   return accountId;
 }
 
-/** Empties the account of a person the same HOA or estate removed, ready for a new password. Refuses any other account. */
-async function takeBack(
-  tx: Transaction,
-  invite: Pick<typeof invites.$inferSelect, 'email' | 'hoaId' | 'estateId'>,
-): Promise<number> {
+/** Nobody can sign in to it: this HOA or estate removed the person, or nobody ever proved that the email is theirs. */
+function canTakeBack(
+  existing: ExistingAccount,
+): existing is Exclude<ExistingAccount, { readonly state: 'taken' }> {
+  return existing.state !== 'taken' && (existing.wasRemoved || !existing.isProven);
+}
+
+/** Empties such an account, ready for a new password. Refuses any other account. */
+async function takeBack(tx: Transaction, invite: UsedInvite): Promise<number> {
   const existing = await findExisting(tx, invite.email, invite);
-  if (existing.state === 'taken' || !existing.wasRemoved) {
-    throw new EmailHasAccountError();
+  if (!canTakeBack(existing)) {
+    throw (await accessHasEnded(tx, existing.accountId))
+      ? new EmailHasAccountError()
+      : new SignInToAcceptError();
   }
   await startOver(tx, existing.accountId);
   await tx

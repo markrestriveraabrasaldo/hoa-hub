@@ -117,7 +117,7 @@ export class RequestDeadlinesService implements OnModuleInit {
     for (const email of admins) {
       try {
         await this.emailSender.send(
-          requestsWaitingEmail(email, this.config.appUrl, { hoaName, count: ids.length }),
+          requestsWaitingEmail(email, this.config.appUrl, { hoaId, hoaName, count: ids.length }),
         );
         sent += 1;
       } catch (error) {

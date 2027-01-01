@@ -37,6 +37,9 @@ import { PasswordChangeController } from './password-change.controller.js';
 import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { NewThings } from './new-things.js';
+import { PlacesController } from './places.controller.js';
+import { PlacesService } from './places.service.js';
 import { ProductOwnersController } from './product-owners.controller.js';
 import { ProductOwnersService } from './product-owners.service.js';
 import { PasswordSteps } from './password-steps.js';
@@ -48,6 +51,7 @@ import { SignInCodeService } from './sign-in-code.service.js';
 import { SignInController } from './sign-in.controller.js';
 import { SignInLockout } from './sign-in-lockout.js';
 import { SignInService } from './sign-in.service.js';
+import { SignOutSteps } from './sign-out-steps.js';
 import { SupportController } from './support.controller.js';
 import { SupportService } from './support.service.js';
 
@@ -55,6 +59,7 @@ import { SupportService } from './support.service.js';
 @Module({
   controllers: [
     SignInController,
+    PlacesController,
     AccountController,
     SignInCodeController,
     EmailVerificationController,
@@ -104,6 +109,9 @@ import { SupportService } from './support.service.js';
     LeavingService,
     PasswordSteps,
     RemovalSteps,
+    NewThings,
+    SignOutSteps,
+    PlacesService,
     SupportService,
     ProductOwnersService,
     AuditTrailService,
@@ -111,6 +119,6 @@ import { SupportService } from './support.service.js';
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
-  exports: [AUTH, HoaScope, PasswordSteps, RemovalSteps],
+  exports: [AUTH, HoaScope, NewThings, PasswordSteps, RemovalSteps, SignOutSteps],
 })
 export class AuthModule {}

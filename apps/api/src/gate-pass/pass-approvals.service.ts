@@ -7,13 +7,12 @@ import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
-import { submittedBy } from '../payments/payments.service.js';
 import { PASS_AUDIT_ACTIONS, recordPassEvent } from './gate-pass-audit.js';
 import { PassNotWaitingError } from './gate-pass-errors.js';
 import { passes } from './gate-pass.schema.js';
 import { NotificationsService, notifyMaker } from './notifications.service.js';
 import { approvableUntil, statusAt } from './pass-status.js';
-import { passColumns, type PassView } from './passes.service.js';
+import { makerOf, passColumns, type PassView } from './passes.service.js';
 
 export interface WaitingPass extends PassView {
   readonly lot: Named;
@@ -42,7 +41,7 @@ export class PassApprovalsService {
         .select({
           ...passColumns,
           lot: { id: lots.id, name: lots.name },
-          createdBy: submittedBy,
+          createdBy: makerOf,
         })
         .from(passes)
         .innerJoin(lots, eq(lots.id, passes.lotId))

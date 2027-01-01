@@ -3,6 +3,7 @@ import { alias, type AnyPgColumn, unionAll } from 'drizzle-orm/pg-core';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import { accounts, hoas, lots } from '../auth/auth.schema.js';
 import type { Transaction } from '../auth/hoa-scope.js';
+import { nameUnlessErased } from '../auth/erased.js';
 import type { Day } from '../payments/hoa-calendar.js';
 import {
   gateEvents,
@@ -152,7 +153,7 @@ function onDay(at: AnyPgColumn, day: Day, { timeZone }: Seen): SQL {
   return sql`${at} >= ${midnight(0)} AND ${at} < ${midnight(1)}`;
 }
 
-const guard = sql<string | null>`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`;
+const guard = nameUnlessErased(accounts, gateEvents.hoaId, gateEvents.createdAt);
 
 const ofPass = {
   visitorName: passes.visitorName,

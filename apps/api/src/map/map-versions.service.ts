@@ -4,6 +4,7 @@ import { accounts } from '../auth/auth.schema.js';
 import type { Page, PageInput } from '../auth/auth-input.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { nameOrErased } from '../auth/erased.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { copyShapes, type Draft, dropRemovedLots, findDraft } from './draft.js';
 import { releaseLock, requireLock } from './editing-lock.js';
@@ -144,7 +145,7 @@ export class MapVersionsService {
         .select({
           number: mapVersions.number,
           publishedAt: mapVersions.publishedAt,
-          publishedBy: accounts.name,
+          publishedBy: nameOrErased(accounts, mapVersions.hoaId, mapVersions.publishedAt),
           editedBySupport: mapVersions.editedBySupport,
           status: mapVersions.status,
         })

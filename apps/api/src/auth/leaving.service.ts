@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { AUDIT_ACTIONS } from './audit.js';
@@ -16,12 +16,19 @@ import {
   sessions,
 } from './auth.schema.js';
 import { type Caller, placeIdOf } from './caller.js';
-import { HoaData, HoaScope, type Owner, type OwnerData } from './hoa-scope.js';
+import { lockAccount } from './add-place.js';
+import { ERASED_NAME } from './erased.js';
+import {
+  acrossHoasWithin,
+  HoaData,
+  HoaScope,
+  type Owner,
+  type OwnerData,
+  type Transaction,
+} from './hoa-scope.js';
 import { peopleOf } from './people.js';
 import { RemovalSteps } from './removal-steps.js';
 
-/** What history shows in place of the name of a person whose details were erased. */
-export const ERASED_NAME = 'Former resident';
 /** Ends the email that stands in for an erased one. `.invalid` can never be a real address. */
 export const ERASED_EMAIL_ENDING = '@erased.invalid';
 
@@ -36,8 +43,10 @@ export class LeavingService {
 
   /**
    * Removes a member, a guard or an admin from the caller's HOA or estate. In one
-   * transaction their membership ends and every device they use is signed out,
-   * and the other modules do their part (`RemovalSteps`).
+   * transaction their place ends, and the other modules do their part
+   * (`RemovalSteps`). When it was their last one, every device they use is signed
+   * out too, and requests to join elsewhere that still wait are gone
+   * (add-second-hoa, Decision 9). The caller is never told which of the two it was.
    * The account and its history stay. Removing someone twice changes nothing.
    */
   async remove(caller: Caller, memberId: number): Promise<void> {
@@ -81,9 +90,11 @@ export class LeavingService {
         .update(memberships)
         .set({ status: 'removed', updatedAt: sql`now()` })
         .where(data.owns(memberships, eq(memberships.id, memberId)));
-      await data.tx.delete(sessions).where(eq(sessions.accountId, person.accountId));
+      const wasLastPlace = await acrossHoasWithin(data.tx, (tx) =>
+        endAccessWithLastPlace(tx, person.accountId),
+      );
       if (data instanceof HoaData) {
-        await this.steps.run(data, person.accountId);
+        await this.steps.run(data, { accountId: person.accountId, wasLastPlace });
       }
       await data.tx.insert(auditEntries).values({
         ...data.owner,
@@ -111,8 +122,12 @@ export class LeavingService {
   }
 
   /**
-   * Takes the name, email and phone out of every place that holds them. The
+   * Takes the name, email and phone of someone away from this HOA or estate. The
    * rows stay, so history still points at someone. Erasing twice changes nothing.
+   *
+   * The account is erased with it, unless the person is still in another HOA.
+   * Then only this HOA stops showing them (add-second-hoa, Decision 10). The
+   * caller gets the same answer.
    */
   private async eraseIn(data: OwnerData, caller: Caller, memberId: number): Promise<void> {
     const { tx, owner } = data;
@@ -122,7 +137,7 @@ export class LeavingService {
         role: memberships.role,
         status: memberships.status,
         email: accounts.email,
-        erasedAt: accounts.erasedAt,
+        erasedAt: sql<Date | null>`coalesce(${memberships.erasedAt}, ${accounts.erasedAt})`,
       })
       .from(memberships)
       .innerJoin(accounts, eq(accounts.id, memberships.accountId))
@@ -164,18 +179,12 @@ export class LeavingService {
         ),
       );
 
-    // An account must have an email of its own.
-    const placeholder = `erased-${String(accountId)}${ERASED_EMAIL_ENDING}`;
+    // Every place they had here, so that none of them shows the person again.
     await tx
-      .update(accounts)
-      .set({
-        name: erasedNameOf(owner, person.role),
-        email: placeholder,
-        phone: null,
-        erasedAt: sql`now()`,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(accounts.id, accountId));
+      .update(memberships)
+      .set({ erasedAt: sql`now()` })
+      .where(data.owns(memberships, eq(memberships.accountId, accountId)));
+    const placeholder = `erased-${String(accountId)}${ERASED_EMAIL_ENDING}`;
     // A guard or an admin came through an invite, which holds their email too.
     await tx
       .update(invites)
@@ -184,10 +193,14 @@ export class LeavingService {
     await tx
       .delete(invites)
       .where(data.owns(invites, eq(invites.email, email), isNull(invites.acceptedAt)));
-    // The ways to sign in go too. A linked Google account names a person.
-    await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
-    await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
-    await forgetSignInCode(tx, accountId);
+    await acrossHoasWithin(tx, (wide) =>
+      eraseAccountWithoutPlace(wide, {
+        accountId,
+        email,
+        placeholder,
+        name: erasedNameOf(owner, person.role),
+      }),
+    );
     await tx.insert(auditEntries).values({
       ...owner,
       actorAccountId: caller.accountId,
@@ -201,6 +214,63 @@ export class LeavingService {
       actorAccountId: caller.accountId,
     });
   }
+}
+
+/**
+ * After a place was removed: when no other one is active, every session ends and
+ * requests that still wait are gone. Says whether that was so.
+ */
+async function endAccessWithLastPlace(tx: Transaction, accountId: number): Promise<boolean> {
+  const { places } = await lockAccount(tx, accountId);
+  if (places.some(({ status }) => status === 'active')) {
+    return false;
+  }
+  await tx.delete(sessions).where(eq(sessions.accountId, accountId));
+  await tx
+    .delete(memberships)
+    .where(and(eq(memberships.accountId, accountId), eq(memberships.status, 'pending')));
+  return true;
+}
+
+/** Does nothing while the person has a place somewhere. */
+async function eraseAccountWithoutPlace(
+  tx: Transaction,
+  {
+    accountId,
+    email,
+    placeholder,
+    name,
+  }: {
+    readonly accountId: number;
+    readonly email: string;
+    readonly placeholder: string;
+    readonly name: string;
+  },
+): Promise<void> {
+  const { places } = await lockAccount(tx, accountId);
+  if (places.length > 0) {
+    return;
+  }
+  // An account must have an email of its own.
+  await tx
+    .update(accounts)
+    .set({
+      name,
+      email: placeholder,
+      phone: null,
+      erasedAt: sql`now()`,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(accounts.id, accountId));
+  // Another HOA that they left before may have invited them too.
+  await tx
+    .update(invites)
+    .set({ email: placeholder })
+    .where(and(eq(invites.email, email), isNotNull(invites.acceptedAt)));
+  // The ways to sign in go too. A linked Google account names a person.
+  await tx.delete(accountCredentials).where(eq(accountCredentials.ownerAccountId, accountId));
+  await tx.delete(linkTokens).where(eq(linkTokens.value, String(accountId)));
+  await forgetSignInCode(tx, accountId);
 }
 
 /** Nobody lives in an estate itself, so its history says what the person did there. */

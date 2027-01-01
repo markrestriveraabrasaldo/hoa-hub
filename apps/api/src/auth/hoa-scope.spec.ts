@@ -69,6 +69,8 @@ function memberOf(hoa: SeededHoa): Caller {
       features: ['dues', 'gate_passes', 'map'],
     },
     estateMembership: undefined,
+    activePlaces: 1,
+    isAdminSomewhere: false,
   };
 }
 

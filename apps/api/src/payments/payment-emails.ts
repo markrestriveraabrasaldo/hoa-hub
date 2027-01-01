@@ -1,3 +1,4 @@
+import { pageOf } from '../auth/page-link.js';
 import type { EmailMessage } from '../email/email-sender.js';
 import { type Day, dayName, monthName } from './hoa-calendar.js';
 import { type Centavos, formatAmount } from './money.js';
@@ -20,11 +21,18 @@ export function billsOverdueEmail(
   to: string,
   appUrl: string,
   {
+    hoaId,
     hoaName,
     lotName,
     currency,
     bills,
-  }: { hoaName: string; lotName: string; currency: string; bills: readonly OverdueBill[] },
+  }: {
+    hoaId: number;
+    hoaName: string;
+    lotName: string;
+    currency: string;
+    bills: readonly OverdueBill[];
+  },
 ): EmailMessage {
   return {
     to,
@@ -39,7 +47,7 @@ export function billsOverdueEmail(
       ),
       '',
       'See your bills:',
-      `${appUrl}/bills`,
+      `${appUrl}${pageOf('/bills', hoaId)}`,
       '',
       'If you have already paid, you can ignore this email.',
     ].join('\n'),
@@ -50,7 +58,7 @@ export function billsOverdueEmail(
 export function noDuesAmountEmail(
   to: string,
   appUrl: string,
-  { hoaName, month }: { hoaName: string; month: Day },
+  { hoaId, hoaName, month }: { hoaId: number; hoaName: string; month: Day },
 ): EmailMessage {
   return {
     to,
@@ -59,7 +67,7 @@ export function noDuesAmountEmail(
       `No bills were made for ${monthName(month)}, because ${hoaName} has no monthly dues amount.`,
       '',
       'Set the amount, and bills start on the next 1st of the month:',
-      `${appUrl}/dues/monthly`,
+      `${appUrl}${pageOf('/dues/monthly', hoaId)}`,
     ].join('\n'),
   };
 }
@@ -68,7 +76,12 @@ export function noDuesAmountEmail(
 export function paymentNewsEmail(
   to: string,
   appUrl: string,
-  { hoaName, lotName, news }: { hoaName: string; lotName: string; news: PaymentNews },
+  {
+    hoaId,
+    hoaName,
+    lotName,
+    news,
+  }: { hoaId: number; hoaName: string; lotName: string; news: PaymentNews },
 ): EmailMessage {
   const { subject, lines } = wordsFor(news, lotName);
   return {
@@ -78,7 +91,7 @@ export function paymentNewsEmail(
       ...lines,
       '',
       `See the payments of ${lotName} at ${hoaName}:`,
-      `${appUrl}/bills/payments`,
+      `${appUrl}${pageOf('/bills/payments', hoaId)}`,
     ].join('\n'),
   };
 }

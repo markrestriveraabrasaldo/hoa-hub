@@ -167,6 +167,22 @@ export function runInEstate<T>(
   return runNamed(db, 'app.estate_id', estateId, (tx) => work(new EstateData(tx, estateId)));
 }
 
+/**
+ * A step of `HoaScope.run` that has to know of every HOA: whether the person
+ * it removes or erases has a place in another one (add-second-hoa, Decisions 9
+ * and 10). The rest of that transaction sees its own HOA only, as before.
+ */
+export async function acrossHoasWithin<T>(
+  tx: Transaction,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  await tx.execute(sql`SELECT set_config('app.all_hoas', 'on', true)`);
+  const result = await work(tx);
+  // Not in a `finally`: after an error the transaction is rolled back, and the setting with it.
+  await tx.execute(sql`SELECT set_config('app.all_hoas', '', true)`);
+  return result;
+}
+
 function runNamed<T>(
   db: Database,
   setting: 'app.hoa_id' | 'app.estate_id',

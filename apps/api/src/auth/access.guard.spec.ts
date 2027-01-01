@@ -272,9 +272,9 @@ describe('AccessGuard', () => {
 
         expect(await call('GET', 'hoa', cookie)).toEqual(REFUSED);
         expect(await call('POST', 'admin-action', cookie)).toEqual(REFUSED);
-        expect(await call('GET', 'me', cookie)).toEqual({
+        expect(await call('GET', 'me', cookie)).toMatchObject({
           status: 200,
-          body: { accountId, isProductOwner: false },
+          body: { accountId, isProductOwner: false, activePlaces: 0 },
         });
       },
     );

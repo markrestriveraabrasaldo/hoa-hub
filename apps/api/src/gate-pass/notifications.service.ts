@@ -13,6 +13,7 @@ import {
   type OwnerData,
   type Transaction,
 } from '../auth/hoa-scope.js';
+import { NewThings } from '../auth/new-things.js';
 import { AppConfig } from '../config/app-config.js';
 import { type EmailMessage, EmailSender } from '../email/email-sender.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
@@ -51,11 +52,13 @@ export class NotificationsService implements OnModuleInit {
     private readonly emailSender: EmailSender,
     private readonly config: AppConfig,
     private readonly jobs: ScheduledJobs,
+    private readonly newThings: NewThings,
     private readonly logger: AppLogger,
   ) {}
 
   onModuleInit(): void {
     this.jobs.everyHour('gate_emails', () => this.retry(new Date()));
+    this.newThings.countWith((caller) => this.countNew(caller));
   }
 
   /** What the caller was told, the newest first. Never anyone else's. */
@@ -332,7 +335,9 @@ async function findEmail(
     ownerName: found.hoaName ?? found.estateName ?? '',
     timeZone: await timeZoneOf(data),
     // An admin has their own page for a pass.
-    passPage: `${appUrl}/${role === 'hoa_admin' ? 'gate-passes' : 'passes'}`,
+    passList: role === 'hoa_admin' ? '/gate-passes' : '/passes',
+    appUrl,
+    hoaId: data.owner.hoaId,
   });
 }
 

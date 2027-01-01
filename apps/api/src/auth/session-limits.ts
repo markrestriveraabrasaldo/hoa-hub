@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { sessions } from './auth.schema.js';
-import { type Caller, isAdmin } from './caller.js';
+import { type Caller, isAdminAnywhere } from './caller.js';
 
 /** Every session ends this long after the sign-in (sign-in spec, "Session limits"). */
 export const SESSION_DAYS = 30;
@@ -18,6 +18,8 @@ const ADMIN_IDLE_MS = ADMIN_IDLE_HOURS * 60 * 60 * 1000;
 export interface LiveSession {
   readonly id: number;
   readonly updatedAt: Date;
+  /** Only an admin ever types a sign-in code. */
+  readonly codePassedAt: Date | null;
 }
 
 /**
@@ -38,11 +40,14 @@ export class SessionLimits {
    * the session is deleted and the caller must sign in again.
    *
    * The role is the caller's role now, not at sign-in, so a member who
-   * becomes an admin gets the shorter limit on their next request.
+   * becomes an admin gets the shorter limit on their next request. Someone who
+   * stops being one keeps it until they sign in again (second-hoa spec, "Not
+   * an admin any more").
    */
   async allow(session: LiveSession, caller: Caller): Promise<boolean> {
     const idleMs = Date.now() - session.updatedAt.getTime();
-    if (isAdmin(caller) && idleMs > ADMIN_IDLE_MS) {
+    const wasAdmin = session.codePassedAt !== null;
+    if ((wasAdmin || isAdminAnywhere(caller)) && idleMs > ADMIN_IDLE_MS) {
       await this.db.delete(sessions).where(eq(sessions.id, session.id));
       this.logger.event('session_ended_idle', { accountId: caller.accountId });
       return false;

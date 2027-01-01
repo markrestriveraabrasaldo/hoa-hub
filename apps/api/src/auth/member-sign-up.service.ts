@@ -5,11 +5,12 @@ import { AppLogger } from '../logging/app-logger.js';
 import { emailHasAccountEmail } from './auth-emails.js';
 import { EmailCouldNotBeSentError, EmailSentRecentlyError } from './auth-errors.js';
 import type { HomeInput } from './auth-input.js';
+import type { Caller } from './caller.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { type GoogleStart, GoogleSignInService } from './google-sign-in.service.js';
 import { HoaScope } from './hoa-scope.js';
 import { JoinLinksService } from './join-links.service.js';
-import { requestToJoin } from './join-request.js';
+import { requestToJoin, requestToJoinAnother, type SecondJoinRequest } from './join-request.js';
 import { LinkTokens } from './link-tokens.js';
 import { networkHash } from './network-address.js';
 import { hashPassword } from './password-hashing.js';
@@ -72,6 +73,22 @@ export class MemberSignUpService {
         throw error;
       }
     }
+  }
+
+  /**
+   * A signed-in person asks to join another HOA. Their account has the name,
+   * the email and the phone, which the admins there see.
+   */
+  async another(
+    { accountId }: Caller,
+    request: Omit<SecondJoinRequest, 'networkHash'>,
+    address: string,
+  ): Promise<void> {
+    // Across HOAs: the join link names the HOA, and it is not the one that is open.
+    const { hoaId } = await this.scope.runAcrossHoas((tx) =>
+      requestToJoinAnother(tx, { ...request, networkHash: this.networkHash(address) }, accountId),
+    );
+    this.logger.event('join_requested', { accountId, hoaId, with: 'account' });
   }
 
   /** Checks the link and the lot now, so a mistake shows before the trip to Google. */

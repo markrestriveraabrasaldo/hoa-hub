@@ -1,6 +1,7 @@
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { accounts, lots, type MembershipRole, memberships, type Residency } from './auth.schema.js';
+import { ERASED_NAME } from './erased.js';
 import type { OwnerData } from './hoa-scope.js';
 
 /** Someone who belongs to an HOA or an estate or was removed from it, with their personal details. */
@@ -24,12 +25,16 @@ export interface PersonView {
 /** A removed person's newer place in the same HOA or estate. There is one at most. */
 const newer = alias(memberships, 'newer');
 
+/** This HOA erased them, whose account may live on in another one, or the account itself is erased. */
+const isErased = sql<boolean>`(${accounts.erasedAt} IS NOT NULL OR ${memberships.erasedAt} IS NOT NULL)`;
+
 /** The columns of `PersonView`. Only for the person, their HOA's admins and the audited support view. */
 const personColumns = {
   id: memberships.id,
-  name: accounts.name,
-  email: sql<string | null>`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.email} END`,
-  phone: accounts.phone,
+  // An erased account holds the words that stand in for the name.
+  name: sql<string>`CASE WHEN ${accounts.erasedAt} IS NULL AND ${memberships.erasedAt} IS NOT NULL THEN ${ERASED_NAME} ELSE ${accounts.name} END`,
+  email: sql<string | null>`CASE WHEN NOT ${isErased} THEN ${accounts.email} END`,
+  phone: sql<string | null>`CASE WHEN NOT ${isErased} THEN ${accounts.phone} END`,
   role: memberships.role,
   lotName: lots.name,
   residency: memberships.residency,
@@ -37,7 +42,7 @@ const personColumns = {
     sql<Date | null>`CASE WHEN ${memberships.status} = 'removed' THEN ${memberships.updatedAt} END`.mapWith(
       memberships.updatedAt,
     ),
-  erased: sql<boolean>`${accounts.erasedAt} IS NOT NULL`,
+  erased: isErased,
   isBack: sql<boolean>`${newer.id} IS NOT NULL AND (${newer.status} = 'active' OR ${accounts.emailVerified})`,
 };
 

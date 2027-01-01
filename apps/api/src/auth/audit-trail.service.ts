@@ -13,6 +13,7 @@ import {
   type Residency,
 } from './auth.schema.js';
 import type { Caller } from './caller.js';
+import { isErasedIn, nameOrErased } from './erased.js';
 import { HoaScope } from './hoa-scope.js';
 import { ERASED_EMAIL_ENDING } from './leaving.service.js';
 
@@ -68,10 +69,10 @@ export class AuditTrailService {
           id: auditEntries.id,
           at: auditEntries.createdAt,
           action: auditEntries.action,
-          actorName: actors.name,
+          actorName: nameOrErased(actors, auditEntries.hoaId, auditEntries.createdAt),
           actorIsSupport: sql<boolean>`coalesce(${actors.isProductOwner}, false)`,
-          personName: people.name,
-          personErased: sql<boolean>`${people.erasedAt} IS NOT NULL`,
+          personName: nameOrErased(people, auditEntries.hoaId, auditEntries.createdAt),
+          personErased: isErasedIn(people, auditEntries.hoaId, auditEntries.createdAt),
           lotName: sql<string | null>`coalesce(${aboutLot.name}, ${homes.lotName})`,
           invitedEmail: sql<
             string | null

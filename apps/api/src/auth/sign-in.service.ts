@@ -8,8 +8,10 @@ import {
   WrongEmailOrPasswordError,
 } from './auth-errors.js';
 import { ACCESS_ENDED, AUTH, type Auth } from './auth.js';
+import { HoaScope } from './hoa-scope.js';
 import { hashPassword } from './password-hashing.js';
 import { SignInLockout } from './sign-in-lockout.js';
+import { SignOutSteps } from './sign-out-steps.js';
 
 /**
  * A refused sign-in is never answered sooner than this. It is longer than the
@@ -25,6 +27,8 @@ export type SessionCookies = readonly string[];
 export class SignInService {
   constructor(
     @Inject(AUTH) private readonly auth: Auth,
+    private readonly scope: HoaScope,
+    private readonly steps: SignOutSteps,
     private readonly lockout: SignInLockout,
     private readonly logger: AppLogger,
   ) {}
@@ -85,8 +89,19 @@ export class SignInService {
     return cookies;
   }
 
-  /** Ends the session on the server and returns the cookies that clear it in the browser. */
-  async signOut(cookie: string): Promise<SessionCookies> {
+  /**
+   * Ends the session on the server and returns the cookies that clear it in
+   * the browser. The device gets no more notifications, of any HOA.
+   */
+  async signOut(
+    cookie: string,
+    accountId: number,
+    deviceAddress: string | undefined,
+  ): Promise<SessionCookies> {
+    if (deviceAddress !== undefined) {
+      // Not about one HOA: a device belongs to the account.
+      await this.scope.runAcrossHoas((tx) => this.steps.run(tx, { accountId, deviceAddress }));
+    }
     const { headers } = await this.auth.api.signOut({
       headers: new Headers({ cookie }),
       returnHeaders: true,

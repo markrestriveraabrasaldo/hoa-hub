@@ -1,3 +1,4 @@
+import { pageOf } from '../auth/page-link.js';
 import type { EmailMessage } from '../email/email-sender.js';
 
 /** How much of the text an email carries. The rest is in the app. */
@@ -12,7 +13,12 @@ const START_LENGTH = 300;
 export function announcementEmail(
   to: string,
   post: { readonly id: number; readonly title: string; readonly text: string },
-  { hoaName, appUrl, stopToken }: { hoaName: string; appUrl: string; stopToken: string },
+  {
+    hoaId,
+    hoaName,
+    appUrl,
+    stopToken,
+  }: { hoaId: number; hoaName: string; appUrl: string; stopToken: string },
 ): EmailMessage {
   // By whole characters, so an emoji at the cut is not halved.
   const characters = Array.from(post.text);
@@ -31,7 +37,7 @@ export function announcementEmail(
       start,
       '',
       'Read all of it in the app:',
-      `${appUrl}/announcements/${String(post.id)}`,
+      `${appUrl}${pageOf(`/announcements/${String(post.id)}`, hoaId)}`,
       '',
       'You get this email because your HOA marked this announcement Important. To stop these emails:',
       // After the `#`, so the token never reaches a server log (SEC-7).
