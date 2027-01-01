@@ -4,6 +4,8 @@
  * the village or to its flight, while `pnpm dev` runs:
  *
  *   node e2e/record-village.mjs
+ *
+ * `SHAPE=wide` or `SHAPE=tall` draws only one of the two.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
@@ -12,8 +14,8 @@ const SITE = 'http://localhost:5173';
 const FOLDER = new URL('../apps/web/src/features/site/village-film/', import.meta.url);
 const FRAMES = 128;
 const SHAPES = [
-  { name: 'wide', width: 1280, height: 720, quality: 0.6 },
-  { name: 'tall', width: 540, height: 1080, quality: 0.6 },
+  { name: 'wide', width: 1920, height: 1080, scale: 1.5, quality: 0.65 },
+  { name: 'tall', width: 540, height: 1080, scale: 2, quality: 0.6 },
 ];
 
 const browser = await chromium.launch({
@@ -25,10 +27,10 @@ const browser = await chromium.launch({
 async function record(shape) {
   const { name } = shape;
   await mkdir(new URL(`${name}/`, FOLDER), { recursive: true });
-  // Drawn twice as large and made smaller, so that edges are smooth.
+  // Drawn larger and made smaller, so that edges are smooth.
   const page = await browser.newPage({
     viewport: { width: shape.width, height: shape.height },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: shape.scale,
   });
   await page.route('**/record', (route) =>
     route.fulfill({
@@ -95,5 +97,6 @@ async function record(shape) {
   process.stdout.write(`${name}: ${FRAMES / every} pictures, ${Math.round(size / 1024)} KB\n`);
 }
 
-await Promise.all(SHAPES.map(record));
+const only = process.env.SHAPE;
+await Promise.all(SHAPES.filter(({ name }) => only === undefined || name === only).map(record));
 await browser.close();

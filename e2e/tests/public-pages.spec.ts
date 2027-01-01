@@ -217,6 +217,67 @@ test.describe('once the pages are live', () => {
       .toBe(true);
   });
 
+  test('on the way back up, the first photo of the officers does not fill the screen', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const pickInMenu = async (name: RegExp) => {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page
+        .getByRole('navigation', { name: 'On this page' })
+        .getByRole('button', { name })
+        .click();
+    };
+    await expect(page.locator('.pin-spacer').first()).toBeAttached();
+    await pickInMenu(/How to join/);
+    await expect(page.locator('[data-part="join"]')).toBeInViewport();
+    await page.waitForTimeout(1500);
+    await pickInMenu(/For officers/);
+    // The widest that the photo gets once the page is back above the part, as a share of the window.
+    const widest = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          const part = document.querySelector('[data-part="officers"] .pin-spacer');
+          const photo = part?.querySelector('[class*="_frame_"]');
+          const start = performance.now();
+          let most = 0;
+          const look = () => {
+            if (part && photo && part.getBoundingClientRect().top > 0) {
+              most = Math.max(most, photo.getBoundingClientRect().width / window.innerWidth);
+            }
+            if (performance.now() - start < 3500) {
+              requestAnimationFrame(look);
+            } else {
+              done(most);
+            }
+          };
+          look();
+        }),
+    );
+    expect(widest).toBeGreaterThan(0);
+    expect(widest).toBeLessThan(0.6);
+  });
+
+  test('a finger on the screen stops a page that the menu set in motion', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.pin-spacer').first()).toBeAttached();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('button', { name: /For officers/ })
+      .click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    const moved = await page.evaluate(async () => {
+      document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
+      await new Promise((go) => setTimeout(go, 100));
+      const from = window.scrollY;
+      await new Promise((go) => setTimeout(go, 400));
+      return Math.abs(window.scrollY - from);
+    });
+    expect(moved).toBeLessThan(2);
+  });
+
   test('the menu leads to a part also when it is pressed before the motion of the page arrived', async ({
     page,
   }) => {
