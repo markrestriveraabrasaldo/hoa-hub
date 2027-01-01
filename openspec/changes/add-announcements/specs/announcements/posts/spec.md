@@ -44,6 +44,10 @@ A post MAY have one photo, a JPEG or a PNG. The server SHALL check that it is a 
 - **WHEN** the photo cannot be stored
 - **THEN** the post is not saved, what was typed stays, and the admin is told to try again
 
+#### Scenario: Post fails after the photo was stored
+- **WHEN** the photo is stored and the post is then refused
+- **THEN** the photo is removed from storage
+
 #### Scenario: Someone from another HOA asks for the photo
 - **WHEN** a person who may not see the post asks the server for its photo
 - **THEN** the server refuses
@@ -83,7 +87,7 @@ The app SHALL mark a post that a person has not seen yet, and the bell SHALL tel
 - **THEN** the post is no longer marked as new
 
 ### Requirement: Important announcements
-An admin SHALL be able to mark a post Important. Only then it SHALL also be emailed, once, to everyone who may see it. An HOA SHALL have at most 3 Important posts a day.
+An admin SHALL be able to mark a post Important when they post it. Only then it SHALL also be emailed, once, to everyone who may see it and has not stopped these emails. An edit SHALL NOT change whether a post is Important. An HOA SHALL have at most 3 Important posts a day.
 
 #### Scenario: Important post
 - **WHEN** an admin posts an Important announcement
@@ -101,13 +105,48 @@ An admin SHALL be able to mark a post Important. Only then it SHALL also be emai
 - **WHEN** an admin marks a fourth post of the same day Important
 - **THEN** the post is not saved, and the form says to post it without Important or tomorrow
 
+#### Scenario: Two admins post the third and fourth at once
+- **WHEN** an HOA has 2 Important posts today, and two admins post an Important one at the same moment
+- **THEN** one is saved and the other is refused
+
 #### Scenario: Edited
 - **WHEN** an Important post is edited
 - **THEN** no second email is sent
 
+#### Scenario: Edit tries to turn Important on or off
+- **WHEN** an edit is sent to the server with a different value for Important
+- **THEN** the server refuses it, the post is as it was, and no email is sent
+
 #### Scenario: Removed before the email went out
 - **WHEN** a person is removed, or the post is deleted, before their email was sent
 - **THEN** that email is not sent
+
+### Requirement: Stopping the emails
+Every Important email SHALL have a link that stops these emails for the person it was sent to, without signing in. A signed-in person SHALL be able to stop them and get them again on their Account page. Someone who stopped them SHALL still see every post in the app. Nobody else SHALL see or change this choice.
+
+#### Scenario: Link in the email
+- **WHEN** a member opens the link in an Important email and presses the button on that page
+- **THEN** the next Important post is not emailed to them, and they still see it in the app and the bell
+
+#### Scenario: Only opened
+- **WHEN** the link is opened and the button is not pressed
+- **THEN** nothing changes
+
+#### Scenario: Wrong link
+- **WHEN** someone opens a link with a token that is changed or unknown
+- **THEN** the page says the link does not work, and nobody's choice changes
+
+#### Scenario: Getting them again
+- **WHEN** the member turns the emails on again on their Account page
+- **THEN** the next Important post is emailed to them
+
+#### Scenario: Link cannot turn them on
+- **WHEN** someone uses the link of a person who stopped the emails
+- **THEN** the emails stay stopped, and nothing else about the account can be read or changed
+
+#### Scenario: Admin looks for who stopped
+- **WHEN** an HOA Admin or a Product Owner reads a post, its count or the members
+- **THEN** nothing says who stopped the emails
 
 ### Requirement: Reading only
 Nobody SHALL be able to comment on or react to a post. Each post SHALL show the HOA office contact for questions.

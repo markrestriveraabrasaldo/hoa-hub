@@ -13,7 +13,7 @@ It builds on `add-auth` for roles, HOA isolation and the audit trail, on `add-ho
 | Role | What they can do in this change |
 | --- | --- |
 | **HOA Admin** | Write, edit, pin, end and delete the announcements of their own HOA. Choose who sees each one. Mark one Important, so that it is also emailed. See how many people have seen it. |
-| **HOA Member** (owner or tenant) | Read the announcements of their HOA, with what is new marked. Get an email for an Important one. |
+| **HOA Member** (owner or tenant) | Read the announcements of their HOA, with what is new marked. Get an email for an Important one, and stop those emails if they want. |
 | **Security** | Read the announcements that are for everyone. Never the ones for residents only. |
 | **Product Owner** | Turn Announcements on or off for an HOA. Read them through the audited support view. They cannot post. |
 | **Estate Admin**, **Visitor** | Nothing. They never see announcements. |
@@ -23,7 +23,8 @@ It builds on `add-auth` for roles, HOA isolation and the audit trail, on `add-ho
 - **A post** has a title, a text and at most one photo. HOA Admins write it. It goes out at once.
 - **Who sees it.** For each post the admin picks **Everyone** (residents, guards and admins) or **Residents only** (without the guards). Admins of the HOA always see every post.
 - **In the app.** Residents and guards have a list of announcements, the newest first, with the pinned one on top. A new post is marked as new, and the bell says so.
-- **Important.** The admin can mark a post Important. Only then it is also emailed, once, to everyone who may see it. The email has the title, the start of the text and a link into the app. It never has the photo.
+- **Important.** The admin can mark a post Important. Only then it is also emailed, once, to everyone who may see it. The email has the title, the start of the text and a link into the app. It never has the photo. Important is set when the post goes out, and an edit cannot change it.
+- **Stopping the emails.** Every Important email has a link that stops them for that person, without signing in. The Account page has a switch to stop them or get them again. Such a person still sees every post in the app and the bell.
 - **Read only.** Nobody can comment or react. Under each post is the HOA office contact, for questions.
 - **End date.** Optional. At the end of that day the post leaves the list of residents and guards. Admins still find it under Ended.
 - **Pinned.** One post at a time can be pinned on top. Pinning another one takes the first one down.
@@ -43,7 +44,8 @@ It builds on `add-auth` for roles, HOA isolation and the audit trail, on `add-ho
 - SMS, and phone notifications while the app is closed.
 - A message from Product Owners to every HOA, and announcements of an estate.
 - Translating a post.
-- An email for a post that is not Important, and choosing not to get the emails.
+- An email for a post that is not Important.
+- Stopping the emails about passes and payments. Those stay as they are.
 
 ## Capabilities
 
@@ -79,10 +81,11 @@ Each item says how the change handles it, or marks it as an accepted risk.
 
 ### Misuse and abuse
 
-- **An admin fills inboxes with Important posts.** At most 3 Important posts a day for each HOA. Editing a post never emails again. Handled.
+- **An admin fills inboxes with Important posts.** At most 3 Important posts a day for each HOA. Editing a post never emails again, and an edit cannot turn Important on or off, so the limit cannot be got around. Two admins who post at the same moment cannot pass the limit together. Handled.
 - **An admin names or shames a resident**, such as a list of who has not paid. The form says not to name residents, and every post is in the audit trail with who wrote it. Accepted risk: the app cannot judge what a post says. The rules of the HOA handle it.
 - **A link in a post leads somewhere bad.** Web addresses are shown as text and cannot be pressed. Accepted risk: a reader can still copy one.
 - **A false post in the name of the HOA.** Only HOA Admins can post, each post is in the audit trail, and admins sign in with a code (`add-admin-sign-in-code`). Handled.
+- **Someone guesses or forwards a link that stops the emails.** The link is long and random, and is made for one person. All it can do is stop the announcement emails of that person. It cannot sign in, read anything or turn the emails on. Accepted risk: someone who gets a forwarded email can stop the emails of the person it was sent to, who can turn them on again on their Account page.
 - **Calling the server without the app.** Every route checks the role, the HOA and the switch. Handled, with tests.
 
 ### Permissions (who must NOT be able to do this)
@@ -93,6 +96,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - A person who waits for approval, was removed or is locked must not see any post or get any email. Handled, with tests.
 - An Estate Admin and a visitor must not see any post. Handled, with tests.
 - A Product Owner must not post. They read through the support view, and every look is recorded. Handled, with tests.
+- Nobody but the person themselves can turn their emails on again, and no admin sees who stopped them. Handled, with tests.
 - Nobody but an HOA Admin of that HOA sees the seen count, and nobody at all sees who has seen a post. Handled, with tests.
 
 ### Resident privacy
@@ -101,7 +105,8 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - To mark what is new and to count, the app remembers which person has seen which post. Only the count ever leaves the server. These marks are deleted with the post, and when a person is removed.
 - The photo is in private storage. Only people who may see the post can load it, through the app.
 - Emails go one by one. No reader sees the address of another.
-- Logs hold ids only, never a title, a text or an address.
+- Logs hold ids only, never a title, a text, an address or a link that stops the emails.
+- Who stopped the emails is known to the server only. Admins and Product Owners never see it.
 - Accepted risk: a reader can take a screenshot of a post, or forward the email.
 
 ### Edge cases
@@ -113,6 +118,9 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - **Two admins pin at the same moment.** One post ends up pinned.
 - **A pinned post reaches its end date.** It leaves the list, and nothing is pinned.
 - **A post is deleted while its emails go out.** The rest is not sent.
+- **Someone stops the emails while one is on its way.** Emails that were not sent yet are not sent.
+- **The link is pressed twice, or by an email program that checks links.** The emails stay stopped, and the page says so. An email program that only looks at the link changes nothing, because stopping needs one press on the page, or the one-click button of the email program.
+- **A post fails after its photo was stored, or a post is deleted.** The photo is removed from storage, and a daily job removes any that was left behind.
 - **The switch is turned off.** Posts and the bell news about them are hidden, and emails wait. Turned on again, everything is back, and emails younger than 3 days still go out.
 - **Very many posts.** The list loads 10 at a time.
 - **Time zones.** An end date ends at midnight in the time of the HOA.
@@ -132,14 +140,16 @@ Mark answered these as multiple choice on January 1, 2027.
 - Timing: a post goes out at once, with an optional end date.
 - Who read it: the admin sees a count only.
 - Announcements start off for every HOA until a Product Owner turns them on (the rule of `add-hoa-features`).
+- Stopping the emails: yes. A link in each Important email, and a switch on the Account page (Mark, after reading the pros and cons).
 
 **Assumptions added while writing (please check in review)**
 
 - One post can be pinned. Admins can edit and delete, a changed post says "Edited", and all of it is in the audit trail.
 - Title at most 100 characters, text at most 2,000. Plain text, and web addresses cannot be pressed.
 - The photo is a JPEG or PNG of at most 10 MB. PDF is out.
-- At most 3 Important posts a day for each HOA.
-- The email is sent once, when the post goes out. It has the title, the start of the text and a link, never the photo. There is no way to opt out of these emails in this change.
+- At most 3 Important posts a day for each HOA. Important is fixed when the post goes out (from the review of this proposal).
+- The link that stops the emails works without signing in and does not end. Getting the emails again needs the Account page.
+- The email is sent once, when the post goes out. It has the title, the start of the text and a link, never the photo.
 - A post counts as seen by a person once it was shown in their list or opened.
 - A post without an end date stays until an admin ends or deletes it. Ended posts stay for admins until they delete them.
 - Any HOA Admin can change or delete a post of another admin of the same HOA.
