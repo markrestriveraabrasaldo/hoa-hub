@@ -279,11 +279,21 @@ describe('who is signed in, in the frame of an admin', () => {
     }
   });
 
-  it('is not there for a member, who has an Account tab', async () => {
-    stubBackend({ 'GET auth/me': signedIn });
-    openApp('/bills');
+  it.each([
+    ['member', signedIn, '/bills'],
+    ['guard', signedInAsGuard, '/gate'],
+  ])('is there for a %s too, once', async (_, me, page) => {
+    stubBackend({ 'GET auth/me': me, [ACCOUNT]: answer(PEDRO_ACCOUNT) });
+    openApp(page);
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Your account' })).toHaveTextContent('PC');
+    });
+  });
 
-    expect(await screen.findByRole('link', { name: 'Account' })).toBeVisible();
+  it('is not on a page with a way back', async () => {
+    stubBackend({ 'GET auth/me': signedIn, [ACCOUNT]: answer(PEDRO_ACCOUNT) });
+    openApp('/bills/pay');
+    expect(await screen.findByRole('link', { name: 'Back to bills' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Your account' })).not.toBeInTheDocument();
   });
 });

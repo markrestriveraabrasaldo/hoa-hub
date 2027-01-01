@@ -119,6 +119,8 @@ describe('the bar and the list of HOAs', () => {
     expect(await bar()).toHaveAccessibleName(
       'Greenfield Village, Resident · Lot 9. Change HOA. 2 new in your other HOAs',
     );
+    // The initials of the person are in the bar, and not a second time beside the title.
+    expect(screen.getAllByRole('link', { name: 'Your account' })).toHaveLength(1);
     await user.click(await bar());
     const sheet = within(await list());
     expect(sheet.getByRole('button', { name: /Riverside Homes/ })).toHaveTextContent(

@@ -94,7 +94,7 @@ test('a member turns notifications on, turns a group off, and signs out', async 
   await expect(page.getByRole('heading', { name: 'Notifications on this phone' })).toBeHidden();
 
   // Within the app, because the stand-in forgets everything when a page loads again.
-  await page.getByRole('link', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   const phone = page.getByRole('switch', { name: 'Notifications on this phone' });
   await expect(phone).toBeChecked();
   const bills = page.getByRole('switch', { name: 'Payments and bills' });

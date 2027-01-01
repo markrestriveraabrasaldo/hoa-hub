@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -26,11 +26,6 @@ export function openApp(address: string) {
     user: userEvent.setup({ advanceTimers: advanceSetClock }),
     address: () => router.state.location.pathname,
     query: () => router.state.location.search,
-    goTo: async (path: string) => {
-      await act(async () => {
-        await router.navigate(path);
-      });
-    },
     /** Closes the app, as when someone closes the tab. */
     close: unmount,
   };

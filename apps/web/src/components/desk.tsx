@@ -1,11 +1,12 @@
 import { type ReactNode, use, useEffect, useId, useRef, useState } from 'react';
-import { Link, matchPath, NavLink, useLocation } from 'react-router';
+import { matchPath, NavLink, useLocation } from 'react-router';
 import { initialsOf } from '../lib/initials.ts';
 import { shortCount } from '../lib/short-count.ts';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 import { PageProblem } from './page-problem.tsx';
 import { PageTop } from './page-top.ts';
+import { PersonBadge } from './person-badge.tsx';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import { useTabMotion } from './use-tab-motion.ts';
 
@@ -95,14 +96,7 @@ export function Desk({ kicker, organisation, bar, menu, person, note, foot, chil
             <p className={styles.organisation}>{organisation}</p>
           </div>
         )}
-        <Link
-          to={person.to}
-          aria-label="Your account"
-          aria-current={isAtPerson ? 'page' : undefined}
-          className={styles.badge}
-        >
-          {person.name === undefined ? <TabIcon name="person" /> : initialsOf(person.name)}
-        </Link>
+        <PersonBadge person={person} />
         <nav
           aria-label="Main"
           className={litTab < 0 ? styles.menu : `${styles.menu} ${styles.lit}`}

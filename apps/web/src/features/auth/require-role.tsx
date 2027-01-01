@@ -210,6 +210,7 @@ export function MemberTabs({
   readonly isSubPage?: boolean;
 }) {
   const { data: me } = useQuery(meQuery);
+  const { data: account } = useQuery({ ...ownAccountQuery, enabled: me !== undefined });
   const shown = me === undefined ? undefined : tabsOf(me);
   // How many posts are new to them, on the News tab.
   const newPosts = useNewPosts(shown?.some(({ to }) => to === NEWS_PAGE) === true);
@@ -224,6 +225,7 @@ export function MemberTabs({
       organisation={me?.membership?.hoaName ?? me?.estate?.estateName ?? ''}
       {...barOf(me)}
       tabs={tabs}
+      person={{ to: '/account', name: account?.name }}
       isSubPage={isSubPage}
     >
       <BarSays value={saidByBar(me)}>

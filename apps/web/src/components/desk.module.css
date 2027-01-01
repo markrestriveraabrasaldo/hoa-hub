@@ -21,56 +21,6 @@
   background: var(--color-brand);
 }
 
-.withBar .badge[aria-current='page'] {
-  background: var(--color-tint);
-  color: var(--color-brand);
-}
-
-/* The ID card of the account page, as small as a button. */
-.badge {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--size-tap-min);
-  height: var(--size-tap-min);
-  padding-top: 7px;
-  border-radius: 7px;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
-  color: var(--color-brand);
-  font-size: var(--text-body-small-size);
-  font-weight: 800;
-  line-height: 1;
-  text-decoration: none;
-  transition:
-    background var(--time-quick),
-    color var(--time-quick),
-    transform var(--time-press);
-}
-
-/* The slot for the cord. */
-.badge::before {
-  position: absolute;
-  top: 6px;
-  left: calc(50% - 8px);
-  width: 16px;
-  height: 4px;
-  border-radius: 2px;
-  background: currentColor;
-  content: '';
-}
-
-.badge[aria-current='page'] {
-  background: var(--color-brand);
-  color: var(--color-on-brand);
-}
-
-.badge:active {
-  transform: translateY(2px);
-}
-
-.badge svg,
 .initials svg {
   fill: none;
   stroke: currentColor;
@@ -673,7 +623,6 @@
     color: var(--color-on-brand);
   }
 
-  .badge,
   .short,
   .item svg,
   .menu > .more,

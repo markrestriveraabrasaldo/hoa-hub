@@ -16,7 +16,7 @@ test('a member signs in, stays signed in, and signs out', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Bills' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome home' })).toBeVisible();
   await page.goto('/');

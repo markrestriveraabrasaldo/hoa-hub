@@ -85,6 +85,8 @@ describe('the first page after signing in', () => {
     await waitFor(() => {
       expect(Object.keys(sent).toSorted()).toEqual([
         'GET announcements/new-count',
+        // For the initials at the top.
+        'GET auth/account',
         'GET auth/me',
         'GET bills/own?page=1&pageSize=50',
         'GET notifications/new-count',

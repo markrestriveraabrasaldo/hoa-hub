@@ -30,6 +30,9 @@
 
 .bar {
   display: flex;
+  align-items: center;
+  padding-right: 16px;
+  background: var(--color-brand);
 }
 
 .subPage .tabs,
@@ -207,6 +210,11 @@
 
   .name {
     display: block;
+  }
+
+  .bar {
+    padding: 0;
+    background: none;
   }
 
   .tabs,
