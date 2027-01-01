@@ -332,6 +332,20 @@ describe('the audit trail page', () => {
       `Maria Lim ${typeof what === 'string' ? what : ''}`,
       'Announcements · ',
     ]),
+    // add-posts-for-phases-and-blocks, "Audit trail": what the places were called that day.
+    ...[
+      [true, 'Guards see it too'],
+      [false, 'Guards do not see it'],
+    ].map(([guardsSee, detail]): [object, string, string] => [
+      {
+        ...NOBODY,
+        action: 'announcement_posted',
+        details: { important: true, places: 'Phase 1, Block 5; Phase 2', guardsSee },
+        actorName: 'Maria Lim',
+      },
+      'Maria Lim posted an announcement for Phase 1, Block 5; Phase 2, marked Important',
+      `Announcements · ${String(detail)} · `,
+    ]),
     [
       {
         ...NOBODY,

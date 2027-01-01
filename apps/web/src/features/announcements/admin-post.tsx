@@ -19,7 +19,7 @@ import {
   showPostAgain,
 } from './announcements-api.ts';
 import styles from './announcements.module.css';
-import { PostLetter } from './post-parts.tsx';
+import { PostLetter, readerRows } from './post-parts.tsx';
 
 /** One post as an admin of the HOA sees it: as its readers do, with what only admins know and can do. */
 export function AdminPostView({ id, hoaName }: { readonly id: string; readonly hoaName: string }) {
@@ -48,6 +48,7 @@ function About({ post }: { readonly post: Post }) {
   const navigate = useNavigate();
   const [asksToDelete, setAsksToDelete] = useState(false);
   const { admin, id } = post;
+  const seenBy = admin?.seenBy ?? null;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['announcements'] });
   const change = useMutation({
     mutationFn: (what: 'pin' | 'unpin' | 'end' | 'show') => {
@@ -86,10 +87,7 @@ function About({ post }: { readonly post: Post }) {
     <>
       <Leaders
         items={[
-          {
-            label: 'Who sees it',
-            value: admin?.audience === 'residents' ? 'Residents only' : 'Everyone',
-          },
+          ...readerRows(post),
           { label: 'Important', value: post.isImportant ? 'Yes, emailed' : 'No' },
           { label: 'Posted by', value: admin?.postedBy ?? 'An admin' },
           hasEnded
@@ -100,10 +98,18 @@ function About({ post }: { readonly post: Post }) {
               },
           {
             label: 'Seen by',
-            value: `${String(admin?.seen ?? 0)} of ${String(admin?.readers ?? 0)}`,
+            value:
+              seenBy === null
+                ? 'Not counted'
+                : `${String(seenBy.seen)} of ${String(seenBy.readers)}`,
           },
         ]}
       />
+      {seenBy === null ? (
+        <p className={styles.hint}>
+          Fewer than 5 residents live there. A count would tell you who has read it.
+        </p>
+      ) : null}
       {hasEnded ? (
         <p className={styles.hint}>
           Ended. Only admins see it now.

@@ -22,12 +22,12 @@ const SEND = 'POST announcements';
 const SAVE = 'PATCH announcements/4';
 const ADMIN = {
   audience: 'everyone',
+  guardsSee: true,
   hasEnded: false,
   endDatePassed: false,
   endedOn: null,
   postedBy: 'Maria Lim',
-  seen: 84,
-  readers: 120,
+  seenBy: { seen: 84, readers: 120 },
 };
 const WATER = {
   id: 4,
@@ -40,6 +40,7 @@ const WATER = {
   editedOn: null,
   endsOn: null,
   isNew: false,
+  places: [],
   admin: ADMIN,
 };
 const page = (items: readonly object[]) =>

@@ -18,7 +18,8 @@ export type AnnouncementAuditAction =
 
 /**
  * Records what the caller did with a post, in the transaction that does it.
- * The entry holds ids, and for an Important post its day, and never a title or a text.
+ * The entry holds ids, for an Important post its day, and for one to some phases
+ * or blocks what these are called. It never holds a title or a text.
  */
 export async function recordAnnouncementEvent(
   { tx, hoaId }: HoaData,

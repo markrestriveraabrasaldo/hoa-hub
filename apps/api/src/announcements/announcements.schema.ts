@@ -8,13 +8,17 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { accounts, hoas } from '../auth/auth.schema.js';
+import { accounts, areas, hoas } from '../auth/auth.schema.js';
 import { createdAt, hoaRowSecurity, id } from '../database/columns.js';
 
-/** Who sees a post. Admins of the HOA always see every post. */
-export const AUDIENCES = ['everyone', 'residents'] as const;
+/**
+ * Who sees a post. `places` is the residents of some phases or blocks
+ * (add-posts-for-phases-and-blocks). Admins of the HOA always see every post.
+ */
+export const AUDIENCES = ['everyone', 'residents', 'places'] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 export const TITLE_LENGTH = 100;
@@ -36,6 +40,8 @@ export const announcements = pgTable(
     // Plain text. It is never read as HTML (Decision 10).
     body: text().notNull(),
     audience: text({ enum: AUDIENCES }).notNull(),
+    // Whether guards see a post for places. The other two audiences say it themselves.
+    guardsSee: boolean().notNull().default(false),
     isImportant: boolean().notNull(),
     isPinned: boolean().notNull().default(false),
     // The last day it shows, in the HOA's time. Empty when it has no end.
@@ -61,7 +67,14 @@ export const announcements = pgTable(
       'announcements_body_length',
       sql`char_length(${table.body}) BETWEEN 1 AND ${sql.raw(String(TEXT_LENGTH))}`,
     ),
-    check('announcements_audience_valid', sql`${table.audience} IN ('everyone', 'residents')`),
+    check(
+      'announcements_audience_valid',
+      sql`${table.audience} IN ('everyone', 'residents', 'places')`,
+    ),
+    check(
+      'announcements_guards_see_for_places',
+      sql`NOT ${table.guardsSee} OR ${table.audience} = 'places'`,
+    ),
     uniqueIndex('announcements_request_key').on(
       table.hoaId,
       table.authorAccountId,
@@ -73,6 +86,40 @@ export const announcements = pgTable(
       .where(sql`${table.isPinned}`),
     index('announcements_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
     hoaRowSecurity('announcements_hoa_scope', table.hoaId),
+  ],
+);
+
+/**
+ * The phases and blocks that a post for `places` goes to. No block means the
+ * whole area, and no area means lots that are in none. A post without rows
+ * here reaches nobody but the admins, and never everyone (Decision 3).
+ */
+export const announcementPlaces = pgTable(
+  'announcement_places',
+  {
+    id: id(),
+    hoaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => hoas.id),
+    announcementId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    // An area that a post names cannot be deleted, as one with lots cannot.
+    areaId: bigint({ mode: 'number' }).references(() => areas.id),
+    block: text(),
+  },
+  (table) => [
+    check(
+      'announcement_places_somewhere',
+      sql`${table.areaId} IS NOT NULL OR ${table.block} IS NOT NULL`,
+    ),
+    // Also serves as the index on the post (DB-6).
+    unique('announcement_places_once')
+      .on(table.announcementId, table.areaId, table.block)
+      .nullsNotDistinct(),
+    index('announcement_places_hoa_id_index').on(table.hoaId),
+    index('announcement_places_area_id_index').on(table.areaId),
+    hoaRowSecurity('announcement_places_hoa_scope', table.hoaId),
   ],
 );
 

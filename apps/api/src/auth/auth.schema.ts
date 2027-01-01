@@ -182,6 +182,12 @@ export const hoaAreas = pgTable(
   ],
 );
 
+/**
+ * The first number or letters after the word Block or Blk, in capitals, and
+ * without zeros in front of a number. `Block Lot 5` names no block.
+ */
+const BLOCK_IN_NAME = String.raw`upper(regexp_replace(substring("name" from '(?i)\m(?:block|blk)(?:[\s.#:-]*(?=[0-9])|[\s.#:-]+(?!lot\M))([0-9a-z]+)\M'), '^0+(?=[0-9])', ''))`;
+
 /** A lot in an HOA's lot list. Residents pick their lot from this list. */
 export const lots = pgTable(
   'lots',
@@ -193,10 +199,13 @@ export const lots = pgTable(
     name: text().notNull(),
     // The phase it is in, or the village when that has no phases. Empty while the HOA owns no area.
     areaId: bigint({ mode: 'number' }).references(() => areas.id),
+    // Worked out by the database from the name, so it is right after every rename: `3` for
+    // `Block 03, Lot 12`. Empty when the name has none (add-posts-for-phases-and-blocks, Decision 1).
+    block: text().generatedAlwaysAs(sql.raw(BLOCK_IN_NAME)),
     createdAt: createdAt(),
   },
   (table) => [
-    index('lots_hoa_id_area_id_index').on(table.hoaId, table.areaId),
+    index('lots_hoa_id_area_id_block_index').on(table.hoaId, table.areaId, table.block),
     index('lots_area_id_index').on(table.areaId),
     check('lots_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 100`),
     // Also serves as the index on hoa_id (DB-6).

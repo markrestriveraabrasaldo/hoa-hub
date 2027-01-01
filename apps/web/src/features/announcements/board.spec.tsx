@@ -25,6 +25,7 @@ const WATER = {
   editedOn: null,
   endsOn: null,
   isNew: false,
+  places: [],
 };
 const POOL = { ...WATER, id: 3, title: 'The pool is closed for cleaning', text: 'Until Thursday.' };
 const OFFICE = {

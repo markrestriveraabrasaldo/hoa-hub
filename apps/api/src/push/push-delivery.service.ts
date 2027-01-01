@@ -14,8 +14,8 @@ import {
   sql,
 } from 'drizzle-orm';
 import { announcements } from '../announcements/announcements.schema.js';
-import { forRole, isLocked, showing, todayIn } from '../announcements/readers.js';
-import { accounts, HOA_ROLES, type HoaRole, hoas, memberships } from '../auth/auth.schema.js';
+import { forReader, isLocked, type Reader, showing, todayIn } from '../announcements/readers.js';
+import { accounts, HOA_ROLES, hoas, memberships } from '../auth/auth.schema.js';
 import { featureIsOn, hasFeature } from '../auth/hoa-features.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { gateEvents } from '../gate-pass/gate-pass.schema.js';
@@ -292,7 +292,7 @@ export class PushDeliveryService implements OnModuleInit {
         return stop('group_off');
       }
     }
-    const facts = await this.factsOf(data, news, role, now);
+    const facts = await this.factsOf(data, news, { role, membershipId: person.membershipId }, now);
     if (facts === undefined) {
       return stop('post_not_showing');
     }
@@ -319,7 +319,7 @@ export class PushDeliveryService implements OnModuleInit {
   private async factsOf(
     data: HoaData,
     news: (typeof notifications.$inferSelect)['news'],
-    role: HoaRole,
+    reader: Reader,
     now: Date,
   ): Promise<NewsFacts | undefined> {
     const none: NewsFacts = {
@@ -350,7 +350,7 @@ export class PushDeliveryService implements OnModuleInit {
             announcements,
             eq(announcements.id, news.announcementId),
             showing(await todayIn(data, now)),
-            forRole(role),
+            forReader(reader),
           ),
         );
       return post === undefined

@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, eq, isNotNull, lte, type SQL, sql } from 'drizzle-orm';
-import { accounts, HOA_ROLES, hoas, memberships } from '../auth/auth.schema.js';
+import { accounts, hoas, memberships } from '../auth/auth.schema.js';
 import { featureIsOn, hasFeature } from '../auth/hoa-features.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { AppConfig } from '../config/app-config.js';
@@ -10,7 +10,7 @@ import { AppLogger } from '../logging/app-logger.js';
 import { notifications } from '../notifications/notifications.schema.js';
 import { announcementEmail } from './announcement-emails.js';
 import { announcements } from './announcements.schema.js';
-import { isLocked, showing, todayIn } from './readers.js';
+import { isLocked, isReaderOfPost, showing, todayIn } from './readers.js';
 import { StopLinks } from './stop-links.js';
 
 const MINUTE_MS = 60 * 1000;
@@ -158,13 +158,10 @@ export class AnnouncementMailerService implements OnModuleInit {
       .select({
         email: accounts.email,
         membershipId: memberships.id,
-        role: memberships.role,
         hoaName: hoas.name,
         postId: announcements.id,
         title: announcements.title,
         text: announcements.body,
-        audience: announcements.audience,
-        isShowing: sql<boolean>`${showing(today)}`,
       })
       .from(notifications)
       .innerJoin(
@@ -172,6 +169,7 @@ export class AnnouncementMailerService implements OnModuleInit {
         data.owns(
           announcements,
           sql`${announcements.id} = (${notifications.news} ->> 'announcementId')::bigint`,
+          showing(today),
         ),
       )
       .innerJoin(
@@ -179,20 +177,14 @@ export class AnnouncementMailerService implements OnModuleInit {
         data.owns(
           memberships,
           eq(memberships.accountId, notifications.accountId),
-          eq(memberships.status, 'active'),
+          isReaderOfPost(data),
           eq(memberships.announcementEmailsOff, false),
         ),
       )
       .innerJoin(accounts, and(eq(accounts.id, memberships.accountId), sql`NOT ${isLocked(now)}`))
       .innerJoin(hoas, eq(hoas.id, notifications.hoaId))
       .where(data.owns(notifications, eq(notifications.id, id), IS_ANNOUNCEMENT));
-    const role = HOA_ROLES.find((one) => one === found?.role);
-    if (
-      found === undefined ||
-      role === undefined ||
-      !found.isShowing ||
-      (role === 'security' && found.audience !== 'everyone')
-    ) {
+    if (found === undefined) {
       return undefined;
     }
     return announcementEmail(

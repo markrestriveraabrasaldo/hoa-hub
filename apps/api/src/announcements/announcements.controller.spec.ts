@@ -791,7 +791,11 @@ describe('announcements of an HOA', () => {
       await list(rico);
 
       const counts = async () =>
-        (await list(carlo)).items.map(({ id, admin }) => [id, admin?.seen, admin?.readers]);
+        (await list(carlo)).items.map(({ id, admin }) => [
+          id,
+          admin?.seenBy?.seen,
+          admin?.seenBy?.readers,
+        ]);
       // Maria wrote them. Carlo sees them now, which counts from the next look on.
       expect(await counts()).toEqual([
         [residents, 2, 4],

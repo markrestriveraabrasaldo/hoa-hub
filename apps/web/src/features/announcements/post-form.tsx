@@ -17,20 +17,34 @@ import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError } from '../../lib/form.ts';
 import {
   type Audience,
+  AUDIENCES,
   editPost,
   fetchNewPostFacts,
+  fetchPlaceChoices,
   fetchPost,
   MAX_PHOTO_BYTES,
   type NewPostFacts,
+  type Place,
+  type PlaceChoices,
   type Post,
   sendPost,
   TEXT_LENGTH,
   TITLE_LENGTH,
 } from './announcements-api.ts';
 import styles from './announcements.module.css';
-import { PostPhoto } from './post-parts.tsx';
+import { hasPlaces, PlacesField } from './places-field.tsx';
+import {
+  guardsText,
+  isSame,
+  pickable,
+  pickedNames,
+  placesText,
+  reachOf,
+  residentsText,
+} from './places.ts';
+import { PostPhoto, readerRows } from './post-parts.tsx';
 
-const FIELDS = ['title', 'text', 'photo', 'audience', 'endsOn'];
+const FIELDS = ['title', 'text', 'photo', 'audience', 'places', 'endsOn'];
 const PHOTO_HINT = 'Optional. One JPEG or PNG of at most 10 MB.';
 const COUNT = new Intl.NumberFormat('en');
 
@@ -48,22 +62,60 @@ function withPhoto(form: FormData, photo: File | undefined): FormData {
   return form;
 }
 
+const placesQuestion = (residents: number) =>
+  residents === 0
+    ? 'Post this now? No resident lives there yet.'
+    : `Post this to ${residentsText(residents)} now?`;
+
 /** The form of a new post, once it is known how many people it reaches and how many Important posts are left today. */
 export function NewPostForm() {
   const facts = useQuery({
     queryKey: ['announcements', 'about-new'],
     queryFn: ({ signal }) => fetchNewPostFacts(signal),
   });
-  return <Loaded query={facts}>{(loaded) => <NewPost facts={loaded} />}</Loaded>;
+  const places = useQuery({
+    queryKey: ['announcements', 'places'],
+    queryFn: ({ signal }) => fetchPlaceChoices(signal),
+    // Without them the form still posts to everyone and to all residents.
+    retry: false,
+  });
+  return (
+    <Loaded query={facts}>
+      {(loaded) => (
+        <NewPost
+          facts={loaded}
+          places={places.data}
+          placesFailed={places.isError && places.data === undefined}
+          placesBusy={places.isFetching}
+          onPlacesAgain={() => void places.refetch()}
+        />
+      )}
+    </Loaded>
+  );
 }
 
-function NewPost({ facts }: { readonly facts: NewPostFacts }) {
+function NewPost({
+  facts,
+  places,
+  placesFailed,
+  placesBusy,
+  onPlacesAgain,
+}: {
+  readonly facts: NewPostFacts;
+  readonly places: PlaceChoices | undefined;
+  readonly placesFailed: boolean;
+  readonly placesBusy: boolean;
+  readonly onPlacesAgain: () => void;
+}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   // One key for this form, so a post that is sent twice is saved once.
   const [requestKey] = useState(() => crypto.randomUUID());
   const [photo, setPhoto] = useState<File>();
   const [audience, setAudience] = useState<Audience>('everyone');
+  const [pressed, setPressed] = useState<readonly Place[]>([]);
+  const [guardsSee, setGuardsSee] = useState(false);
+  const [misses, setMisses] = useState(false);
   const [isImportant, setIsImportant] = useState(false);
   // The button was pressed once, and the form asks whether to post it to that many people.
   const [asks, setAsks] = useState(false);
@@ -75,13 +127,17 @@ function NewPost({ facts }: { readonly facts: NewPostFacts }) {
     },
     onError: () => {
       setAsks(false);
-      // The number of Important posts left may have changed.
+      // The number of Important posts left may have changed, and a phase or block may be gone.
+      void queryClient.invalidateQueries({ queryKey: ['announcements', 'places'] });
       void queryClient.invalidateQueries({ queryKey: ['announcements', 'about-new'] });
     },
   });
   const { error } = sending;
   const warning = generalError(error, FIELDS);
-  const reached = facts.readers[audience];
+  const toPlaces = audience === 'places' && places !== undefined ? places : undefined;
+  // Only what is still on the list. A block can go when an admin renames its lots.
+  const open = places === undefined ? [] : pickable(places);
+  const picked = pressed.filter((place) => open.some((one) => isSame(one, place)));
 
   return (
     <form
@@ -90,12 +146,18 @@ function NewPost({ facts }: { readonly facts: NewPostFacts }) {
         event.preventDefault();
         if (!asks) {
           sending.reset();
-          setAsks(true);
+          const nothing = audience === 'places' && picked.length === 0;
+          setMisses(nothing);
+          setAsks(!nothing);
           return;
         }
         const form = new FormData(event.currentTarget);
         form.set('important', String(isImportant));
         form.set('requestKey', requestKey);
+        if (audience === 'places') {
+          form.set('places', JSON.stringify(picked));
+          form.set('guardsSee', String(guardsSee));
+        }
         sending.mutate(form);
       }}
     >
@@ -121,7 +183,7 @@ function NewPost({ facts }: { readonly facts: NewPostFacts }) {
               look="list"
               picked={audience}
               onPick={(value) => {
-                setAudience(value === 'residents' ? 'residents' : 'everyone');
+                setAudience(AUDIENCES.find((one) => one === value) ?? 'everyone');
               }}
               choices={[
                 {
@@ -134,9 +196,43 @@ function NewPost({ facts }: { readonly facts: NewPostFacts }) {
                   label: 'Residents only',
                   line: `The guards do not see it · ${peopleText(facts.readers.residents)}`,
                 },
+                ...(places !== undefined && hasPlaces(places)
+                  ? [
+                      {
+                        value: 'places',
+                        label: places.areas.length === 1 ? 'Some blocks' : 'Some phases or blocks',
+                        line: 'Only the residents who live there',
+                      },
+                    ]
+                  : []),
               ]}
               error={fieldError(error, 'audience')}
             />
+            {placesFailed ? (
+              <div>
+                <p className={styles.hint}>
+                  Your phases and blocks did not load. You can still post to everyone or to all
+                  residents.
+                </p>
+                <Button kind="quiet" busy={placesBusy} onPress={onPlacesAgain}>
+                  Load them again
+                </Button>
+              </div>
+            ) : null}
+            {toPlaces === undefined ? null : (
+              <PlacesField
+                choices={toPlaces}
+                picked={picked}
+                onPick={(next) => {
+                  setPressed(next);
+                  setMisses(false);
+                  setAsks(false);
+                }}
+                guardsSee={guardsSee}
+                onGuards={setGuardsSee}
+                error={misses ? 'Choose at least one phase or block.' : fieldError(error, 'places')}
+              />
+            )}
             <div className={styles.switchRow}>
               <div>
                 <p className={styles.label}>Important</p>
@@ -164,13 +260,25 @@ function NewPost({ facts }: { readonly facts: NewPostFacts }) {
             {warning === null ? null : <Warning>{warning}</Warning>}
             {asks ? (
               <AskFirst
-                question={`Post this to ${peopleText(reached)} now?`}
+                question={
+                  audience === 'places'
+                    ? placesQuestion(toPlaces === undefined ? 0 : reachOf(toPlaces, picked))
+                    : `Post this to ${peopleText(facts.readers[audience])} now?`
+                }
                 yes="Post now"
                 busy={sending.isPending}
                 onNo={() => {
                   setAsks(false);
                 }}
               >
+                {toPlaces === undefined ? null : (
+                  <p className={styles.hint}>
+                    For <b>{placesText(pickedNames(toPlaces, picked))}</b>.{' '}
+                    {guardsSee
+                      ? `${guardsText(toPlaces.guards)} of your HOA ${toPlaces.guards === 1 ? 'sees' : 'see'} it too.`
+                      : 'Guards do not see it.'}
+                  </p>
+                )}
                 <p className={styles.hint}>
                   {isImportant ? 'It is emailed at once. ' : ''}
                   After posting you can still change the title, the text, the photo and the end
@@ -352,16 +460,13 @@ function EditPost({ post, today }: { readonly post: Post; readonly today: string
             <div>
               <Leaders
                 items={[
-                  {
-                    label: 'Who sees it',
-                    value: admin?.audience === 'residents' ? 'Residents only' : 'Everyone',
-                  },
+                  ...readerRows(post),
                   { label: 'Important', value: post.isImportant ? 'Yes, emailed' : 'No' },
                 ]}
               />
               <p className={styles.hint}>
-                These two were set when it was posted, and cannot be changed. Nobody is emailed or
-                told again about an edit.
+                These were set when it was posted, and cannot be changed. Nobody is emailed or told
+                again about an edit.
               </p>
             </div>
             <EndDate

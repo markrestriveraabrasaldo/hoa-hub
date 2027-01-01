@@ -25,12 +25,32 @@ import {
   type Audience,
   AUDIENCES,
   announcementPhotos,
+  announcementPlaces,
   announcements,
   announcementViews,
   TEXT_LENGTH,
   TITLE_LENGTH,
 } from './announcements.schema.js';
-import { ended, isLocked, isReaderOf, readableBy, showing, todayIn } from './readers.js';
+import {
+  checkPlaces,
+  type Place,
+  placeChoices,
+  type PlaceChoices,
+  placeNames,
+  placesSchema,
+  SMALL_GROUP,
+} from './places.js';
+import {
+  ended,
+  isLocked,
+  isReaderOf,
+  isReaderOfPost,
+  isResidentOfPost,
+  readableBy,
+  type Reader,
+  showing,
+  todayIn,
+} from './readers.js';
 
 /** The list loads this many at a time (proposal, "Edge cases"). */
 export const POSTS_A_PAGE = 10;
@@ -55,16 +75,41 @@ const endsOnSchema = z
   .transform((day) => (day === '' ? null : day));
 
 /** A new post, as the form sends it. Who sees it and Important are only ever set here. */
-export const postSchema = z.strictObject({
-  title: titleSchema,
-  text: textSchema,
-  audience: z.enum(AUDIENCES, 'Choose who sees it.'),
-  important: z
-    .enum(['true', 'false'], 'Say whether it is Important.')
-    .transform((yes) => yes === 'true'),
-  endsOn: endsOnSchema,
-  requestKey: z.uuid(),
-});
+export const postSchema = z
+  .strictObject({
+    title: titleSchema,
+    text: textSchema,
+    audience: z.enum(AUDIENCES, 'Choose who sees it.'),
+    // These two are only for the audience `places`.
+    places: placesSchema.optional(),
+    guardsSee: z
+      .enum(['true', 'false'], 'Say whether guards see it.')
+      .transform((yes) => yes === 'true')
+      .optional(),
+    important: z
+      .enum(['true', 'false'], 'Say whether it is Important.')
+      .transform((yes) => yes === 'true'),
+    endsOn: endsOnSchema,
+    requestKey: z.uuid(),
+  })
+  .superRefine(({ audience, places, guardsSee }, context) => {
+    const refuse = (path: string, message: string) => {
+      context.addIssue({ code: 'custom', path: [path], message });
+    };
+    if (audience === 'places') {
+      if (places === undefined || places.length === 0) {
+        refuse('places', 'Choose at least one phase or block.');
+      }
+      return;
+    }
+    // So a post never says one thing and does another.
+    if (places !== undefined) {
+      refuse('places', 'Only a post for some phases or blocks has these.');
+    }
+    if (guardsSee !== undefined) {
+      refuse('guardsSee', 'Only a post for some phases or blocks has this choice.');
+    }
+  });
 export type PostInput = z.infer<typeof postSchema>;
 
 /** An edit. It is strict, so one that names who sees the post or Important is refused. */
@@ -97,6 +142,8 @@ export interface PostView {
   readonly endsOn: Day | null;
   /** The person has not had it on their screen yet, and it went out after they joined. */
   readonly isNew: boolean;
+  /** What the phases and blocks it is for are called. Empty for a post for everyone or for residents. */
+  readonly places: readonly string[];
   /** Only for HOA Admins. */
   readonly admin?: AdminFacts;
 }
@@ -104,6 +151,8 @@ export interface PostView {
 /** What only the admins of the HOA see of a post. A count, never names of readers. */
 export interface AdminFacts {
   readonly audience: Audience;
+  /** Whether guards see it. */
+  readonly guardsSee: boolean;
   readonly hasEnded: boolean;
   /** Its end date is before today. Such a post needs a new date before it can show again. */
   readonly endDatePassed: boolean;
@@ -111,9 +160,11 @@ export interface AdminFacts {
   readonly endedOn: Day | null;
   /** Empty when the admin's details were erased. */
   readonly postedBy: string | null;
-  /** How many of the people who may see it today have seen it. */
-  readonly seen: number;
-  readonly readers: number;
+  /**
+   * How many of the people who may see it today have seen it. Empty for a post
+   * to so few residents that a count would say who has read it.
+   */
+  readonly seenBy: { readonly seen: number; readonly readers: number } | null;
 }
 
 export interface PostList extends Page<PostView> {
@@ -125,7 +176,7 @@ export interface PostList extends Page<PostView> {
 export interface NewPostFacts {
   readonly today: Day;
   /** How many people each choice of "Who sees it" reaches now. */
-  readonly readers: Readonly<Record<Audience, number>>;
+  readonly readers: Readonly<Record<'everyone' | 'residents', number>>;
   /** How many more posts of today can be Important. */
   readonly importantLeft: number;
 }
@@ -166,6 +217,7 @@ export class AnnouncementsService implements OnModuleInit {
       if (saved === undefined) {
         const today = await todayIn(data, now);
         checkEndDate(input.endsOn, today);
+        await checkPlaces(data, input.places ?? []);
         if (input.important) {
           await checkImportantLimit(data, today);
         }
@@ -207,7 +259,7 @@ export class AnnouncementsService implements OnModuleInit {
     adminHoaOf(caller);
     return this.scope.runFor(caller, async (data) => {
       const today = await todayIn(data, now);
-      const readersOf = (audience: Audience) =>
+      const readersOf = (audience: 'everyone' | 'residents') =>
         data.tx.$count(memberships, isReaderOf(data, audience));
       return {
         today,
@@ -217,9 +269,16 @@ export class AnnouncementsService implements OnModuleInit {
     });
   }
 
+  /** The phases and blocks that a new post can go to, with how many residents each has. */
+  places(caller: Caller): Promise<PlaceChoices> {
+    adminHoaOf(caller);
+    return this.scope.runFor(caller, placeChoices);
+  }
+
   /** One page of posts, the pinned one first and then the newest. What is on it counts as seen by the caller. */
   list(caller: Caller, { page, part }: ListInput, now = new Date()): Promise<PostList> {
-    const role = roleOf(caller);
+    const reader = readerOf(caller);
+    const { role } = reader;
     if (part === 'ended' && role !== 'hoa_admin') {
       return Promise.reject(new ForbiddenError());
     }
@@ -231,7 +290,7 @@ export class AnnouncementsService implements OnModuleInit {
           ? part === 'ended'
             ? ended(today)
             : showing(today)
-          : readableBy(role, today),
+          : readableBy(reader, today),
       );
       const items = await readPosts(data, caller, which, today, {
         limit: POSTS_A_PAGE,
@@ -248,13 +307,13 @@ export class AnnouncementsService implements OnModuleInit {
 
   /** One post, by its address. Someone who may not see it gets the same answer as for none. */
   one(caller: Caller, id: number, now = new Date()): Promise<PostView> {
-    const role = roleOf(caller);
+    const reader = readerOf(caller);
     return this.scope.runFor(caller, async (data) => {
       const today = await todayIn(data, now);
       const [post] = await readPosts(
         data,
         caller,
-        data.owns(announcements, eq(announcements.id, id), readableBy(role, today)),
+        data.owns(announcements, eq(announcements.id, id), readableBy(reader, today)),
         today,
         { limit: 1, offset: 0 },
       );
@@ -268,25 +327,25 @@ export class AnnouncementsService implements OnModuleInit {
 
   /** How many posts the caller has not seen yet, for the number on their tab. */
   countNew(caller: Caller, now = new Date()): Promise<number> {
-    const role = roleOf(caller);
+    const reader = readerOf(caller);
     return this.scope.runFor(caller, async (data) => {
       const today = await todayIn(data, now);
       return data.tx.$count(
         announcements,
-        data.owns(announcements, readableBy(role, today), isNewTo(data, caller)),
+        data.owns(announcements, readableBy(reader, today), isNewTo(data, caller)),
       );
     });
   }
 
   /** A link that opens the photo for a minute, for those who may see the post. */
   async photoLink(caller: Caller, id: number, now = new Date()): Promise<{ url: string }> {
-    const role = roleOf(caller);
+    const reader = readerOf(caller);
     const key = await this.scope.runFor(caller, async (data) => {
       const today = await todayIn(data, now);
       const [post] = await data.tx
         .select({ photoKey: announcements.photoKey })
         .from(announcements)
-        .where(data.owns(announcements, eq(announcements.id, id), readableBy(role, today)));
+        .where(data.owns(announcements, eq(announcements.id, id), readableBy(reader, today)));
       return post?.photoKey ?? undefined;
     });
     if (key === undefined) {
@@ -568,6 +627,7 @@ async function savePost(
 ): Promise<SavedPost> {
   const today = await todayIn(data, now);
   checkEndDate(input.endsOn, today);
+  const places: readonly Place[] = await checkPlaces(data, input.places ?? []);
   if (input.important) {
     // Two admins who post at once wait here for each other, so they cannot both pass the limit (Decision 6).
     await data.tx.select({ id: hoas.id }).from(hoas).where(eq(hoas.id, data.hoaId)).for('update');
@@ -580,6 +640,7 @@ async function savePost(
       title: input.title,
       body: input.text,
       audience: input.audience,
+      guardsSee: input.guardsSee ?? false,
       isImportant: input.important,
       endsOn: input.endsOn,
       photoKey,
@@ -596,6 +657,11 @@ async function savePost(
     }
     return { id, isRepeat: true, emailIds: [] };
   }
+  if (places.length > 0) {
+    await data.tx
+      .insert(announcementPlaces)
+      .values(places.map((place) => ({ hoaId: data.hoaId, announcementId: post.id, ...place })));
+  }
   const readers = await data.tx
     .select({
       accountId: memberships.accountId,
@@ -604,7 +670,8 @@ async function savePost(
     })
     .from(memberships)
     .innerJoin(accounts, eq(accounts.id, memberships.accountId))
-    .where(isReaderOf(data, input.audience));
+    .innerJoin(announcements, data.owns(announcements, eq(announcements.id, post.id)))
+    .where(isReaderOfPost(data));
   // A guard has no bell. Their row carries the email of an Important post, and the
   // notification on their phone of any post (add-phone-notifications, Decision 15).
   const told = readers;
@@ -627,8 +694,13 @@ async function savePost(
     emailIds.push(...saved.filter((row) => row.emailAfter !== null).map((row) => row.id));
   }
   await markSeen(data, caller, [post.id]);
+  const names = (await placeNames(data, [post.id])).get(post.id);
   await recordAnnouncementEvent(data, caller, ANNOUNCEMENT_AUDIT_ACTIONS.posted, post.id, {
     important: input.important,
+    // As they are called today, so the trail still says it after a phase has another name.
+    ...(names === undefined
+      ? {}
+      : { places: names.join('; '), guardsSee: input.guardsSee ?? false }),
     ...(input.important ? { day: today } : {}),
   });
   return { id: post.id, isRepeat: false, emailIds };
@@ -721,7 +793,7 @@ async function readPosts(
 ): Promise<PostView[]> {
   const role: HoaRole | undefined = caller?.membership?.role;
   const forAdmin = caller === undefined || role === 'hoa_admin';
-  const reads = isReaderOf(data, sql`${announcements.audience}`);
+  const reads = isReaderOfPost(data);
   const { timeZone } = await billingBasics(data);
   const rows = await data.tx
     .select({
@@ -736,6 +808,7 @@ async function readPosts(
       endsOn: announcements.endsOn,
       isNew: caller === undefined ? sql<boolean>`false` : sql<boolean>`${isNewTo(data, caller)}`,
       audience: announcements.audience,
+      guardsSee: sql<boolean>`${announcements.audience} = 'everyone' OR ${announcements.guardsSee}`,
       hasEnded: sql<boolean>`${ended(today)}`,
       endDatePassed: sql<boolean>`coalesce(${lt(announcements.endsOn, today)}, false)`,
       endedAt: announcements.endedAt,
@@ -750,6 +823,10 @@ async function readPosts(
           AND ${reads}
       )`,
       readers: sql<number>`(SELECT count(*)::int FROM ${memberships} WHERE ${reads})`,
+      // Admins and guards do not count: with them one household would pass as a group (Decision 8).
+      isSmallGroup: sql<boolean>`${announcements.audience} = 'places' AND (
+        SELECT count(*) FROM ${memberships} WHERE ${isResidentOfPost(data)}
+      ) < ${SMALL_GROUP}`,
     })
     .from(announcements)
     .innerJoin(accounts, eq(accounts.id, announcements.authorAccountId))
@@ -761,21 +838,28 @@ async function readPosts(
     )
     .limit(limit)
     .offset(offset);
+  const names = await placeNames(
+    data,
+    rows.filter(({ audience }) => audience === 'places').map(({ id }) => id),
+  );
   return rows.map(
     ({
       postedAt,
       editedAt,
       audience,
+      guardsSee,
       hasEnded,
       endDatePassed,
       endedAt,
       postedBy,
       seen,
       readers,
+      isSmallGroup,
       ...rest
     }) => {
       const post = {
         ...rest,
+        places: names.get(rest.id) ?? [],
         postedOn: dayIn(timeZone, postedAt),
         editedOn: editedAt === null ? null : dayIn(timeZone, editedAt),
       };
@@ -783,7 +867,15 @@ async function readPosts(
       return forAdmin
         ? {
             ...post,
-            admin: { audience, hasEnded, endDatePassed, endedOn, postedBy, seen, readers },
+            admin: {
+              audience,
+              guardsSee,
+              hasEnded,
+              endDatePassed,
+              endedOn,
+              postedBy,
+              seenBy: isSmallGroup ? null : { seen, readers },
+            },
           }
         : post;
     },
@@ -807,12 +899,12 @@ async function markSeen(data: HoaData, caller: Caller, ids: readonly number[]): 
     .onConflictDoNothing();
 }
 
-/** The role of someone in an HOA. Anyone else has nothing to read here. */
-function roleOf({ membership }: Caller): HoaRole {
+/** Someone in an HOA. Anyone else has nothing to read here. */
+function readerOf({ membership }: Caller): Reader {
   if (membership === undefined) {
     throw new ForbiddenError();
   }
-  return membership.role;
+  return { role: membership.role, membershipId: membership.id };
 }
 
 /** Only an HOA Admin writes and changes posts, and only in their own HOA (SEC-2). */

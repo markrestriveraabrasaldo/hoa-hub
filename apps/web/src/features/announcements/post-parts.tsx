@@ -7,6 +7,8 @@ import { Leaf } from '../../components/leaf.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { fetchPhotoUrl, type Post } from './announcements-api.ts';
 import styles from './announcements.module.css';
+import looks from './places-field.module.css';
+import { placesText, shortPlacesText } from './places.ts';
 
 /** A link to the photo works for about a minute. After that a new one is asked for. */
 const LINK_LASTS_MS = 45_000;
@@ -33,6 +35,51 @@ function Marks({ post, showsNew }: { readonly post: Post; readonly showsNew: boo
       {!isNew && !post.isPinned && !post.isImportant ? 'HOA office' : null}
     </p>
   );
+}
+
+/** Which phases and blocks a post is for, under its title. Nothing for a post that is not for some of them. */
+export function ForWhom({
+  post: { places },
+  isShort = false,
+}: {
+  readonly post: Post;
+  /** Only the first few places, for a card. */
+  readonly isShort?: boolean;
+}) {
+  return places.length === 0 ? null : (
+    <p className={looks.forWhom}>
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" />
+        <circle cx="12" cy="9.5" r="2.3" />
+      </svg>
+      <span>For {isShort ? shortPlacesText(places) : placesText(places)}</span>
+    </p>
+  );
+}
+
+/** Who sees a post, as the rows of a list for an admin. */
+export function readerRows({ admin, places }: Post): { label: string; value: string }[] {
+  if (admin?.audience === 'places') {
+    return [
+      { label: 'Who sees it', value: placesText(places) },
+      { label: 'Guards', value: admin.guardsSee ? 'See it' : 'Do not see it' },
+    ];
+  }
+  return [
+    {
+      label: 'Who sees it',
+      value: admin?.audience === 'residents' ? 'Residents only' : 'Everyone',
+    },
+  ];
+}
+
+/** The same for a card. The line under its title already says which phases and blocks. */
+export function ReaderChip({ admin }: Pick<Post, 'admin'>) {
+  if (admin === undefined || (admin.audience === 'places' && !admin.guardsSee)) {
+    return null;
+  }
+  const words = { everyone: 'Everyone', residents: 'Residents only', places: 'Guards too' };
+  return <span className={styles.chip}>{words[admin.audience]}</span>;
 }
 
 /**
@@ -106,6 +153,7 @@ export function PostCard({ post, to }: { readonly post: Post; readonly to: strin
         <div className={styles.words}>
           <Marks post={post} showsNew />
           <h2 className={styles.title}>{post.title}</h2>
+          <ForWhom post={post} isShort />
         </div>
       </div>
       <p className={styles.text}>{post.text}</p>
@@ -142,6 +190,7 @@ export function PostLetter({ post, hoaName }: { readonly post: Post; readonly ho
         <div className={styles.words}>
           <Marks post={post} showsNew={false} />
           <h2>{post.title}</h2>
+          <ForWhom post={post} />
         </div>
       </div>
       <div className={styles.body}>

@@ -360,9 +360,9 @@ describe('sending to phones', () => {
       const count = async () =>
         (await testApp.send('GET', `announcements/${String(id)}`, maria)).body;
       // Maria, who wrote it, out of herself, Juan, Ana and Rico.
-      expect(await count()).toMatchObject({ admin: { seen: 1, readers: 4 } });
+      expect(await count()).toMatchObject({ admin: { seenBy: { seen: 1, readers: 4 } } });
       await testApp.send('GET', `announcements/${String(id)}`, juan);
-      expect(await count()).toMatchObject({ admin: { seen: 2, readers: 4 } });
+      expect(await count()).toMatchObject({ admin: { seenBy: { seen: 2, readers: 4 } } });
     });
   });
 
