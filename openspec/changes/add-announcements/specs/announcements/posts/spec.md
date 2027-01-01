@@ -52,6 +52,10 @@ A post MAY have one photo, a JPEG or a PNG. The server SHALL check that it is a 
 - **WHEN** the photo is stored and the post is then refused
 - **THEN** the photo is removed from storage
 
+#### Scenario: Photo that was left behind
+- **WHEN** the daily job finds a stored photo that no post points to and that is older than a day
+- **THEN** it removes it, and a photo of a post is never removed by it
+
 #### Scenario: Someone from another HOA asks for the photo
 - **WHEN** a person who may not see the post asks the server for its photo
 - **THEN** the server refuses
@@ -71,6 +75,10 @@ For each post the admin SHALL choose Everyone or Residents only. Members and HOA
 - **WHEN** a person of another HOA asks for the posts of this HOA
 - **THEN** they get nothing of it
 
+#### Scenario: Estate Admin or visitor
+- **WHEN** an Estate Admin, or a visitor with the link of a pass, asks for the list, one post, its photo or the count
+- **THEN** the server refuses each of them
+
 #### Scenario: Not approved, removed or locked
 - **WHEN** a person who waits for approval, was removed or is locked asks for the posts
 - **THEN** the server refuses
@@ -85,6 +93,10 @@ The app SHALL mark a post that a person has not seen yet, and the bell SHALL tel
 #### Scenario: New post
 - **WHEN** an admin posts, and a member opens the app
 - **THEN** the bell has news with the title of the post, and the post is marked as new in the list
+
+#### Scenario: Many posts
+- **WHEN** an HOA has 25 posts and a member opens the list
+- **THEN** they get the first 10, the pinned one and then the newest first, and can load the next 10
 
 #### Scenario: Seen
 - **WHEN** the member has opened the list
@@ -135,6 +147,14 @@ Every Important email SHALL have a link that stops these emails for the person i
 #### Scenario: Link in the email
 - **WHEN** a member opens the link in an Important email and presses the button on that page
 - **THEN** the next Important post is not emailed to them, and they still see it in the app and the bell
+
+#### Scenario: Stopped while an email waits
+- **WHEN** a person stops the emails while one to them has not been sent yet
+- **THEN** that email is not sent
+
+#### Scenario: Second email
+- **WHEN** a person gets a second Important email
+- **THEN** its link works like the one in the first
 
 #### Scenario: Only opened
 - **WHEN** the link is opened and the button is not pressed
@@ -193,6 +213,10 @@ One post of an HOA at a time MAY be pinned. It SHALL be first in the list.
 - **WHEN** an admin pins a post while another is pinned
 - **THEN** only the new one is pinned
 
+#### Scenario: Pinned post ends
+- **WHEN** the end date of the pinned post has passed
+- **THEN** members and guards do not see it, and no post is first because of a pin
+
 #### Scenario: Pinning is recorded
 - **WHEN** an admin pins a post or takes it down
 - **THEN** the audit trail of the HOA says who did it and when
@@ -249,6 +273,10 @@ Announcements SHALL be a feature with a switch, and SHALL start off for every HO
 #### Scenario: Turned on again
 - **WHEN** it is turned on again
 - **THEN** the posts are back as they were
+
+#### Scenario: Emails that waited
+- **WHEN** it is turned off while emails of an Important post wait, and turned on again
+- **THEN** the emails that are younger than 3 days are sent, and the older ones are not
 
 ### Requirement: Support view
 A Product Owner SHALL be able to read the announcements of an HOA through the support view. They SHALL NOT be able to change them, and each look SHALL be recorded.

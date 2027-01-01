@@ -85,7 +85,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - **An admin names or shames a resident**, such as a list of who has not paid. The form says not to name residents, and every post is in the audit trail with who wrote it. Accepted risk: the app cannot judge what a post says. The rules of the HOA handle it.
 - **A link in a post leads somewhere bad.** Web addresses are shown as text and cannot be pressed. Accepted risk: a reader can still copy one.
 - **A false post in the name of the HOA.** Only HOA Admins can post, each post is in the audit trail, and admins sign in with a code (`add-admin-sign-in-code`). Handled.
-- **Someone guesses or forwards a link that stops the emails.** The link is long and random, and is made for one person. All it can do is stop the announcement emails of that person. It cannot sign in, read anything or turn the emails on. Accepted risk: someone who gets a forwarded email can stop the emails of the person it was sent to, who can turn them on again on their Account page.
+- **Someone guesses or forwards a link that stops the emails.** The link holds a long code that only the server can make, and is made for one person. All it can do is stop the announcement emails of that person. It cannot sign in, read anything or turn the emails on. Accepted risk: someone who gets a forwarded email can stop the emails of the person it was sent to, who can turn them on again on their Account page.
 - **Calling the server without the app.** Every route checks the role, the HOA and the switch. Handled, with tests.
 
 ### Permissions (who must NOT be able to do this)
