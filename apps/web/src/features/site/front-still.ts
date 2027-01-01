@@ -1,5 +1,5 @@
 import css from './front-page.module.css';
-import type { VillageScene } from './village-scene.js';
+import type { VillageView } from './village-flight.ts';
 
 /** The class of the page's styles as a selector, such as `.hero`. */
 export const cls = (name: string): string => `.${css[name] ?? name}`;
@@ -67,53 +67,89 @@ export function watchTone(root: HTMLElement): () => void {
 /** How much a drag of one pixel turns the view. */
 const TURN_PER_PIXEL = 0.004;
 
+/** Names of 3D that is worked out on the processor, for browsers that do not say so themselves. */
+const NO_CHIP = /swiftshader|llvmpipe|basic render/i;
+
 /**
- * Fetches and builds the 3D village only when the reader comes near the part
- * before it (WEB-13), so it is ready when they get there. `onFlat` is called
- * instead when the file does not load or the device cannot draw 3D.
+ * Whether the device draws 3D with a graphics chip. Some computers have none, or
+ * their browser does not use it, and work it all out on the processor.
+ */
+function threeD(): 'chip' | 'processor' | 'none' {
+  const canvas = document.createElement('canvas');
+  const quick = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  const gl = quick ?? canvas.getContext('webgl2');
+  if (gl === null) {
+    return 'none';
+  }
+  const names = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = names === null ? '' : String(gl.getParameter(names.UNMASKED_RENDERER_WEBGL));
+  // A browser keeps only so many of these at a time.
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return quick === null || NO_CHIP.test(name) ? 'processor' : 'chip';
+}
+
+/**
+ * Fetches the village only when the reader comes near the part before it
+ * (WEB-13), so it is ready when they get there. A device that draws it fast
+ * enough gets it in 3D. A slower one gets the same flight as a film, and
+ * `onFilm` is called first. `onFlat` is called when neither arrives or the
+ * device has no 3D.
  */
 export function loadVillageWhenNear(
   partBefore: Element,
-  canvas: HTMLCanvasElement,
-  { onScene, onFlat }: { onScene: (scene: VillageScene) => void; onFlat: () => void },
+  { scene: canvas, film }: { scene: HTMLCanvasElement; film: HTMLCanvasElement },
+  {
+    isMoving,
+    onView,
+    onFilm,
+    onFlat,
+  }: {
+    isMoving: boolean;
+    onView: (view: VillageView) => void;
+    onFilm: () => void;
+    onFlat: () => void;
+  },
 ): () => void {
   const stop = new AbortController();
-  let scene: VillageScene | null = null;
-  // A browser too old to say when the part comes near is too old for the 3D village too.
+  const { signal } = stop;
+  let view: VillageView | null = null;
+  // A browser too old to say when the part comes near is too old for the village too.
   if (!('IntersectionObserver' in window)) {
     onFlat();
     return () => {};
   }
 
-  const start = async () => {
-    let made: VillageScene;
-    try {
+  const makeView = async (): Promise<VillageView | null> => {
+    const kind = threeD();
+    if (kind === 'none') {
+      return null;
+    }
+    if (kind === 'chip') {
       const { makeVillageScene } = await import('./village-scene.js');
-      if (stop.signal.aborted) {
-        return;
+      signal.throwIfAborted();
+      const scene = await makeVillageScene(canvas, { signal, isMoving });
+      if (scene !== null) {
+        return scene;
       }
-      made = await makeVillageScene(canvas, { signal: stop.signal });
-    } catch {
-      // The file did not arrive or the device has no WebGL: the flat drawing says the same.
-      if (!stop.signal.aborted) {
-        onFlat();
-      }
-      return;
+      signal.throwIfAborted();
     }
-    if (stop.signal.aborted) {
-      made.stop();
-      return;
+    const { makeVillageFilm } = await import('./village-film.ts');
+    const made = await makeVillageFilm(film, signal);
+    if (!signal.aborted) {
+      onFilm();
     }
-    scene = made;
+    return made;
+  };
+
+  const listenToDrags = (made: VillageView) => {
     let lastX: number | null = null;
-    const listen = { signal: stop.signal };
     canvas.addEventListener(
       'pointerdown',
       (event) => {
         lastX = event.clientX;
         canvas.setPointerCapture(event.pointerId);
       },
-      listen,
+      { signal },
     );
     canvas.addEventListener(
       'pointermove',
@@ -123,15 +159,34 @@ export function loadVillageWhenNear(
           lastX = event.clientX;
         }
       },
-      listen,
+      { signal },
     );
     const release = () => {
       lastX = null;
       made.rest();
     };
-    canvas.addEventListener('pointerup', release, listen);
-    canvas.addEventListener('pointercancel', release, listen);
-    onScene(made);
+    canvas.addEventListener('pointerup', release, { signal });
+    canvas.addEventListener('pointercancel', release, { signal });
+  };
+
+  const start = async () => {
+    let made: VillageView | null = null;
+    try {
+      made = await makeView();
+    } catch {
+      // The files did not arrive, or the device gave up on 3D: the flat drawing says the same.
+    }
+    if (signal.aborted) {
+      made?.stop();
+      return;
+    }
+    if (made === null) {
+      onFlat();
+      return;
+    }
+    view = made;
+    listenToDrags(made);
+    onView(made);
   };
 
   const near = new IntersectionObserver(
@@ -148,6 +203,6 @@ export function loadVillageWhenNear(
   return () => {
     stop.abort();
     near.disconnect();
-    scene?.stop();
+    view?.stop();
   };
 }

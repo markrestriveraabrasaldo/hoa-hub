@@ -4,7 +4,7 @@ import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import css from './front-page.module.css';
 import { cls } from './front-still.ts';
-import type { VillageScene } from './village-scene.js';
+import { FLIGHT_END, momentAt, type VillageView } from './village-flight.ts';
 
 /**
  * The motion of the home page (add-public-pages, Decision 9): parts that stay
@@ -95,7 +95,7 @@ const share = (value: number) => Math.max(0, Math.min(1, value));
 
 export function startFrontMotion(
   root: HTMLElement,
-  getScene: () => VillageScene | null,
+  getVillage: () => VillageView | null,
 ): FrontMotion {
   gsap.registerPlugin(ScrollTrigger);
   ScrollTrigger.config({ ignoreMobileResize: true });
@@ -133,7 +133,7 @@ export function startFrontMotion(
       moveLightParts(stage);
       moveDues(stage);
       moveVisitors(stage);
-      showVillage = moveVillage(stage, getScene);
+      showVillage = moveVillage(stage, getVillage);
       const undoOfficers = moveOfficers(stage);
       moveEnding(stage);
       return () => {
@@ -702,16 +702,12 @@ function moveVisitors({ isWide, one, all }: Stage): void {
  * the barrier opens for the car, and the camera follows it to one door.
  * Returns how to put the village where the scroll is, for when it arrives late.
  */
-function moveVillage({ one, all }: Stage, getScene: () => VillageScene | null): () => void {
+function moveVillage({ one, all }: Stage, getVillage: () => VillageView | null): () => void {
   const section = one(cls('village'));
   const captions = all(cls('mapCaption'), section);
-  const at = { camera: 0, gate: 0, car: 0.03, way: 0 };
+  const flight = { time: 0 };
   const show = () => {
-    const scene = getScene();
-    scene?.set(at.camera);
-    scene?.gate(at.gate);
-    scene?.ride(at.car);
-    scene?.line(at.way);
+    getVillage()?.show(momentAt(flight.time));
   };
   const timeline = gsap.timeline({
     defaults: { ease: 'none' },
@@ -719,14 +715,7 @@ function moveVillage({ one, all }: Stage, getScene: () => VillageScene | null): 
     scrollTrigger: { trigger: section, start: 'top top', end: '+=560%', pin: true, scrub: 0.6 },
   });
   timeline
-    .to(at, { way: 1, duration: 1.3 }, 0.15)
-    .to(at, { camera: 1, duration: 2.6 }, 1.5)
-    .to(at, { car: 0.14, duration: 2.8 }, 1.3)
-    .to(at, { gate: 1, duration: 0.5 }, 4.1)
-    .to(at, { car: 0.3, duration: 1.3 }, 4.5)
-    .to(at, { camera: 2, duration: 2.8 }, 5.6)
-    .to(at, { car: 1, duration: 3.1 }, 5.6)
-    .to(at, { gate: 0, duration: 0.4 }, 6.2)
+    .to(flight, { time: FLIGHT_END, duration: FLIGHT_END }, 0)
     .to({}, { duration: 0.9 }, 8.6)
     .to(one(cls('veil'), section), { yPercent: -97, duration: 1.7, ease: 'power1.inOut' }, 9.5)
     .to({}, { duration: 0.25 });
