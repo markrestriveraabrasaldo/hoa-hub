@@ -3,7 +3,7 @@
 Mark chooses the look from samples before task 2.1 starts.
 
 - [ ] 1.1 The two tables by a generated migration, with row security on the HOA, forced; verify the test that lists every table of an HOA. Posts of an HOA: write, list, open, edit, end by hand and show again, delete, with the audit trail and a request key that is unique for each HOA and admin; verify API tests, also for another HOA and for each role that must be refused
-- [ ] 1.2 Who sees a post, and guards without posts for residents, in the list, by address and for the photo; verify API tests
+- [ ] 1.2 Who sees a post, fixed when it goes out, and guards without posts for residents, in the list, by address and for the photo; verify API tests
 - [ ] 1.3 The photo: checked, made smaller, cleaned, stored, and served only to readers, and removed when the post fails or is deleted, with the daily job for what was left behind, which can run twice without harm; verify API tests with a wrong file, with storage down, with a failed post and with a delete
 - [ ] 1.4 Pinned post, with its audit entries, also with two admins at once; verify API tests
 - [ ] 1.5 The list in pages of 10. Seen marks, what is new, also for someone who joined after a post went out, the news in the bell, and the count without names; verify API tests

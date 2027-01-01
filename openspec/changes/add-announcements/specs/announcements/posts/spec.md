@@ -29,6 +29,10 @@ An HOA Admin SHALL be able to post an announcement for their own HOA with a titl
 - **WHEN** an admin sends a post with a request key that an admin of another HOA used
 - **THEN** a new post is saved in their own HOA, and nothing of the other HOA is returned
 
+#### Scenario: Request key of another admin of the same HOA
+- **WHEN** an admin sends a post with a request key that another admin of their HOA used
+- **THEN** a new post is saved as theirs, and the post of the other admin is not returned
+
 #### Scenario: Text with code in it
 - **WHEN** the text holds HTML or a script
 - **THEN** readers see it as plain text, and nothing runs
@@ -61,7 +65,7 @@ A post MAY have one photo, a JPEG or a PNG. The server SHALL check that it is a 
 - **THEN** the server refuses
 
 ### Requirement: Who sees an announcement
-For each post the admin SHALL choose Everyone or Residents only. Members and HOA Admins SHALL see both kinds. Guards SHALL see only posts for everyone. Nobody outside the HOA SHALL see any post.
+For each post the admin SHALL choose Everyone or Residents only when they post it. An edit SHALL NOT change who sees a post. Members and HOA Admins SHALL see both kinds. Guards SHALL see only posts for everyone. Nobody outside the HOA SHALL see any post.
 
 #### Scenario: Post for everyone
 - **WHEN** a post is for everyone
@@ -69,7 +73,11 @@ For each post the admin SHALL choose Everyone or Residents only. Members and HOA
 
 #### Scenario: Guard and a post for residents
 - **WHEN** a post is for residents only
-- **THEN** a guard does not see it in the list, in the bell or by its address, and gets no email about it
+- **THEN** a guard does not see it in the list, in the bell or by its address, cannot load its photo, and gets no email about it
+
+#### Scenario: Edit tries to change who sees it
+- **WHEN** an edit is sent to the server with a different choice of who sees the post
+- **THEN** the server refuses it, the post is as it was, and what guards see in the list, the bell and by email does not change
 
 #### Scenario: Another HOA
 - **WHEN** a person of another HOA asks for the posts of this HOA

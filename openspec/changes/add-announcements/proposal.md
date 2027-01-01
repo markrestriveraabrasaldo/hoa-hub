@@ -21,7 +21,7 @@ It builds on `add-auth` for roles, HOA isolation and the audit trail, on `add-ho
 ## What Changes
 
 - **A post** has a title, a text and at most one photo. HOA Admins write it. It goes out at once.
-- **Who sees it.** For each post the admin picks **Everyone** (residents, guards and admins) or **Residents only** (without the guards). Admins of the HOA always see every post.
+- **Who sees it.** For each post the admin picks **Everyone** (residents, guards and admins) or **Residents only** (without the guards). Admins of the HOA always see every post. The choice is made when the post goes out, and an edit cannot change it. An admin who chose wrong deletes the post and writes it again.
 - **In the app.** Residents and guards have a list of announcements, the newest first, with the pinned one on top. A new post is marked as new, and the bell says so.
 - **Important.** The admin can mark a post Important. Only then it is also emailed, once, to everyone who may see it. The email has the title, the start of the text and a link into the app. It never has the photo. Important is set when the post goes out, and an edit cannot change it.
 - **Stopping the emails.** Every Important email has a link that stops them for that person, without signing in. The Account page has a switch to stop them or get them again. Such a person still sees every post in the app and the bell.
@@ -147,7 +147,7 @@ Mark answered these as multiple choice on January 1, 2027.
 - One post can be pinned. Admins can edit and delete, a changed post says "Edited", and all of it is in the audit trail.
 - Title at most 100 characters, text at most 2,000. Plain text, and web addresses cannot be pressed.
 - The photo is a JPEG or PNG of at most 10 MB. PDF is out.
-- At most 3 Important posts a day for each HOA. Important is fixed when the post goes out (from the review of this proposal).
+- At most 3 Important posts a day for each HOA. Important and who sees a post are fixed when the post goes out (from the review of this proposal).
 - The link that stops the emails works without signing in and does not end. Getting the emails again needs the Account page.
 - The email is sent once, when the post goes out. It has the title, the start of the text and a link, never the photo.
 - A post counts as seen by a person once it was shown in their list or opened.
