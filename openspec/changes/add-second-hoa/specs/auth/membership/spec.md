@@ -57,6 +57,19 @@ An HOA Admin SHALL be able to remove any member, guard or admin of their own HOA
 - **WHEN** an HOA Admin invites someone their HOA removed, who has no other HOA, and the person accepts
 - **THEN** they get their account back with a new password and the role of the invite
 
+#### Scenario: Removed resident with another HOA comes back
+- **WHEN** someone removed from HOA A, who is still active in HOA B, signs in and asks to join HOA A again through its join link
+- **THEN** a new pending request appears for the admins of HOA A, marked "removed before", and history there keeps their name and the removal
+- **AND** they keep their password, see nothing of HOA A until an admin there approves them, and the admins of HOA B see neither the request nor the mark
+
+#### Scenario: Removed admin with another HOA comes back
+- **WHEN** an HOA Admin of HOA A invites as HOA Admin someone their HOA removed, who is still active in HOA B, and the person signs in and accepts
+- **THEN** they have the role of the invite in HOA A, with the password they have, and nothing changes or shows in HOA B
+
+#### Scenario: Erased in this HOA and back again
+- **WHEN** someone whose details HOA A erased, and who is still in HOA B, is approved in HOA A again
+- **THEN** HOA A sees the details of the new place, and its records from before still show "former resident"
+
 #### Scenario: Removed person tries another HOA
 - **WHEN** someone removed from HOA A, who has no other HOA, signs up through HOA B's join link with the same email
 - **THEN** nothing changes, as for any email that already has an account

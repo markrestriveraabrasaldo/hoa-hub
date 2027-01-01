@@ -4,7 +4,7 @@
 
 Every account belongs to exactly one HOA. Someone who owns homes in two villages, or who runs one HOA and lives in another, needs a second email address to use the app in both. `add-auth` accepted that for the first version, and was designed so that it can be added.
 
-This change lets one account belong to several HOAs, and shows one of them at a time. Mark asked for it on January 2, 2027 and answered the questions in the grill log below.
+This change lets one account belong to several HOAs, and shows one of them at a time. Mark asked for it on January 2, 2027 (Manila time) and answered the questions in the grill log below.
 
 It changes how the app decides whose data a person sees, so it is the most sensitive change since `add-auth`. Everything about one HOA stays hidden from the other.
 
@@ -57,7 +57,7 @@ It changes how the app decides whose data a person sees, so it is the most sensi
   - "Removing someone from an HOA": the sessions end and the account is locked only when it was the person's last place.
   - "Erasing personal details on request": the details stay in another HOA that the person is still in.
 
-"Removed person tries another HOA" stays as it is: someone with no place left cannot use the old account elsewhere.
+"Removed person tries another HOA" keeps its meaning, and now says that it is about someone with no other HOA: someone with no place left cannot use the old account elsewhere.
 
 ## What can go wrong
 
@@ -104,6 +104,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - **Removed from the HOA that is open.** The next press says that they are no longer in it, and the app opens the other one. Handled.
 - **Removed from the last one.** As today: signed out, and the account is locked. A request that still waits in another HOA ends too, so nobody is approved who cannot sign in. Handled.
 - **A request is rejected or runs out.** It leaves the list, and the other HOA is not touched. The person can ask again, as today. Handled.
+- **Removed from one HOA and back again, while in another.** They ask or are invited as anyone, with the password they have. Only the admins of that HOA see "removed before". Handled, with tests.
 - **Two requests at once for the same HOA.** One is saved. Handled.
 - **The first HOA is still waiting for approval.** The person can ask a second one only once they are in at least one. Accepted, to keep strangers from collecting requests.
 - **Already in that HOA.** The join link says so and opens it. Handled.
@@ -117,7 +118,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 
 ## Grill log
 
-Mark answered these as multiple choice on January 2, 2027.
+Mark answered these as multiple choice on January 2, 2027 (Manila time).
 
 **Decisions**
 
@@ -140,7 +141,7 @@ Mark answered these as multiple choice on January 2, 2027.
 
 ## Impact
 
-- Depends on `add-auth`, `add-admin-sign-in-code`, `add-announcements` and `add-phone-notifications`, all built.
+- Depends on `add-auth`, `add-product-owners`, `add-admin-sign-in-code`, `add-announcements` and `add-phone-notifications`, all built.
 - Changes the one place that says who is calling (`auth/caller.ts`), and about 30 files that read memberships.
 - New data: which HOA a session has open, when each was last used, and whether the details of a person were erased in one HOA.
 - No new library and no new paid service.
