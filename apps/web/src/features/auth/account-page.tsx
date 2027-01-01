@@ -20,7 +20,9 @@ import { AnnouncementEmails } from './announcement-emails.tsx';
 import { OfficeDrawer, OfficeRow } from './hoa-office.tsx';
 import { ROLE_NAMES } from './invite-rows.tsx';
 import { fetchOwnDetails, fetchOwnGates } from './member-api.ts';
+import { canHaveNotifications } from './notifications-card.tsx';
 import { PasswordDrawer } from './password-drawer.tsx';
+import { PhoneNotifications } from './phone-notifications.tsx';
 import { placeOf } from './person-text.ts';
 import { SignOutButton } from './sign-out-button.tsx';
 import { hasFeature, isAdminOf, meQuery, ownAccountQuery } from './use-me.ts';
@@ -155,6 +157,9 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
                 ) : null}
               </Rows>
             </Group>
+            {canHaveNotifications(me) ? (
+              <PhoneNotifications isAdmin={me.membership?.role === 'hoa_admin'} />
+            ) : null}
             {me.membership !== null && hasFeature(me, 'announcements') ? (
               <AnnouncementEmails />
             ) : null}

@@ -39,6 +39,7 @@ import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { ProductOwnersController } from './product-owners.controller.js';
 import { ProductOwnersService } from './product-owners.service.js';
+import { PasswordSteps } from './password-steps.js';
 import { RemovalSteps } from './removal-steps.js';
 import { RequestDeadlinesService } from './request-deadlines.service.js';
 import { SessionLimits } from './session-limits.js';
@@ -101,6 +102,7 @@ import { SupportService } from './support.service.js';
     MemberRequestsService,
     MembersService,
     LeavingService,
+    PasswordSteps,
     RemovalSteps,
     SupportService,
     ProductOwnersService,
@@ -109,6 +111,6 @@ import { SupportService } from './support.service.js';
     // In front of every route in the app, not only this module's (API-8).
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
-  exports: [AUTH, HoaScope, RemovalSteps],
+  exports: [AUTH, HoaScope, PasswordSteps, RemovalSteps],
 })
 export class AuthModule {}

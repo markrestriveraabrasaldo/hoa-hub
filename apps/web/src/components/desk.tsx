@@ -1,10 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, use, useEffect, useId, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, useLocation } from 'react-router';
 import { initialsOf } from '../lib/initials.ts';
 import { shortCount } from '../lib/short-count.ts';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 import { PageProblem } from './page-problem.tsx';
+import { PageTop } from './page-top.ts';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import { useTabMotion } from './use-tab-motion.ts';
 
@@ -238,6 +239,7 @@ export function DeskPage({ title, summary, back, action, children }: DeskPagePro
         </div>
         {action}
       </div>
+      {use(PageTop)}
       <PageProblem>{children}</PageProblem>
     </>
   );

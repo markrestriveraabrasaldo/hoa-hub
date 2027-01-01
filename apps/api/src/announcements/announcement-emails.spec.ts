@@ -674,6 +674,7 @@ describe('the emails of Important announcements', () => {
           {},
           {},
           { id: 'announcements', isOn: true, open: [{ what: 'posts_showing', count: 2 }] },
+          {},
         ],
       });
       const turned = await testApp.send('PUT', `${path}/announcements`, {

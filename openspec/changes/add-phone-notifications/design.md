@@ -70,6 +70,22 @@ Resident data: a notification is shown on a locked screen and travels through Ap
 16. **A large post.** The rows are saved with the post. The sender goes through them in the background in small groups, so posting takes the same time with 20 readers or 2,000.
 17. **Logs and audit.** Logs hold the id of the row, the id of the device and the answer code of the carrying service (SEC-13). Never the address of a device, its keys or the sentence. Turning the feature on or off for an HOA is recorded as for every feature. A person's own switches are not in the audit trail of the HOA: they are nobody else's business, like the choice about announcement emails.
 
+## Settled while building
+
+- **Every new row may be sent, and the sender decides.** `pushAfter` is set to now for every new row by the database, also where the HOA has the feature off and for an estate. The sender empties it there without sending. So the places that save news do not have to know about this change. What waits when the switch is turned on or off is emptied too.
+- **Who starts the sender.** After each request that changed something, one interceptor starts it in the background. The hourly job does the second tries. Nothing waits for it.
+- **Gate news first, and never old.** When much is due, news of the gate goes before the rest. Gate news that is older than 90 minutes is dropped, for a server that was stopped for a while.
+- **The library only builds the request.** `web-push` encrypts and signs. The call itself is our own `fetch`, because it has to refuse redirects and stop after 10 seconds (Decision 8).
+- **An address or keys that no message can be made for** are given up, like an answer that will not change, with `0` as the answer in the log.
+- **A changed password** says which device it was changed on, in the same request, so that this one stays on. A reset password turns all of them off.
+- **Groups of an admin:** Visitors and passes, and Announcements. They get no news about payments.
+- **The app sends the address in the body of a request**, never in an address bar, because addresses of requests are in logs.
+- **The words for a computer.** The app says "this phone" on a phone and "this device" on anything else. Where the app is not installed, "Blocked" says where the browser has the setting, because the settings of the phone do not have this app then.
+- **When turning on fails after the person allowed it**, such as without internet, the card stays, says so, and can be pressed again.
+- **A tap while the app is open** goes to the page inside the open window, without loading the app again.
+- **The service worker stays at `/sw.js`.** The app on people's phones looks there for a new version. Under another name they would keep the old app.
+- **Two packages for the build of the service worker**, `workbox-precaching` and `workbox-routing`. They were in the app already, inside what `vite-plugin-pwa` wrote. Now that the file is ours, it names them.
+
 ## What can go wrong, and where it is handled
 
 | From the proposal | Where |
@@ -106,6 +122,5 @@ Resident data: a notification is shown on a locked screen and travels through Ap
 
 ## Open questions
 
-- Which Web Push library. It is chosen in the pull request that adds it, with its license and how it is kept up.
 - Whether people who have notifications on should get fewer emails. A later change.
 - What a real iPhone and a real Android phone do. Mark tries both on the test site before the feature is turned on for a real HOA (task 3.2).

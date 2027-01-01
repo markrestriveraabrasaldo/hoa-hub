@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { hoaFeatures, memberships } from '../src/auth/auth.schema.js';
+import { memberships } from '../src/auth/auth.schema.js';
+import { turnFeature } from './features.js';
 import type { FormFields } from './forms.js';
 import type { TestDatabase } from './test-database.js';
 
@@ -18,15 +19,7 @@ export async function turnAnnouncements(
   hoaId: number,
   isOn: boolean,
 ): Promise<void> {
-  await database.across((tx) =>
-    tx
-      .insert(hoaFeatures)
-      .values({ hoaId, feature: 'announcements', isOn })
-      .onConflictDoUpdate({
-        target: [hoaFeatures.hoaId, hoaFeatures.feature],
-        set: { isOn, updatedAt: new Date() },
-      }),
-  );
+  await turnFeature(database, hoaId, 'announcements', isOn);
 }
 
 /** A new post as the form sends it, each time with a request key of its own. */

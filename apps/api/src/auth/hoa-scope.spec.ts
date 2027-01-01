@@ -351,6 +351,8 @@ describe('HoaScope', () => {
       { name: 'payment_emails', enabled: true, forced: true },
       { name: 'payments', enabled: true, forced: true },
       { name: 'plan_images', enabled: true, forced: true },
+      { name: 'push_choices', enabled: true, forced: true },
+      { name: 'push_sends', enabled: true, forced: true },
       { name: 'receipts', enabled: true, forced: true },
       { name: 'refund_requests', enabled: true, forced: true },
       { name: 'refunds', enabled: true, forced: true },

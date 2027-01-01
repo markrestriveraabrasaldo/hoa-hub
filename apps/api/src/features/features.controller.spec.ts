@@ -3,7 +3,8 @@ import { Reflector } from '@nestjs/core';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAccount, signInCookie } from '../../test/accounts.js';
-import { idOf, postFields, turnAnnouncements } from '../../test/announcements.js';
+import { idOf, postFields } from '../../test/announcements.js';
+import { turnFeature } from '../../test/features.js';
 import { formOf } from '../../test/forms.js';
 import { createHoa, signedInAs, type TestHoa } from '../../test/hoas.js';
 import { addCharge } from '../../test/payments.js';
@@ -34,6 +35,7 @@ import { monthAfter, monthOf, dayIn, daysBefore } from '../payments/hoa-calendar
 import { PaymentsModule } from '../payments/payments.module.js';
 import { charges, duesSettings, payments } from '../payments/payments.schema.js';
 import { SupportPaymentsController } from '../payments/support-payments.controller.js';
+import { PushModule } from '../push/push.module.js';
 
 interface Person {
   readonly accountId: number;
@@ -42,9 +44,9 @@ interface Person {
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const ALL_ON: readonly string[] = ['dues', 'gate_passes', 'map'];
+const ALL_ON: readonly HoaFeature[] = ['dues', 'gate_passes', 'map'];
 /** What came later starts off, until a Product Owner turns it on for an HOA. */
-const STARTS_OFF: readonly string[] = ['announcements'];
+const STARTS_OFF: readonly HoaFeature[] = ['announcements', 'phone_notifications'];
 const testDatabase = openTestDatabase();
 
 /** Routes of the modules with features that stay open, and why. */
@@ -74,28 +76,29 @@ const METHODS = new Map([
 const reflector = new Reflector();
 
 /** Every route of the modules that hold features, as Nest knows them. */
-const ROUTES = [PaymentsModule, GatePassModule, MapModule, AnnouncementsModule].flatMap((module) =>
-  reflector.get<Type[]>('controllers', module).flatMap((controller) => {
-    const handlers = Object.values(Object.getOwnPropertyDescriptors(controller.prototype)).flatMap(
-      ({ value }: PropertyDescriptor) => (isHandler(value) ? [value] : []),
-    );
-    return handlers.map((handler) => {
-      const both = [handler, controller];
-      const path = [controller, handler].map((part) => reflector.get<string>('path', part));
-      return {
-        controller,
-        method: METHODS.get(reflector.get<never>('method', handler)) ?? 'GET',
-        path: path
-          .join('/')
-          .replaceAll(/\/+/g, '/')
-          .replaceAll(/^\/|\/$/g, ''),
-        rule: reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, both),
-        needed:
-          reflector.getAllAndOverride<readonly HoaFeature[] | undefined>(NEEDED_FEATURES, both) ??
-          [],
-      };
-    });
-  }),
+const ROUTES = [PaymentsModule, GatePassModule, MapModule, AnnouncementsModule, PushModule].flatMap(
+  (module) =>
+    reflector.get<Type[]>('controllers', module).flatMap((controller) => {
+      const handlers = Object.values(
+        Object.getOwnPropertyDescriptors(controller.prototype),
+      ).flatMap(({ value }: PropertyDescriptor) => (isHandler(value) ? [value] : []));
+      return handlers.map((handler) => {
+        const both = [handler, controller];
+        const path = [controller, handler].map((part) => reflector.get<string>('path', part));
+        return {
+          controller,
+          method: METHODS.get(reflector.get<never>('method', handler)) ?? 'GET',
+          path: path
+            .join('/')
+            .replaceAll(/\/+/g, '/')
+            .replaceAll(/^\/|\/$/g, ''),
+          rule: reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, both),
+          needed:
+            reflector.getAllAndOverride<readonly HoaFeature[] | undefined>(NEEDED_FEATURES, both) ??
+            [],
+        };
+      });
+    }),
 );
 
 function isHandler(value: unknown): value is () => unknown {
@@ -293,6 +296,7 @@ describe('the features of an HOA', () => {
         },
         { id: 'map', isOn: true, open: [{ what: 'lots_on_map', count: 1 }] },
         { id: 'announcements', isOn: false, open: [] },
+        { id: 'phone_notifications', isOn: false, open: [] },
       ],
     });
   });
@@ -317,6 +321,7 @@ describe('the features of an HOA', () => {
         {},
         {},
         { id: 'announcements', isOn: true, open: [{ what: 'posts_showing', count: 2 }] },
+        {},
       ],
     });
   });
@@ -344,7 +349,7 @@ describe('the features of an HOA', () => {
     async (id) => {
       if (STARTS_OFF.includes(id)) {
         await turn(id, true);
-        await turnAnnouncements(testDatabase, riverside.hoaId, true);
+        await turnFeature(testDatabase, riverside.hoaId, id, true);
       }
       await turn(id, false);
       const people = new Map<Access, Person>([
@@ -371,16 +376,18 @@ describe('the features of an HOA', () => {
         `404 ${JSON.stringify({ code: 'feature_off', message: 'Not found.' })}`,
       ]);
 
-      const elsewhere = {
-        dues: 'dues-settings',
-        gate_passes: 'pass-settings',
-        announcements: 'announcements',
-      }[id];
-      const open = await testApp.send(
-        'GET',
-        elsewhere ?? `hoas/${String(riverside.hoaId)}/map`,
-        liza,
-      );
+      const elsewhere: Record<HoaFeature, readonly ['GET' | 'POST', string]> = {
+        dues: ['GET', 'dues-settings'],
+        gate_passes: ['GET', 'pass-settings'],
+        map: ['GET', `hoas/${String(riverside.hoaId)}/map`],
+        announcements: ['GET', 'announcements'],
+        phone_notifications: ['POST', 'push/state'],
+      };
+      const [method, at] = elsewhere[id];
+      const open = await testApp.send(method, at, {
+        cookie: liza.cookie,
+        ...(method === 'GET' ? {} : { body: {} }),
+      });
       expect(open.status).toBe(200);
     },
   );

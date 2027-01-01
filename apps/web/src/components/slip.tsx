@@ -11,10 +11,17 @@ export function Note({ children }: { readonly children: ReactNode }) {
 }
 
 /** A red-edged slip for something that went wrong. Screen readers say it as soon as it appears. */
-export function Warning({ children }: { readonly children: ReactNode }) {
+export function Warning({
+  word = 'Check',
+  children,
+}: {
+  /** The first word, which says what kind of problem it is. */
+  readonly word?: string;
+  readonly children: ReactNode;
+}) {
   return (
     <p role="alert" className={`${styles.slip} ${styles.warning}`}>
-      <b>Check.</b> {children}
+      <b>{word}.</b> {children}
     </p>
   );
 }

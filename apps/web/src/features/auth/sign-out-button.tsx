@@ -5,12 +5,16 @@ import { Warning } from '../../components/slip.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { generalError } from '../../lib/form.ts';
 import { signOut } from './auth-api.ts';
+import { turnOffHere } from './push-api.ts';
 
 export function SignOutButton() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const leave = useMutation({
     mutationFn: async () => {
+      // First, while the person is still signed in, and whatever the server says to it:
+      // a device that is signed out shows nothing any more.
+      await turnOffHere().catch(() => undefined);
       try {
         await signOut();
       } catch (error) {

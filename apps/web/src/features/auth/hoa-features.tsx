@@ -38,6 +38,10 @@ const ABOUT: Record<HoaFeature, { readonly line: string; readonly stops: string 
     line: 'News from the HOA office to residents and guards',
     stops: 'Posts are hidden, and emails of Important posts wait.',
   },
+  phone_notifications: {
+    line: 'Notifications on the phones of members, admins and guards',
+    stops: 'No phone gets a notification. The news in the app and the emails go on.',
+  },
 };
 const OPEN_WORDS: Record<StillOpen['what'], readonly [one: string, many: string]> = {
   unpaid_bills: ['unpaid bill', 'unpaid bills'],
@@ -48,6 +52,7 @@ const OPEN_WORDS: Record<StillOpen['what'], readonly [one: string, many: string]
   visitors_inside: ['visitor still inside', 'visitors still inside'],
   lots_on_map: ['lot on the published map', 'lots on the published map'],
   posts_showing: ['announcement showing now', 'announcements showing now'],
+  people_with_notifications: ['person with notifications on', 'people with notifications on'],
 };
 const MOMENT = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
 

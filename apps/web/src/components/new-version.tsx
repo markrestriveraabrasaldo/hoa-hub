@@ -36,7 +36,7 @@ export function NewVersion() {
           onPress={() => {
             setIsUpdating(true);
             navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
-            // The service worker that vite-plugin-pwa makes waits for these words.
+            // The service worker (`sw.ts`) waits for these words.
             // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a service worker, not a window
             waiting.postMessage({ type: 'SKIP_WAITING' });
           }}

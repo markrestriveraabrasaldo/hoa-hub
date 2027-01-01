@@ -22,6 +22,9 @@ import { MapModule } from '../src/map/map.module.js';
 import { BillingJobService } from '../src/payments/billing-job.service.js';
 import { PaymentMailerService } from '../src/payments/payment-mailer.service.js';
 import { PaymentsModule } from '../src/payments/payments.module.js';
+import { PushDeliveryService } from '../src/push/push-delivery.service.js';
+import { PushSender } from '../src/push/push-sender.js';
+import { PushModule } from '../src/push/push.module.js';
 import { SiteModule } from '../src/site/site.module.js';
 import { ReceiptsService } from '../src/payments/receipts.service.js';
 import { AnnouncementMailerService } from '../src/announcements/announcement-mailer.service.js';
@@ -31,6 +34,7 @@ import { FeaturesModule } from '../src/features/features.module.js';
 import { FakeFileStorage } from './fake-file-storage.js';
 import { FakeEmailSender } from './fake-email-sender.js';
 import { FakeJobsModule, FakeScheduledJobs } from './fake-jobs.module.js';
+import { FakePushSender } from './fake-push-sender.js';
 
 /** The PWA's address in tests, from `vitest.config.ts`. */
 export const APP_ORIGIN = 'http://localhost:5173';
@@ -52,6 +56,8 @@ export interface SendOptions {
   readonly cookie?: string;
   /** Left out, the request comes from the PWA. `null` sends no `Origin` at all. */
   readonly origin?: string | null;
+  /** `false` goes on while the app may still be sending to phones. */
+  readonly untilPushed?: boolean;
 }
 
 /** Keeps every log line, to check what a request writes to the log. */
@@ -76,6 +82,8 @@ export interface TestApp {
   readonly auth: Auth;
   /** What the app tried to email. Empty it in `beforeEach`. */
   readonly emails: FakeEmailSender;
+  /** What the app tried to send to phones. Empty it in `beforeEach`. */
+  readonly pushes: FakePushSender;
   /** The files the app keeps. Empty it in `beforeEach`. */
   readonly files: FakeFileStorage;
   /** The jobs that would run every hour, by name. */
@@ -102,6 +110,8 @@ export interface TestApp {
   announcementEmailsTried(): Promise<void>;
   /** Removes the photos of announcements that were left behind as if it were this moment. */
   cleanUpAnnouncementPhotos(now: Date): Promise<void>;
+  /** Sends the notifications that wait for phones as if it were this moment. */
+  sendWaitingPushes(now: Date): Promise<void>;
   /** Every log line written so far. Empty it in `beforeEach`. */
   readonly logged: string[];
   /** Sends a request to a path under `/api`, such as `auth/sign-in`. */
@@ -129,6 +139,7 @@ export async function startTestApp({
 }: { readonly visitorAccess?: MapVisitorAccess } = {}): Promise<TestApp> {
   const emails = new FakeEmailSender();
   const files = new FakeFileStorage();
+  const pushes = new FakePushSender();
   const logger = new RecordingLogger();
   const builder = Test.createTestingModule({
     imports: [
@@ -145,11 +156,14 @@ export async function startTestApp({
       GatePassModule,
       SiteModule,
       AnnouncementsModule,
+      PushModule,
       FeaturesModule,
     ],
   })
     .overrideProvider(EmailSender)
     .useValue(emails)
+    .overrideProvider(PushSender)
+    .useValue(pushes)
     .overrideProvider(FileStorage)
     .useValue(files);
   if (visitorAccess !== undefined) {
@@ -159,11 +173,13 @@ export async function startTestApp({
   const app: INestApplication = moduleRef.createNestApplication();
   await app.listen(0);
   const baseUrl = await app.getUrl();
+  const delivery = moduleRef.get(PushDeliveryService, { strict: false });
   Logger.overrideLogger(logger);
 
   return {
     auth: moduleRef.get<Auth>(AUTH),
     emails,
+    pushes,
     files,
     hourlyJobs: moduleRef.get(FakeScheduledJobs).hourly,
     runBilling: (now) => moduleRef.get(BillingJobService, { strict: false }).run(now),
@@ -180,6 +196,7 @@ export async function startTestApp({
       moduleRef.get(AnnouncementMailerService, { strict: false }).whenSent(),
     cleanUpAnnouncementPhotos: (now) =>
       moduleRef.get(AnnouncementsService, { strict: false }).cleanUpPhotos(now),
+    sendWaitingPushes: (now) => delivery.sendDue(now),
     logged: logger.lines,
     async send(method, path, options = {}) {
       const headers = new Headers();
@@ -202,6 +219,11 @@ export async function startTestApp({
         ...(body === undefined ? {} : { body: isForm ? body : JSON.stringify(body) }),
       });
       const text = await response.text();
+      if (options.untilPushed !== false) {
+        // The app answers first and looks for what to send to phones afterwards. A test does
+        // not go on before that is done, or it would run into the next test.
+        await delivery.whenSent();
+      }
       const setCookie = response.headers.getSetCookie();
       return {
         status: response.status,

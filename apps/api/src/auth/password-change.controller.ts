@@ -9,6 +9,8 @@ import { MAX_PASSWORD_LENGTH } from './password-rules.js';
 const changeSchema = z.strictObject({
   currentPassword: z.string().min(1, 'Enter your current password.').max(MAX_PASSWORD_LENGTH),
   newPassword: newPasswordSchema,
+  // Where this device gets notifications, so that it stays on when the others are turned off.
+  deviceAddress: z.string().min(1).max(2000).optional(),
 });
 type ChangeInput = z.infer<typeof changeSchema>;
 
@@ -26,7 +28,7 @@ export class PasswordChangeController {
     @Body({ schema: changeSchema }) body: ChangeInput,
   ): Promise<void> {
     await this.passwordChange.change(
-      caller.accountId,
+      { accountId: caller.accountId, deviceAddress: body.deviceAddress },
       sessionId,
       body.currentPassword,
       body.newPassword,
