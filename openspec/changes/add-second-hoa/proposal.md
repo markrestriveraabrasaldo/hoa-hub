@@ -51,11 +51,11 @@ It changes how the app decides whose data a person sees, so it is the most sensi
 
 ### Modified Capabilities
 
-None as spec deltas, because the folder of `add-auth` is not archived yet. This change takes the place of these parts of it:
-
-- "One HOA per account" and its scenario "Same email tries to join a second HOA".
-- "Removing someone from an HOA": the sessions end and the account is locked only when it was the person's last place.
-- "Erasing personal details on request", for someone who is still in another HOA.
+- `auth/membership`, from `add-auth`, which has to be archived before this change:
+  - "One HOA per account" goes. "Places of an account" takes its place.
+  - "Data isolation between HOAs" speaks of the HOA that is open.
+  - "Removing someone from an HOA": the sessions end and the account is locked only when it was the person's last place.
+  - "Erasing personal details on request": the details stay in another HOA that the person is still in.
 
 "Removed person tries another HOA" stays as it is: someone with no place left cannot use the old account elsewhere.
 
@@ -102,7 +102,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 ### Edge cases
 
 - **Removed from the HOA that is open.** The next press says that they are no longer in it, and the app opens the other one. Handled.
-- **Removed from the last one.** As today: signed out, and the account is locked. Handled.
+- **Removed from the last one.** As today: signed out, and the account is locked. A request that still waits in another HOA ends too, so nobody is approved who cannot sign in. Handled.
 - **A request is rejected or runs out.** It leaves the list, and the other HOA is not touched. The person can ask again, as today. Handled.
 - **Two requests at once for the same HOA.** One is saved. Handled.
 - **The first HOA is still waiting for approval.** The person can ask a second one only once they are in at least one. Accepted, to keep strangers from collecting requests.
