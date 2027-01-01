@@ -59,7 +59,11 @@ interface Stage {
   readonly one: (selector: string, within?: Element) => HTMLElement;
   readonly all: (selector: string, within?: Element) => HTMLElement[];
   readonly jump: (y: number) => void;
+  /** What moves the page: a finger on it, the glide after a finger, or anything else. */
+  readonly movedBy: () => MovedBy;
 }
+
+type MovedBy = 'finger' | 'glide' | 'other';
 
 const nothing = () => {};
 const refresh = () => {
@@ -113,18 +117,35 @@ export function startFrontMotion(
   gsap.ticker.lagSmoothing(0);
 
   const stopListening = new AbortController();
-  // A finger on the screen takes the page over at once. Lenis waits until the finger moves, and
-  // the page would go on by itself under it.
+  const listen = { passive: true, signal: stopListening.signal };
+  let movedBy: MovedBy = 'other';
+  const scrollItself = (to: number, duration: number) => {
+    movedBy = 'other';
+    lenis.scrollTo(to, { duration, force: true });
+  };
   window.addEventListener(
     'touchstart',
     () => {
+      // A finger on the screen takes the page over at once. Lenis waits until the finger moves,
+      // and the page would go on by itself under it.
       if (lenis.isScrolling === 'smooth') {
         lenis.stop();
         lenis.start();
       }
+      movedBy = 'finger';
     },
-    { passive: true, signal: stopListening.signal },
+    listen,
   );
+  const letGo = () => {
+    movedBy = 'glide';
+  };
+  window.addEventListener('touchend', letGo, listen);
+  window.addEventListener('touchcancel', letGo, listen);
+  const useOther = () => {
+    movedBy = 'other';
+  };
+  window.addEventListener('wheel', useOther, listen);
+  window.addEventListener('keydown', useOther, listen);
   let showVillage = nothing;
   const media = gsap.matchMedia();
   // The first of the two is always true, so the page is built once, and again when it crosses 760px (UI-9).
@@ -140,8 +161,9 @@ export function startFrontMotion(
           need(within.querySelector<HTMLElement>(selector), selector),
         all: (selector, within = root) => [...within.querySelectorAll<HTMLElement>(selector)],
         jump: (y) => {
-          lenis.scrollTo(y, { duration: 1.3, force: true });
+          scrollItself(y, 1.3);
         },
+        movedBy: () => movedBy,
       };
       const undoHero = moveHero(stage);
       moveLightParts(stage);
@@ -173,10 +195,7 @@ export function startFrontMotion(
       const held = target.closest('.pin-spacer') ?? target;
       // Lenis measures the page a moment after it changed. Until then it would stop at the old end.
       lenis.resize();
-      lenis.scrollTo(held.getBoundingClientRect().top + window.scrollY + 2, {
-        duration: MENU_SECONDS,
-        force: true,
-      });
+      scrollItself(held.getBoundingClientRect().top + window.scrollY + 2, MENU_SECONDS);
     },
     whenSet(run) {
       const once = () => {
@@ -189,7 +208,7 @@ export function startFrontMotion(
       });
     },
     toTop() {
-      lenis.scrollTo(0, { duration: MENU_SECONDS, force: true });
+      scrollItself(0, MENU_SECONDS);
     },
     reveal(list) {
       gsap.fromTo(
@@ -756,12 +775,20 @@ function moveVillage({ one, all }: Stage, getVillage: () => VillageView | null):
   return show;
 }
 
+/** How far into the officers' part the middle of each step is: the full photo, then three slides. */
+const MIDDLES = [0.24, 0.39, 0.57, 0.75] as const;
+const stepAt = (progress: number): number =>
+  progress < 0.3 ? 0 : progress < 0.48 ? 1 : progress < 0.66 ? 2 : 3;
+/** Where the page is in the middle of a step. */
+const scrollOf = ({ start, end }: { start: number; end: number }, step: number): number =>
+  start + (end - start) * (MIDDLES[step] ?? 0);
+
 /**
  * For officers: a small photo grows to fill the screen, then becomes a tall
  * card with its text beside it. The next photo waits small beside the text and
  * takes its place, and the one before waits at the top left.
  */
-function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
+function moveOfficers({ isWide, signal, one, all, jump, movedBy }: Stage): () => void {
   const section = one(cls('officers'));
   const photos = all(cls('frame'), section);
   const texts = all(cls('officerText'), section);
@@ -990,6 +1017,12 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
     }
   };
 
+  /**
+   * One swipe goes one step at most. A phone lets the page glide far after a quick swipe, and
+   * this part stands still meanwhile, so the slides would seem to change by themselves.
+   * The page waits in the middle of the step. Nobody sees it go there, as the part is held.
+   */
+  let stepAtTouch = 0;
   const held = ScrollTrigger.create({
     trigger: section,
     start: 'top top',
@@ -1003,9 +1036,17 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
         });
       }
     },
-    onUpdate({ progress }) {
+    onUpdate(part) {
+      const wanted = stepAt(part.progress);
+      const mover = movedBy();
+      const step = mover === 'other' ? wanted : clamp(stepAtTouch - 1, stepAtTouch + 1, wanted);
+      const isTooFar = step !== wanted;
+      if (isTooFar && mover === 'glide') {
+        window.scrollTo(0, scrollOf(part, step));
+      }
+      const progress = isTooFar ? (MIDDLES[step] ?? 0) : part.progress;
       scrolled = progress;
-      show(progress < 0.3 ? 0 : progress < 0.48 ? 1 : progress < 0.66 ? 2 : 3);
+      show(step);
       section.classList.toggle(onPhotoClass, current === 0 && progress > 0.1);
       gsap.set(veil, { yPercent: -97 * smooth(share((progress - 0.84) / 0.15)) });
       if (progress === 0) {
@@ -1017,15 +1058,30 @@ function moveOfficers({ isWide, signal, one, all, jump }: Stage): () => void {
       }
     },
   });
-  /** How far into the part each slide is. */
-  const SLIDES = [0.39, 0.57, 0.75];
+  window.addEventListener(
+    'touchstart',
+    () => {
+      stepAtTouch = current;
+    },
+    { passive: true, signal },
+  );
+  window.addEventListener(
+    'touchend',
+    () => {
+      // A long drag can end further than the step on show.
+      if (held.isActive && stepAt(held.progress) !== current) {
+        window.scrollTo(0, scrollOf(held, current));
+      }
+    },
+    { passive: true, signal },
+  );
   photos.forEach((photo, index) => {
     photo.addEventListener(
       'click',
       () => {
         // Only a small photo leads somewhere: the one before or the one after.
         if (current > 0 && index !== current - 1) {
-          jump(held.start + (held.end - held.start) * (SLIDES[index] ?? 0));
+          jump(scrollOf(held, index + 1));
         }
       },
       { signal },
