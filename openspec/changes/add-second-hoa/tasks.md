@@ -1,0 +1,18 @@
+# Tasks: add-second-hoa
+
+Mark chooses the look of the switcher and of joining from samples before task 2.1 starts. Group 1 changes nothing that people see, and nobody can have two places until 1.5.
+
+- [ ] 1.1 Places: the indexes, the open place of a session, when it was last used, and the one function that makes a place; verify tests for doubles at the same moment, the limit of 5, and a guard, an Estate Admin and a Product Owner who are refused
+- [ ] 1.2 Who is calling, from the session, and every query that finds a membership by account; verify the test that lists such files, and for each kind of data (bills, payments, receipts, passes, log, map, posts, photos, bell, members, audit trail) a person in two HOAs who sees only the open one
+- [ ] 1.3 The role of the open place for what someone may do, and any admin place for the code and the 12 hours; verify tests for an admin of one HOA who is a resident in another, on every route of admins
+- [ ] 1.4 Changing HOA, and the HOA that a page says it is for; verify tests for an HOA the person is not in, a place that waits, and a changing request from a tab of the other HOA
+- [ ] 1.5 Asking to join and accepting an invite with an account that is there; verify tests for signed in, signed out (the same answer for every email), Google, an invite for another person, and already in that HOA
+- [ ] 1.6 Removing and erasing with another place left, and without; verify tests that the answers to the admin are the same, and that the other HOA is not touched
+- [ ] 1.7 Emails, the bell, choices, devices and the audit trail for two HOAs; verify tests that news goes once, with the right name and link, and that no trail names the other HOA
+- [ ] 2.1 The switcher, with one HOA (not there), two, and one that waits; verify unit tests, also for no connection and for a filled-in form
+- [ ] 2.2 The join page and the invite page for an account that is there; verify unit tests
+- [ ] 2.3 Links and taps that open the other HOA, and the message after being removed from the open one; verify unit tests, also for an HOA the person is not in
+- [ ] 2.4 In a browser: a resident joins a second HOA, is approved, changes between the two, and an old tab is refused; verify a browser test
+- [ ] 3.1 The look that Mark chose, in `docs/design/paper-pass.md`, and the lines in `AGENTS.md` about who is calling
+
+Every scenario of the spec has a test named for it (TEST-1).
