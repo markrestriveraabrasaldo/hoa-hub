@@ -54,6 +54,14 @@ const changed = (isOn: boolean) =>
     total: 1,
   });
 
+const withNews = (isOn: boolean) =>
+  answer({
+    features: [
+      { id: 'dues', isOn: true, open: [] },
+      { id: 'announcements', isOn, open: isOn ? [{ what: 'posts_showing', count: 4 }] : [] },
+    ],
+  });
+
 async function openSwitches(hasPasses = true) {
   const backend = stubBackend({
     'GET auth/me': signedInAsProductOwner,
@@ -123,6 +131,37 @@ describe('the switches of an HOA', () => {
     expect(passes).toBeChecked();
   });
 
+  it('Turned off with posts: has a switch for Announcements, and says how many posts are showing before it turns it off', async () => {
+    const ANNOUNCEMENTS = 'PUT hoas/3/features/announcements';
+    const { sent, replies } = stubBackend({
+      'GET auth/me': signedInAsProductOwner,
+      'GET hoas?page=1&pageSize=50': NONE,
+      'GET hoas/3': hoaWith('dues', 'announcements'),
+      'GET hoas/3/features': withNews(true),
+      [HISTORY]: NONE,
+      [ANNOUNCEMENTS]: done,
+    });
+    const { user } = openApp('/hoas/3');
+    await user.click(await screen.findByRole('button', { name: 'Features' }));
+
+    const news = await screen.findByRole('switch', { name: 'Announcements' });
+    expect(news).toBeChecked();
+    expect(screen.getByText('News from the HOA office to residents and guards')).toBeVisible();
+    await user.click(news);
+    expect(screen.getByText('4 announcements showing now')).toBeVisible();
+    expect(
+      screen.getByText(/Posts are hidden, and emails of Important posts wait\./),
+    ).toBeVisible();
+    expect(sent[ANNOUNCEMENTS]).toBeUndefined();
+
+    replies['GET hoas/3/features'] = withNews(false);
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'Announcements' })).not.toBeChecked();
+    });
+    expect(sent[ANNOUNCEMENTS]).toEqual([{ isOn: false }]);
+  });
+
   it('says on the page of the HOA what is off', async () => {
     stubBackend({
       'GET auth/me': signedInAsProductOwner,
@@ -130,7 +169,7 @@ describe('the switches of an HOA', () => {
       'GET hoas/3': hoaWith('dues'),
     });
     openApp('/hoas/3');
-    expect(await screen.findByText('Off: Gate passes, Map')).toBeVisible();
+    expect(await screen.findByText('Off: Gate passes, Map, Announcements')).toBeVisible();
   });
 });
 

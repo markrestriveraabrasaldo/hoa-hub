@@ -16,13 +16,14 @@ import styles from './account.module.css';
 import type { Me, OwnAccount } from './auth-api.ts';
 import { codeStatusQuery } from './code-api.ts';
 import { CodeDrawer, codesLeftText, TurnOffDrawer } from './code-drawer.tsx';
+import { AnnouncementEmails } from './announcement-emails.tsx';
 import { OfficeDrawer, OfficeRow } from './hoa-office.tsx';
 import { ROLE_NAMES } from './invite-rows.tsx';
 import { fetchOwnDetails, fetchOwnGates } from './member-api.ts';
 import { PasswordDrawer } from './password-drawer.tsx';
 import { placeOf } from './person-text.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { isAdminOf, meQuery, ownAccountQuery } from './use-me.ts';
+import { hasFeature, isAdminOf, meQuery, ownAccountQuery } from './use-me.ts';
 
 /** Who is signed in, and how: on a phone screen for a member or a guard, at the desk for the others. */
 export function AccountPage() {
@@ -154,6 +155,9 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
                 ) : null}
               </Rows>
             </Group>
+            {me.membership !== null && hasFeature(me, 'announcements') ? (
+              <AnnouncementEmails />
+            ) : null}
             {me.isProductOwner ? (
               <Group title="Help an admin">
                 <Rows label="Help an admin">

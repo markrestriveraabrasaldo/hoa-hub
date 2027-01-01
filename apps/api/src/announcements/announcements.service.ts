@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { and, asc, desc, eq, gte, lte, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, lte, notExists, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Page } from '../auth/auth-input.js';
 import { accounts, auditEntries, type HoaRole, hoas, memberships } from '../auth/auth.schema.js';
@@ -11,7 +11,8 @@ import { FileStorage, newFileKey } from '../files/file-storage.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { notifications } from '../notifications/notifications.schema.js';
-import type { Day } from '../payments/hoa-calendar.js';
+import { billingBasics } from '../payments/dues-settings.service.js';
+import { type Day, dayIn } from '../payments/hoa-calendar.js';
 import { ANNOUNCEMENT_AUDIT_ACTIONS, recordAnnouncementEvent } from './announcement-audit.js';
 import {
   IMPORTANT_POSTS_A_DAY,
@@ -90,8 +91,9 @@ export interface PostView {
   readonly hasPhoto: boolean;
   readonly isPinned: boolean;
   readonly isImportant: boolean;
-  readonly postedAt: Date;
-  readonly editedAt: Date | null;
+  /** The day it went out, and the day of its last edit, where the HOA is. */
+  readonly postedOn: Day;
+  readonly editedOn: Day | null;
   readonly endsOn: Day | null;
   /** The person has not had it on their screen yet, and it went out after they joined. */
   readonly isNew: boolean;
@@ -103,8 +105,10 @@ export interface PostView {
 export interface AdminFacts {
   readonly audience: Audience;
   readonly hasEnded: boolean;
-  /** When an admin ended it by hand. */
-  readonly endedAt: Date | null;
+  /** Its end date is before today. Such a post needs a new date before it can show again. */
+  readonly endDatePassed: boolean;
+  /** The day an admin ended it by hand. */
+  readonly endedOn: Day | null;
   /** Empty when the admin's details were erased. */
   readonly postedBy: string | null;
   /** How many of the people who may see it today have seen it. */
@@ -115,6 +119,15 @@ export interface AdminFacts {
 export interface PostList extends Page<PostView> {
   /** Today where the HOA is, for the form's end date. */
   readonly today: Day;
+}
+
+/** What the form for a new post says before anything is sent. Counts only. */
+export interface NewPostFacts {
+  readonly today: Day;
+  /** How many people each choice of "Who sees it" reaches now. */
+  readonly readers: Readonly<Record<Audience, number>>;
+  /** How many more posts of today can be Important. */
+  readonly importantLeft: number;
 }
 
 /** Announcements of an HOA: writing, reading and changing them (add-announcements). */
@@ -187,6 +200,21 @@ export class AnnouncementsService implements OnModuleInit {
     });
     this.mailer.sendSoon(hoaId, saved.emailIds);
     return { id: saved.id };
+  }
+
+  /** For the form of a new post: how many people it reaches, and how many Important posts are left today. */
+  aboutNew(caller: Caller, now = new Date()): Promise<NewPostFacts> {
+    adminHoaOf(caller);
+    return this.scope.runFor(caller, async (data) => {
+      const today = await todayIn(data, now);
+      const readersOf = (audience: Audience) =>
+        data.tx.$count(memberships, isReaderOf(data, audience));
+      return {
+        today,
+        readers: { everyone: await readersOf('everyone'), residents: await readersOf('residents') },
+        importantLeft: Math.max(0, IMPORTANT_POSTS_A_DAY - (await importantPostsOf(data, today))),
+      };
+    });
   }
 
   /** One page of posts, the pinned one first and then the newest. What is on it counts as seen by the caller. */
@@ -638,8 +666,8 @@ function checkEndDate(endsOn: Day | null, today: Day, was?: Day | null): void {
  * Counts the Important posts that went out today, from the audit trail, so one
  * that was deleted since still counts (Decision 6).
  */
-async function checkImportantLimit(data: HoaData, today: Day): Promise<void> {
-  const sentToday = await data.tx.$count(
+function importantPostsOf(data: HoaData, today: Day): Promise<number> {
+  return data.tx.$count(
     auditEntries,
     data.owns(
       auditEntries,
@@ -647,7 +675,10 @@ async function checkImportantLimit(data: HoaData, today: Day): Promise<void> {
       sql`${auditEntries.details} ->> 'day' = ${today}`,
     ),
   );
-  if (sentToday >= IMPORTANT_POSTS_A_DAY) {
+}
+
+async function checkImportantLimit(data: HoaData, today: Day): Promise<void> {
+  if ((await importantPostsOf(data, today)) >= IMPORTANT_POSTS_A_DAY) {
     throw new TooManyImportantError();
   }
 }
@@ -690,6 +721,7 @@ async function readPosts(
   const role: HoaRole | undefined = caller?.membership?.role;
   const forAdmin = caller === undefined || role === 'hoa_admin';
   const reads = isReaderOf(data, sql`${announcements.audience}`);
+  const { timeZone } = await billingBasics(data);
   const rows = await data.tx
     .select({
       id: announcements.id,
@@ -704,6 +736,7 @@ async function readPosts(
       isNew: caller === undefined ? sql<boolean>`false` : sql<boolean>`${isNewTo(data, caller)}`,
       audience: announcements.audience,
       hasEnded: sql<boolean>`${ended(today)}`,
+      endDatePassed: sql<boolean>`coalesce(${lt(announcements.endsOn, today)}, false)`,
       endedAt: announcements.endedAt,
       postedBy: sql<
         string | null
@@ -727,8 +760,32 @@ async function readPosts(
     )
     .limit(limit)
     .offset(offset);
-  return rows.map(({ audience, hasEnded, endedAt, postedBy, seen, readers, ...post }) =>
-    forAdmin ? { ...post, admin: { audience, hasEnded, endedAt, postedBy, seen, readers } } : post,
+  return rows.map(
+    ({
+      postedAt,
+      editedAt,
+      audience,
+      hasEnded,
+      endDatePassed,
+      endedAt,
+      postedBy,
+      seen,
+      readers,
+      ...rest
+    }) => {
+      const post = {
+        ...rest,
+        postedOn: dayIn(timeZone, postedAt),
+        editedOn: editedAt === null ? null : dayIn(timeZone, editedAt),
+      };
+      const endedOn = endedAt === null ? null : dayIn(timeZone, endedAt);
+      return forAdmin
+        ? {
+            ...post,
+            admin: { audience, hasEnded, endDatePassed, endedOn, postedBy, seen, readers },
+          }
+        : post;
+    },
   );
 }
 

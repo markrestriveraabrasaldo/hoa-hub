@@ -317,6 +317,32 @@ describe('the audit trail page', () => {
       'Maria Lim added Phase 1 and Phase 2 to and removed Phase 3 from what North Gate covers',
       'Gates · ',
     ],
+    // add-announcements: never the title, so nothing is told about a post that was deleted.
+    ...[
+      ['announcement_posted', { important: true }, 'posted an announcement, marked Important'],
+      ['announcement_posted', { important: false }, 'posted an announcement'],
+      ['announcement_edited', {}, 'edited an announcement'],
+      ['announcement_pinned', {}, 'pinned an announcement to the top'],
+      ['announcement_unpinned', {}, 'took the pin off an announcement'],
+      ['announcement_ended', {}, 'ended an announcement'],
+      ['announcement_shown_again', {}, 'showed an ended announcement again'],
+      ['announcement_deleted', {}, 'deleted an announcement'],
+    ].map(([action, details, what]): [object, string, string] => [
+      { ...NOBODY, action, details, actorName: 'Maria Lim' },
+      `Maria Lim ${typeof what === 'string' ? what : ''}`,
+      'Announcements · ',
+    ]),
+    [
+      {
+        ...NOBODY,
+        action: 'support_announcements_viewed',
+        details: {},
+        actorName: 'Sam Navarro',
+        actorIsSupport: true,
+      },
+      'Sam Navarro (HOA Hub support) opened the announcements',
+      'Support view · ',
+    ],
     ...[
       ['guard_assigned', 'put Rico Santos at North Gate'],
       ['guard_unassigned', 'took Rico Santos off North Gate'],

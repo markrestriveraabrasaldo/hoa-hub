@@ -3,6 +3,7 @@ import { Navigate, Outlet } from 'react-router';
 import { Desk, type MenuItem } from '../../components/desk.tsx';
 import { type Tab, WithTabs } from '../../components/tabs.tsx';
 import { useNewNews } from '../../hooks/use-new-news.ts';
+import { useNewPosts } from '../../hooks/use-new-posts.ts';
 import type { HoaFeature } from '../../lib/hoa-features.ts';
 import type { Me, WaitingCounts } from './auth-api.ts';
 import { SignOutButton } from './sign-out-button.tsx';
@@ -10,6 +11,7 @@ import { hasFeature, isAdminOf, meQuery, ownAccountQuery, waitingCountsQuery } f
 
 // The Gates page of an admin, the same for an HOA and an estate.
 const GATES_PAGE = '/guards-and-admins';
+const NEWS_PAGE = '/announcements';
 
 const FIRST_PAGES = {
   hoa_admin: '/requests',
@@ -56,6 +58,7 @@ const hoaAdminMenu = (
     needs: 'gate_passes',
   },
   { to: '/map', label: 'Map', tab: { label: 'Map', icon: 'map' }, needs: 'map' },
+  { to: NEWS_PAGE, label: 'Announcements', needs: 'announcements' },
   { to: '/members', label: 'Members' },
   { to: '/lots', label: 'Lots' },
   { to: '/dues', label: 'Dues', needs: 'dues' },
@@ -71,21 +74,30 @@ const estateAdminMenu = (news: number): readonly MenuItem[] => [
   { to: '/notifications', label: 'Notifications', count: news },
   { to: '/audit-trail', label: 'Audit trail' },
 ];
+// "Announcements" does not fit on a tab, so the tab says News.
+const NEWS_TAB: Tab & Needing = {
+  to: NEWS_PAGE,
+  label: 'News',
+  icon: 'megaphone',
+  needs: 'announcements',
+};
 const MEMBER_TABS: readonly (Tab & Needing)[] = [
   { to: '/passes', label: 'Passes', icon: 'pass', needs: 'gate_passes' },
   { to: '/bills', label: 'Bills', icon: 'bill', needs: 'dues' },
+  NEWS_TAB,
   { to: '/map', label: 'Map', icon: 'map', needs: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];
 const GUARD_TABS: readonly (Tab & Needing)[] = [
   { to: '/gate', label: 'Gate', icon: 'gate', needs: 'gate_passes' },
   { to: '/today', label: 'Today', icon: 'list', needs: 'gate_passes' },
+  NEWS_TAB,
   { to: '/map', label: 'Map', icon: 'map', needs: 'map' },
   { to: '/account', label: 'Account', icon: 'person' },
 ];
 
-// An estate has no map.
-const ESTATE_GUARD_TABS = GUARD_TABS.filter(({ to }) => to !== '/map');
+// An estate has no map and no announcements.
+const ESTATE_GUARD_TABS = GUARD_TABS.filter(({ to }) => to !== '/map' && to !== NEWS_PAGE);
 
 /** What is left of a menu or of tabs in this person's HOA. */
 function shownTo<T extends Needing>(me: Me | undefined, items: readonly T[]): readonly T[] {
@@ -189,7 +201,12 @@ export function MemberTabs({
   readonly isSubPage?: boolean;
 }) {
   const { data: me } = useQuery(meQuery);
-  const tabs = me === undefined ? undefined : tabsOf(me);
+  const shown = me === undefined ? undefined : tabsOf(me);
+  // How many posts are new to them, on the News tab.
+  const newPosts = useNewPosts(shown?.some(({ to }) => to === NEWS_PAGE) === true);
+  const tabs = shown?.map((tab) =>
+    tab.to === NEWS_PAGE && newPosts > 0 ? { ...tab, count: newPosts } : tab,
+  );
   return tabs === undefined ? (
     <Outlet />
   ) : (
@@ -237,10 +254,19 @@ export function RequireNotified() {
 }
 
 /** A page for everyone in an HOA, in the frame of their role. */
-export function RequireHoa() {
+export function RequireHoa({
+  isSubPage = false,
+}: {
+  /** For the pages reached by Back, which have no tabs on a phone. */
+  readonly isSubPage?: boolean;
+}) {
   const { data: me } = useQuery(meQuery);
   if (me?.membership === undefined || me.membership === null) {
     return <Navigate to="/" replace />;
   }
-  return me.membership.role === 'hoa_admin' ? <RequireRole only="hoa_admin" /> : <MemberTabs />;
+  return me.membership.role === 'hoa_admin' ? (
+    <RequireRole only="hoa_admin" />
+  ) : (
+    <MemberTabs isSubPage={isSubPage} />
+  );
 }

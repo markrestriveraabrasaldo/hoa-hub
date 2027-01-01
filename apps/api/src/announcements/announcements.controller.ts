@@ -24,6 +24,7 @@ import {
   editSchema,
   type ListInput,
   listSchema,
+  type NewPostFacts,
   type PostInput,
   type PostList,
   postSchema,
@@ -79,6 +80,13 @@ export class AnnouncementsController {
     @Body({ schema: emailsSchema }) { isOn }: { isOn: boolean },
   ): Promise<void> {
     return this.emailChoice.setOwn(caller, isOn);
+  }
+
+  /** For the form of a new post. Counts only. */
+  @Allow('hoa_admin')
+  @Get('about-new')
+  aboutNew(@CurrentCaller() caller: Caller): Promise<NewPostFacts> {
+    return this.announcements.aboutNew(caller);
   }
 
   @Allow('hoa_admin')

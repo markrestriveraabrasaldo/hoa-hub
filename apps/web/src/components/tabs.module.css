@@ -21,7 +21,8 @@
 
 .side {
   position: sticky;
-  z-index: 1;
+  /* Above a button in a row, which is above its row by one. */
+  z-index: 2;
   bottom: 0;
   order: 1;
 }
@@ -236,5 +237,35 @@
     background: var(--color-surface);
     box-shadow: var(--shadow-sheet);
     color: var(--color-ink);
+  }
+}
+
+.badge {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 4px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-status-waiting);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.tab[aria-current='page'] .badge {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-brand);
+  color: var(--color-status-waiting);
+}
+
+@media (min-width: 760px) {
+  .badge {
+    position: static;
+    margin-left: auto;
+    box-shadow: none;
   }
 }

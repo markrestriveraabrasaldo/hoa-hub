@@ -15,6 +15,7 @@ import {
   type MoneyNews,
   type News,
   type PassNews,
+  type PostNews,
 } from './news-api.ts';
 import styles from './news.module.css';
 import { timeOfDay } from './pass-times.ts';
@@ -110,10 +111,12 @@ function NewsStub({
     ? moneyWords(news)
     : news.kind === 'pages_changed'
       ? SITE_WORDS
-      : passWords(news, passesAt);
+      : news.kind === 'announcement'
+        ? postWords(news)
+        : passWords(news, passesAt);
   const className = [
     stubStyles.stub,
-    look === 'problem' && styles.problem,
+    look === 'problem' && news.kind !== 'announcement' && styles.problem,
     news.isNew && styles.new,
   ]
     .filter(Boolean)
@@ -153,7 +156,7 @@ function NewsStub({
 /** What a stub says, and where it leads. */
 interface Words {
   readonly stamp: string;
-  readonly look: 'good' | 'closed' | 'problem';
+  readonly look: 'good' | 'closed' | 'problem' | 'waiting';
   readonly title: string;
   readonly details: readonly string[];
   readonly to: string | null;
@@ -169,6 +172,18 @@ const SITE_WORDS: Words = {
   to: '/privacy',
   spoken: ['The privacy policy and the terms were changed'],
 };
+
+/** The line leads to the post. An Important one has the red stamp. */
+function postWords({ announcementId, title, isImportant }: PostNews): Words {
+  return {
+    stamp: 'News',
+    look: isImportant ? 'problem' : 'waiting',
+    title,
+    details: isImportant ? ['Announcement', 'Important'] : ['Announcement'],
+    to: `/announcements/${String(announcementId)}`,
+    spoken: [`${isImportant ? 'Important announcement' : 'Announcement'}: ${title}`],
+  };
+}
 
 function passWords(news: PassNews, passesAt: string): Words {
   const details = detailsOf(news);

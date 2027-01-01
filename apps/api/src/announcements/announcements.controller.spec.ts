@@ -182,8 +182,8 @@ describe('announcements of an HOA', () => {
 
       expect(await titles(juan)).toEqual(['Water interruption on Friday']);
       const mine = await read(juan, id);
-      expect(mine).toMatchObject({ id, isPinned: false, isImportant: false, editedAt: null });
-      expect(dayIn(MANILA, new Date(mine.postedAt))).toBe(today());
+      expect(mine).toMatchObject({ id, isPinned: false, isImportant: false, editedOn: null });
+      expect(mine.postedOn).toBe(today());
       // Readers are told "HOA office", never which admin wrote it.
       expect(JSON.stringify(mine)).not.toContain('Maria');
       expect((await read(carlo, id)).admin?.postedBy).toBe('Maria Lim');
@@ -198,6 +198,24 @@ describe('announcements of an HOA', () => {
 
       // The server keeps and gives it as it was typed. The screens draw it as plain text.
       expect((await read(juan, id)).text).toBe(text);
+    });
+
+    it('tells the form how many people a post reaches, and how many Important posts are left', async () => {
+      await post({ important: 'true' });
+      await post({ important: 'true', title: 'Pool closed on Monday' });
+
+      const { status, body } = await testApp.send('GET', 'announcements/about-new', carlo);
+
+      expect(status).toBe(200);
+      expect(body).toEqual({
+        today: today(),
+        readers: { everyone: 5, residents: 4 },
+        importantLeft: 1,
+      });
+      for (const person of [juan, rico, sam, elena]) {
+        const refused = await testApp.send('GET', 'announcements/about-new', person);
+        expect(refused.status).toBe(refusalOf(person));
+      }
     });
 
     it('Member or guard tries to post', async () => {
@@ -502,7 +520,9 @@ describe('announcements of an HOA', () => {
       expect(await titles(maria)).toEqual([]);
       const ended = await list(maria, '?part=ended');
       // Pinned post ends: nothing is first because of a pin.
-      expect(ended.items).toMatchObject([{ id, isPinned: false, admin: { hasEnded: true } }]);
+      expect(ended.items).toMatchObject([
+        { id, isPinned: false, admin: { hasEnded: true, endDatePassed: true, endedOn: null } },
+      ]);
       expect((await read(maria, id)).admin?.hasEnded).toBe(true);
     });
 
@@ -663,7 +683,7 @@ describe('announcements of an HOA', () => {
       expect(status).toBe(204);
       const edited = await read(juan, id);
       expect(edited.text).toBe('Now from 10 AM to 2 PM.');
-      expect(dayIn(MANILA, new Date(edited.editedAt ?? 0))).toBe(today());
+      expect(edited.editedOn).toBe(today());
       expect((await audit()).at(-1)).toEqual({
         action: 'announcement_edited',
         actorAccountId: carlo.accountId,

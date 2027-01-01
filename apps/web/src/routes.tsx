@@ -1,4 +1,6 @@
 import type { RouteObject } from 'react-router';
+import { StopEmailsPage } from './features/announcements/stop-emails-page.tsx';
+import { SupportPostsPage } from './features/announcements/support-posts-page.tsx';
 import { ForgotPasswordPage } from './features/auth/forgot-password-page.tsx';
 import { AccountPage } from './features/auth/account-page.tsx';
 import { AuditTrailPage } from './features/auth/audit-trail-page.tsx';
@@ -51,6 +53,12 @@ import { PaymentPage } from './features/payments/payment-page.tsx';
 import { PaymentsToReviewPage } from './features/payments/payments-to-review-page.tsx';
 import { ReviewPage } from './features/payments/review-page.tsx';
 import type { HoaFeature } from './lib/hoa-features.ts';
+import {
+  AnnouncementPage,
+  AnnouncementsPage,
+  EditAnnouncementPage,
+  NewAnnouncementPage,
+} from './pages/announcements-page.tsx';
 import { FrontDoor } from './pages/front-door.tsx';
 import { GateWithMapPage } from './pages/gate-page.tsx';
 import { GuardsAndGatesPage } from './pages/guards-and-gates-page.tsx';
@@ -95,6 +103,8 @@ export const routes: RouteObject[] = [
       { path: '/join/:joinCode', element: <JoinPage /> },
       // For visitors, who have no account. The address is in the link and the QR code of every pass, with the token after the `#`. Do not rename it.
       { path: '/visit', element: <VisitorPage /> },
+      // For the link at the end of an Important email, with the token after the `#`. Nobody is signed in there. Do not rename it.
+      { path: '/stop-emails', element: <StopEmailsPage /> },
       // For everyone. Google's sign-in screen and the home page link to them. Do not rename them.
       {
         path: '/privacy',
@@ -152,12 +162,28 @@ export const routes: RouteObject[] = [
           {
             element: <RequireHoa />,
             children: inFrame([
+              // `/announcements/:id` is in the emails of Important announcements. Do not rename it.
+              ...ifOn('announcements', [
+                { path: '/announcements', element: <AnnouncementsPage /> },
+                { path: '/announcements/ended', element: <AnnouncementsPage part="ended" /> },
+              ]),
               ...ifOn('map', [
                 // One page for both, so that the map stays where it is between the two.
                 {
                   path: '/map/dues?',
                   lazy: async () => ({ Component: (await loadMapPage()).MapPage }),
                 },
+              ]),
+            ]),
+          },
+          {
+            // Reached by Back, so a phone shows no tabs under them.
+            element: <RequireHoa isSubPage />,
+            children: inFrame([
+              ...ifOn('announcements', [
+                { path: '/announcements/new', element: <NewAnnouncementPage /> },
+                { path: '/announcements/:id', element: <AnnouncementPage /> },
+                { path: '/announcements/:id/edit', element: <EditAnnouncementPage /> },
               ]),
             ]),
           },
@@ -195,6 +221,7 @@ export const routes: RouteObject[] = [
               { path: '/hoas/:id/support', element: <SupportPage /> },
               { path: '/hoas/:id/support/payments', element: <SupportPaymentsPage /> },
               { path: '/hoas/:id/support/gate-log', element: <SupportGateLogPage /> },
+              { path: '/hoas/:id/support/announcements', element: <SupportPostsPage /> },
               {
                 path: '/hoas/:id/map/edit',
                 lazy: async () => ({ Component: (await loadMapPages()).SupportEditMapPage }),

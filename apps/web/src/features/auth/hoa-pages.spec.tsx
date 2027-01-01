@@ -84,6 +84,7 @@ describe('the first page after signing in', () => {
     // The page asks for its data just after it is drawn.
     await waitFor(() => {
       expect(Object.keys(sent).toSorted()).toEqual([
+        'GET announcements/new-count',
         'GET auth/me',
         'GET bills/own?page=1&pageSize=50',
         'GET notifications/new-count',
