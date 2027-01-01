@@ -103,6 +103,10 @@ Who sees a post for places SHALL follow the lot a person has now.
 - **WHEN** no lot is in the place of a post any more
 - **THEN** only the admins see the post, and it never goes to everyone
 
+#### Scenario: Deleting a phase that a post names
+- **WHEN** a Product Owner deletes a phase that belongs to no HOA any more and that a post still names
+- **THEN** it is refused because the phase is in use, and the places of the post stay as they are
+
 ### Requirement: The block of a lot
 The app SHALL read the block of a lot from its name. The same block in two phases SHALL be two blocks.
 

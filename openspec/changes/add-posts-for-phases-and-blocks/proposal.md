@@ -48,7 +48,12 @@ It builds on `add-announcements` for posts, on `add-gate-pass` for the phases of
 
 ### Modified Capabilities
 
-None as spec deltas. It adds a choice to what `add-announcements` built. The two choices of today work as before.
+- `announcements/posts`, from `add-announcements`, which has to be archived before this change:
+  - "Who sees an announcement" gets the third choice. Guards still never see a post for residents only.
+  - "New announcements": what the bell holds also depends on the reader's lot.
+  - "How many have seen it": no count for a post for phases or blocks with fewer than 5 readers.
+
+The two choices of today work as before.
 
 ## What can go wrong
 
@@ -92,7 +97,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - **An HOA with no phases, and no blocks in its lot names.** The third choice is not there. Handled.
 - **Someone moves to a lot in another block, or joins later.** What they see follows their lot now. They see the posts of their new place that still show, without the mark New and with no old emails, and no longer those of the old place. Handled.
 - **A lot is renamed.** It belongs to the block of its new name from then on. Handled.
-- **The last lot of a block is renamed, or a phase is taken from the HOA.** A post that was only for that place is seen by admins only. It never goes to everyone instead. Handled.
+- **The last lot of a block is renamed, or a phase is taken from the HOA.** A post that was only for that place is seen by admins only. It never goes to everyone instead. A phase that a post names cannot be deleted, as one with lots cannot today. Handled.
 - **A phase and one of its blocks are both picked.** People there get the post once. Handled.
 - **Nobody lives there yet.** The form says that it reaches nobody now. The admin can still post, for people who join. Handled.
 - **Block names with letters, such as Block 5A, or a zero in front, such as Block 05.** 5A is a block of its own, and 05 is the same as 5. Handled.
