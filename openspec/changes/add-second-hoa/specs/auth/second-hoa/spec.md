@@ -60,6 +60,14 @@ A signed-in person with an active place SHALL be able to ask to join another HOA
 - **WHEN** the admins of the second HOA reject the request
 - **THEN** it leaves the person's list, and their first HOA is as it was
 
+#### Scenario: Request runs out
+- **WHEN** a request for a second HOA is not answered in time and expires
+- **THEN** it leaves the person's list, their first HOA is as it was, and they can ask again
+
+#### Scenario: Too many requests
+- **WHEN** requests to join pass the limit on sign-ups from one network address
+- **THEN** further ones are refused for a while, as sign-ups are
+
 #### Scenario: No active place yet
 - **WHEN** someone whose only request still waits asks to join another HOA
 - **THEN** it is refused, with the reason
@@ -155,6 +163,14 @@ No admin and no Product Owner SHALL be shown that a person belongs to another HO
 - **WHEN** an admin opens a member, a request or the audit trail of their HOA
 - **THEN** nothing there says that the person is in another HOA
 
+#### Scenario: Numbers an admin sees
+- **WHEN** an HOA has one member who is also in another HOA and one who is not, and its admin looks at any count, such as members, requests or people who have seen a post
+- **THEN** each of the two counts once, and no number includes or hints at anything of the other HOA
+
+#### Scenario: Product Owner looks at both HOAs
+- **WHEN** a Product Owner opens the support view of each HOA the person is in
+- **THEN** neither says that the person is also in the other one
+
 #### Scenario: Password changed
 - **WHEN** a person in two HOAs changes their password
 - **THEN** the trail of each HOA has its own entry, and neither names the other
@@ -170,13 +186,17 @@ Removing or erasing a person in one HOA SHALL NOT change anything in their other
 - **WHEN** an admin of Greenfield Village removes a person who is also in Riverside Homes
 - **THEN** the person loses Greenfield Village at once, stays signed in, and goes on in Riverside Homes
 
+#### Scenario: Same answer to the admin
+- **WHEN** an admin removes one person who is in another HOA and one who is not
+- **THEN** the two answers, the member list and the entries in the audit trail are alike, and nothing tells the two apart
+
 #### Scenario: Removed from the one that is open
 - **WHEN** the person presses anything after that
 - **THEN** the app says they are no longer in Greenfield Village, and opens Riverside Homes
 
 #### Scenario: Removed from the last one
 - **WHEN** a person is removed from the only HOA they are left in
-- **THEN** their sessions end and they cannot sign in, as before this change
+- **THEN** their sessions end, no phone of theirs gets notifications any more, and they cannot sign in, as before this change
 
 #### Scenario: Erased in one
 - **WHEN** an admin erases the details of a removed person who is still in another HOA
@@ -196,6 +216,14 @@ Emails and notifications SHALL come from every HOA a person is in, with its name
 #### Scenario: Choices
 - **WHEN** a person turns Payments and bills off in one HOA
 - **THEN** the other HOA still sends theirs
+
+#### Scenario: One phone for both HOAs
+- **WHEN** a person in two HOAs turns notifications on for a phone, and something happens in each
+- **THEN** the phone gets both, each with the name of its HOA, and a phone of someone in only one of them gets only that one
+
+#### Scenario: Signing out
+- **WHEN** a person in two HOAs signs out on a phone
+- **THEN** that phone gets no notifications of either HOA any more
 
 #### Scenario: New things in the other HOA
 - **WHEN** something new is in the bell of the HOA that is not open
