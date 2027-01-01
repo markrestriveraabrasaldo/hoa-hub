@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import type { Caller, CallerMembership } from '../auth/caller.js';
 import { HoaScope, type Transaction } from '../auth/hoa-scope.js';
 import { type NewPassword, PasswordSteps } from '../auth/password-steps.js';
 import { RemovalSteps } from '../auth/removal-steps.js';
+import { SignOutSteps } from '../auth/sign-out-steps.js';
 import { ForbiddenError, InvalidInputError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { carrierAddress } from './push-address.js';
@@ -50,14 +51,21 @@ export class PushDevicesService implements OnModuleInit {
     private readonly delivery: PushDeliveryService,
     private readonly removal: RemovalSteps,
     private readonly newPassword: PasswordSteps,
+    private readonly signingOut: SignOutSteps,
     private readonly logger: AppLogger,
   ) {}
 
   onModuleInit(): void {
-    this.removal.add(async ({ tx }, accountId) => {
-      await tx.delete(pushDevices).where(eq(pushDevices.accountId, accountId));
+    this.removal.add(async ({ tx }, { accountId, wasLastPlace }) => {
+      // A phone belongs to the account, and goes on with the news of their other HOA.
+      if (wasLastPlace) {
+        await tx.delete(pushDevices).where(eq(pushDevices.accountId, accountId));
+      }
     });
     this.newPassword.add(turnOffOthers);
+    this.signingOut.add(async (tx, { accountId, deviceAddress }) => {
+      await tx.delete(pushDevices).where(isDeviceOf(accountId, deviceAddress));
+    });
   }
 
   /** `address` is the one of the device that asks, when it has one. */
@@ -152,14 +160,7 @@ export class PushDevicesService implements OnModuleInit {
   async turnOff(caller: Caller, address: string): Promise<void> {
     ownMembership(caller);
     await this.scope.runFor(caller, ({ tx }) =>
-      tx
-        .delete(pushDevices)
-        .where(
-          and(
-            eq(pushDevices.accountId, caller.accountId),
-            eq(pushDevices.addressHash, hashOf(address)),
-          ),
-        ),
+      tx.delete(pushDevices).where(isDeviceOf(caller.accountId, address)),
     );
     this.logger.event('push_device_off', { accountId: caller.accountId });
   }
@@ -207,6 +208,11 @@ async function turnOffOthers(
           : ne(pushDevices.addressHash, hashOf(deviceAddress)),
       ),
     );
+}
+
+/** This device, if it is theirs. */
+function isDeviceOf(accountId: number, address: string): SQL | undefined {
+  return and(eq(pushDevices.accountId, accountId), eq(pushDevices.addressHash, hashOf(address)));
 }
 
 /** How a device is found again. An address is too long to be unique by itself. */

@@ -18,6 +18,7 @@ import { forReader, isLocked, type Reader, showing, todayIn } from '../announcem
 import { accounts, HOA_ROLES, hoas, memberships } from '../auth/auth.schema.js';
 import { featureIsOn, hasFeature } from '../auth/hoa-features.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { pageOf } from '../auth/page-link.js';
 import { gateEvents } from '../gate-pass/gate-pass.schema.js';
 import { ScheduledJobs } from '../jobs/scheduled-jobs.js';
 import { AppLogger } from '../logging/app-logger.js';
@@ -304,11 +305,15 @@ export class PushDeliveryService implements OnModuleInit {
         .set({ pushAfter: null })
         .where(data.owns(notifications, eq(notifications.id, id)));
     }
+    const words = rules.words(news, facts, role);
     return {
       devices,
       message: {
         title: row.hoaName,
-        ...rules.words(news, facts, role),
+        ...words,
+        path: pageOf(words.path, data.hoaId),
+        // A person in two HOAs gets the news of both: one never takes the place of the other.
+        tag: `${words.tag}-${String(data.hoaId)}`,
         keepSeconds: keepSecondsOf(news.kind),
         isUrgent: rules.isOfTheMoment,
       },

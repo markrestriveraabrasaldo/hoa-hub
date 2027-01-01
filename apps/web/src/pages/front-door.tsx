@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
-import { Navigate, Outlet, useMatch } from 'react-router';
+import { Navigate, Outlet, useLocation, useMatch } from 'react-router';
 import { meQuery } from '../features/auth/use-me.ts';
 import { siteQuery } from '../hooks/use-site.ts';
 import { ApiError } from '../lib/api-client.ts';
+import { hoaInAddress } from '../lib/page-hoa.ts';
 import { isInstalledApp } from '../lib/this-device.ts';
 
 /** The home page is large, and only people who are not signed in see it (WEB-13). */
@@ -18,7 +19,9 @@ const FrontPage = lazy(async () => ({
  * a person without a session to the sign-in form.
  */
 export function FrontDoor() {
-  const isFrontDoor = useMatch('/') !== null && !isInstalledApp();
+  const { search } = useLocation();
+  // A link that names an HOA is for someone with an account.
+  const isFrontDoor = useMatch('/') !== null && !isInstalledApp() && hoaInAddress(search) === null;
   const me = useQuery({ ...meQuery, enabled: isFrontDoor });
   const saysSignedOut = me.error instanceof ApiError && me.error.code === 'not_signed_in';
   // Coming back to the tab asks again who is signed in, and until the answer is there the

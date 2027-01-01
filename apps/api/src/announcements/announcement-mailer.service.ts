@@ -191,6 +191,7 @@ export class AnnouncementMailerService implements OnModuleInit {
       found.email,
       { id: found.postId, title: found.title, text: found.text },
       {
+        hoaId: data.hoaId,
         hoaName: found.hoaName,
         appUrl: this.config.appUrl,
         stopToken: this.stopLinks.tokenFor(found.membershipId),

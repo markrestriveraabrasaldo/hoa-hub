@@ -293,6 +293,7 @@ describe('an estate, its admins, gates and guards', () => {
         membership: null,
         estate: { estateName: 'Greenwoods Estate', role: 'estate_admin' },
         codeStep: null,
+        places: [],
       });
       expect((await send('GET', 'auth/me', liza)).body).toMatchObject({ estate: null });
     });
@@ -557,7 +558,7 @@ describe('an estate, its admins, gates and guards', () => {
     const text = testApp.emails.sent.findLast(({ to }) => to === email)?.text ?? '';
     const token = /#token=(\S+)/.exec(text)?.[1];
     const shown = await testApp.send('POST', 'invites/look-up', { body: { token } });
-    expect(shown.body).toEqual({ organisation, role, email });
+    expect(shown.body).toEqual({ organisation, role, email, accept: 'new_password' });
     expect((await tryAccept(email, name)).status).toBe(204);
   }
 });

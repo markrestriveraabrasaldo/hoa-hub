@@ -195,6 +195,7 @@ describe('the page of Product Owners', () => {
         organisation: 'HOA Hub',
         role: 'product_owner',
         email: ANA,
+        accept: 'new_password',
       }),
     });
     openApp('/invite#token=made-up-token');

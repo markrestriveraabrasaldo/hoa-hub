@@ -93,3 +93,28 @@ export async function requestedBy(
   );
   return { ...account, requestId: request?.id ?? 0 };
 }
+
+/** Gives an account a place in another HOA too, as if an admin there had approved it. */
+export async function alsoIn(
+  database: TestDatabase,
+  accountId: number,
+  place: {
+    readonly hoaId: number;
+    readonly role: MembershipRole;
+    readonly lotId?: number;
+    readonly status?: 'active' | 'pending';
+  },
+): Promise<number> {
+  const [added] = await database.across((tx) =>
+    tx
+      .insert(memberships)
+      .values({
+        status: 'active',
+        ...place,
+        accountId,
+        ...(place.lotId === undefined ? {} : { residency: 'owner' as const }),
+      })
+      .returning({ id: memberships.id }),
+  );
+  return added?.id ?? 0;
+}

@@ -25,7 +25,7 @@ import { PasswordDrawer } from './password-drawer.tsx';
 import { PhoneNotifications } from './phone-notifications.tsx';
 import { placeOf } from './person-text.ts';
 import { SignOutButton } from './sign-out-button.tsx';
-import { hasFeature, isAdminOf, meQuery, ownAccountQuery } from './use-me.ts';
+import { hasFeature, meQuery, needsSignInCode, ownAccountQuery } from './use-me.ts';
 
 /** Who is signed in, and how: on a phone screen for a member or a guard, at the desk for the others. */
 export function AccountPage() {
@@ -65,8 +65,8 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
   const account = useQuery(ownAccountQuery);
   const opened = useOpened<'password' | 'office' | 'code' | 'help'>();
   const isOpen = opened.item === 'password';
-  const isAdmin = isAdminOf(me);
-  const code = useQuery({ ...codeStatusQuery, enabled: isAdmin });
+  const hasCode = needsSignInCode(me);
+  const code = useQuery({ ...codeStatusQuery, enabled: hasCode });
 
   return (
     <WithDrawer
@@ -131,7 +131,7 @@ function Account({ me, children }: { readonly me: Me; readonly children: ReactNo
                     </>
                   }
                 />
-                {isAdmin ? (
+                {hasCode ? (
                   <Row
                     title="Sign-in code"
                     line={

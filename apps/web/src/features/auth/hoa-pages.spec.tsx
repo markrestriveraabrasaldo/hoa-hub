@@ -85,6 +85,8 @@ describe('the first page after signing in', () => {
     await waitFor(() => {
       expect(Object.keys(sent).toSorted()).toEqual([
         'GET announcements/new-count',
+        // For the initials at the top.
+        'GET auth/account',
         'GET auth/me',
         'GET bills/own?page=1&pageSize=50',
         'GET notifications/new-count',
@@ -649,7 +651,12 @@ describe('the lots page', () => {
 
 describe('the invite page', () => {
   const LOOK_UP = 'POST invites/look-up';
-  const forGuard = answer({ organisation: 'Greenfield Village', role: 'security', email: EMAIL });
+  const forGuard = answer({
+    organisation: 'Greenfield Village',
+    role: 'security',
+    email: EMAIL,
+    accept: 'new_password',
+  });
   const notValid = refused(400, 'invite_not_valid', 'This invite has expired or was already used.');
 
   it('says what the invite is for and creates the account', async () => {

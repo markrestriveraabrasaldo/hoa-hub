@@ -11,8 +11,14 @@
   gap: 8px;
 }
 
+/* Under the bar that says which HOA is open. */
+body:has([data-hoa-bar]) .place {
+  top: calc(var(--size-hoa-bar) + 12px);
+}
+
 @media (min-width: 760px) {
-  .place {
+  .place,
+  body:has([data-hoa-bar]) .place {
     top: auto;
     bottom: 24px;
     right: 24px;

@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router';
+import { BarSays } from '../../components/bar-says.ts';
 import { Desk, type MenuItem } from '../../components/desk.tsx';
 import { type Tab, WithTabs } from '../../components/tabs.tsx';
 import { useNewNews } from '../../hooks/use-new-news.ts';
 import { useNewPosts } from '../../hooks/use-new-posts.ts';
 import type { HoaFeature } from '../../lib/hoa-features.ts';
 import type { Me, WaitingCounts } from './auth-api.ts';
+import { hasSeveralHoas, HoaSwitcher } from './hoa-switcher.tsx';
 import { SignOutButton } from './sign-out-button.tsx';
 import { hasFeature, isAdminOf, meQuery, ownAccountQuery, waitingCountsQuery } from './use-me.ts';
 
@@ -99,6 +102,11 @@ const GUARD_TABS: readonly (Tab & Needing)[] = [
 // An estate has no map and no announcements.
 const ESTATE_GUARD_TABS = GUARD_TABS.filter(({ to }) => to !== '/map' && to !== NEWS_PAGE);
 
+/** In place of the name of the HOA, for someone who can change it. */
+function barOf(me: Me | undefined): { readonly bar?: ReactNode } {
+  return hasSeveralHoas(me) ? { bar: <HoaSwitcher /> } : {};
+}
+
 /** What is left of a menu or of tabs in this person's HOA. */
 function shownTo<T extends Needing>(me: Me | undefined, items: readonly T[]): readonly T[] {
   return items.filter(({ needs }) => needs === undefined || hasFeature(me, needs));
@@ -157,6 +165,7 @@ export function RequireRole({
       <Desk
         kicker="HOA Admin"
         organisation={me.membership.hoaName}
+        {...barOf(me)}
         menu={shownTo(me, hoaAdminMenu(waiting, news, hasFeature(me, 'gate_passes')))}
         person={person}
         foot={<SignOutButton />}
@@ -201,6 +210,7 @@ export function MemberTabs({
   readonly isSubPage?: boolean;
 }) {
   const { data: me } = useQuery(meQuery);
+  const { data: account } = useQuery({ ...ownAccountQuery, enabled: me !== undefined });
   const shown = me === undefined ? undefined : tabsOf(me);
   // How many posts are new to them, on the News tab.
   const newPosts = useNewPosts(shown?.some(({ to }) => to === NEWS_PAGE) === true);
@@ -213,12 +223,22 @@ export function MemberTabs({
     <WithTabs
       kicker={me?.membership?.role === 'hoa_member' ? 'HOA Member' : 'Security'}
       organisation={me?.membership?.hoaName ?? me?.estate?.estateName ?? ''}
+      {...barOf(me)}
       tabs={tabs}
+      person={{ to: '/account', name: account?.name }}
       isSubPage={isSubPage}
     >
-      <Outlet />
+      <BarSays value={saidByBar(me)}>
+        <Outlet />
+      </BarSays>
     </WithTabs>
   );
+}
+
+/** The lines above the titles of their pages that the bar has already. */
+function saidByBar(me: Me | undefined): readonly string[] {
+  const open = me?.places.find(({ hoaId }) => hoaId === me.membership?.hoaId);
+  return open === undefined || !hasSeveralHoas(me) ? [] : [open.hoaName, open.lotName ?? ''];
 }
 
 function tabsOf(me: Me): readonly Tab[] | undefined {

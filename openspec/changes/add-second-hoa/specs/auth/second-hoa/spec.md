@@ -48,6 +48,10 @@ A signed-in person with an active place SHALL be able to ask to join another HOA
 - **WHEN** someone who is not signed in signs up through a join link with an email that has an account
 - **THEN** the page gives the same answer as for any email, nothing changes, and the email to that address says to sign in first and open the link again
 
+#### Scenario: Many sign-ups with the same email
+- **WHEN** someone who is not signed in signs up again and again with an email that has an account
+- **THEN** the page gives the same answer every time, and the email to that address goes out at most once a minute
+
 #### Scenario: Already there
 - **WHEN** a person opens the join link of an HOA they are in
 - **THEN** the page says so and offers to open that HOA

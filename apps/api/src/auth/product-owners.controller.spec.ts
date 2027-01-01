@@ -127,6 +127,7 @@ describe('product owners', () => {
         organisation: 'HOA Hub',
         role: 'product_owner',
         email: ANA,
+        accept: 'new_password',
       });
 
       expect((await accept(token)).status).toBe(204);

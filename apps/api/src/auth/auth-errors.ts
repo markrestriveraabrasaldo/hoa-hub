@@ -277,3 +277,86 @@ export class NotRemovedError extends AppError {
     );
   }
 }
+
+/** An account can be in 5 HOAs, counting requests that wait (second-hoa spec, "Sixth HOA"). */
+export class TooManyHoasError extends AppError {
+  override readonly name = 'TooManyHoasError';
+  readonly status = 409;
+  readonly code = 'too_many_hoas';
+
+  constructor() {
+    super(
+      'You are in 5 HOAs already, counting requests that wait. That is the most for one account.',
+    );
+  }
+}
+
+/** A guard, an Estate Admin and a Product Owner never have a second place. */
+export class OnePlaceOnlyError extends AppError {
+  override readonly name = 'OnePlaceOnlyError';
+  readonly status = 409;
+  readonly code = 'one_place_only';
+
+  constructor() {
+    super(
+      'An account of a guard, an Estate Admin or a Product Owner can’t be in another HOA. Use another email for this one.',
+    );
+  }
+}
+
+/** The invite is for a guard, and the invited email is used in another HOA. Only its owner is told. */
+export class NeedsOwnEmailError extends AppError {
+  override readonly name = 'NeedsOwnEmailError';
+  readonly status = 409;
+  readonly code = 'needs_own_email';
+
+  constructor() {
+    super(
+      'This work needs an email of its own, and you use this one somewhere else. Ask for an invite to another email.',
+    );
+  }
+}
+
+/** Someone asks to join a second HOA before the first one let them in. */
+export class NoActivePlaceError extends AppError {
+  override readonly name = 'NoActivePlaceError';
+  readonly status = 409;
+  readonly code = 'no_active_place';
+
+  constructor() {
+    super('You can ask to join another HOA once your first one has approved you.');
+  }
+}
+
+/** The invite was sent to another email than the one that is signed in. */
+export class InviteForSomeoneElseError extends AppError {
+  override readonly name = 'InviteForSomeoneElseError';
+  readonly status = 403;
+  readonly code = 'invite_for_someone_else';
+
+  constructor() {
+    super('This invite is for another email. Sign in with the email that it was sent to.');
+  }
+}
+
+/** The invited email has an account, so whoever signs in to it accepts, and nobody gets to set a new password. */
+export class SignInToAcceptError extends AppError {
+  override readonly name = 'SignInToAcceptError';
+  readonly status = 409;
+  readonly code = 'sign_in_to_accept';
+
+  constructor() {
+    super('This email already has an account. Sign in, then accept the invite.');
+  }
+}
+
+/** The page shows another HOA than the one that is open, such as in an old tab (add-second-hoa, Decision 3). */
+export class OtherHoaOpenError extends AppError {
+  override readonly name = 'OtherHoaOpenError';
+  readonly status = 409;
+  readonly code = 'other_hoa_open';
+
+  constructor() {
+    super('Another HOA is open now, so nothing was changed.');
+  }
+}

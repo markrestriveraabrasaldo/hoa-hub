@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { matchPath, NavLink, useLocation } from 'react-router';
 import { InFrame } from './in-frame.ts';
+import { PagePerson } from './page-person.ts';
+import { type BadgePerson, PersonBadge } from './person-badge.tsx';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import styles from './tabs.module.css';
 import { useTabMotion } from './use-tab-motion.ts';
@@ -16,7 +18,10 @@ interface WithTabsProps {
   /** The line above the name in the side menu, such as `HOA Member`. */
   readonly kicker: string;
   readonly organisation: string;
+  /** Stands in for the two lines above, for someone in several HOAs. A phone shows it over the page. */
+  readonly bar?: ReactNode;
   readonly tabs: readonly Tab[];
+  readonly person: BadgePerson;
   /** For a page reached by Back, such as a form: a phone leaves the tabs out there. */
   readonly isSubPage?: boolean;
   readonly children: ReactNode;
@@ -26,7 +31,9 @@ interface WithTabsProps {
 export function WithTabs({
   kicker,
   organisation,
+  bar,
   tabs,
+  person,
   isSubPage = false,
   children,
 }: WithTabsProps) {
@@ -34,12 +41,26 @@ export function WithTabs({
   const at = tabs.findIndex(({ to }) => matchPath({ path: to, end: false }, pathname) !== null);
   const motion = useTabMotion({ pathname, pageTab: at, litTab: at, count: tabs.length });
   return (
-    <div className={isSubPage ? `${styles.frame} ${styles.subPage}` : styles.frame} style={motion}>
+    <div
+      className={[
+        styles.frame,
+        isSubPage ? styles.subPage : '',
+        bar === undefined ? '' : styles.withBar,
+      ].join(' ')}
+      style={motion}
+    >
       <div className={styles.side}>
-        <div className={styles.name}>
-          <p className={styles.kicker}>{kicker}</p>
-          <p className={styles.organisation}>{organisation}</p>
-        </div>
+        {bar === undefined ? (
+          <div className={styles.name}>
+            <p className={styles.kicker}>{kicker}</p>
+            <p className={styles.organisation}>{organisation}</p>
+          </div>
+        ) : (
+          <div className={styles.bar}>
+            {bar}
+            <PersonBadge person={person} />
+          </div>
+        )}
         <nav aria-label="Main" className={at < 0 ? styles.tabs : `${styles.tabs} ${styles.lit}`}>
           {tabs.map(({ to, label, icon, count }) => (
             <NavLink key={to} to={to} className={styles.tab}>
@@ -51,7 +72,9 @@ export function WithTabs({
         </nav>
       </div>
       <div className={styles.page}>
-        <InFrame value>{children}</InFrame>
+        <PagePerson value={bar === undefined ? <PersonBadge person={person} /> : null}>
+          <InFrame value>{children}</InFrame>
+        </PagePerson>
       </div>
     </div>
   );

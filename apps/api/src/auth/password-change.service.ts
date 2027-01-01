@@ -2,8 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, ne } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.js';
 import { AppLogger } from '../logging/app-logger.js';
+import { AUDIT_ACTIONS, recordAccountEvent } from './audit.js';
 import { WrongCurrentPasswordError } from './auth-errors.js';
 import { accounts, sessions } from './auth.schema.js';
+import { HoaScope } from './hoa-scope.js';
 import { findPasswordHash, savePasswordHash } from './password-credential.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
 import { type NewPassword, PasswordSteps } from './password-steps.js';
@@ -14,6 +16,7 @@ import { SignInLockout } from './sign-in-lockout.js';
 export class PasswordChangeService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
+    private readonly scope: HoaScope,
     private readonly lockout: SignInLockout,
     private readonly steps: PasswordSteps,
     private readonly logger: AppLogger,
@@ -35,12 +38,18 @@ export class PasswordChangeService {
   ): Promise<void> {
     await this.checkCurrentPassword(accountId, currentPassword);
     const passwordHash = await hashPassword(newPassword);
-    await this.db.transaction(async (tx) => {
+    // Across HOAs: each HOA the person is in gets its own entry in the audit trail.
+    await this.scope.runAcrossHoas(async (tx) => {
       await savePasswordHash(tx, accountId, passwordHash);
       await tx
         .delete(sessions)
         .where(and(eq(sessions.accountId, accountId), ne(sessions.id, sessionId)));
       await this.steps.run(tx, { accountId, deviceAddress });
+      await recordAccountEvent(tx, {
+        action: AUDIT_ACTIONS.passwordChanged,
+        accountId,
+        actorAccountId: accountId,
+      });
     });
     this.logger.event('password_changed', { accountId });
   }

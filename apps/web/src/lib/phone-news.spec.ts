@@ -99,6 +99,12 @@ describe('a tap on a notification', () => {
     expect(pathInApp('/reset-password?a=b#token=x', APP)).toBe('/reset-password');
   });
 
+  it('Notification of the other HOA: keeps which HOA it is, and nothing else of the address', () => {
+    expect(pathInApp('/bills?hoa=2&a=b#token=x', APP)).toBe('/bills?hoa=2');
+    expect(pathInApp('/bills?hoa=2%26a', APP)).toBe('/bills');
+    expect(pathInApp('https://other.example/bills?hoa=2', APP)).toBe('/');
+  });
+
   it('takes the open window to the page, and listens to nothing else', () => {
     const serviceWorker = Object.assign(new EventTarget(), { startMessages: () => undefined });
     vi.stubGlobal(

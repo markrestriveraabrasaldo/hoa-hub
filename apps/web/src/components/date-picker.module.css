@@ -111,6 +111,21 @@
   padding: 16px;
 }
 
+.paper {
+  border-radius: 14px 14px 0 0;
+  background: var(--color-bg);
+}
+
+/* A handle, as on a drawer. */
+.paper .inside::before {
+  width: 44px;
+  height: 4px;
+  margin: -4px auto 0;
+  border-radius: 2px;
+  background: var(--color-line);
+  content: '';
+}
+
 @keyframes rise {
   from {
     transform: translateY(100%);
@@ -129,6 +144,10 @@
     overflow: visible;
     box-shadow: var(--shadow-lifted);
     animation: none;
+  }
+
+  .paper .inside::before {
+    display: none;
   }
 
   /* The page stays in view around it. */

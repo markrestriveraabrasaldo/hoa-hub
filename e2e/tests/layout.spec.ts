@@ -22,7 +22,10 @@ test('a member has tabs on a phone, and a side menu beside every page on a wide 
     await page.goto(path);
     await expect(main).toBeVisible();
     if (isPhone(project.name)) {
-      // A page reached by Back has no tabs.
+      // A page reached by Back has no tabs, and no initials at the top.
+      await expect(page.getByRole('link', { name: 'Your account' })).toBeVisible({
+        visible: ['/bills', '/account'].includes(path),
+      });
       await expect(menu).toBeVisible({ visible: ['/bills', '/account'].includes(path) });
       continue;
     }

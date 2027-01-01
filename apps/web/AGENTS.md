@@ -38,6 +38,7 @@ React 19 and Vite 8, built as an installable PWA with `vite-plugin-pwa`. Read th
 - The support view (`/hoas/:id/support`) is recorded in the HOA's audit trail on every load. Its queries never reload by themselves and cannot be cancelled. Keep it so.
 - The app must work on a phone. Build phone first, then the wide layout at 760px (UI-9).
 - The service worker stores the app's own files only, never an API response (WEB-12). The one thing the app keeps in local storage is map changes that are not saved yet, for 7 days and for each account on its own (`kept-changes.ts`).
+- Someone in several HOAs has one open at a time. `lib/page-hoa.ts` holds which one the pages show, and `api-client.ts` says it with every request. `features/auth/open-hoa-pages.tsx` starts the pages over when another one opens. A link that names an HOA has `?hoa=<number>`.
 - In development and preview, `/api` is sent to the backend on port 3000, so the browser sees one address.
 - Tests sit beside the code as `*.spec.ts` or `*.spec.tsx`. Find elements by role and name (TEST-7).
 - The tools are picked: React Router for pages, TanStack Query for backend data (WEB-3), CSS Modules with the Paper pass tokens for styles (UI-10), and Archivo and DM Mono shipped inside the app. MapLibre GL JS draws the map and Terra Draw edits it, as add-map says. Ask before adding any other library.

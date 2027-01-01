@@ -1,11 +1,12 @@
 import { type ReactNode, use, useEffect, useId, useRef, useState } from 'react';
-import { Link, matchPath, NavLink, useLocation } from 'react-router';
+import { matchPath, NavLink, useLocation } from 'react-router';
 import { initialsOf } from '../lib/initials.ts';
 import { shortCount } from '../lib/short-count.ts';
 import { type BackTo, BackLink } from './back-link.tsx';
 import styles from './desk.module.css';
 import { PageProblem } from './page-problem.tsx';
 import { PageTop } from './page-top.ts';
+import { PersonBadge } from './person-badge.tsx';
 import { type IconName, TabIcon } from './tab-icon.tsx';
 import { useTabMotion } from './use-tab-motion.ts';
 
@@ -33,6 +34,8 @@ interface DeskProps {
   /** The line above the name, such as `HOA Admin`. */
   readonly kicker: string;
   readonly organisation: string;
+  /** Stands in for the two lines above, for someone in several HOAs. */
+  readonly bar?: ReactNode;
   readonly menu: readonly MenuItem[];
   readonly person: DeskPerson;
   /** What the person can see here, for a role that sees little. */
@@ -47,7 +50,7 @@ interface DeskProps {
  * the page beside it. Under 760px the menu becomes bottom tabs, what has no tab
  * is under More, and the initials of who is signed in hang in the top bar.
  */
-export function Desk({ kicker, organisation, menu, person, note, foot, children }: DeskProps) {
+export function Desk({ kicker, organisation, bar, menu, person, note, foot, children }: DeskProps) {
   const { pathname } = useLocation();
   // Where More was opened. Going to another page closes it.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -86,19 +89,14 @@ export function Desk({ kicker, organisation, menu, person, note, foot, children 
 
   return (
     <div className={styles.desk} style={motion}>
-      <header className={styles.side}>
-        <div>
-          <p className={styles.kicker}>{kicker}</p>
-          <p className={styles.organisation}>{organisation}</p>
-        </div>
-        <Link
-          to={person.to}
-          aria-label="Your account"
-          aria-current={isAtPerson ? 'page' : undefined}
-          className={styles.badge}
-        >
-          {person.name === undefined ? <TabIcon name="person" /> : initialsOf(person.name)}
-        </Link>
+      <header className={bar === undefined ? styles.side : `${styles.side} ${styles.withBar}`}>
+        {bar ?? (
+          <div>
+            <p className={styles.kicker}>{kicker}</p>
+            <p className={styles.organisation}>{organisation}</p>
+          </div>
+        )}
+        <PersonBadge person={person} />
         <nav
           aria-label="Main"
           className={litTab < 0 ? styles.menu : `${styles.menu} ${styles.lit}`}

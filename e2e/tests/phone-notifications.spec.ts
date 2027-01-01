@@ -94,7 +94,7 @@ test('a member turns notifications on, turns a group off, and signs out', async 
   await expect(page.getByRole('heading', { name: 'Notifications on this phone' })).toBeHidden();
 
   // Within the app, because the stand-in forgets everything when a page loads again.
-  await page.getByRole('link', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   const phone = page.getByRole('switch', { name: 'Notifications on this phone' });
   await expect(phone).toBeChecked();
   const bills = page.getByRole('switch', { name: 'Payments and bills' });
@@ -106,8 +106,11 @@ test('a member turns notifications on, turns a group off, and signs out', async 
   await bills.click();
   await expect(bills).toBeChecked();
 
-  const told = page.waitForRequest(/\/api\/push\/device\/off$/);
+  const told = page.waitForRequest(/\/api\/auth\/sign-out$/);
   await page.getByRole('button', { name: 'Sign out' }).click();
-  expect((await (await told).response())?.status()).toBe(204);
+  const signOut = await told;
+  // With the address of this device, which gets nothing of any HOA any more.
+  expect(signOut.postData()).toContain('hoa-hub-test.notify.windows.com');
+  expect((await signOut.response())?.status()).toBe(204);
   await expect(page).toHaveURL(/\/sign-in$/);
 });

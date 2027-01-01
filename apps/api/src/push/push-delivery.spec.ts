@@ -242,8 +242,8 @@ describe('sending to phones', () => {
           message: {
             title: 'Greenfield Village',
             body: 'Your visitor checked in at North Gate.',
-            path: `/passes/${String(passId)}`,
-            tag: `pass-${String(passId)}`,
+            path: `/passes/${String(passId)}?hoa=${String(greenfield.hoaId)}`,
+            tag: `pass-${String(passId)}-${String(greenfield.hoaId)}`,
             keepSeconds: 3600,
             isUrgent: true,
           },
@@ -263,7 +263,7 @@ describe('sending to phones', () => {
       expect(sentTo(phone)).toEqual([body]);
       const [sent] = testApp.pushes.taken;
       expect(sent?.message).toMatchObject({
-        path: `/bills/payments/${String(id)}`,
+        path: `/bills/payments/${String(id)}?hoa=${String(greenfield.hoaId)}`,
         keepSeconds: 24 * 3600,
         isUrgent: false,
       });
@@ -278,7 +278,9 @@ describe('sending to phones', () => {
         expect(sentTo(phone)).toEqual(['No water on Saturday']);
       }
       expect(testApp.pushes.taken).toHaveLength(4);
-      expect(testApp.pushes.taken[0]?.message.path).toBe(`/announcements/${String(id)}`);
+      expect(testApp.pushes.taken[0]?.message.path).toBe(
+        `/announcements/${String(id)}?hoa=${String(greenfield.hoaId)}`,
+      );
     });
 
     it('Announcement title', async () => {
@@ -602,7 +604,7 @@ describe('sending to phones', () => {
       await later(2 * HOUR);
       expect(sentTo(phone)).toEqual(['Your payment was approved.']);
       // The tag is what makes the phone show it once if the first try did arrive.
-      expect(testApp.pushes.taken[0]?.message.tag).toBe('payment-7');
+      expect(testApp.pushes.taken[0]?.message.tag).toBe(`payment-7-${String(greenfield.hoaId)}`);
       expect(await sends()).toMatchObject([{ ending: 'taken' }]);
     });
 

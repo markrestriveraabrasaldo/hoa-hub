@@ -11,8 +11,11 @@ import type { HoaFeature } from './hoa-features.js';
  * estate is `estate_security`, so a route for an HOA's guards is closed to them
  * unless it says otherwise. `product_owner` needs the Product Owner flag. `signed_in` is
  * anyone with a session, including someone still waiting for approval.
+ * `admin_anywhere` is for the sign-in code alone: an admin of any HOA or estate, whichever
+ * is open, and a Product Owner.
  */
-export type Access = HoaRole | 'estate_admin' | 'estate_security' | 'product_owner' | 'signed_in';
+export type Access =
+  HoaRole | 'estate_admin' | 'estate_security' | 'product_owner' | 'admin_anywhere' | 'signed_in';
 
 /** What the guard reads from a route: `'public'`, or the list of who may call it. */
 export type AccessRule = 'public' | readonly Access[];
@@ -63,6 +66,18 @@ export const BEFORE_CODE = 'hoa-hub:before-code';
  * the route that takes the code. Every other route waits for it.
  */
 export const BeforeCode = (): MethodDecorator & ClassDecorator => SetMetadata(BEFORE_CODE, true);
+
+export const ABOUT_THE_ACCOUNT = 'hoa-hub:about-the-account';
+
+/**
+ * For a route that is about the account and not about the HOA that is open,
+ * such as signing out (add-second-hoa, Decision 3). Every other route refuses
+ * a page that shows another HOA than the one that is open. A test holds the
+ * list of these, because each has to find the HOA it acts on, if any, in
+ * something other than the open one.
+ */
+export const AboutTheAccount = (): MethodDecorator & ClassDecorator =>
+  SetMetadata(ABOUT_THE_ACCOUNT, true);
 
 /** What an admin still has to do after signing in: set up a sign-in code, or type one. */
 export type CodeStep = 'set_up' | 'enter';

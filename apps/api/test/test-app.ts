@@ -1,6 +1,7 @@
 import { type INestApplication, Logger, type LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AUTH, type Auth } from '../src/auth/auth.js';
+import { PAGE_HOA_HEADER } from '../src/auth/access.guard.js';
 import { AuthModule } from '../src/auth/auth.module.js';
 import { ConfigModule } from '../src/config/config.module.js';
 import { DatabaseModule } from '../src/database/database.module.js';
@@ -56,6 +57,8 @@ export interface SendOptions {
   readonly cookie?: string;
   /** Left out, the request comes from the PWA. `null` sends no `Origin` at all. */
   readonly origin?: string | null;
+  /** The HOA that the page shows, as the app says it with every request. */
+  readonly pageHoa?: number;
   /** `false` goes on while the app may still be sending to phones. */
   readonly untilPushed?: boolean;
 }
@@ -205,6 +208,9 @@ export async function startTestApp({
       }
       if (options.cookie !== undefined) {
         headers.set('cookie', options.cookie);
+      }
+      if (options.pageHoa !== undefined) {
+        headers.set(PAGE_HOA_HEADER, String(options.pageHoa));
       }
       const { body } = options;
       // `fetch` names the type of a form itself, also of the plain kind an email program sends.

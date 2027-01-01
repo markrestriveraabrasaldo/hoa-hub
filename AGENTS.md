@@ -79,6 +79,12 @@ Draft standards are in [`docs/standards/`](docs/standards/README.md). Read the f
 
 [`REVIEW.md`](REVIEW.md) is the short list the pull request reviewer checks.
 
+## Who is calling
+
+- One account can be in several HOAs, one at a time. The HOA that is open belongs to the session, on the server. Nothing that the app sends chooses whose data a request gets.
+- What a person may do comes from their role in the open HOA. Whether they need a sign-in code comes from all their HOAs. Do not mix up the two (`openspec/changes/add-second-hoa/design.md`, Decision 6).
+- No admin and no Product Owner is ever shown that a person is in another HOA. Never look up a membership by account alone.
+
 ## Repo map
 
 - `AGENTS.md`: this file, the shared rules.

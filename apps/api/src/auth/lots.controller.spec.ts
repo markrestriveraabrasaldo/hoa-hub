@@ -155,10 +155,12 @@ describe('the lot list', () => {
       const empty = await createHoa(testDatabase, 'New HOA');
 
       expect((await testApp.send('GET', `join/${greenfield.joinCode}`)).body).toEqual({
+        hoaId: greenfield.hoaId,
         hoaName: 'Greenfield Homes',
         hasLots: true,
       });
       expect((await testApp.send('GET', `join/${empty.joinCode}`)).body).toEqual({
+        hoaId: empty.hoaId,
         hoaName: 'New HOA',
         hasLots: false,
       });

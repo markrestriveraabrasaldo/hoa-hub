@@ -12,7 +12,12 @@ export const RESIDENCY_NAMES: Readonly<Record<Residency, string>> = {
   tenant: 'Tenant',
 };
 
-const joinPage = z.object({ hoaName: z.string(), hasLots: z.boolean() });
+export const RESIDENCY_CHOICES = [
+  { value: 'owner', label: RESIDENCY_NAMES.owner },
+  { value: 'tenant', label: RESIDENCY_NAMES.tenant },
+];
+
+const joinPage = z.object({ hoaId: z.number(), hoaName: z.string(), hasLots: z.boolean() });
 const googleStart = z.object({ url: z.url() });
 const joinLink = z.object({ joinLink: z.string() });
 const decision = z.object({ emailSent: z.boolean() });
@@ -91,6 +96,14 @@ export function searchJoinLots(joinCode: string, search: string, signal: AbortSi
 
 export async function signUp(input: { joinCode: string; form: SignUp }): Promise<void> {
   await apiPost(joinPath(input.joinCode, '/sign-up'), input.form);
+}
+
+/** For someone who is signed in. The account they have asks for a place. */
+export async function askToJoin(input: {
+  joinCode: string;
+  home: { readonly lotId: number; readonly residency: string };
+}): Promise<void> {
+  await apiPost(joinPath(input.joinCode, '/request'), input.home);
 }
 
 /** Gives the address of Google's page. */

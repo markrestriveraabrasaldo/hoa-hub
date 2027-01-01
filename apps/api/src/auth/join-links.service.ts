@@ -14,6 +14,14 @@ export function joinLink(appUrl: string, joinCode: string): string {
   return `${appUrl}/join/${joinCode}`;
 }
 
+/** What the page of a join link shows before anyone signs in. */
+export interface JoinPage {
+  /** So that the page knows an HOA that the person is in already. It is no secret and opens nothing. */
+  readonly hoaId: number;
+  readonly hoaName: string;
+  readonly hasLots: boolean;
+}
+
 /**
  * An HOA's join link, for the admin who hands it out, and for someone who
  * opens it before they have an account. That person sees the HOA's name and
@@ -60,8 +68,9 @@ export class JoinLinksService {
     await this.inHoaOf(joinCode, (data) => lotForSignUp(data, lotId));
   }
 
-  open(joinCode: string): Promise<{ hoaName: string; hasLots: boolean }> {
+  open(joinCode: string): Promise<JoinPage> {
     return this.inHoaOf(joinCode, async (data, hoaName) => ({
+      hoaId: data.hoaId,
       hoaName,
       hasLots: await hasLots(data),
     }));

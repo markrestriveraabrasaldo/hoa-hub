@@ -27,6 +27,10 @@ const WORDING: Readonly<
     area: 'Sign-in',
     say: (_, person) => `Password sign-in for ${person} was locked for 15 minutes`,
   },
+  password_changed: {
+    area: 'Sign-in',
+    say: (_, person) => `${person} changed their password`,
+  },
   password_reset: { area: 'Sign-in', say: (_, person) => `${person} reset their password` },
   sign_in_code_set_up: {
     area: 'Sign-in',

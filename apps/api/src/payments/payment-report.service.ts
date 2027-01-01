@@ -4,6 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { accounts, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
+import { nameUnlessErased } from '../auth/erased.js';
 import { csvLine } from './csv.js';
 import { billingBasics } from './dues-settings.service.js';
 import { moneyByLot } from './ledger.js';
@@ -75,9 +76,7 @@ async function paymentLines(data: HoaData): Promise<string[]> {
         status: payments.status,
         reversalId: reversals.id,
         reviewedByAccountId: payments.reviewedByAccountId,
-        reviewer: sql<
-          string | null
-        >`CASE WHEN ${reviewers.erasedAt} IS NULL THEN ${reviewers.name} END`,
+        reviewer: nameUnlessErased(reviewers, payments.hoaId, payments.reviewedAt),
       })
       .from(payments)
       .innerJoin(lots, eq(lots.id, payments.lotId))

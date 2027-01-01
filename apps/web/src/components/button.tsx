@@ -55,16 +55,20 @@ export function ButtonLink({
   to,
   kind = 'main',
   inNewTab = false,
+  onPress,
   children,
 }: {
   readonly to: string;
   readonly kind?: 'main' | 'secondary';
   readonly inNewTab?: boolean;
+  /** What to keep in mind on the way there. */
+  readonly onPress?: () => void;
   readonly children: string;
 }) {
   return (
     <Link
       to={to}
+      {...(onPress === undefined ? {} : { onClick: onPress })}
       className={`${styles.button} ${styles[kind]}`}
       {...(inNewTab ? { target: '_blank', rel: 'noreferrer' } : {})}
     >

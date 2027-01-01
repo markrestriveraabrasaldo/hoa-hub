@@ -1,12 +1,15 @@
 import { createContext, type ReactNode, use, useEffect, useMemo, useState } from 'react';
 import { Button } from './button.tsx';
 import styles from './done-slip.module.css';
-import { Confirmation } from './slip.tsx';
+import { Confirmation, Note } from './slip.tsx';
 
 /** Long enough to read two short sentences. */
 const SHOWN_MS = 8_000;
 
-const SayDone = createContext<(text: string) => void>(() => {
+/** `note` is for something that happened without a press here. */
+type Say = (text: string, kind?: 'done' | 'note') => void;
+
+const SayDone = createContext<Say>(() => {
   // Outside `DoneSlips` there is nowhere to say it.
 });
 
@@ -15,18 +18,22 @@ const SayDone = createContext<(text: string) => void>(() => {
  * its form has closed or the page has changed. A form that stays open says it
  * itself, with a `Confirmation`.
  */
-export function useSayDone(): (text: string) => void {
+export function useSayDone(): Say {
   return use(SayDone);
 }
 
 /** The slip that `useSayDone` puts on top of the pages inside it. */
 export function DoneSlips({ children }: { readonly children: ReactNode }) {
   // An object, so the same words twice are two messages.
-  const [said, setSaid] = useState<{ readonly text: string } | null>(null);
-  const say = useMemo(
-    () => (text: string) => {
-      setSaid({ text });
-    },
+  const [said, setSaid] = useState<{
+    readonly text: string;
+    readonly kind: 'done' | 'note';
+  } | null>(null);
+  const say = useMemo<Say>(
+    () =>
+      (text, kind = 'done') => {
+        setSaid({ text, kind });
+      },
     [],
   );
   useEffect(() => {
@@ -46,7 +53,13 @@ export function DoneSlips({ children }: { readonly children: ReactNode }) {
       {children}
       {said === null ? null : (
         <div className={styles.place}>
-          <Confirmation>{said.text}</Confirmation>
+          {said.kind === 'done' ? (
+            <Confirmation>{said.text}</Confirmation>
+          ) : (
+            <output>
+              <Note>{said.text}</Note>
+            </output>
+          )}
           <Button
             kind="secondary"
             label="Close this message"

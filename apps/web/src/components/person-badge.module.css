@@ -1,0 +1,74 @@
+/* The face is smaller than what takes a tap. */
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  border-radius: 50%;
+  color: var(--color-brand);
+  text-decoration: none;
+}
+
+/* White with a ring of its own color, so that it stands on manila and on Pine. */
+.face {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--color-brand);
+  border-radius: 50%;
+  background: var(--color-surface);
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 2px var(--color-surface);
+  font-size: var(--text-body-small-size);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  transition:
+    background var(--time-quick),
+    color var(--time-quick),
+    transform var(--time-press);
+}
+
+.badge[aria-current='page'] .face {
+  background-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.badge:active .face {
+  transform: translateY(2px);
+}
+
+.face svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* In the pine bar. */
+:global([data-hoa-bar]) ~ .badge .face {
+  border-color: var(--color-on-brand);
+  background-color: var(--color-tint);
+  box-shadow: inset 0 0 0 2px var(--color-brand);
+}
+
+:global([data-hoa-bar]) ~ .badge[aria-current='page'] .face {
+  background-color: var(--color-on-brand);
+  color: var(--color-brand);
+}
+
+@media (hover: hover) {
+  .badge:not([aria-current='page']):hover .face {
+    background-color: var(--color-tint);
+  }
+}
+
+@media (min-width: 760px) {
+  .badge {
+    display: none;
+  }
+}

@@ -16,7 +16,7 @@ export class RemovedMembersService implements OnModuleInit {
   constructor(private readonly removal: RemovalSteps) {}
 
   onModuleInit(): void {
-    this.removal.add((data, accountId) => this.cancelPasses(data, accountId));
+    this.removal.add((data, { accountId }) => this.cancelPasses(data, accountId));
   }
 
   private async cancelPasses(data: HoaData, accountId: number, now = new Date()): Promise<void> {

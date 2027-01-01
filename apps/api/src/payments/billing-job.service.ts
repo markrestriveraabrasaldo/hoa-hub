@@ -128,7 +128,7 @@ export class BillingJobService implements OnModuleInit {
 
     const { admins, month, hoaName, billedThrough } = missing;
     const sent = await this.sendToAll(admins, (email) =>
-      noDuesAmountEmail(email, this.config.appUrl, { hoaName, month }),
+      noDuesAmountEmail(email, this.config.appUrl, { hoaId, hoaName, month }),
     );
     if (!sent) {
       // Nobody was told, so the next run tries again. Not if an admin set the
@@ -146,7 +146,7 @@ export class BillingJobService implements OnModuleInit {
     const due = await this.scope.run(hoaId, (data) => takeDueReminders(data, now));
     for (const { emails, accountIds, lotId, bills, ...about } of due) {
       const sent = await this.sendToAll(emails, (email) =>
-        billsOverdueEmail(email, this.config.appUrl, { ...about, bills }),
+        billsOverdueEmail(email, this.config.appUrl, { hoaId, ...about, bills }),
       );
       if (sent) {
         const [oldest] = bills;

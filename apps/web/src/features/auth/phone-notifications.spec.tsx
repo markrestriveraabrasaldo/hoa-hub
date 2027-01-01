@@ -376,21 +376,21 @@ describe('notifications on the account page', () => {
   });
 
   /** Task 1.9, the part of the app. */
-  it('Signed out: ends the address of the device first, then tells the server, then signs out', async () => {
+  it('Signed out: ends the address of the device first, then signs out and says which it was', async () => {
     const phone = fakePhone(on);
-    const { user, replies, address } = openAccount();
+    const { user, replies, sent, address } = openAccount();
     await part();
-    for (const key of [TURN_OFF, SIGN_OUT]) {
-      replies[key] = () => {
-        phone.events.push(key);
-        return new Response(null, { status: 204 });
-      };
-    }
+    replies[SIGN_OUT] = () => {
+      phone.events.push(SIGN_OUT);
+      return new Response(null, { status: 204 });
+    };
     await user.click(button('Sign out'));
     await waitFor(() => {
       expect(address()).toBe('/sign-in');
     });
-    expect(phone.events).toEqual(['address ended', TURN_OFF, SIGN_OUT]);
+    expect(phone.events).toEqual(['address ended', SIGN_OUT]);
+    // The server takes it off the list, whichever HOA is open.
+    expect(sent[SIGN_OUT]).toEqual([{ deviceAddress: FIRST_ADDRESS }]);
   });
 
   it.each([
@@ -405,7 +405,6 @@ describe('notifications on the account page', () => {
     const phone = fakePhone(on);
     const { user, replies, sent } = openAccount();
     await part();
-    replies[TURN_OFF] = reply;
     replies[SIGN_OUT] = reply;
     await user.click(button('Sign out'));
     await waitFor(() => {

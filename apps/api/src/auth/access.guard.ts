@@ -4,6 +4,7 @@ import { AppConfig } from '../config/app-config.js';
 import { ForbiddenError, NotFoundError, UnauthenticatedError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import {
+  ABOUT_THE_ACCOUNT,
   type Access,
   ACCESS_RULE,
   type AccessRule,
@@ -12,9 +13,9 @@ import {
   NEEDED_FEATURES,
   type RequestWithCaller,
 } from './access.js';
-import { FeatureOffError, SignInCodeNeededError } from './auth-errors.js';
+import { FeatureOffError, OtherHoaOpenError, SignInCodeNeededError } from './auth-errors.js';
 import { AUTH, type Auth } from './auth.js';
-import { type Caller, CallerService } from './caller.js';
+import { type Caller, CallerService, isAdminAnywhere } from './caller.js';
 import type { HoaFeature } from './hoa-features.js';
 import { type CodeSession, SignInCodeService } from './sign-in-code.service.js';
 import { type LiveSession, SessionLimits } from './session-limits.js';
@@ -60,7 +61,7 @@ export class AccessGuard implements CanActivate {
 
     const session = await this.sessionFromCookie(request);
     const caller =
-      session === undefined ? undefined : await this.callers.resolve(session.accountId);
+      session === undefined ? undefined : await this.callers.resolve(session.accountId, session.id);
     if (
       session === undefined ||
       caller === undefined ||
@@ -78,6 +79,16 @@ export class AccessGuard implements CanActivate {
     if (codeStep !== undefined && !isBeforeCode) {
       // Before anything about roles, so that a stolen password learns nothing.
       throw new SignInCodeNeededError();
+    }
+
+    const isAboutTheAccount =
+      this.reflector.getAllAndOverride<true | undefined>(ABOUT_THE_ACCOUNT, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? false;
+    if (!isAboutTheAccount && showsAnotherHoa(request, caller)) {
+      // Before the role too: in the other HOA they may have another one.
+      throw new OtherHoaOpenError();
     }
 
     if (rule === undefined) {
@@ -146,6 +157,9 @@ function has(caller: Caller, access: Access): boolean {
   if (access === 'product_owner') {
     return caller.isProductOwner;
   }
+  if (access === 'admin_anywhere') {
+    return isAdminAnywhere(caller);
+  }
   if (access === 'estate_admin') {
     return caller.estateMembership?.role === 'estate_admin';
   }
@@ -154,6 +168,24 @@ function has(caller: Caller, access: Access): boolean {
   }
   // What is left is an HOA role, which only an active membership gives.
   return caller.membership?.role === access;
+}
+
+/** The header in which the app says which HOA the page shows. Only ever compared, never used to choose. */
+export const PAGE_HOA_HEADER = 'x-page-hoa';
+
+/**
+ * Whether the page that sent this shows another HOA than the one that is open
+ * (add-second-hoa, Decision 3). Someone who could have another one open has to
+ * say it before anything is changed. With one HOA it can only be about that one.
+ */
+function showsAnotherHoa(
+  request: RequestWithCaller,
+  { membership, activePlaces }: Caller,
+): boolean {
+  const shown = request.headers[PAGE_HOA_HEADER];
+  return shown === undefined
+    ? activePlaces > 1 && changesData(request)
+    : shown !== String(membership?.hoaId);
 }
 
 const READ_ONLY_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);

@@ -1,6 +1,7 @@
 import { and, desc, eq, or, type SQL, sql } from 'drizzle-orm';
 import { accounts, lots } from '../auth/auth.schema.js';
 import { HoaData, type OwnerData } from '../auth/hoa-scope.js';
+import { nameUnlessErased } from '../auth/erased.js';
 import { billingBasics, USUAL_TIME_ZONE } from '../payments/dues-settings.service.js';
 import { gateEvents, passes, type RefusalReason } from './gate-pass.schema.js';
 import { announcements } from '../announcements/announcements.schema.js';
@@ -61,7 +62,7 @@ export async function readNews(
       at: notifications.createdAt,
       isNew: sql<boolean>`${notifications.seenAt} IS NULL`,
       eventGate: gateEvents.gateName,
-      guard: sql<string | null>`CASE WHEN ${accounts.erasedAt} IS NULL THEN ${accounts.name} END`,
+      guard: nameUnlessErased(accounts, notifications.hoaId, notifications.createdAt),
       passId: passes.id,
       visitorName: passes.visitorName,
       people: passes.people,

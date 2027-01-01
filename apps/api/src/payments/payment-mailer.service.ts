@@ -89,7 +89,9 @@ export class PaymentMailerService implements OnModuleInit {
       const message = await this.scope.run(hoaId, (data) => findEmail(data, id));
       if (message !== undefined) {
         const { email, ...about } = message;
-        await this.emailSender.send(paymentNewsEmail(email, this.config.appUrl, about));
+        await this.emailSender.send(
+          paymentNewsEmail(email, this.config.appUrl, { hoaId, ...about }),
+        );
       }
       await this.forget(hoaId, id);
     } catch (error) {

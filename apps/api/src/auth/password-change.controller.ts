@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { Allow, CurrentCaller, CurrentSessionId } from './access.js';
+import { AboutTheAccount, Allow, CurrentCaller, CurrentSessionId } from './access.js';
 import { newPasswordSchema } from './auth-input.js';
 import type { Caller } from './caller.js';
 import { PasswordChangeService } from './password-change.service.js';
@@ -20,6 +20,7 @@ export class PasswordChangeController {
 
   /** Only ever the caller's own password: whose it is comes from the session. */
   @Allow('signed_in')
+  @AboutTheAccount()
   @Post('change')
   @HttpCode(204)
   async change(

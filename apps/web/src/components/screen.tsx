@@ -1,7 +1,9 @@
 import { type ReactNode, use } from 'react';
+import { BarSays } from './bar-says.ts';
 import { type BackTo, BackLink } from './back-link.tsx';
 import { InFrame } from './in-frame.ts';
 import { PageProblem } from './page-problem.tsx';
+import { PagePerson } from './page-person.ts';
 import { PageTop } from './page-top.ts';
 import styles from './screen.module.css';
 
@@ -39,6 +41,9 @@ export function Screen({
 }: ScreenProps) {
   const isInFrame = use(InFrame);
   const pageTop = use(PageTop);
+  // A page that was opened from another one has the way back instead.
+  const person = use(PagePerson);
+  const isSaid = use(BarSays).includes(kicker ?? '');
   const look = isInFrame ? styles.framed : isOpen ? styles.open : styles.paper;
   return (
     <div className={[styles.screen, look, isFull ? styles.full : ''].join(' ')}>
@@ -52,10 +57,15 @@ export function Screen({
       {top ?? (
         <header className={styles.topBar}>
           <div>
-            {kicker === undefined ? null : <p className={styles.kicker}>{kicker}</p>}
+            {kicker === undefined || isSaid ? null : <p className={styles.kicker}>{kicker}</p>}
             <h1 className={styles.title}>{title}</h1>
           </div>
-          {action === undefined ? null : <div className={styles.action}>{action}</div>}
+          {action === undefined && (person === null || back !== undefined) ? null : (
+            <div className={styles.action}>
+              {action}
+              {back === undefined ? person : null}
+            </div>
+          )}
         </header>
       )}
       <main className={styles.main}>

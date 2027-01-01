@@ -138,6 +138,8 @@ describe('the audit trail', () => {
         AUDIT_ACTIONS.signInCodeSetUp,
         AUDIT_ACTIONS.signInCodeLocked,
         AUDIT_ACTIONS.signInCodeTurnedOff,
+        // `two-places.spec.ts` has this one happen for real.
+        AUDIT_ACTIONS.passwordChanged,
       ]) {
         await recordAccountEvent(tx, { action, accountId, actorAccountId: null });
       }
@@ -171,6 +173,7 @@ describe('the audit trail', () => {
       { action: 'member_removed', ...byMaria, ...former, role: 'hoa_member' },
       { action: 'support_member_viewed', ...bySam, ...former },
       { action: 'support_members_viewed', ...bySam, personName: null },
+      { action: 'password_changed', personName: 'Liza Tan' },
       { action: 'sign_in_code_turned_off', personName: 'Liza Tan' },
       { action: 'sign_in_code_locked', personName: 'Liza Tan' },
       { action: 'sign_in_code_set_up', personName: 'Liza Tan' },
@@ -182,7 +185,7 @@ describe('the audit trail', () => {
       { action: 'member_rejected', ...byMaria, personName: 'Tess Garcia', lotName: 'Lot 12' },
       { action: 'member_approved', ...byMaria, personName: 'Ben Santos', lotName: 'Lot 12' },
     ]);
-    expect(total).toBe(15);
+    expect(total).toBe(16);
     // A new action must be added to this test and to the page's wording.
     expect(new Set(items.map(({ action }) => action))).toEqual(
       new Set(Object.values(AUDIT_ACTIONS)),

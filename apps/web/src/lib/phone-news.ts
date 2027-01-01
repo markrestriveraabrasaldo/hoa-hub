@@ -35,7 +35,13 @@ export function pathInApp(given: unknown, origin: string): string {
   }
   const address = new URL(given, origin);
   const isInApp = address.origin === origin && !address.pathname.startsWith('/api/');
-  return isInApp ? address.pathname : '/';
+  return isInApp ? `${address.pathname}${hoaOf(address)}` : '/';
+}
+
+/** Which HOA the news is from, for someone in several. Nothing else of an address is kept. */
+function hoaOf({ searchParams }: URL): string {
+  const hoaId = searchParams.get('hoa') ?? '';
+  return /^\d{1,15}$/.test(hoaId) ? `?hoa=${hoaId}` : '';
 }
 
 /** One field of what came in a message or sits in a notification, of which nothing is known yet. */

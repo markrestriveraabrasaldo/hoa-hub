@@ -6,11 +6,11 @@ import { accounts, hoas, lots } from '../auth/auth.schema.js';
 import type { Caller } from '../auth/caller.js';
 import { type HoaData, HoaScope } from '../auth/hoa-scope.js';
 import { sinceTheyJoined } from '../auth/since-joined.js';
+import { nameUnlessErased } from '../auth/erased.js';
 import { NotFoundError } from '../errors/app-errors.js';
 import { AppLogger } from '../logging/app-logger.js';
 import { billingBasics } from '../payments/dues-settings.service.js';
 import { dayIn, monthsAfter } from '../payments/hoa-calendar.js';
-import { submittedBy } from '../payments/payments.service.js';
 import { type PassStatus, type PassType, passes, visits } from './gate-pass.schema.js';
 import { isUsable, statusAt } from './pass-status.js';
 import { PassCodes } from './pass-codes.js';
@@ -286,7 +286,7 @@ export class PassesService {
           lotId: passes.lotId,
           reviewedAt: passes.reviewedAt,
           creatorId: passes.createdByAccountId,
-          creatorName: submittedBy,
+          creatorName: makerOf,
           hasCheckedIn: hasCheckedIn(data),
           codeSeed: passes.codeSeed,
           hoaName: hoas.name,
@@ -343,6 +343,9 @@ export function seenBy(data: HoaData, caller: Caller): SQL {
       );
 }
 
+/** Who made the pass. Empty when the person's details were erased. Join `accounts` to it. */
+export const makerOf = nameUnlessErased(accounts, passes.hoaId, passes.createdAt);
+
 /** Whether the visitor came in on the pass, at any gate and on any day. */
 export function hasCheckedIn(data: HoaData): SQL<boolean> {
   return sql<boolean>`${exists(
@@ -363,7 +366,7 @@ async function listed(
   const usable = isUsable(now);
   const shown = and(among, group === 'active' ? usable : not(usable));
   const found = await data.tx
-    .select({ ...passColumns, createdBy: submittedBy })
+    .select({ ...passColumns, createdBy: makerOf })
     .from(passes)
     .innerJoin(accounts, eq(accounts.id, passes.createdByAccountId))
     .where(shown)

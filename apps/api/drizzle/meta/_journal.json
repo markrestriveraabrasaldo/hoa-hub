@@ -351,6 +351,13 @@
       "when": 1798828918112,
       "tag": "0049_add_post_places",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798832048200,
+      "tag": "0050_add_second_hoa",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 
-/** What an emailed link did in the tab it opened. Never who it was for. */
-type News = 'password-changed' | 'email-verified';
+/** What an emailed link did in the tab it opened, or that another HOA was opened. Never who it was for. */
+type News = 'password-changed' | 'email-verified' | 'hoa-changed';
 
 const CHANNEL = 'hoa-hub';
 

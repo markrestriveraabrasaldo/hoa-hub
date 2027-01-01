@@ -3,6 +3,7 @@ import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import { z } from 'zod';
 import { AppConfig } from '../config/app-config.js';
 import {
+  AboutTheAccount,
   Allow,
   BeforeCode,
   type CodeStep,
@@ -26,7 +27,11 @@ const startSchema = z.strictObject({ code: typedCodeSchema.optional() });
 const enterSchema = z.strictObject({ code: typedCodeSchema, remember: z.boolean() });
 const turnOffSchema = z.strictObject({ email: emailSchema });
 
-/** Only ever the caller's own code, except where a Product Owner turns one off. */
+/**
+ * Only ever the caller's own code, except where a Product Owner turns one off.
+ * It belongs to the account, so it does not matter which HOA is open.
+ */
+@AboutTheAccount()
 @Controller('auth/sign-in-code')
 export class SignInCodeController {
   constructor(
@@ -34,14 +39,14 @@ export class SignInCodeController {
     private readonly config: AppConfig,
   ) {}
 
-  @Allow('hoa_admin', 'estate_admin', 'product_owner')
+  @Allow('admin_anywhere')
   @Get()
   status(@CurrentCaller() caller: Caller): Promise<CodeStatus> {
     return this.signInCodes.status(caller.accountId);
   }
 
   /** Needs a code when one is set up already. */
-  @Allow('hoa_admin', 'estate_admin', 'product_owner')
+  @Allow('admin_anywhere')
   @BeforeCode()
   @Post('start')
   @HttpCode(200)
@@ -55,7 +60,7 @@ export class SignInCodeController {
     return this.signInCodes.start({ accountId, sessionId }, body.code);
   }
 
-  @Allow('hoa_admin', 'estate_admin', 'product_owner')
+  @Allow('admin_anywhere')
   @BeforeCode()
   @Post('finish')
   @HttpCode(200)
@@ -69,7 +74,7 @@ export class SignInCodeController {
     return { backupCodes: await this.signInCodes.finish({ accountId, sessionId }, body.code) };
   }
 
-  @Allow('hoa_admin', 'estate_admin', 'product_owner')
+  @Allow('admin_anywhere')
   @BeforeCode()
   @Post('enter')
   @HttpCode(204)
@@ -90,7 +95,7 @@ export class SignInCodeController {
     }
   }
 
-  @Allow('hoa_admin', 'estate_admin', 'product_owner')
+  @Allow('admin_anywhere')
   @Post('backup-codes')
   @HttpCode(200)
   async renew(

@@ -8,19 +8,23 @@ import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { SmallPrint } from '../../components/small-print.tsx';
 import { Warning } from '../../components/slip.tsx';
+import { Waiting } from '../../components/waiting.tsx';
 import { Steps } from '../../components/steps.tsx';
 import { TextField } from '../../components/text-field.tsx';
+import { keepForAfterSignIn } from '../../lib/after-sign-in.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import styles from './auth.module.css';
 import { googleSignUpMessage } from './google-message.ts';
 import type { Lot } from './hoa-api.ts';
+import { JoinAnother, joinsWithAccount } from './join-another.tsx';
+import { meQuery } from './use-me.ts';
 import { LotPicker } from './lot-picker.tsx';
 import { LotPlate } from './lot-plan.tsx';
 import { isSearching } from '../../components/search-picker.tsx';
 import {
   fetchJoinPage,
   type Home,
-  RESIDENCY_NAMES,
+  RESIDENCY_CHOICES,
   signUp,
   startGoogleSignUp,
 } from './member-api.ts';
@@ -33,10 +37,6 @@ const FIELDS = [
   ['name', 'phone'],
   ['email', 'password'],
 ];
-const RESIDENCY_CHOICES = [
-  { value: 'owner', label: RESIDENCY_NAMES.owner },
-  { value: 'tenant', label: RESIDENCY_NAMES.tenant },
-];
 
 /** Where an HOA's join link leads. */
 export function JoinPage() {
@@ -46,19 +46,27 @@ export function JoinPage() {
     queryFn: ({ signal }) => fetchJoinPage(joinCode, signal),
   });
 
+  // Also an answer that did not come: then it is a sign-up, which tells nobody anything about an account.
+  const me = useQuery(meQuery);
+  const signedIn = me.error === null ? (me.data ?? null) : null;
+
   return (
     <Screen title={hoa.data === undefined ? 'Join your HOA' : `Join ${hoa.data.hoaName}`}>
       <Loaded query={hoa}>
-        {({ hoaName, hasLots }) =>
-          hasLots ? (
-            <SignUpForm joinCode={joinCode} />
+        {({ hoaId, hoaName, hasLots }) =>
+          me.isPending ? (
+            <Waiting />
+          ) : joinsWithAccount(signedIn) ? (
+            <JoinAnother me={signedIn} joinCode={joinCode} hoaId={hoaId} hoaName={hoaName} />
+          ) : hasLots ? (
+            <SignUpForm joinCode={joinCode} isSignedIn={signedIn !== null} />
           ) : (
             <>
               <Warning>
                 {hoaName} hasn’t set up lots yet, so you cannot sign up. Ask your HOA Admin, then
                 open this link again.
               </Warning>
-              <SignInInstead />
+              {signedIn === null ? <SignInInstead joinCode={joinCode} /> : null}
             </>
           )
         }
@@ -68,15 +76,29 @@ export function JoinPage() {
   );
 }
 
-function SignInInstead() {
+function SignInInstead({ joinCode }: { readonly joinCode: string }) {
   return (
-    <Link to="/sign-in" className={`${styles.link} ${styles.middle}`}>
+    <Link
+      to="/sign-in"
+      className={`${styles.link} ${styles.middle}`}
+      onClick={() => {
+        // Someone with an account in another HOA joins with that one.
+        keepForAfterSignIn(`/join/${encodeURIComponent(joinCode)}`);
+      }}
+    >
       Already have an account? Sign in
     </Link>
   );
 }
 
-function SignUpForm({ joinCode }: { readonly joinCode: string }) {
+function SignUpForm({
+  joinCode,
+  isSignedIn,
+}: {
+  readonly joinCode: string;
+  /** Someone who was rejected asks again with the same email. */
+  readonly isSignedIn: boolean;
+}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const form = useRef<HTMLFormElement>(null);
@@ -249,7 +271,7 @@ function SignUpForm({ joinCode }: { readonly joinCode: string }) {
         {step === 0 ? (
           <>
             <Button>Next</Button>
-            <SignInInstead />
+            {isSignedIn ? null : <SignInInstead joinCode={joinCode} />}
           </>
         ) : (
           <StepButtons>

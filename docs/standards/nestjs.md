@@ -32,7 +32,7 @@ Why: the proposals expect HOAs with thousands of lots.
 **API-8 (Review). Closed by default.** A global guard refuses every route unless the route declares who may call it. Public routes are marked as public by name.
 Why: a forgotten check should fail safe.
 
-**API-9 (Review). Who and which HOA come from the session.** The account, role and HOA are read from the server-side session. They are never taken from the body, the query or a header the client sets.
+**API-9 (Review). Who and which HOA come from the session.** The account, role and HOA are read from the server-side session. They are never taken from the body, the query or a header the client sets. There are two exceptions. `PUT auth/open-hoa` takes the HOA to open, and the server checks that the person is an active member of it. The header `x-page-hoa` says which HOA a page shows. It is only compared with the open one, to refuse an old tab, and never chooses anything (add-second-hoa).
 Why: anything the client sends can be changed by the client.
 
 ## Errors, config and logs

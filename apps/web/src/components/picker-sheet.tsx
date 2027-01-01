@@ -7,6 +7,8 @@ interface PickerSheetProps {
   readonly label: string;
   /** What opened it. On a wide screen the sheet is right under it. */
   readonly by: RefObject<HTMLElement | null>;
+  /** On the color of the page, for cards that lie on it. It has a handle. */
+  readonly isPaper?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }
@@ -15,7 +17,7 @@ interface PickerSheetProps {
  * What is picked from, over everything else: from below on a phone, and under the
  * field on a wide screen. A `dialog` keeps the keyboard inside and closes on Escape.
  */
-export function PickerSheet({ label, by, onClose, children }: PickerSheetProps) {
+export function PickerSheet({ label, by, isPaper = false, onClose, children }: PickerSheetProps) {
   const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = sheet.current;
@@ -78,7 +80,11 @@ export function PickerSheet({ label, by, onClose, children }: PickerSheetProps) 
   }, [onClose]);
 
   return (
-    <dialog ref={sheet} aria-label={label} className={styles.sheet}>
+    <dialog
+      ref={sheet}
+      aria-label={label}
+      className={isPaper ? `${styles.sheet} ${styles.paper}` : styles.sheet}
+    >
       <div className={styles.inside}>{children}</div>
     </dialog>
   );

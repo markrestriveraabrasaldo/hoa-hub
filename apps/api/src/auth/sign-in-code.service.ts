@@ -15,7 +15,7 @@ import {
 } from './auth-emails.js';
 import { SignInCodeLockedError } from './auth-errors.js';
 import { accounts, backupCodes, sessions, signInCodes, trustedBrowsers } from './auth.schema.js';
-import { type Caller, isAdmin } from './caller.js';
+import { type Caller, isAdminAnywhere } from './caller.js';
 import { HoaScope, type Transaction } from './hoa-scope.js';
 import { hashLinkToken } from './link-tokens.js';
 import {
@@ -91,7 +91,7 @@ export class SignInCodeService {
     caller: Caller,
     cookie: string | undefined,
   ): Promise<CodeStep | undefined> {
-    if (!isAdmin(caller) || session.codePassedAt !== null) {
+    if (!isAdminAnywhere(caller) || session.codePassedAt !== null) {
       return undefined;
     }
     const { accountId } = caller;
