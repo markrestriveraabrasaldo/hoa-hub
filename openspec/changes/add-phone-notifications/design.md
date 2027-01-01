@@ -1,0 +1,85 @@
+# Design: add-phone-notifications
+
+## Context
+
+The app saves a row in `notifications` for each thing a person should know, in the transaction that it is about. The bell reads those rows, and a job emails some of them, with a column (`emailAfter`) that says when to try. This change sends the same rows to the person's devices through Web Push, the standard that lets a closed web app show a notification. It adds no new kind of news.
+
+Resident data: a notification is shown on a locked screen and travels through Apple, Google, Mozilla or Microsoft. So what it says is kept small (Decision 4), it is encrypted for the device (Decision 6), and who has notifications on is never shown to anyone else (Decision 10).
+
+## Decisions
+
+1. **Two new tables and one new column.**
+   - `push_devices`: the account, the address of the device at its carrying service (unique), the two keys the device gave, when it was turned on and when it last took a notification. It belongs to a person, not to an HOA, like a session. Every query on it names the account of the caller. It has no location and no name of the phone.
+   - `push_choices`: the membership and a group that the person turned off. No row means on. It has row security on the HOA, forced, like every other table of an HOA, and is deleted with the membership's removal.
+   - `notifications.pushAfter`: when the sender may try. Empty once there is nothing left to send, the way `emailAfter` works for emails.
+2. **The sender reads rows, like the emails.** A row that is saved for a person in an HOA gets `pushAfter` set to now when the HOA has the feature on. After the transaction (API-15) the sender takes the rows that are due and, for each, sends to every device of that person. It then empties `pushAfter`. If a carrying service could not be reached, the row of money, announcement or policy news keeps a `pushAfter` 30 minutes later and the hourly job tries it, until the row is 24 hours old. Gate news is emptied after its first try. A row is marked before the outside call, so a job that runs twice sends once (API-14). A device that already took the notification is not sent to again.
+3. **Checked again just before sending**, as for an Important email: the person is still an active member of that HOA and not locked, the switch of the HOA is on, the feature the news belongs to is on, the group is not turned off, and for an announcement the person may still see the post. If not, nothing is sent and the row is emptied.
+4. **What it says comes from the kind of news only.** One function turns a row into a heading, one sentence and a path inside the app. The heading is the name of the HOA. The sentence is fixed for each kind and may hold the name of the gate. It never reads the name of a visitor, a plate, a note, a reason, an amount or the text of a post. For an announcement the sentence is the title of the post, with "Important: " before it when it is. A test goes through every kind the bell has and fails when a new kind has no sentence.
+
+   | News | Sentence |
+   | --- | --- |
+   | Visitor checked in, checked out, refused | "Your visitor checked in at North Gate." and the like |
+   | Pass approved, rejected, not approved in time | "Your pass was approved." and the like |
+   | Payment approved, rejected, reversed | "Your payment was approved." and the like |
+   | Refund sent, reversed | "Your refund was sent." and the like |
+   | Overdue bills | "You have overdue bills." |
+   | Announcement | The title of the post |
+   | Policy pages changed | "The privacy policy and the terms were changed." |
+   | Scanning paused (admins) | "Scanning was paused at North Gate." |
+   | First notification of a device | "Notifications are on for this device." |
+
+5. **Groups.** Each kind belongs to one group: gate and pass news to Visitors and passes, payment, refund and bill news to Payments and bills, a post to Announcements. Policy news belongs to none and always goes out. The Account page shows a group only when the HOA has its feature on and the person's role gets such news. A guard has Announcements only.
+6. **Web Push with a library, behind one class.** `PushSender` in `apps/api/src/push/` is the only place that talks to a carrying service, like `EmailSender` for email, so tests use a stand-in and the library can be swapped. The library encrypts each message for the device with the keys the device gave (RFC 8291), so the carrying service cannot read it, and signs our requests (VAPID, RFC 8292). The pull request that adds the library names it and says why (SEC-16).
+7. **The key is made from the server secret.** The private key that signs our requests is derived from the server secret for this one purpose, the way `pass-codes.ts` and the link that stops announcement emails derive theirs. The public half is given to a signed-in person when they turn a device on. So there is no new setting to fill in and nothing new to keep secret. When the server secret changes, the carrying services refuse the old devices. The app sees on its next start that the key of its device is not the server's, and turns the device on again without a question when the phone still allows notifications.
+8. **Only known carrying services.** The address a device gives must be `https` and its host must be one of: `fcm.googleapis.com`, a host under `push.apple.com`, `updates.push.services.mozilla.com`, a host under `notify.windows.com`. Anything else is refused when the device is turned on, and the sender checks again before it calls. So the route cannot be used to make our server call an inside address or a stranger (SEC). The list is one constant with a test.
+9. **How long a notification lives, and replacing.** The carrying service is told to keep gate news for 1 hour and the rest for 24 hours. Each notification carries a tag: the pass for gate and pass news, the payment for payment news, the post for an announcement. A phone shows a newer one with the same tag in place of the older one.
+10. **Devices.**
+    - Turning on saves the device for the signed-in person. If that address is on the list for someone else, it moves, so a shared phone never shows the news of the person before.
+    - At most 5 for a person. A sixth removes the one whose last use is the oldest.
+    - Signing out removes the device it happens on. A changed or reset password removes every other device, in the transaction that ends the other sessions. Removing a member removes all their devices in that transaction. **Turn off everywhere** removes all.
+    - When a carrying service answers that a device is gone (404 or 410), the device is removed.
+    - A device is not tied to a session. The session of an admin ends after a while without use, and notifications would stop every day if it were. What a notification says is small enough for that (Decision 4), and the tap leads to the sign-in page.
+    - Nobody but the person can read their devices or choices. There is no route for admins or Product Owners that lists them.
+11. **The service worker becomes our own file.** Today `vite-plugin-pwa` writes it. It changes to the plugin's way of building a file we write (`injectManifest`), which stores the same files of the app as today and nothing from the API (WEB-12), and adds two handlers. On a message it always shows a notification, because phones end the permission of an app that takes a message and shows nothing. On a tap it closes the notification and opens the path from the message, in a window of the app that is already open if there is one. It only opens a path of the app itself, never another site.
+12. **The card.** Shown on the first page after sign-in to a person in an HOA that has the feature on, when the browser can do Web Push, the phone's permission was not answered yet, and the card was not answered on this device. The button asks the phone's question from the press, which phones require. On an iPhone in Safari, where Web Push only exists for an app on the Home Screen, the card has the two steps to add it instead of the button. "Not now" is kept in the local storage of the device as one flag, with no personal data. That is the second thing the app keeps there, after map changes that are not saved yet.
+13. **The Account page.** A part **Notifications** with the switch for this device, the switches of the groups, on how many devices they are on, and **Turn off everywhere**. When the phone's permission is "don't allow", the switch is replaced by a line that says so and where in the settings of the phone to change it, because a web app cannot ask twice.
+14. **The switch of the HOA.** `phone_notifications` is added to `HOA_FEATURES` in both apps with `startsOn: false`, and its routes have `@Needs`. While it is off, rows get no `pushAfter`, the job skips what waits, and the app shows no card and no switches. Devices and choices stay. Before a Product Owner turns it off they see how many people there have notifications on, as a count.
+15. **Guards and announcements.** `add-announcements` saves a row of news for a guard only for an Important post, for its email. It now saves one for every post a guard may see, with no email for the ones that are not Important, so that the same sender reaches guards. A guard still has no bell, and the row of a post for residents only is never made for a guard.
+16. **A large post.** The rows are saved with the post. The sender goes through them in the background in small groups, so posting takes the same time with 20 readers or 2,000.
+17. **Logs and audit.** Logs hold the id of the row, the id of the device and the answer code of the carrying service (SEC-13). Never the address of a device, its keys or the sentence. Turning the feature on or off for an HOA is recorded as for every feature. A person's own switches are not in the audit trail of the HOA: they are nobody else's business, like the choice about announcement emails.
+
+## What can go wrong, and where it is handled
+
+| From the proposal | Where |
+| --- | --- |
+| Carrying service down or slow | Decision 2: after the transaction, tried again for 24 hours, gate news once |
+| Phone off | Decision 9: kept 1 hour or 24 hours by the carrying service |
+| Notification never arrives | Accepted. The bell and the emails are unchanged |
+| Device stopped accepting | Decision 10: removed on 404 or 410 |
+| Server secret changed | Decision 7: the app turns the device on again by itself |
+| Old iPhone or browser | Decision 12: no card and no switch |
+| Bad input, and an address of someone's choice | Decision 8, and a strict schema for the route (API-5) |
+| A device for another account | Decision 10: always the signed-in person |
+| Shared phone | Decision 10: the device moves |
+| Lost phone | Decision 10: Turn off everywhere, and a changed password. Decision 4 keeps the rest small. Accepted |
+| Too many notifications | Decisions 5 and 9: groups, and replacing by tag. Accepted for the rest |
+| Calling the server without the app | Decision 14 (`@Needs`), `@Allow` for members, admins and guards of an HOA, and only the caller's own rows |
+| Seeing another person's devices or choices | Decision 10: no such route |
+| Guard and a post for residents | Decisions 3 and 15 |
+| Removed, locked or waiting person | Decisions 3 and 10 |
+| Estate Admin, estate guard, Product Owner | Not allowed on the routes, and no row with an HOA is saved for them |
+| Switch of the HOA or of a feature off | Decisions 3 and 14 |
+| Locked screen | Decision 4 |
+| Apple, Google, Mozilla and Microsoft | Decision 6. That they see when a device gets something is accepted |
+| What the server keeps, and who sees it | Decisions 1, 10 and 17 |
+| Same device twice, sixth device | Decision 10 |
+| "Don't allow", and "Not now" | Decisions 12 and 13 |
+| Post deleted or ended before sending | Decision 3. One already on a phone stays. Accepted |
+| Large village | Decision 16 |
+| App open when it arrives | Decision 11 |
+
+## Open questions
+
+- Which Web Push library. It is chosen in the pull request that adds it, with its license and how it is kept up.
+- Whether people who have notifications on should get fewer emails. A later change.
+- What a real iPhone and a real Android phone do. Mark tries both on the test site before the feature is turned on for a real HOA (task 3.2).
