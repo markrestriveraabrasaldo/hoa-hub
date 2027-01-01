@@ -49,6 +49,13 @@ export type IdParam = z.infer<typeof idParamSchema>;
 export const hoaMemberParamSchema = idParamSchema.extend({ memberId: idParamSchema.shape.id });
 export type HoaMemberParam = z.infer<typeof hoaMemberParamSchema>;
 
+/** A code from an authenticator app, or a backup code. */
+export const typedCodeSchema = z
+  .string()
+  .trim()
+  .min(1, 'Type the code.')
+  .max(20, 'That code is too long.');
+
 /** The token from an emailed link. Only its shape is checked here. */
 export const linkTokenSchema = z.string().min(1, 'The link is not complete.').max(200);
 

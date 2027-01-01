@@ -1,5 +1,7 @@
 import { desc, eq, or } from 'drizzle-orm';
-import { accounts } from '../auth/auth.schema.js';
+import { PRODUCT_OWNER_AUDIT_ACTIONS } from '../auth/audit.js';
+import { accounts, auditEntries } from '../auth/auth.schema.js';
+import { runAcrossHoas } from '../auth/hoa-scope.js';
 import type { FirstProductOwner } from '../config/app-config.js';
 import type { Database } from '../database/database.js';
 
@@ -28,10 +30,20 @@ export async function addFirstProductOwner(
   if (existing !== undefined) {
     return existing.isProductOwner ? 'already_there' : 'email_in_use';
   }
-  const added = await db
-    .insert(accounts)
-    .values({ name, email, emailVerified: true, isProductOwner: true })
-    .onConflictDoNothing({ target: accounts.email })
-    .returning({ id: accounts.id });
-  return added.length === 0 ? 'email_in_use' : 'added';
+  return runAcrossHoas(db, async (tx) => {
+    const [added] = await tx
+      .insert(accounts)
+      .values({ name, email, emailVerified: true, isProductOwner: true })
+      .onConflictDoNothing({ target: accounts.email })
+      .returning({ id: accounts.id });
+    if (added === undefined) {
+      return 'email_in_use';
+    }
+    await tx.insert(auditEntries).values({
+      action: PRODUCT_OWNER_AUDIT_ACTIONS.firstProductOwnerAdded,
+      targetType: 'account',
+      targetId: added.id,
+    });
+    return 'added';
+  });
 }

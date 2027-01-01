@@ -200,6 +200,8 @@ export const accounts = pgTable(
     // Wrong passwords in a row, and when a lockout ends (design Decision 4).
     failedSignInCount: integer().notNull().default(0),
     lockedUntil: timestamp({ withTimezone: true }),
+    // When another Product Owner removed this one. Empty for everybody else.
+    productOwnerUntil: timestamp({ withTimezone: true }),
     // When the person's name, email and phone were erased. The row then holds none of them.
     erasedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -379,8 +381,12 @@ export const signUpAttempts = pgTable(
 export const INVITE_ROLES = ['hoa_admin', 'estate_admin', 'security'] as const;
 export type InviteRole = (typeof INVITE_ROLES)[number];
 
+/** What someone can become through the link of an invite. Only another Product Owner invites a Product Owner (add-product-owners). */
+export type InvitedRole = InviteRole | 'product_owner';
+
 /**
- * An invitation by email to become an admin or a guard of one HOA or one estate. The
+ * An invitation by email to become an admin or a guard of one HOA or one estate, or a
+ * Product Owner, who belongs to neither. The
  * role is fixed here, never taken from the person who accepts (Decision 3).
  */
 export const invites = pgTable(
@@ -390,7 +396,7 @@ export const invites = pgTable(
     hoaId: bigint({ mode: 'number' }).references(() => hoas.id),
     estateId: bigint({ mode: 'number' }).references(() => estates.id),
     email: text().notNull(),
-    role: text({ enum: INVITE_ROLES }).notNull(),
+    role: text({ enum: [...INVITE_ROLES, 'product_owner'] }).notNull(),
     // Only a hash of the link's token is stored (Decision 7).
     tokenHash: text().notNull(),
     invitedByAccountId: bigint({ mode: 'number' })
@@ -407,7 +413,8 @@ export const invites = pgTable(
     check(
       'invites_role_valid',
       sql`(${table.hoaId} IS NOT NULL AND ${table.estateId} IS NULL AND ${table.role} IN ('hoa_admin', 'security'))
-        OR (${table.hoaId} IS NULL AND ${table.estateId} IS NOT NULL AND ${table.role} IN ('estate_admin', 'security'))`,
+        OR (${table.hoaId} IS NULL AND ${table.estateId} IS NOT NULL AND ${table.role} IN ('estate_admin', 'security'))
+        OR (${table.hoaId} IS NULL AND ${table.estateId} IS NULL AND ${table.role} = 'product_owner')`,
     ),
     check('invites_email_lower_case', sql`${table.email} = lower(${table.email})`),
     unique('invites_token_hash_unique').on(table.tokenHash),
@@ -418,6 +425,9 @@ export const invites = pgTable(
     uniqueIndex('invites_one_open_per_email_in_estate')
       .on(table.estateId, table.email)
       .where(sql`${table.acceptedAt} IS NULL`),
+    uniqueIndex('invites_one_open_per_email_of_product_owners')
+      .on(table.email)
+      .where(sql`${table.acceptedAt} IS NULL AND ${table.role} = 'product_owner'`),
     index('invites_hoa_id_created_at_index').on(table.hoaId, table.createdAt),
     index('invites_invited_by_account_id_index').on(table.invitedByAccountId),
     ownerRowSecurity('invites_hoa_scope', table.hoaId, table.estateId),

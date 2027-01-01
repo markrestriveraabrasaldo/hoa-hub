@@ -23,6 +23,7 @@ const PRODUCT_OWNER_MENU: readonly MenuItem[] = [
   { to: '/hoas', label: 'HOAs', tab: { label: 'HOAs', icon: 'house' } },
   // The public home page, the privacy policy and the terms (add-public-pages).
   { to: '/app-pages', label: 'App and pages' },
+  { to: '/product-owners', label: 'Product owners' },
 ];
 const hoaAdminMenu = (waiting: WaitingCounts | undefined, news: number): readonly MenuItem[] => [
   {

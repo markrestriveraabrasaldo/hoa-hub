@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import styles from './ask-first.module.css';
 import { Button } from './button.tsx';
 
@@ -7,12 +8,23 @@ interface AskFirstProps {
   /** Left out, it is `Cancel`. */
   readonly no?: string;
   readonly busy: boolean;
-  readonly onYes: () => void;
+  /** Left out inside a form, which the button then submits. */
+  readonly onYes?: () => void;
   readonly onNo: () => void;
+  /** What the answer needs, such as a code. */
+  readonly children?: ReactNode;
 }
 
 /** Asks before something that cannot be undone, in place of the button that was pressed. */
-export function AskFirst({ question, yes, no = 'Cancel', busy, onYes, onNo }: AskFirstProps) {
+export function AskFirst({
+  question,
+  yes,
+  no = 'Cancel',
+  busy,
+  onYes,
+  onNo,
+  children,
+}: AskFirstProps) {
   return (
     <fieldset
       tabIndex={-1}
@@ -21,8 +33,9 @@ export function AskFirst({ question, yes, no = 'Cancel', busy, onYes, onNo }: As
       className={styles.question}
     >
       <legend>{question}</legend>
+      {children}
       <div className={styles.answers}>
-        <Button kind="destructive" busy={busy} onPress={onYes}>
+        <Button kind="destructive" busy={busy} {...(onYes === undefined ? {} : { onPress: onYes })}>
           {yes}
         </Button>
         <Button kind="secondary" onPress={onNo}>

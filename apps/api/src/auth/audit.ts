@@ -22,6 +22,17 @@ export const AUDIT_ACTIONS = {
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 
+/** Who may open every HOA (add-product-owners). These belong to no HOA, and only Product Owners see them. */
+export const PRODUCT_OWNER_AUDIT_ACTIONS = {
+  firstProductOwnerAdded: 'first_product_owner_added',
+  productOwnerInvited: 'product_owner_invited',
+  productOwnerInviteCancelled: 'product_owner_invite_cancelled',
+  productOwnerJoined: 'product_owner_joined',
+  productOwnerRemoved: 'product_owner_removed',
+} as const;
+export type ProductOwnerAuditAction =
+  (typeof PRODUCT_OWNER_AUDIT_ACTIONS)[keyof typeof PRODUCT_OWNER_AUDIT_ACTIONS];
+
 /** An unused HOA was deleted. It has no trail of its own any more, so the entry belongs to nobody. */
 export const HOA_DELETED = 'hoa_deleted';
 

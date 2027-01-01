@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import { AppConfig } from '../config/app-config.js';
 import { EmailSender } from '../email/email-sender.js';
 import { AppLogger } from '../logging/app-logger.js';
-import { AUDIT_ACTIONS } from './audit.js';
+import { AUDIT_ACTIONS, PRODUCT_OWNER_AUDIT_ACTIONS } from './audit.js';
 import { INVITE_LINK_DAYS, inviteEmail } from './auth-emails.js';
 import {
   AlreadyInHoaError,
@@ -18,6 +18,7 @@ import {
   auditEntries,
   estates,
   hoas,
+  type InvitedRole,
   type InviteRole,
   invites,
   memberships,
@@ -29,6 +30,7 @@ import { findExisting, startOver } from './join-request.js';
 import { EMAIL_RESEND_WAIT_SECONDS, hashLinkToken, newLinkToken } from './link-tokens.js';
 import { savePasswordHash } from './password-credential.js';
 import { hashPassword } from './password-hashing.js';
+import { forgetSignInCode } from './sign-in-code.service.js';
 
 /** Who to invite, and as what. */
 export interface InviteRequest {
@@ -37,8 +39,10 @@ export interface InviteRequest {
 }
 
 /** What the invite page shows. */
-export interface InviteDetails extends InviteRequest {
-  /** The HOA or the estate it is for. */
+export interface InviteDetails {
+  readonly email: string;
+  readonly role: InvitedRole;
+  /** The HOA or the estate it is for. The app itself for a Product Owner. */
   readonly organisation: string;
 }
 
@@ -66,7 +70,8 @@ export interface OpenInvite {
 export const openInviteColumns = {
   id: invites.id,
   email: invites.email,
-  role: invites.role,
+  // An HOA or an estate has no invites for Product Owners (`invites_role_valid`).
+  role: sql<InviteRole>`${invites.role}`,
   expiresAt: invites.expiresAt,
   expired: sql<boolean>`${invites.expiresAt} <= now()`,
   emailSent: sql<boolean>`${invites.emailSentAt} IS NOT NULL`,
@@ -165,7 +170,12 @@ export class InvitesService {
       })
       .returning({ id: invites.id });
     if (saved === undefined) {
-      throw new EmailSentRecentlyError(await secondsUntilNextEmail(data, email));
+      throw new EmailSentRecentlyError(
+        await secondsUntilNextEmail(
+          tx,
+          data.owns(invites, eq(invites.email, email), isNull(invites.acceptedAt)),
+        ),
+      );
     }
 
     await tx.insert(auditEntries).values({
@@ -213,7 +223,7 @@ export class InvitesService {
     return this.scope.runAcrossHoas(async (tx) => {
       const [invite] = await tx
         .select({
-          organisation: sql<string>`coalesce(${hoas.name}, ${estates.name})`,
+          organisation: sql<string>`coalesce(${hoas.name}, ${estates.name}, 'HOA Hub')`,
           role: invites.role,
           email: invites.email,
         })
@@ -257,6 +267,12 @@ export class InvitesService {
         throw new InviteNotValidError();
       }
 
+      if (invite.role === 'product_owner') {
+        const accountId = await becomeProductOwner(tx, invite.email, person.name);
+        await savePasswordHash(tx, accountId, passwordHash);
+        return { accountId, hoaId: null, estateId: null };
+      }
+
       const [account] = await tx
         .insert(accounts)
         // The link arrived at this address, which proves the address is theirs.
@@ -285,6 +301,44 @@ export class InvitesService {
     });
     this.logger.event('invite_accepted', accepted);
   }
+}
+
+/** The account of a new Product Owner, or the one of someone who was one before and was removed. Refuses any other. */
+async function becomeProductOwner(tx: Transaction, email: string, name: string): Promise<number> {
+  const [added] = await tx
+    .insert(accounts)
+    // The link arrived at this address, which proves the address is theirs.
+    .values({ name, email, emailVerified: true, isProductOwner: true })
+    .onConflictDoNothing({ target: accounts.email })
+    .returning({ id: accounts.id });
+  let accountId = added?.id;
+  if (accountId === undefined) {
+    const [back] = await tx
+      .update(accounts)
+      .set({
+        isProductOwner: true,
+        productOwnerUntil: null,
+        emailVerified: true,
+        failedSignInCount: 0,
+        lockedUntil: null,
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(accounts.email, email), isNotNull(accounts.productOwnerUntil)))
+      .returning({ id: accounts.id });
+    if (back === undefined) {
+      throw new EmailHasAccountError();
+    }
+    accountId = back.id;
+    await startOver(tx, accountId);
+    await forgetSignInCode(tx, accountId);
+  }
+  await tx.insert(auditEntries).values({
+    actorAccountId: accountId,
+    action: PRODUCT_OWNER_AUDIT_ACTIONS.productOwnerJoined,
+    targetType: 'account',
+    targetId: accountId,
+  });
+  return accountId;
 }
 
 /** Empties the account of a person the same HOA or estate removed, ready for a new password. Refuses any other account. */
@@ -325,8 +379,9 @@ async function nameOf({ tx, owner }: OwnerData): Promise<string> {
   return found.name;
 }
 
-async function secondsUntilNextEmail(data: OwnerData, email: string): Promise<number> {
-  const [row] = await data.tx
+/** How long until an open invite may be emailed again. `which` picks the invite. */
+export async function secondsUntilNextEmail(tx: Transaction, which: SQL): Promise<number> {
+  const [row] = await tx
     .select({
       seconds:
         sql<number>`${EMAIL_RESEND_WAIT_SECONDS} - extract(epoch from now() - ${invites.emailSentAt})`.mapWith(
@@ -334,6 +389,6 @@ async function secondsUntilNextEmail(data: OwnerData, email: string): Promise<nu
         ),
     })
     .from(invites)
-    .where(data.owns(invites, eq(invites.email, email), isNull(invites.acceptedAt)));
+    .where(which);
   return Math.min(EMAIL_RESEND_WAIT_SECONDS, Math.max(1, Math.ceil(row?.seconds ?? 1)));
 }

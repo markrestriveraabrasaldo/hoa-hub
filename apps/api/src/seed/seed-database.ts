@@ -1,6 +1,8 @@
+import { PRODUCT_OWNER_AUDIT_ACTIONS } from '../auth/audit.js';
 import {
   accountCredentials,
   accounts,
+  auditEntries,
   hoas,
   lots,
   memberships,
@@ -228,7 +230,12 @@ export async function seedDatabase(
       maps: 0,
     };
     for (const owner of SEED_PRODUCT_OWNERS) {
-      await addAdmin(owner, true);
+      const accountId = await addAdmin(owner, true);
+      await tx.insert(auditEntries).values({
+        action: PRODUCT_OWNER_AUDIT_ACTIONS.firstProductOwnerAdded,
+        targetType: 'account',
+        targetId: accountId,
+      });
       summary.accounts += 1;
     }
     for (const hoa of toAdd) {

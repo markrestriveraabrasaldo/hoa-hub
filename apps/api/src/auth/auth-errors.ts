@@ -243,6 +243,17 @@ export class LastAdminError extends AppError {
   }
 }
 
+/** Nobody removes themselves, so there is always a Product Owner (product-owners spec). */
+export class OwnProductOwnerError extends AppError {
+  override readonly name = 'OwnProductOwnerError';
+  readonly status = 409;
+  readonly code = 'own_product_owner';
+
+  constructor() {
+    super('You can’t remove yourself. Another product owner can.');
+  }
+}
+
 /** Details can only be erased while the person is out of the HOA and not asking to come back. */
 export class NotRemovedError extends AppError {
   override readonly name = 'NotRemovedError';
