@@ -259,6 +259,38 @@ test.describe('once the pages are live', () => {
     expect(widest).toBeLessThan(0.6);
   });
 
+  test('one quick swipe moves the officers by one slide, however far the page would glide', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'A glide after a finger is for touch screens.');
+    await page.goto('/');
+    const part = page.locator('[data-part="officers"] .pin-spacer');
+    await expect(part).toBeAttached();
+    const scrollInto = (share: number) =>
+      part.evaluate((box, into) => {
+        const { top, height } = box.getBoundingClientRect();
+        window.scrollTo(0, window.scrollY + top + (height - window.innerHeight) * into);
+      }, share);
+    // The photo is almost as large as the screen.
+    await scrollInto(0.17);
+    const counter = part.locator('[class*="_officerNumber_"]');
+    const shown = async () =>
+      (await counter.isVisible()) ? Number(await counter.textContent()) : 0;
+    await expect.poll(shown).toBe(0);
+    for (const slide of [1, 2]) {
+      await page.evaluate(() => {
+        document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
+        document.body.dispatchEvent(new Event('touchend', { bubbles: true }));
+      });
+      // The page glides on toward the end of the part after the finger left.
+      await scrollInto(0.8);
+      await expect.poll(shown).toBe(slide);
+      await page.waitForTimeout(1200);
+      expect(await shown()).toBe(slide);
+    }
+  });
+
   test('a finger on the screen stops a page that the menu set in motion', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.pin-spacer').first()).toBeAttached();
