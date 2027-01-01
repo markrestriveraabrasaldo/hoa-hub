@@ -85,7 +85,7 @@ Each item says how the change handles it, or marks it as an accepted risk.
 - **An admin names or shames a resident**, such as a list of who has not paid. The form says not to name residents, and every post is in the audit trail with who wrote it. Accepted risk: the app cannot judge what a post says. The rules of the HOA handle it.
 - **A link in a post leads somewhere bad.** Web addresses are shown as text and cannot be pressed. Accepted risk: a reader can still copy one.
 - **A false post in the name of the HOA.** Only HOA Admins can post, each post is in the audit trail, and admins sign in with a code (`add-admin-sign-in-code`). Handled.
-- **Someone guesses or forwards a link that stops the emails.** The link holds a long code that only the server can make, and is made for one person. All it can do is stop the announcement emails of that person. It cannot sign in, read anything or turn the emails on. Accepted risk: someone who gets a forwarded email can stop the emails of the person it was sent to, who can turn them on again on their Account page.
+- **Someone guesses or forwards a link that stops the emails.** The link holds a long code that only the server can make, and is made for one person. All it can do is stop the announcement emails of that person. It cannot sign in, read anything or turn the emails on. After more than 10 wrong links in 10 minutes from one network address, the server refuses that address for 10 minutes. Accepted risk: someone who gets a forwarded email can stop the emails of the person it was sent to, who can turn them on again on their Account page.
 - **Calling the server without the app.** Every route checks the role, the HOA and the switch. Handled, with tests.
 
 ### Permissions (who must NOT be able to do this)
@@ -148,7 +148,7 @@ Mark answered these as multiple choice on January 1, 2027.
 - Title at most 100 characters, text at most 2,000. Plain text, and web addresses cannot be pressed.
 - The photo is a JPEG or PNG of at most 10 MB. PDF is out.
 - At most 3 Important posts a day for each HOA. Important and who sees a post are fixed when the post goes out (from the review of this proposal).
-- The link that stops the emails works without signing in and does not end. Getting the emails again needs the Account page.
+- The link that stops the emails works without signing in and does not end. The limit on wrong links is 10 in 10 minutes from one network address. Getting the emails again needs the Account page.
 - The email is sent once, when the post goes out. It has the title, the start of the text and a link, never the photo.
 - A post counts as seen by a person once it was shown in their list or opened.
 - A post without an end date stays until an admin ends or deletes it. Ended posts stay for admins until they delete them.

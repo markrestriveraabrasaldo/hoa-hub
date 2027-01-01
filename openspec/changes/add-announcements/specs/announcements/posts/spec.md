@@ -149,8 +149,12 @@ An admin SHALL be able to mark a post Important when they post it. Only then it 
 - **WHEN** a person is removed, or the post is deleted, before their email was sent
 - **THEN** that email is not sent
 
+#### Scenario: Locked or not approved yet
+- **WHEN** an Important post goes out while a person is locked or still waits for approval
+- **THEN** no email about it is made for them, and one that waited from before they were locked is not sent
+
 ### Requirement: Stopping the emails
-Every Important email SHALL have a link that stops these emails for the person it was sent to, without signing in. A signed-in person SHALL be able to stop them and get them again on their Account page. Someone who stopped them SHALL still see every post in the app. Nobody else SHALL see or change this choice.
+Every Important email SHALL have a link that stops these emails for the person it was sent to, without signing in. A signed-in person SHALL be able to stop them and get them again on their Account page. Someone who stopped them SHALL still see every post in the app. Nobody else SHALL see or change this choice. The server SHALL refuse a network address for 10 minutes after more than 10 wrong links in 10 minutes.
 
 #### Scenario: Link in the email
 - **WHEN** a member opens the link in an Important email and presses the button on that page
@@ -171,6 +175,10 @@ Every Important email SHALL have a link that stops these emails for the person i
 #### Scenario: Wrong link
 - **WHEN** someone opens a link with a token that is changed or unknown
 - **THEN** the page says the link does not work, and nobody's choice changes
+
+#### Scenario: Too many wrong links from one address
+- **WHEN** one network address has sent more than 10 wrong links in 10 minutes
+- **THEN** the server refuses every link from that address for 10 minutes, also a right one, and the page says to try again later
 
 #### Scenario: Getting them again
 - **WHEN** the member turns the emails on again on their Account page
@@ -249,8 +257,16 @@ An HOA Admin SHALL be able to edit, end or delete any post of their own HOA. An 
 - **THEN** nobody sees it any more, its photo cannot be loaded, and the audit trail says who deleted it
 
 #### Scenario: Post of another HOA
-- **WHEN** an admin tries to edit or delete a post of another HOA
+- **WHEN** an admin tries to edit, end or delete a post of another HOA
 - **THEN** the server refuses, and the post is as it was
+
+#### Scenario: Member or guard tries to change a post
+- **WHEN** a member or a guard of the same HOA sends an edit, an end or a delete of a post to the server
+- **THEN** the server refuses each of them, and the post is as it was
+
+#### Scenario: Product Owner or Estate Admin tries to change a post
+- **WHEN** a Product Owner or an Estate Admin sends an edit, a pin, an end or a delete of a post to the server
+- **THEN** the server refuses each of them, and the post is as it was
 
 ### Requirement: How many have seen it
 An HOA Admin SHALL see, for each post, how many of the people who may see it have seen it. The server SHALL never give out who they are.
