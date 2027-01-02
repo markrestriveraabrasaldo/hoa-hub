@@ -17,3 +17,27 @@
   position: absolute;
   inset: 0;
 }
+
+/* Over the whole window, and over the tabs. Its place on the page stays, so the page does not move. */
+.big {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+}
+
+.map:has(> .big) {
+  isolation: auto;
+}
+
+.after {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+}
+
+.pin {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}

@@ -89,7 +89,7 @@ export function PublishButton({
           publish.mutate(false);
         }}
       >
-        {asSupport ? 'Publish as support' : 'Publish'}
+        Publish {asSupport ? <span data-rest="">as support</span> : null}
       </Button>
       {error === null ? null : <Warning>{error.message}</Warning>}
       {refused === undefined ? null : (

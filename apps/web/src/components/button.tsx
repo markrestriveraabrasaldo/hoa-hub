@@ -55,12 +55,15 @@ export function ButtonLink({
   to,
   kind = 'main',
   inNewTab = false,
+  icon,
   onPress,
   children,
 }: {
   readonly to: string;
   readonly kind?: 'main' | 'secondary';
   readonly inNewTab?: boolean;
+  /** Before the words. */
+  readonly icon?: ReactNode;
   /** What to keep in mind on the way there. */
   readonly onPress?: () => void;
   readonly children: string;
@@ -73,6 +76,7 @@ export function ButtonLink({
       {...(inNewTab ? { target: '_blank', rel: 'noreferrer' } : {})}
     >
       <span className={styles.face}>
+        {icon}
         {children}
         {kind === 'secondary' ? <Arrow points="on" /> : null}
       </span>

@@ -452,7 +452,7 @@ test('a map from its first new lot to the people who use it, and nothing of it f
   // The guard finds it, and sees the way.
   const guard = await pageOf(browser, people.guard);
   await guard.goto('/map');
-  await guard.getByRole('searchbox', { name: 'Find a lot' }).fill(lot);
+  await guard.getByRole('searchbox', { name: 'Find a lot or a place' }).fill(lot);
   await guard.getByRole('button', { name: lot }).click();
   const guardPanel = guard.getByRole('region', { name: 'On the map' });
   // A phone's map reaches further south, so there the lot is too far from the road for more than the direction.

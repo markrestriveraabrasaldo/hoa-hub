@@ -115,6 +115,21 @@ describe('the map of a member', () => {
     );
   });
 
+  it('closes what is open, to see more of the map', async () => {
+    stubBackend({ 'GET auth/me': signedIn, [MAP]: published() });
+    const { user } = openApp('/map');
+    await opened();
+
+    await user.click(panel().getByRole('button', { name: 'Close' }));
+    expect(panel().queryByRole('heading')).toBeNull();
+    expect(panel().getByText('Tap a lot or a place to see what it is.')).toBeVisible();
+    expect(panel().queryByRole('button', { name: 'Close' })).toBeNull();
+
+    // "My home" on the map taps it.
+    tap(LOT.key);
+    expect(panel().getByText('Your home')).toBeVisible();
+  });
+
   it('says when the photo cannot be shown, and keeps the rest', async () => {
     stubBackend({
       'GET auth/me': signedIn,
@@ -277,7 +292,7 @@ const routeOf = (kind: string) =>
   answer({ gate: { key: 'gate-1', name: 'North Gate' }, kind, line: WAY });
 const asGuard = { 'GET auth/me': signedInAsGuard, [MAP]: published({ homeKey: null }) };
 
-const field = () => screen.getByRole('searchbox', { name: 'Find a lot' });
+const field = () => screen.getByRole('searchbox', { name: 'Find a lot or a place' });
 
 describe('finding a lot', () => {
   it.each([
@@ -314,7 +329,7 @@ describe('finding a lot', () => {
     await opened();
 
     await user.type(field(), '99{Enter}');
-    expect(screen.getByText('No lot on the map matches.')).toBeVisible();
+    expect(screen.getByText('No lot or place on the map matches.')).toBeVisible();
     expect(drawn().selected).toBeNull();
 
     await user.clear(field());
@@ -378,14 +393,54 @@ describe('finding a lot', () => {
     expect(panel().getByRole('alert')).toHaveTextContent('That lot is not on the map.');
   });
 
-  it('is not there for a member', async () => {
+  it('shows a member the lot and nothing about who lives there, without a route', async () => {
     const { sent } = stubBackend({ 'GET auth/me': signedIn, [MAP]: published() });
-    openApp('/map?lot=lot-2');
+    const { user } = openApp('/map?lot=lot-2');
     await opened();
+    expect(panel().getByText('Your home')).toBeVisible();
 
-    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.type(field(), '14');
+    await user.click(screen.getByRole('button', { name: 'Phase 2, Lot 14' }));
+
+    expect(panel().getByRole('heading', { name: 'Phase 2, Lot 14' })).toBeVisible();
+    expect(panel().queryByRole('link')).toBeNull();
+    expect(drawn().found).toEqual({ id: 'lot-2' });
     expect(drawn().route).toBeUndefined();
     expect(sent[ROUTE]).toBeUndefined();
+  });
+
+  it.each([
+    ['a member', signedIn],
+    ['a guard', signedInAsGuard],
+  ])('finds a place by its name for %s, before the lots', async (_, me) => {
+    stubBackend({
+      'GET auth/me': me,
+      [MAP]: published(),
+      [PHOTO]: answer({ url: 'https://files.test/pool.jpg' }),
+    });
+    const { user } = openApp('/map');
+    await opened();
+
+    await user.type(field(), 'pool');
+    expect(screen.getByText('1 found.')).toBeVisible();
+    expect(
+      within(screen.getByRole('list', { name: 'Places found' })).getByRole('button'),
+    ).toHaveTextContent('Big Pool 8 AM to 9 PM');
+    await user.keyboard('{Enter}');
+
+    expect(panel().getByRole('heading', { name: 'Big Pool' })).toBeVisible();
+    expect(drawn().found).toEqual({ id: POOL.key });
+    expect(drawn().route).toBeUndefined();
+  });
+
+  it('finds nothing by the name of a person', async () => {
+    stubBackend({ 'GET auth/me': signedIn, [MAP]: published() });
+    const { user } = openApp('/map');
+    await opened();
+
+    await user.type(field(), 'Maria');
+
+    expect(screen.getByText('No lot or place on the map matches.')).toBeVisible();
   });
 });
 

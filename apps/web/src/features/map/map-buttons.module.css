@@ -1,0 +1,85 @@
+/* A page that lays more over the map says where there is room. */
+.side {
+  position: absolute;
+  z-index: 2;
+  top: var(--map-side-top, 12px);
+  right: 12px;
+  /* Where the height is too small for all of them, the rest goes beside the first ones. */
+  display: flex;
+  flex-flow: column wrap-reverse;
+  align-content: flex-start;
+  gap: 8px;
+  max-height: var(--map-side-height, none);
+}
+
+.zoom {
+  display: flex;
+  flex-direction: column;
+}
+
+.side button,
+.back button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-slip);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.zoom button:first-child {
+  border-radius: var(--radius-button) var(--radius-button) 0 0;
+}
+
+.zoom button:last-child {
+  border-top: 0;
+  border-radius: 0 0 var(--radius-button) var(--radius-button);
+}
+
+.side button[aria-pressed='true'] {
+  border-color: var(--color-status-waiting);
+  background: var(--color-status-waiting);
+  color: var(--color-on-brand);
+}
+
+.back {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--map-back-bottom, 12px);
+  left: var(--map-back-left, 12px);
+  display: flex;
+  gap: 8px;
+}
+
+.back button {
+  gap: 7px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  font-size: var(--text-body-small-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.side svg,
+.back svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .side button:not([aria-pressed='true']):hover,
+  .back button:hover {
+    background: var(--color-tint);
+  }
+}

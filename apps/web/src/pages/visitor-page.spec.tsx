@@ -115,6 +115,33 @@ describe('a visitor’s link', () => {
     });
   });
 
+  it('helps someone get to the gate first, with directions in Google Maps', async () => {
+    stubBackend({ [PASS]: pass(), [OPEN]: way() });
+    openApp(LINK);
+
+    const link = await screen.findByRole('link', { name: 'Directions to North Gate' });
+    // Only where the gate is. Nothing about the visit or the lot leaves the page.
+    expect(link).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/dir/?api=1&destination=15.205%2C120.735',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
+    // The page scrolls past the map, so one finger is for the page.
+    expect(map.props?.isScrolled).toBe(true);
+  });
+
+  it('has no directions when the map has no gate', async () => {
+    stubBackend({
+      [PASS]: pass(),
+      [OPEN]: way({ gate: null, route: { kind: 'no_gate', line: null } }),
+    });
+    openApp(LINK);
+    await screen.findByRole('region', { name: 'Map of the way' });
+
+    expect(screen.queryByRole('link', { name: /^Directions/ })).toBeNull();
+  });
+
   it('says so when no road leads there', async () => {
     stubBackend({ [PASS]: pass(), [OPEN]: way({ route: { kind: 'straight', line: LINE } }) });
     openApp(LINK);

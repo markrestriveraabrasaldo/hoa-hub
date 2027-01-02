@@ -1,8 +1,11 @@
-import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import type { LngLatBounds, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { loadStreetTiles, type StreetTiles } from './base-map.ts';
+import { findCrowded, stepAside } from './crowding.ts';
 import type { DuesOfLots } from './dues.ts';
+import { type Covered, type FindingMe, FindMe } from './find-me.ts';
 import styles from './hoa-map.module.css';
+import { FindingNote, MapButtons } from './map-buttons.tsx';
 import { addMapImages } from './map-images.ts';
 import { addHomePin, addPlacePin, type PlacePin } from './map-pins.ts';
 import {
@@ -20,14 +23,16 @@ import { boundsOf, loadMapFonts, openMap } from './open-map.ts';
 /** How near a lot a tap may land, in pixels. */
 const NEAR = 7;
 const LOT_LAYERS = ['lot-pins', 'lot-shapes'];
-/** How close the map comes to a lot that was picked from the list. */
-const CLOSE_UP = { padding: 80, maxZoom: 18 };
-/** Room for the icon of the gate, and the buttons and the credits of the map. */
-const WHOLE_ROUTE = { padding: { top: 40, bottom: 90, left: 40, right: 70 }, maxZoom: 18.5 };
 /** How close the map opens on one's home. A narrow lot has room for its number from about here. */
 const HOME_ZOOM = 18.5;
 /** From here out, places are dots. Their icons would lie over each other and over the lots. */
 const ICONS_FROM_ZOOM = 16;
+/** Around what the map goes to, in pixels. */
+const AIR = 24;
+/** The name under a place is wider than its icon, and the label of a home wider than its lot. */
+const HALF_A_NAME = 14;
+/** The buttons at the right side of the map, with the air around them. */
+const SIDE_BUTTONS = { width: 68, bottom: 300 };
 
 interface HoaMapProps {
   /** What the map shows, for screen readers. */
@@ -40,9 +45,24 @@ interface HoaMapProps {
   readonly route?: ShownRoute | undefined;
   /** The lot or place that is open beside the map. */
   readonly selected?: ShapeId | null;
+  /** What lies over the map at each side, so that the map shows nothing important there. Keep the same object too. */
+  readonly covered?: Covered;
+  /** On a page that scrolls past the map: one finger scrolls it, and two move the map. */
+  readonly isScrolled?: boolean;
+  /** Whether the map fills the window. The caller lays it over the page. */
+  readonly isBig: boolean;
+  readonly onBig: (isBig: boolean) => void;
+  /** What was found in a search. The map goes close to it, each time it is a new object. */
+  readonly found?: Found | undefined;
   /** A lot or a place was tapped, or nothing was. */
   readonly onSelect?: (id: ShapeId | null) => void;
 }
+
+export interface Found {
+  readonly id: ShapeId;
+}
+
+const NOTHING: Covered = { top: 0, bottom: 0, left: 0, right: 0 };
 
 /**
  * An HOA's map. It opens on the home of the person who looks, close enough to
@@ -50,17 +70,56 @@ interface HoaMapProps {
  * draws what the HOA drew right away, and the street map under it once that is
  * there. When the street map cannot be loaded, the rest stays, with a note.
  */
-export function HoaMap({ label, shapes, dues, route, selected = null, onSelect }: HoaMapProps) {
+export function HoaMap({
+  label,
+  shapes,
+  dues,
+  route,
+  selected = null,
+  covered = NOTHING,
+  isScrolled = false,
+  isBig,
+  onBig,
+  found,
+  onSelect,
+}: HoaMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [streetsMissing, setStreetsMissing] = useState(false);
+  const [finding, setFinding] = useState<FindingMe>('off');
   const [failure, setFailure] = useState<Error>();
   const opened = useRef<OpenedMap>(undefined);
-  const latest = useRef({ selected, onSelect, dues, route });
+  const latest = useRef({ selected, onSelect, dues, route, covered });
 
   useEffect(() => {
-    latest.current = { selected, onSelect, dues, route };
+    latest.current = { selected, onSelect, dues, route, covered };
     opened.current?.choose(selected);
-  }, [selected, onSelect, dues, route]);
+  }, [selected, onSelect, dues, route, covered]);
+
+  useEffect(() => {
+    opened.current?.cover(covered);
+  }, [covered]);
+
+  useEffect(() => {
+    if (found !== undefined) {
+      opened.current?.goTo(found.id);
+    }
+  }, [found]);
+
+  useEffect(() => {
+    opened.current?.fill(isBig, isScrolled);
+    if (!isBig) {
+      return undefined;
+    }
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onBig(false);
+      }
+    };
+    document.addEventListener('keydown', leave);
+    return () => {
+      document.removeEventListener('keydown', leave);
+    };
+  }, [isBig, isScrolled, onBig]);
 
   useEffect(() => {
     opened.current?.showDues(dues);
@@ -87,11 +146,24 @@ export function HoaMap({ label, shapes, dues, route, selected = null, onSelect }
         hoaMapStyle(colors, shapes),
         setStreetsMissing,
         home.length === 0 ? undefined : HOME_ZOOM,
+        {
+          village: boundsOf(shapes),
+          padding: withAir(latest.current.covered),
+          isScrolled,
+        },
       );
       closing.signal.addEventListener('abort', () => {
         map.remove();
       });
-      const now = new OpenedMap(map, shapes, colors, (id) => latest.current.onSelect?.(id));
+      const now = new OpenedMap(
+        map,
+        shapes,
+        colors,
+        (id) => latest.current.onSelect?.(id),
+        setFinding,
+      );
+      now.cover(latest.current.covered);
+      now.clearSide(false);
       opened.current = now;
       await map.once('style.load');
       if (closing.signal.aborted) {
@@ -119,28 +191,51 @@ export function HoaMap({ label, shapes, dues, route, selected = null, onSelect }
       opened.current = undefined;
       closing.abort();
     };
-  }, [label, shapes]);
+  }, [label, shapes, isScrolled]);
 
   // A map that cannot open at all belongs on the page for problems.
   if (failure !== undefined) {
     throw failure;
   }
   return (
-    <div className={styles.frame}>
-      <div ref={container} className={styles.map} />
+    <div className={styles.frame} data-big-map={isBig}>
+      <div ref={container} className={`${styles.map} ${styles.published}`} />
+      <MapButtons
+        isBig={isBig}
+        finding={finding}
+        hasHome={shapes.lots.some(({ mark }) => mark === 'home')}
+        hasWay={route !== undefined}
+        onBig={() => {
+          onBig(!isBig);
+        }}
+        onZoom={(by) => opened.current?.zoom(by)}
+        onFindMe={() => opened.current?.findMe()}
+        onHome={() => opened.current?.showHome()}
+        onWhole={() => opened.current?.showWhole()}
+      />
       <div className={styles.notes}>
         {streetsMissing ? (
           <output className={styles.missing}>Map details unavailable</output>
         ) : null}
+        <FindingNote finding={finding} className={styles.missing} />
       </div>
     </div>
   );
 }
 
+const withAir = ({ top, bottom, left, right }: Covered): Covered => ({
+  top: top + AIR,
+  bottom: bottom + AIR,
+  left: left + AIR + HALF_A_NAME,
+  right: right + AIR + HALF_A_NAME,
+});
+
 /** A map that is on the page, with what can be tapped on it. */
 class OpenedMap {
   private readonly map: MapLibreMap;
   private readonly shapes: HoaShapes;
+  /** The gates first, because they keep their icons where it gets crowded. */
+  private readonly places: HoaShapes['places'];
   private readonly colors: MapColors;
   private readonly pins: readonly PlacePin[];
   private readonly onTap: (id: ShapeId | null) => void;
@@ -148,15 +243,25 @@ class OpenedMap {
   private dues: DuesOfLots | undefined;
   private route: ShownRoute | undefined;
   private chosen: ShapeId | null = null;
+  private covered: Covered = NOTHING;
+  /** The places that are a dot, because there is no room for their icons. */
+  private crowded: readonly ShapeId[] = [];
+  private readonly finder: FindMe;
+  /** Until someone moves the map. What lies over it can still change its size then. */
+  private isAtStart = true;
 
   constructor(
     map: MapLibreMap,
     shapes: HoaShapes,
     colors: MapColors,
     onTap: (id: ShapeId | null) => void,
+    onFinding: (finding: FindingMe) => void,
   ) {
     this.map = map;
     this.shapes = shapes;
+    this.places = shapes.places.toSorted(
+      (a, b) => Number(b.type === 'gate') - Number(a.type === 'gate'),
+    );
     this.colors = colors;
     this.onTap = onTap;
     this.pins = shapes.places.flatMap((place) =>
@@ -173,7 +278,13 @@ class OpenedMap {
       const bounds = boundsOf({ lots: [home], places: [], roads: [] });
       addHomePin(map, [bounds.getCenter().lng, bounds.getNorth()]);
     }
+    this.finder = new FindMe(map, onFinding);
     map.on('click', this.pick);
+    map.on('movestart', ({ originalEvent }) => {
+      if (originalEvent !== undefined) {
+        this.isAtStart = false;
+      }
+    });
     map.on('zoom', this.sizePins);
     this.sizePins();
   }
@@ -190,6 +301,154 @@ class OpenedMap {
     }
   }
 
+  /** Keeps what matters in sight when more or less of the map is covered. */
+  cover(covered: Covered): void {
+    if (covered !== this.covered) {
+      this.covered = covered;
+      this.finder.keepClearOf(withAir(covered));
+      if (this.isAtStart && this.chosen === null && this.route === undefined) {
+        this.showStart();
+      } else {
+        this.showWay();
+        this.uncover();
+      }
+    }
+  }
+
+  private showStart(): void {
+    const home = this.home();
+    this.map.fitBounds(home === undefined ? boundsOf(this.shapes) : this.boundsOfOne(home.id), {
+      padding: withAir(this.covered),
+      maxZoom: HOME_ZOOM,
+      animate: false,
+    });
+    this.clearSide(false);
+  }
+
+  /** Over the whole window there is no page to scroll, so one finger moves the map. */
+  fill(isBig: boolean, isScrolled: boolean): void {
+    if (isScrolled && !isBig) {
+      this.map.cooperativeGestures.enable();
+    } else {
+      this.map.cooperativeGestures.disable();
+    }
+    this.map.resize();
+    this.showWay();
+  }
+
+  /** Out as far as the whole village, and no further, so that it is not lost at a side. */
+  zoom(by: number): void {
+    this.isAtStart = false;
+    const zoom = Math.round(this.map.getZoom() * 2) / 2 + by;
+    const whole =
+      this.map.cameraForBounds(boundsOf(this.shapes), { padding: withAir(this.covered) })?.zoom ??
+      0;
+    if (by < 0 && zoom <= whole) {
+      this.showVillage();
+    } else {
+      this.map.zoomTo(zoom);
+    }
+  }
+
+  findMe(): void {
+    this.finder.press();
+  }
+
+  /** The whole way, or the whole village when there is none. */
+  showWhole(): void {
+    this.isAtStart = false;
+    if (this.route === undefined) {
+      this.showVillage();
+    } else {
+      this.showWay();
+    }
+  }
+
+  private showVillage(): void {
+    this.map.fitBounds(boundsOf(this.shapes), { padding: withAir(this.covered) });
+  }
+
+  showHome(): void {
+    const home = this.home();
+    if (home !== undefined) {
+      this.onTap(home.id);
+      this.goTo(home.id);
+    }
+  }
+
+  /** Close to one lot or place. */
+  goTo(id: ShapeId): void {
+    this.isAtStart = false;
+    void this.map.once('moveend', () => {
+      this.clearSide(true);
+    });
+    this.map.fitBounds(this.boundsOfOne(id), {
+      padding: withAir(this.covered),
+      maxZoom: HOME_ZOOM,
+    });
+  }
+
+  /** Moves the map a little when a place lies under the buttons at the side, and the middle stays in sight. */
+  clearSide(isSmooth: boolean): void {
+    const width = this.map.getContainer().clientWidth;
+    const { top, left } = this.covered;
+    const beside = this.shapes.places
+      .map(({ shape }) => this.map.project(shape.coordinates))
+      .filter(({ y }) => y > top && y < top + SIDE_BUTTONS.bottom);
+    const step = stepAside(
+      beside.map(({ x }) => x),
+      { edge: width - SIDE_BUTTONS.width, width, most: (width - left) / 4 },
+    );
+    if (step !== 0) {
+      this.map.panBy([step, 0], { animate: isSmooth });
+    }
+  }
+
+  private home(): HoaShapes['lots'][number] | undefined {
+    return this.shapes.lots.find(({ mark }) => mark === 'home');
+  }
+
+  private boundsOfOne(id: ShapeId | null): LngLatBounds {
+    return boundsOf({
+      lots: this.shapes.lots.filter((lot) => lot.id === id),
+      places: this.shapes.places.filter((place) => place.id === id),
+      roads: [],
+    });
+  }
+
+  private showWay(): void {
+    const { route } = this;
+    if (route !== undefined) {
+      const bounds = boundsOf({
+        lots: this.shapes.lots.filter((lot) => lot.id === route.to),
+        places: [],
+        roads: route.line === null ? [] : [{ id: 'route', shape: route.line }],
+      });
+      this.map.fitBounds(bounds, { padding: withAir(this.covered), maxZoom: HOME_ZOOM });
+    }
+  }
+
+  /** Moves the map only when what is open lies under something. */
+  private uncover(): void {
+    const bounds = this.boundsOfOne(this.chosen);
+    if (bounds.isEmpty() || this.route !== undefined) {
+      return;
+    }
+    const center = bounds.getCenter();
+    const { x, y } = this.map.project(center);
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    const { top, bottom, left, right } = this.covered;
+    const isInSight =
+      x > left + AIR &&
+      x < clientWidth - right - AIR &&
+      y > top + AIR &&
+      y < clientHeight - bottom - AIR;
+    if (!isInSight) {
+      // To the middle of what is free.
+      this.map.easeTo({ center, offset: [(left - right) / 2, (top - bottom) / 2] });
+    }
+  }
+
   /** Draws the way, marks the gate it starts at, and moves the map to see all of it. */
   showRoute(route: ShownRoute | undefined): void {
     if (route === this.route || !this.isReady()) {
@@ -200,19 +459,13 @@ class OpenedMap {
     for (const { key, element } of this.pins) {
       element.classList.toggle(styles['start'] ?? 'start', key === route?.from);
     }
-    if (route !== undefined) {
-      const bounds = boundsOf({
-        lots: this.shapes.lots.filter((lot) => lot.id === route.to),
-        places: [],
-        roads: route.line === null ? [] : [{ id: 'route', shape: route.line }],
-      });
-      this.map.fitBounds(bounds, WHOLE_ROUTE);
-    }
+    this.showWay();
   }
 
   /** Marks this lot or place, and moves the map to it when it is out of sight. */
   choose(id: ShapeId | null): void {
     this.chosen = id;
+    this.isAtStart &&= id === null;
     for (const { key, element } of this.pins) {
       element.setAttribute('aria-pressed', String(key === id));
     }
@@ -221,13 +474,11 @@ class OpenedMap {
       return;
     }
     this.map.setFilter('lot-chosen', onlyChosen(id));
-    const bounds = boundsOf({
-      lots: this.shapes.lots.filter((lot) => lot.id === id),
-      places: this.shapes.places.filter((place) => place.id === id),
-      roads: [],
-    });
-    if (!bounds.isEmpty() && !this.map.getBounds().contains(bounds.getCenter())) {
-      this.map.fitBounds(bounds, CLOSE_UP);
+    const bounds = this.boundsOfOne(id);
+    if (id !== null && !bounds.isEmpty() && !this.map.getBounds().contains(bounds.getCenter())) {
+      this.goTo(id);
+    } else {
+      this.uncover();
     }
   }
 
@@ -241,6 +492,7 @@ class OpenedMap {
     if (this.isReady()) {
       const { streets, chosen, dues, route } = this;
       this.map.setStyle(hoaMapStyle(this.colors, this.shapes, { streets, chosen, dues, route }));
+      this.hideCrowdedNames();
     }
   }
 
@@ -248,7 +500,31 @@ class OpenedMap {
     this.map
       .getContainer()
       .classList.toggle(styles['far'] ?? 'far', this.map.getZoom() < ICONS_FROM_ZOOM);
+    const home = this.home();
+    const taken = home === undefined ? [] : [this.boundsOfOne(home.id).getCenter()];
+    const isCrowded = findCrowded(
+      this.places.map(({ shape }) => this.map.project(shape.coordinates)),
+      taken.map((at) => this.map.project(at)),
+    );
+    const crowded = this.places.filter((_, index) => isCrowded[index]).map(({ id }) => id);
+    if (crowded.join() === this.crowded.join()) {
+      return;
+    }
+    this.crowded = crowded;
+    for (const { key, element } of this.pins) {
+      element.classList.toggle(styles['crowded'] ?? 'crowded', crowded.includes(key));
+    }
+    this.hideCrowdedNames();
   };
+
+  private hideCrowdedNames(): void {
+    if (this.map.getLayer('place-names') !== undefined) {
+      this.map.setFilter('place-names', [
+        '!',
+        ['in', ['get', 'id'], ['literal', [...this.crowded]]],
+      ]);
+    }
+  }
 
   private readonly pick = ({ point }: MapMouseEvent): void => {
     const layers = LOT_LAYERS.filter((layer) => this.map.getLayer(layer) !== undefined);

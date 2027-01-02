@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // The street map is outside our control, so these tests answer in its place (TEST-6).
 const STREET_MAP = 'https://tiles.openfreemap.org/**';
@@ -22,14 +22,16 @@ test('a member sees their home, and what they tap', async ({ page, hasTouch }) =
   await expect(panel.getByText('Your home')).toBeVisible();
   await expect(panel).toBeInViewport({ ratio: 1 });
 
-  // The map opens on their home, in the middle and with room around it.
+  // The map opens on their home, with room around it for what lies on the map.
   const map = page.getByRole('region', { name: 'HOA map' });
   const area = await map.boundingBox();
   const home = await page.locator('.maplibregl-marker', { hasText: 'Your home' }).boundingBox();
   if (area === null || home === null) {
     throw new Error('The home is not on the map.');
   }
-  expect(Math.abs(home.x + home.width / 2 - (area.x + area.width / 2))).toBeLessThan(5);
+  const middle = (home.x + home.width / 2 - area.x) / area.width;
+  expect(middle).toBeGreaterThan(0.3);
+  expect(middle).toBeLessThan(0.8);
   const park = page.getByRole('button', { name: 'Park' });
   await expect(park).not.toBeInViewport();
 
@@ -68,7 +70,7 @@ test('an admin sees the dues of each lot, and who lives in one', async ({ page }
 
   await page.getByRole('link', { name: 'Dues view' }).click();
   await expect(page.getByRole('list', { name: 'What the colors mean' })).toContainText('Overdue');
-  // The legend moves the map down the page. In the map, nothing moved.
+  // In the map, nothing moved.
   expect((await gate.boundingBox())?.x).toBe(before?.x);
 
   await page.getByRole('combobox', { name: 'Go to a lot' }).selectOption('Block 1, Lot 1');
@@ -85,7 +87,7 @@ test('an admin sees the dues of each lot, and who lives in one', async ({ page }
 
 test('a guard finds a lot, and sees the way from the main gate', async ({ page }) => {
   await openMap(page, 'leo.ramos@hoa-hub.test');
-  await page.getByRole('searchbox', { name: 'Find a lot' }).fill('38 22');
+  await page.getByRole('searchbox', { name: 'Find a lot or a place' }).fill('38 22');
   await page.getByRole('button', { name: 'Block 38, Lot 22' }).click();
 
   const panel = page.getByRole('region', { name: 'On the map' });
@@ -95,4 +97,113 @@ test('a guard finds a lot, and sees the way from the main gate', async ({ page }
 
   await page.reload();
   await expect(panel.getByText('Route from Main Gate')).toBeVisible();
+});
+
+/** In the made-up village of Two Thousand Lots. */
+const AT_THE_VILLAGE = { latitude: 15.18, longitude: 120.742, accuracy: 6 };
+
+/** Waits until something on the map stays in one place. */
+async function standsStill(what: Locator) {
+  let before = await what.boundingBox();
+  await expect(async () => {
+    const now = await what.boundingBox();
+    const last = before;
+    before = now;
+    expect(now).not.toBeNull();
+    expect(now).toEqual(last);
+  }).toPass();
+}
+
+test('a member sees the whole village, finds a place, and goes back home', async ({ page }) => {
+  await openMap(page, 'paolo.reyes@hoa-hub.test');
+  const park = page.getByRole('button', { name: 'Park', exact: true });
+  const home = page.locator('.maplibregl-marker', { hasText: 'Your home' });
+  await expect(park).not.toBeInViewport();
+
+  await page.getByRole('button', { name: 'Whole village' }).click();
+  await expect(park).toBeInViewport();
+
+  await page.getByRole('searchbox', { name: 'Find a lot or a place' }).fill('park');
+  await page
+    .getByRole('list', { name: 'Places found' })
+    .getByRole('button', { name: /^Park/ })
+    .click();
+  const panel = page.getByRole('region', { name: 'On the map' });
+  await expect(panel.getByRole('heading', { name: 'Park' })).toBeVisible();
+  await expect(park).toHaveAttribute('aria-pressed', 'true');
+  await expect(home).not.toBeInViewport();
+
+  await page.getByRole('button', { name: 'My home' }).click();
+  await expect(home).toBeInViewport();
+  await expect(panel.getByText('Your home')).toBeVisible();
+  // Nothing that is pressed lies under something else.
+  for (const name of ['Full screen', 'Zoom in', 'Zoom out', 'Where am I', 'Whole village']) {
+    await page.getByRole('button', { name }).click({ trial: true });
+  }
+});
+
+test('the map fills the screen, and Escape or the button makes it small again', async ({
+  page,
+}) => {
+  await openMap(page, 'paolo.reyes@hoa-hub.test');
+  const map = page.getByRole('region', { name: 'HOA map' });
+  const small = await map.boundingBox();
+  const window = page.viewportSize();
+  // A phone's pixels are not whole ones.
+  const size = async () => {
+    const box = await map.boundingBox();
+    return box === null ? null : { width: Math.round(box.width), height: Math.round(box.height) };
+  };
+
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await expect.poll(size).toEqual(window);
+  await expect(page.getByRole('searchbox', { name: 'Find a lot or a place' })).toBeInViewport();
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => map.boundingBox()).toEqual(small);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await page.getByRole('button', { name: 'Leave full screen' }).click();
+  await expect.poll(() => map.boundingBox()).toEqual(small);
+});
+
+test('"Where am I" shows a dot that stays in the browser, and goes away again', async ({
+  page,
+  context,
+}) => {
+  await openMap(page, 'leo.ramos@hoa-hub.test');
+  const gate = page.getByRole('button', { name: 'Main Gate' });
+  await standsStill(gate);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    sent.push(`${request.url()} ${request.postData() ?? ''}`);
+  });
+  const button = page.getByRole('button', { name: 'Where am I' });
+  const dot = page.locator('.maplibregl-user-location-dot');
+
+  // Manila is not near this village.
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 14.5995, longitude: 120.9842 });
+  await button.click();
+  await expect(page.getByText(/You are not near the village/)).toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(dot).toBeHidden();
+
+  await context.setGeolocation(AT_THE_VILLAGE);
+  await button.click();
+  await expect(dot).toBeInViewport();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/You are not near the village/)).toBeHidden();
+  expect(sent.filter((request) => /14\.59|120\.98/.test(request))).toEqual([]);
+
+  await button.click();
+  await expect(dot).toBeHidden();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('"Where am I" says so when the browser does not allow it', async ({ page }) => {
+  await openMap(page, 'leo.ramos@hoa-hub.test');
+
+  await page.getByRole('button', { name: 'Where am I' }).click();
+
+  await expect(page.getByText(/could not get your location/)).toBeVisible();
 });

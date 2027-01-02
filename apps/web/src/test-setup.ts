@@ -15,6 +15,13 @@ window.matchMedia = (media) =>
     removeListener: () => undefined,
   });
 
+// Nothing has a size, so nothing changes its size.
+window.ResizeObserver = class {
+  observe = () => undefined;
+  unobserve = () => undefined;
+  disconnect = () => undefined;
+};
+
 // Nor can it show a file that is only on this device.
 URL.createObjectURL = () => 'blob:picture';
 URL.revokeObjectURL = () => undefined;
