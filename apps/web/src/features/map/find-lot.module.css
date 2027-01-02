@@ -6,14 +6,15 @@
 .found {
   position: absolute;
   z-index: 4;
-  top: 100%;
+  top: calc(100% + 6px);
   right: 0;
   left: 0;
   max-height: 300px;
   padding: 10px 14px;
   overflow-y: auto;
   background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+  border-radius: var(--radius-button);
+  box-shadow: var(--shadow-lifted);
 }
 
 .found ul {
@@ -58,4 +59,52 @@
   margin: 0;
   font-size: var(--text-body-small-size);
   line-height: var(--text-body-small-line);
+}
+
+/* It lies on the map. */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--size-button-height);
+  padding: 0 14px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-slip);
+}
+
+.field:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
+}
+
+.field svg {
+  flex: none;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-body-size);
+}
+
+.field input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.field input::-webkit-search-cancel-button {
+  filter: grayscale(1);
 }

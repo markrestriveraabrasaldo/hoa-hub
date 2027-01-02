@@ -115,7 +115,8 @@ test('a visitor opens the link of a pass, until the pass is cancelled', async ({
   const address = (await link.getAttribute('href')) ?? '';
 
   // Someone else's phone, where nobody is signed in.
-  const visitor = await (await browser.newContext(options)).newPage();
+  const phone = { ...options, hasTouch: true, viewport: { width: 412, height: 839 } };
+  const visitor = await (await browser.newContext(phone)).newPage();
   await visitor.route('https://tiles.openfreemap.org/**', (route) => route.abort());
   await visitor.goto(address);
   await expect(visitor.getByRole('heading', { name: 'Show this at the gate' })).toBeVisible();
@@ -125,6 +126,27 @@ test('a visitor opens the link of a pass, until the pass is cancelled', async ({
   await expect(visitor.getByText('Use North Gate.')).toBeVisible();
   await visitor.getByRole('region', { name: 'Map of the way' }).scrollIntoViewIfNeeded();
   await expect(visitor.getByRole('button', { name: 'North Gate' })).toBeInViewport();
+  await expect(visitor.getByRole('link', { name: 'Directions to North Gate' })).toBeVisible();
+
+  // One finger on the map scrolls the page past it.
+  await visitor.evaluate(() => {
+    scrollTo(0, 0);
+  });
+  await visitor.getByRole('button', { name: 'Whole way' }).scrollIntoViewIfNeeded();
+  const map = await visitor.getByRole('region', { name: 'Map of the way' }).boundingBox();
+  const before = await visitor.evaluate(() => scrollY);
+  const touch = await visitor.context().newCDPSession(visitor);
+  const x = (map?.x ?? 0) + 150;
+  const y = (map?.y ?? 0) + 130;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 10; step += 1) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y + step * 10 }],
+    });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => visitor.evaluate(() => scrollY)).toBeLessThan(before);
   await expect(visitor.getByText('Juan Cruz')).toBeHidden();
 
   await cancelPass(member);

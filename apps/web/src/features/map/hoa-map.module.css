@@ -21,8 +21,8 @@
 
 .notes {
   position: absolute;
-  top: 12px;
   /* A page that lays more over the map says where there is room. */
+  top: var(--map-notes-top, 12px);
   bottom: var(--map-notes-bottom, auto);
   left: var(--map-notes-left, 12px);
   display: flex;
@@ -130,7 +130,7 @@
 }
 
 /* The map draws a dot there itself. The button stays over it. */
-.far .pin {
+:is(.far .pin, .pin.crowded) {
   width: 18px;
   height: 18px;
   border-color: transparent;
@@ -138,16 +138,16 @@
   background: none;
 }
 
-.far .pin[aria-pressed='true'],
+:is(.far .pin, .pin.crowded)[aria-pressed='true'],
 .far .start {
   background: var(--color-brand);
 }
 
-.far .pin svg {
+:is(.far .pin, .pin.crowded) svg {
   display: none;
 }
 
-.far .pin::after {
+:is(.far .pin, .pin.crowded)::after {
   inset: -13px;
 }
 
@@ -196,4 +196,41 @@
   .drawing output {
     flex: none;
   }
+}
+
+/* The page has its own button for it. */
+.published :global(.maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate)) {
+  display: none;
+}
+
+.published :global(.maplibregl-user-location-dot),
+.published :global(.maplibregl-user-location-dot::before) {
+  background-color: var(--color-status-waiting);
+}
+
+.published :global(.maplibregl-user-location-accuracy-circle) {
+  background-color: color-mix(in srgb, var(--color-status-waiting) 18%, transparent);
+}
+
+.published :global(.maplibregl-cooperative-gesture-screen) {
+  background: color-mix(in srgb, var(--color-ink) 62%, transparent);
+  color: var(--color-on-brand);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  font-weight: 600;
+  text-align: center;
+}
+
+.published :global(.maplibregl-ctrl-bottom-right) {
+  bottom: calc(var(--map-back-bottom, 12px) - 2px);
+}
+
+/* Open, the credits are above the buttons at the bottom. */
+.published :global(.maplibregl-ctrl-attrib.maplibregl-compact-show) {
+  margin-bottom: 54px;
+}
+
+/* The page under a map over the whole window stays where it is. */
+:global(html:has([data-big-map='true'])) {
+  overflow: hidden;
 }

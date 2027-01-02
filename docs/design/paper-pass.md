@@ -431,9 +431,18 @@ Only for someone who is in two or more. With one HOA there is no bar, and a page
 
 Ground `#E4DCC6`, roads white, lots white with a 1px `#8C8672` outline, your lot Pine with a white number, route a dotted Pine line (4 wide, round dots 7 apart), places `#E2E8DC` with a Pine outline.
 
+The published map:
+
+- It takes all the height and width that is left on the page. What belongs to it lies on it with 12 around: the search (white, 48 high, 1px `#8C8672`) at the top, and a white sheet with a Close cross for the open lot or place. On a phone the sheet is at the bottom, at most 62% of the map. From 700px of map they are one column of 324 at the left.
+- At the right, buttons of 44 on white: full screen, + and − as one, and "Where am I", which is blue while the dot shows. Where the height is too small they stand side by side.
+- At the bottom left, white pills of 44 with an icon and words: "My home" and "Whole village", or "Whole way".
+- The person who looks is a dot in the blue of "Waiting", with a light circle as large as the position may be off.
+- A place whose icon would lie over another one is a dot of 18. Gates keep their icons first.
+- The credits close after three seconds to a button of their own at the bottom right.
+
 The page that edits the map:
 
-- The map fills the page and never changes its size. A bar of the desk color is above it: the way back and Publish, the title at 17 / 800 with whether the work is saved, Undo and Versions.
+- The map fills the page and never changes its size. A bar of the desk color is above it: the way back and Publish, the title at 17 / 800 with whether the work is saved, Undo and Versions. On a phone the buttons are one line with fewer words on them, and the title is under it.
 - Tools: icon 20 over a 12 / 600 label, two lines of four under the map. When the map has 760px or more, a white palette of 154 at its left, one under the other. The tool in hand has a Pine block that slides to it. Nothing else moves.
 - The next step is a yellow slip on the map: "Step 1 of 3" muted, and the step at 600. No other steps.
 - How the numbers of a block go: three choices side by side, each a small block of six numbered lots over a 14 / 600 label. The picked one is Pine, and its lots stay manila.

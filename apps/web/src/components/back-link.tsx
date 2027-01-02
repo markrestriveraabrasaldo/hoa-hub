@@ -15,7 +15,9 @@ export function BackLink({ to, name }: BackTo) {
     <Link to={to} className={styles.back}>
       <span className={styles.face}>
         <Arrow points="back" />
-        <span>Back to {name}</span>
+        <span>
+          Back <span data-rest="">to {name}</span>
+        </span>
       </span>
     </Link>
   );

@@ -73,8 +73,11 @@ if (root === null) {
   throw new Error('map.html has no #root element.');
 }
 
+// It fills the window already.
+const stay = () => undefined;
+
 createRoot(root).render(
   <div style={{ height: '100dvh' }}>
-    <HoaMap label="Map of the test village" shapes={shapes} />
+    <HoaMap label="Map of the test village" shapes={shapes} isBig={false} onBig={stay} />
   </div>,
 );

@@ -1,49 +1,105 @@
+/* The map takes all the room there is. What belongs to it lies on it. */
 .view {
-  display: grid;
-  gap: 16px;
-}
-
-.map {
   position: relative;
-  height: 60dvh;
-  min-height: 280px;
+  isolation: isolate;
+  flex: 1 0 300px;
+  container: map / size;
+  overflow: clip;
+  background: var(--color-side);
 }
 
-/* A share of the space left over is no height the map could take a part of. */
+/* To the edges of a phone. */
+.desk {
+  margin: 0 -16px -20px;
+}
+
+/* Over the whole window, and over the tabs. */
+.big {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  margin: 0;
+}
+
 .fill {
+  --map-side-top: calc(var(--over-height) + 12px);
+  --map-side-height: calc(100% - var(--over-height) - var(--panel-height) - 36px);
+  --map-back-bottom: calc(var(--panel-height) + 24px);
+  --map-notes-top: calc(var(--over-height) + 12px);
+
   position: absolute;
   inset: 0;
 }
 
-/* A phone screen: the map fills what is left over the panel and the tabs. */
-.full {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0;
-  min-height: 0;
+/* Chrome can leave a hole in the map as large as a solid sheet that lies on it. */
+.over,
+.panel {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  left: 12px;
+  opacity: 0.999;
 }
 
-.full .over {
-  padding: 12px var(--size-page-padding);
-}
-
-.full .map {
-  flex: 1;
-  height: auto;
-  min-height: 200px;
-}
-
-.full .panel {
-  max-height: 45dvh;
-  padding: 16px var(--size-page-padding);
-  overflow-y: auto;
+.over {
+  top: 12px;
+  /* What is found lies over the panel. */
+  z-index: 4;
 }
 
 .panel {
+  bottom: 12px;
+  max-height: 62%;
+  overflow-y: auto;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lifted);
+}
+
+.legend {
+  padding: 10px 14px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-slip);
+}
+
+/* What the colors mean gives its room to a lot that is open. */
+@container map (max-width: 699px) {
+  .spare {
+    display: none;
+  }
+}
+
+.hint {
+  padding: 12px 16px;
+}
+
+.close {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.close ~ div {
+  padding-right: var(--size-tap-min);
+  box-shadow: none;
 }
 
 .sheet {
@@ -52,7 +108,6 @@
   gap: 6px;
   padding: var(--size-panel-padding);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
   overflow-wrap: anywhere;
 }
 
@@ -121,38 +176,46 @@
   font: inherit;
 }
 
+/* At the desk it is a part of the page. */
 @media (min-width: 760px) {
-  /* The panel goes under the map where there is no room for both, as on a tablet held upright. */
-  .view,
-  .full {
-    display: flex;
-    flex: none;
-    flex-flow: row wrap;
-    gap: 16px;
-    align-items: flex-start;
+  .view:not(.big) {
+    margin: 0;
+    border: 1px solid var(--color-line);
+  }
+}
+
+/* Room for the search and the panel beside what one looks at. */
+@container map (min-width: 700px) {
+  .fill {
+    --map-side-top: 12px;
+    --map-side-height: calc(100% - 24px);
+    --map-back-bottom: 14px;
+    --map-back-left: 352px;
+    --map-notes-top: 12px;
+    --map-notes-left: 352px;
+    --map-notes-width: calc(100% - 430px);
   }
 
-  .over {
-    flex: 1 0 100%;
+  .beside {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 324px;
+    max-height: calc(100% - 24px);
+  }
+
+  .over,
+  .panel {
+    position: relative;
+    inset: auto;
   }
 
   .panel {
-    flex: 1 1 300px;
-  }
-
-  .map,
-  .full .map {
-    flex: 999 1 380px;
-    height: 70dvh;
-    border: 1px solid var(--color-line);
-  }
-
-  .full .over {
-    padding: 0;
-  }
-
-  .full .panel {
-    max-height: 70dvh;
-    padding: 0;
+    min-height: 0;
+    max-height: none;
   }
 }

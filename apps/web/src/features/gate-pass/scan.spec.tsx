@@ -587,6 +587,8 @@ describe('checking a pass at the gate', () => {
       expect(screen.getByRole('heading', { name: 'How to get there' })).toBeVisible();
       expect(map.props?.shapes).toMatchObject({ lots: [LOT], places: [GATE], roads: [] });
       expect(map.props?.route).toMatchObject({ line: LINE, isAlongRoads: true });
+      // The guard is at the gate already.
+      expect(screen.queryByRole('link', { name: /^Directions/ })).toBeNull();
       expectStillIn();
       await user.click(await button('Scan next'));
       expect(screen.queryByRole('region', { name: 'Map of the way' })).toBeNull();

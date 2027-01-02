@@ -561,3 +561,17 @@
   justify-self: end;
   width: auto;
 }
+
+.support {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--color-note);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+@container (max-width: 759px) {
+  .saved {
+    font-size: var(--text-caption-size);
+  }
+}

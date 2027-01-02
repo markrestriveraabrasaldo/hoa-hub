@@ -108,10 +108,9 @@ export function MapEditor({ hoaId, asSupport }: MapEditorProps) {
     : { to: '/map', name: 'the map' };
   const supportNote =
     asSupport && data !== undefined ? (
-      <Note>
-        You are editing as hoa-hub support. {data.hoaName}’s admins will see “edited by hoa-hub
-        support”.
-      </Note>
+      <p className={styles.support}>
+        <b>You edit as support.</b> The admins of {data.hoaName} will see that.
+      </p>
     ) : null;
   /** Everything but the map with its tools is a page like the others. */
   const inPage = (content: ReactNode) => (
@@ -715,7 +714,7 @@ function Workspace({
             }}
           >
             <TabIcon name="undo" />
-            Undo
+            <span data-rest="">Undo</span>
           </button>
           <button
             type="button"
