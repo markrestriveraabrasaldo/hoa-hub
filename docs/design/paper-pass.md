@@ -394,6 +394,10 @@ Tabs and the side menu stay where they are, so there is always a way on. When no
 
 Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on their outer edge. No name and no letter, because the name of the app is not decided. After 5 seconds one line comes in near the bottom: "Still starting up. This can take a minute." It is drawn in `apps/web/index.html`, before anything else has loaded.
 
+### Google button
+
+Mark chose this from a sample on January 2, 2027 (`recognizable-google-button`). "Sign in with Google" and "Continue with Google" are secondary buttons with Google's own logo at 20 before the words. The line (`#747775`) and the words (`#1f1f1f`) have the colors of Google's branding rules, and are the only ones in the app that are not tokens of the theme. The font stays ours. After a press the logo makes room for the turning circle, and the button says "Opening Google".
+
 ### App icon
 
 Mark chose it on January 1, 2027, from a page of samples. Eight homes in one gold line, joined around a shared middle, on Pine. No letter, because the name of the app is not decided. The light and the shade are lighter and darker shades of Pine and gold, and are for the icon only.

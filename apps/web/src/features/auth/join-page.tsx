@@ -10,6 +10,7 @@ import { SmallPrint } from '../../components/small-print.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { Waiting } from '../../components/waiting.tsx';
 import { Steps } from '../../components/steps.tsx';
+import { GoogleButton } from '../../components/google-button.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { keepForAfterSignIn } from '../../lib/after-sign-in.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
@@ -235,8 +236,7 @@ function SignUpForm({
           />
         </FormPart>
         <FormPart label={STEPS[2]} isShown={step === 2}>
-          <Button
-            kind="secondary"
+          <GoogleButton
             busy={google.isPending || google.isSuccess}
             onPress={() => {
               if (form.current !== null) {
@@ -246,7 +246,7 @@ function SignUpForm({
             }}
           >
             Continue with Google
-          </Button>
+          </GoogleButton>
           <div className={styles.divider}>or with your email</div>
           <TextField
             label="Email"
