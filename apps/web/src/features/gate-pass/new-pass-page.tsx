@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { DeskPage, Sheet, Sheets } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Paper, Screen } from '../../components/screen.tsx';
 import { NewPassForm } from './new-pass-form.tsx';
-import { fetchLotPassForm, fetchPassForm } from './passes-api.ts';
+import { fetchLotPassForm, fetchPass, fetchPassForm, type PassForm } from './passes-api.ts';
 
 /** A member's form for a visitor to their own lot. */
 export function NewPassPage() {
@@ -21,11 +21,34 @@ export function NewPassPage() {
       <Loaded query={about}>
         {(loaded) => (
           <Paper isWide>
-            <NewPassForm about={loaded} detailsAt="/passes" />
+            <FormFor about={loaded} />
           </Paper>
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+/** The form, filled in from an old pass when `Use again` on that pass led here. */
+function FormFor({ about }: { readonly about: PassForm }) {
+  const [search] = useSearchParams();
+  const id = search.get('again');
+  return id === null ? (
+    <NewPassForm about={about} detailsAt="/passes" />
+  ) : (
+    <FilledInForm about={about} id={id} />
+  );
+}
+
+function FilledInForm({ about, id }: { readonly about: PassForm; readonly id: string }) {
+  const old = useQuery({
+    queryKey: ['passes', id],
+    queryFn: ({ signal }) => fetchPass(id, signal),
+  });
+  return (
+    <Loaded query={old}>
+      {(loaded) => <NewPassForm about={about} from={loaded} detailsAt="/passes" />}
+    </Loaded>
   );
 }
 

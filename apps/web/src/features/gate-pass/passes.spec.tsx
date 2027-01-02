@@ -412,3 +412,116 @@ describe('one pass', () => {
     expect(screen.queryByText('Backup code')).not.toBeInTheDocument();
   });
 });
+
+describe('a pass that is made again', () => {
+  /** December 4, 2 PM to 8 PM where the HOA is. */
+  const OLD = {
+    ...DETAILS,
+    status: 'ended',
+    changes: 'none',
+    backupCode: null,
+    linkToken: null,
+    startsAt: '2026-12-04T06:00:00.000Z',
+    endsAt: '2026-12-04T12:00:00.000Z',
+  };
+  const openOld = (more: object = {}) =>
+    open('/passes/7', { 'GET passes/7': answer({ ...OLD, ...more }) });
+
+  it('has everything of the old one, and asks only for the day', async () => {
+    const { user, sent, address } = openOld();
+    await user.click(await screen.findByRole('link', { name: 'Use again' }));
+
+    expect(await screen.findByText('Step 2 of 3')).toBeVisible();
+    expect(screen.getByText(/Filled in from the pass of Dec 4, 2–8 PM/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Pick the day' })).toBeVisible();
+    await pickDate(user, 'Starts', '2026-12-18');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Create pass' }));
+
+    await waitFor(() => {
+      expect(sent[CREATE]).toEqual([
+        {
+          visitorName: 'Ana Cruz',
+          type: 'guest',
+          note: 'Birthday visit',
+          people: 3,
+          plateNumber: 'ABC1234',
+          multiDay: false,
+          startsAt: '2026-12-18T14:00',
+          endsAt: '2026-12-18T20:00',
+        },
+      ]);
+    });
+    expect(address()).toBe('/passes/7');
+  });
+
+  it('starts now, for as long, when its hours have begun already today', async () => {
+    const { user } = openOld({
+      startsAt: '2026-12-04T01:00:00.000Z',
+      endsAt: '2026-12-04T04:00:00.000Z',
+    });
+    await user.click(await screen.findByRole('link', { name: 'Use again' }));
+    await screen.findByText('Step 2 of 3');
+    await pickDate(user, 'Starts', '2026-12-11');
+
+    // It is 1:35 PM there.
+    expect(sentDate('startsAt')).toBe('2026-12-11T13:45');
+    expect(sentDate('endsAt')).toBe('2026-12-11T16:45');
+  });
+
+  it('keeps the name when the member goes back to change it', async () => {
+    const { user } = openOld();
+    await user.click(await screen.findByRole('link', { name: 'Use again' }));
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(screen.getByLabelText('Visitor’s name')).toHaveValue('Ana Cruz');
+  });
+
+  it('has the days and hours of household staff', async () => {
+    const { user, sent } = open('/passes/7', {
+      'GET passes/7': answer({
+        ...OLD,
+        type: 'staff',
+        people: 1,
+        multiDay: true,
+        status: 'cancelled',
+        workDays: [1, 3],
+        workFrom: '08:00',
+        workTo: '16:00',
+      }),
+      'POST lots/14/staff-passes': answer({ id: 7 }),
+    });
+    await user.click(await screen.findByRole('link', { name: 'Use again' }));
+    await user.click(await screen.findByRole('button', { name: 'Send for approval' }));
+
+    await waitFor(() => {
+      expect(sent['POST lots/14/staff-passes']).toEqual([
+        {
+          visitorName: 'Ana Cruz',
+          workDays: [1, 3],
+          workFrom: '08:00',
+          workTo: '16:00',
+          months: 6,
+        },
+      ]);
+    });
+  });
+
+  it('says so when the old pass is gone', async () => {
+    open('/passes/new?again=9', { 'GET passes/9': refused(404, 'not_found', 'Not found') });
+
+    expect(await screen.findByText(/This isn’t here/)).toBeVisible();
+    expect(screen.queryByText(/^Step/)).toBeNull();
+  });
+
+  it.each([
+    ['can still be used', { ...DETAILS }],
+    ['was rejected', { ...OLD, status: 'rejected' }],
+    ['is for a visitor whose details were erased', { ...OLD, visitorName: 'Visitor' }],
+  ])('is not offered for one that %s', async (_, pass) => {
+    open('/passes/7', { 'GET passes/7': answer(pass) });
+
+    await screen.findByRole('region', { name: 'Gate pass' });
+    expect(screen.queryByRole('link', { name: 'Use again' })).toBeNull();
+  });
+});

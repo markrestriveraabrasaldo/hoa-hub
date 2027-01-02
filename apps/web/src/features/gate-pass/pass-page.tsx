@@ -37,7 +37,7 @@ export function PassPage() {
     >
       <Loaded query={pass}>
         {(loaded) => (
-          <PassView pass={loaded} isNew={isNew}>
+          <PassView pass={loaded} isNew={isNew} again={`/passes/new?again=${String(loaded.id)}`}>
             {loaded.status === 'waiting_approval' ? (
               <Note>Your HOA Admin has to approve this pass before it starts.</Note>
             ) : null}

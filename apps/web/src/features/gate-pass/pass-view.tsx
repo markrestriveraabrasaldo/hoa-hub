@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
+import { ButtonLink } from '../../components/button.tsx';
 import { Drawer, DrawerHint, WithDrawer } from '../../components/drawer.tsx';
 import { Row, RowButton, RowLink, Rows } from '../../components/rows.tsx';
 import { ActionArea } from '../../components/screen.tsx';
 import { type IconName, TabIcon } from '../../components/tab-icon.tsx';
 import { useOpened } from '../../hooks/use-opened.ts';
 import { visitorLink } from '../../lib/link-token.ts';
-import { lastVisitText, visitedStatusOf } from './pass-words.ts';
+import { canUseAgain, lastVisitText, visitedStatusOf } from './pass-words.ts';
 import type { PassDetails } from './passes-api.ts';
 import styles from './passes.module.css';
 import { ShareLink } from './share-link.tsx';
@@ -17,12 +18,14 @@ interface PassViewProps {
   readonly pass: PassDetails;
   /** It was made a moment ago. */
   readonly isNew: boolean;
+  /** Where the form for a new pass is that starts from this one. Left out for an admin. */
+  readonly again?: string;
   /** What to know about it first, such as why an admin rejected it. */
   readonly children: ReactNode;
 }
 
 /** The ticket, and under it a line for each thing that can be opened. */
-export function PassView({ pass, isNew, children }: PassViewProps) {
+export function PassView({ pass, isNew, again, children }: PassViewProps) {
   const opened = useOpened<'visit' | 'change'>();
   const link = pass.linkToken === null ? null : visitorLink(pass.linkToken);
   const canChange = pass.changes !== 'none';
@@ -102,7 +105,12 @@ export function PassView({ pass, isNew, children }: PassViewProps) {
           ) : null}
         </Rows>
       </div>
-      {link === null ? null : (
+      {again !== undefined && canUseAgain(pass) ? (
+        <ActionArea>
+          <ButtonLink to={again}>Use again</ButtonLink>
+          <p className={styles.helper}>Makes a new pass with the same details. You pick the day.</p>
+        </ActionArea>
+      ) : link === null ? null : (
         <ActionArea>
           <ShareLink pass={pass} link={link} />
         </ActionArea>

@@ -187,6 +187,8 @@ Mark chose this on December 30, 2026. Every date in the app is picked from it, n
 
 The name of the step at 13 / 700 at the left and "Step 1 of 3" muted at the right, over one bar of 5 for each step: Pine up to where you are, the leader color after it. Back is a small white button beside Next. Nothing that was typed is lost on the way.
 
+A pass that is made again opens at the second step, with a note that says which pass it was filled in from. Both dates are empty until the day is picked, so that nobody sends the wrong day by pressing on.
+
 ### Index tabs (Bills / Payments, Active / History)
 
 A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top corners, 14 / 800. Selected: ink background, white text. Not selected: `#DDD6C2` background, ink text.

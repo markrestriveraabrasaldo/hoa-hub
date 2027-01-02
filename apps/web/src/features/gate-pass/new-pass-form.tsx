@@ -13,11 +13,17 @@ import { TextField } from '../../components/text-field.tsx';
 import { fitEnd, type Span } from '../../lib/calendar.ts';
 import { wallClock } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
-import { nextQuarter, otherTimeZone } from './pass-times.ts';
+import { nextQuarter, otherTimeZone, sameHours, timesText } from './pass-times.ts';
 import { approvalText, longestDays, MAX_PEOPLE, TYPES } from './pass-words.ts';
-import { createPass, createStaffPass, type PassForm, type PassType } from './passes-api.ts';
+import {
+  createPass,
+  createStaffPass,
+  type PassDetails,
+  type PassForm,
+  type PassType,
+} from './passes-api.ts';
 import styles from './passes.module.css';
-import { lastDayOf, StaffDays, USUAL_PLAN } from './staff-days.tsx';
+import { lastDayOf, planOf, StaffDays, USUAL_PLAN } from './staff-days.tsx';
 import { DraftTicket } from './ticket.tsx';
 
 const VISITOR_STEPS = ['The visitor', 'The visit', 'Anything else'];
@@ -35,6 +41,8 @@ const VISITS = [
 
 interface NewPassFormProps {
   readonly about: PassForm;
+  /** An old pass to fill the form in from. Only the day is left to pick. */
+  readonly from?: PassDetails;
   /** Where the pages of one pass are, which the new pass opens at. */
   readonly detailsAt: '/passes' | '/gate-passes';
 }
@@ -42,22 +50,23 @@ interface NewPassFormProps {
 /** A pass for a visitor to one lot, in three steps, with the ticket filling in above them. */
 export function NewPassForm({
   about: { lot, timeZone, needsApproval },
+  from,
   detailsAt,
 }: NewPassFormProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [openedAt] = useState(() => new Date());
-  const [step, setStep] = useState(0);
-  const [visitor, setVisitor] = useState('');
+  const [step, setStep] = useState(from === undefined ? 0 : 1);
+  const [visitor, setVisitor] = useState(from?.visitorName ?? '');
   const [hasNoName, setHasNoName] = useState(false);
-  const [type, setType] = useState<PassType>('guest');
-  const [people, setPeople] = useState(1);
-  const [visit, setVisit] = useState('one');
+  const [type, setType] = useState<PassType>(from?.type ?? 'guest');
+  const [people, setPeople] = useState(from?.people ?? 1);
+  const [visit, setVisit] = useState(from?.multiDay === true ? 'multi' : 'one');
   const [times, setTimes] = useState<Span>(() => ({
-    start: nextQuarter(openedAt, timeZone),
+    start: from === undefined ? nextQuarter(openedAt, timeZone) : '',
     end: '',
   }));
-  const [plan, setPlan] = useState(USUAL_PLAN);
+  const [plan, setPlan] = useState(from === undefined ? USUAL_PLAN : planOf(from));
   const isStaff = type === 'staff';
   const steps = isStaff ? STAFF_STEPS : VISITOR_STEPS;
   const last = steps.length - 1;
@@ -96,6 +105,15 @@ export function NewPassForm({
   const isMine = detailsAt === '/passes';
   const waits = needsApproval.some((kind) => kind === type);
   const hasTimes = times.end !== '' && times.end > times.start;
+
+  /** The first day that is picked brings the hours of the old pass along. */
+  const pickTimes = (next: Span) => {
+    setTimes(
+      from !== undefined && times.start === '' && next.start !== '' && next.end === ''
+        ? sameHours(from, next.start.slice(0, 10), nextQuarter(new Date(), timeZone))
+        : next,
+    );
+  };
 
   const goTo = (next: number) => {
     setStep(next);
@@ -140,6 +158,7 @@ export function NewPassForm({
               autoComplete="off"
               maxLength={100}
               placeholder="As it appears on their ID"
+              defaultValue={visitor}
               onType={(text) => {
                 setVisitor(text);
                 setHasNoName(false);
@@ -175,7 +194,7 @@ export function NewPassForm({
                 label="Number of people"
                 name="people"
                 hint="Guards check an ID for each one"
-                initial={1}
+                initial={from?.people ?? 1}
                 most={MAX_PEOPLE}
                 onChange={setPeople}
                 error={fieldError(error, 'people')}
@@ -183,6 +202,14 @@ export function NewPassForm({
             )}
           </FormPart>
           <FormPart label={steps[1]} isShown={step === 1}>
+            {from === undefined ? null : (
+              <Note>
+                <b>Filled in from the pass of {timesText(from)}.</b>{' '}
+                {isStaff
+                  ? 'Check the days and the hours.'
+                  : 'Pick the new day. Everything else can stay.'}
+              </Note>
+            )}
             {isStaff ? (
               <StaffDays plan={plan} onChange={setPlan} error={error} />
             ) : (
@@ -206,9 +233,9 @@ export function NewPassForm({
                   }}
                   end={{ label: 'Ends', name: 'endsAt', error: fieldError(error, 'endsAt') }}
                   value={times}
-                  onChange={setTimes}
+                  onChange={pickTimes}
                   today={today}
-                  startTime={times.start.slice(11)}
+                  startTime={times.start.slice(11) || nextQuarter(openedAt, timeZone).slice(11)}
                   first={today}
                   days={longestDays(visit === 'multi')}
                 />
@@ -225,6 +252,7 @@ export function NewPassForm({
                 type="text"
                 autoComplete="off"
                 placeholder="ABC 1234"
+                defaultValue={from?.plateNumber ?? ''}
                 error={fieldError(error, 'plateNumber')}
               />
               <TextField
@@ -234,6 +262,7 @@ export function NewPassForm({
                 autoComplete="off"
                 maxLength={200}
                 placeholder="e.g. Birthday visit"
+                defaultValue={from?.note ?? ''}
                 error={fieldError(error, 'note')}
               />
             </FormPart>
@@ -254,7 +283,13 @@ export function NewPassForm({
                 Back
               </Button>
               {step === 1 && (isStaff ? plan.workDays.length === 0 : !hasTimes) ? (
-                <Button isOff>{isStaff ? 'Pick the days' : 'Pick when it ends'}</Button>
+                <Button isOff>
+                  {isStaff
+                    ? 'Pick the days'
+                    : times.start === ''
+                      ? 'Pick the day'
+                      : 'Pick when it ends'}
+                </Button>
               ) : (
                 <Button busy={creating.isPending}>
                   {step < last ? 'Next' : isStaff ? 'Send for approval' : 'Create pass'}
