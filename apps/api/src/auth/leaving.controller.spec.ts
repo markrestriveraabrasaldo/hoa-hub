@@ -82,8 +82,10 @@ describe('leaving an HOA', () => {
     return testApp.send('POST', `members/${String(id)}/${action}`, { cookie });
   }
 
-  async function removedPeople() {
-    const { body } = await testApp.send('GET', 'members?group=removed', { cookie: maria.cookie });
+  async function removedPeople(search = '') {
+    const { body } = await testApp.send('GET', `members?group=removed&search=${search}`, {
+      cookie: maria.cookie,
+    });
     return body;
   }
 
@@ -210,6 +212,8 @@ describe('leaving an HOA', () => {
           { name: 'Former resident', email: null, phone: null, lotName: 'Lot 12', erased: true },
         ],
       });
+      expect(await removedPeople('pedro')).toMatchObject({ total: 0 });
+      expect(await removedPeople('former 12')).toMatchObject({ total: 1 });
       const [row] = await db.select().from(accounts).where(eq(accounts.id, pedro.accountId));
       const stored = JSON.stringify([row, await trail(), testApp.logged]);
       expect(stored).not.toMatch(/pedro|cruz|09170000000/i);

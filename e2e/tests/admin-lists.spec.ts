@@ -50,6 +50,19 @@ for (const { path, row, drawer } of [
   });
 }
 
+test('an admin finds a resident by a part of their name', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/members');
+  await expect(page.getByRole('button', { name: 'Open Juan Cruz' })).toBeVisible();
+
+  await page.getByLabel('Find a person').fill('cruz ju');
+  await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Open Juan Cruz' })).toBeVisible();
+
+  await page.getByLabel('Find a person').fill('nobody by this name');
+  await expect(page.getByText('Nobody here matches “nobody by this name”.')).toBeVisible();
+});
+
 test('pressing something in what is open does not open it again', async ({ page }) => {
   await signIn(page);
   await page.goto('/lots');

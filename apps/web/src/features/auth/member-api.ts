@@ -136,8 +136,10 @@ export async function replaceJoinLink(): Promise<string> {
   return joinLink.parse(await readJson(await apiPost('join-link/replace'))).joinLink;
 }
 
-export function fetchMembers(group: MemberGroup, page: number, signal: AbortSignal) {
-  return apiGet(listPath('members', page, { group }), pageOf(memberInList), signal);
+/** One group of people, or only those whose name or lot holds the search text. */
+export function fetchMembers(group: MemberGroup, page: number, signal: AbortSignal, search = '') {
+  const query: Record<string, string> = search === '' ? { group } : { group, search };
+  return apiGet(listPath('members', page, query), pageOf(memberInList), signal);
 }
 
 export function fetchOwnDetails(signal: AbortSignal): Promise<Person> {

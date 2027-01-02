@@ -5,8 +5,8 @@ import {
   type IdParam,
   idParamSchema,
   type Page,
-  pageSchema,
   residencySchema,
+  searchSchema,
 } from './auth-input.js';
 import type { Caller } from './caller.js';
 import { LeavingService } from './leaving.service.js';
@@ -18,7 +18,13 @@ import {
 } from './members.service.js';
 import type { PersonView } from './people.js';
 
-const listSchema = pageSchema.extend({ group: z.enum(MEMBER_GROUPS).default('residents') });
+const listSchema = searchSchema
+  .extend({ group: z.enum(MEMBER_GROUPS).default('residents') })
+  // That list is short, and has no search (find-members, "Out of scope").
+  .refine(({ group, search }) => group !== 'guards_and_admins' || search === '', {
+    path: ['search'],
+    message: 'The guards and admins have no search.',
+  });
 type ListInput = z.infer<typeof listSchema>;
 
 const changeSchema = z.strictObject({ residency: residencySchema });
@@ -36,9 +42,9 @@ export class MembersController {
   @Get()
   list(
     @CurrentCaller() caller: Caller,
-    @Query({ schema: listSchema }) { group, ...page }: ListInput,
+    @Query({ schema: listSchema }) { group, ...search }: ListInput,
   ): Promise<Page<MemberInList>> {
-    return this.members.list(caller, group, page);
+    return this.members.list(caller, group, search);
   }
 
   @Allow('hoa_admin', 'hoa_member', 'security', 'estate_security')

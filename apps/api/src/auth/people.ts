@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { accounts, lots, type MembershipRole, memberships, type Residency } from './auth.schema.js';
 import { ERASED_NAME } from './erased.js';
@@ -28,11 +28,13 @@ const newer = alias(memberships, 'newer');
 /** This HOA erased them, whose account may live on in another one, or the account itself is erased. */
 const isErased = sql<boolean>`(${accounts.erasedAt} IS NOT NULL OR ${memberships.erasedAt} IS NOT NULL)`;
 
+// An erased account holds the words that stand in for the name.
+const shownName = sql<string>`CASE WHEN ${accounts.erasedAt} IS NULL AND ${memberships.erasedAt} IS NOT NULL THEN ${ERASED_NAME} ELSE ${accounts.name} END`;
+
 /** The columns of `PersonView`. Only for the person, their HOA's admins and the audited support view. */
 const personColumns = {
   id: memberships.id,
-  // An erased account holds the words that stand in for the name.
-  name: sql<string>`CASE WHEN ${accounts.erasedAt} IS NULL AND ${memberships.erasedAt} IS NOT NULL THEN ${ERASED_NAME} ELSE ${accounts.name} END`,
+  name: shownName,
   email: sql<string | null>`CASE WHEN NOT ${isErased} THEN ${accounts.email} END`,
   phone: sql<string | null>`CASE WHEN NOT ${isErased} THEN ${accounts.phone} END`,
   role: memberships.role,
@@ -49,6 +51,27 @@ const personColumns = {
 /** Those who belong to this HOA or did. Someone who only asked to join is not one of them. */
 export function peopleOf(data: OwnerData, ...also: (SQL | undefined)[]): SQL {
   return data.owns(memberships, inArray(memberships.status, ['active', 'removed']), ...also);
+}
+
+/**
+ * Matches a person whose name and lot together hold every word of the search,
+ * as the list shows them: nobody finds an erased person by their old name.
+ */
+export function personMatches(search: string): SQL | undefined {
+  const words = search.split(/\s+/).filter((word) => word !== '');
+  const shown = sql`lower(concat_ws(' ', ${shownName}, ${lots.name}))`;
+  return and(...words.map((word) => sql`position(lower(${word}) in ${shown}) > 0`));
+}
+
+/** How many people `selectPeople` finds without a limit. */
+export async function countPeople(data: OwnerData, ...also: (SQL | undefined)[]): Promise<number> {
+  const [found] = await data.tx
+    .select({ total: count() })
+    .from(memberships)
+    .innerJoin(accounts, eq(accounts.id, memberships.accountId))
+    .leftJoin(lots, and(eq(lots.id, memberships.lotId), eq(lots.hoaId, memberships.hoaId)))
+    .where(peopleOf(data, ...also));
+  return found?.total ?? 0;
 }
 
 /** People of this HOA. Add an order and a limit. */

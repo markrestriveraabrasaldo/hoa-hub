@@ -439,6 +439,32 @@ describe('the members page', () => {
     expect(await screen.findByText('Nobody has been removed.')).toBeVisible();
   });
 
+  it('finds people by name or lot, and says so when nobody matches', async () => {
+    const ana = { ...PEDRO, id: 10, name: 'Ana Reyes', lotName: 'Lot 2' };
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [MEMBERS]: people(ana, PEDRO),
+      [`${MEMBERS}&search=ana`]: people(ana),
+      [`${MEMBERS}&search=anabel`]: NONE,
+      [REMOVED]: NONE,
+      [PLACES]: NONE,
+    });
+    const { user } = openApp('/members');
+    expect(await screen.findByText('Pedro Cruz')).toBeVisible();
+
+    await user.type(screen.getByLabelText('Find a person'), 'ana');
+    await waitFor(() => {
+      expect(screen.queryByText('Pedro Cruz')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Ana Reyes')).toBeVisible();
+
+    await user.type(screen.getByLabelText('Find a person'), 'bel');
+    expect(await screen.findByText('Nobody here matches “anabel”.')).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Removed' }));
+    expect(screen.getByLabelText('Find a person')).toHaveValue('');
+  });
+
   it('asks before it removes someone, who then moves to the removed list', async () => {
     const { sent, replies } = stubBackend({
       'GET auth/me': signedInAsAdmin,
