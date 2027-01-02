@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Arrow } from '../../components/arrow.tsx';
@@ -181,7 +181,9 @@ function Lots({ owes, page, onSearch, onAll, onPage }: LotsProps) {
   const balances = useQuery({
     queryKey: ['lot-balances', search, page, owes],
     queryFn: ({ signal }) => fetchBalancePage({ search, owes, page, pageSize: LOTS_SHOWN }, signal),
-    placeholderData: keepPreviousData,
+    // The lots stay while the next page or a search loads. Not when the list becomes about
+    // something else: they would show under its title, with the wrong amounts.
+    placeholderData: (shown, before) => (before?.queryKey[3] === owes ? shown : undefined),
   });
   const { title, none } = LIST_OF[owes ?? 'all'];
 
