@@ -116,9 +116,6 @@ describe('the members of an HOA', () => {
       expect((await found('ana 12')).body).toEqual(nobody);
       expect((await found('%')).body).toEqual(nobody);
       expect((await found('ana', admin.cookie, 'removed')).body).toEqual(nobody);
-      expect((await found('maria', admin.cookie, 'guards_and_admins')).body).toMatchObject({
-        total: 1,
-      });
     });
 
     it('counts all that match, over the pages', async () => {
@@ -131,9 +128,10 @@ describe('the members of an HOA', () => {
       expect(body).toMatchObject({ total: 2, items: [{ name: 'Ana Santos' }] });
     });
 
-    it('refuses a member, and a text that is too long', async () => {
+    it('refuses a member, a text that is too long, and a search for guards and admins', async () => {
       expect((await found('ana', pedro.cookie)).status).toBe(403);
       expect((await found('a'.repeat(101))).status).toBe(400);
+      expect((await found('maria', admin.cookie, 'guards_and_admins')).status).toBe(400);
     });
   });
 
