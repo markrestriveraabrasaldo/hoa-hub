@@ -663,6 +663,10 @@ describe('the support view', () => {
     const gone = within(screen.getByRole('list', { name: 'Removed' }));
     expect(await gone.findByText('Former resident of Lot 14')).toBeVisible();
     expect(gone.queryByRole('button')).not.toBeInTheDocument();
+    // Nor beside the list: nothing is left to look at or to erase again.
+    expect(
+      screen.queryByRole('button', { name: /Show email and phone|Erase/ }),
+    ).not.toBeInTheDocument();
     expect(sent['POST hoas/1/members/10/erase']).toHaveLength(1);
   });
 });

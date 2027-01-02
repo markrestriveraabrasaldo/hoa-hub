@@ -66,7 +66,8 @@ export function SupportPage() {
   const warning = generalError(erase.error, []);
 
   const items = people.data?.items ?? [];
-  const person = items.find((one) => one.id === opened.item);
+  // Someone whose details were just erased has nothing more to open.
+  const person = items.find((one) => one.id === opened.item && !one.erased);
 
   return (
     <SupportDesk hoaId={id} hoaName={hoa.data?.name}>
