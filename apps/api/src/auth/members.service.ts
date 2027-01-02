@@ -3,12 +3,12 @@ import { and, asc, desc, eq, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import { NotFoundError } from '../errors/app-errors.js';
 import { type Named, placesForLots } from './areas.service.js';
 import { AUDIT_ACTIONS } from './audit.js';
-import type { Page, PageInput } from './auth-input.js';
+import type { Page } from './auth-input.js';
 import { accounts, auditEntries, lots, memberships, type Residency } from './auth.schema.js';
 import { type Caller, type CallerMembership, hasGuards, placeIdOf } from './caller.js';
 import { HoaData, HoaScope, type OwnerData } from './hoa-scope.js';
-import { byPlace } from './lots.service.js';
-import { peopleOf, type PersonView, selectPeople } from './people.js';
+import { byPlace, type LotSearch } from './lots.service.js';
+import { countPeople, personMatches, type PersonView, selectPeople } from './people.js';
 
 /** The lists an HOA Admin can open. */
 export const MEMBER_GROUPS = ['residents', 'guards_and_admins', 'removed'] as const;
@@ -62,11 +62,11 @@ const GROUPS: Readonly<
 export class MembersService {
   constructor(private readonly scope: HoaScope) {}
 
-  /** One group of people in the caller's HOA or estate, for its admins. */
+  /** One group of people in the caller's HOA or estate whose name or lot holds the search text, for its admins. */
   list(
     caller: Caller,
     group: MemberGroup,
-    { page, pageSize }: PageInput,
+    { search, page, pageSize }: LotSearch,
   ): Promise<Page<MemberInList>> {
     const { where: inGroup, first, order } = GROUPS[group];
     const where = [
@@ -74,6 +74,7 @@ export class MembersService {
       group === 'guards_and_admins' && !hasGuards(caller)
         ? ne(memberships.role, 'security')
         : undefined,
+      personMatches(search),
     ];
     return this.scope.runForOwner(caller, async (data) => {
       // An estate has no lots.
@@ -94,7 +95,7 @@ export class MembersService {
           isYou: person.id === placeIdOf(caller),
           area: places.find(({ id }) => id === areaIds.get(person.id)) ?? null,
         })),
-        total: await data.tx.$count(memberships, peopleOf(data, ...where)),
+        total: await countPeople(data, ...where),
       };
     });
   }

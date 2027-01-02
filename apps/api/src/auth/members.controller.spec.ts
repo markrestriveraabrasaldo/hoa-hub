@@ -88,6 +88,55 @@ describe('the members of an HOA', () => {
     });
   });
 
+  async function found(search: string, cookie = admin.cookie, group = 'residents') {
+    const query = new URLSearchParams({ group, search }).toString();
+    return testApp.send('GET', `members?${query}`, { cookie });
+  }
+
+  describe('searched', () => {
+    beforeEach(async () => {
+      await member('Ana Reyes', greenfield, 1);
+      await member('Ana Reyes-Tan', await createHoa(testDatabase, 'Riverside Homes', ['Lot 12']));
+    });
+
+    it('finds people by a part of their name or by their lot', async () => {
+      const ana = { total: 1, items: [{ name: 'Ana Reyes', lotName: 'Lot 2' }] };
+
+      expect((await found('reY')).body).toMatchObject(ana);
+      expect((await found('  reyes   ana ')).body).toMatchObject(ana);
+      expect((await found('lot 2')).body).toMatchObject(ana);
+      expect((await found('ana 2')).body).toMatchObject(ana);
+      expect((await found('')).body).toMatchObject({ total: 2 });
+    });
+
+    it('finds nobody of another HOA or group, and nobody when one word does not match', async () => {
+      const nobody = { total: 0, items: [] };
+
+      expect((await found('ana 14')).body).toEqual(nobody);
+      expect((await found('ana 12')).body).toEqual(nobody);
+      expect((await found('%')).body).toEqual(nobody);
+      expect((await found('ana', admin.cookie, 'removed')).body).toEqual(nobody);
+      expect((await found('maria', admin.cookie, 'guards_and_admins')).body).toMatchObject({
+        total: 1,
+      });
+    });
+
+    it('counts all that match, over the pages', async () => {
+      await member('Ana Santos', greenfield);
+
+      const { body } = await testApp.send('GET', 'members?search=ana&pageSize=1&page=2', {
+        cookie: admin.cookie,
+      });
+
+      expect(body).toMatchObject({ total: 2, items: [{ name: 'Ana Santos' }] });
+    });
+
+    it('refuses a member, and a text that is too long', async () => {
+      expect((await found('ana', pedro.cookie)).status).toBe(403);
+      expect((await found('a'.repeat(101))).status).toBe(400);
+    });
+  });
+
   it('lets an HOA Admin change an owner to a tenant, on the audit trail once', async () => {
     expect((await change(pedro, 'tenant')).status).toBe(204);
     expect((await change(pedro, 'tenant')).status).toBe(204);

@@ -348,6 +348,10 @@ Mark chose these looks from samples on January 2, 2027 (`prevent-lost-work-and-t
 - **Copy.** Each number stands in a box with a 1.5px line: the words of the HOA at the top, the number under them in the mono font, and **Copy** with its icon at the right. After pressing, the button is green with a check and "Copied" for a moment. Lines without a number are text.
 - **Leaving.** A white sheet from the bottom of a phone, in the middle on a computer. "Leave this payment?", one line on what is lost, **Stay here** as the main button and **Leave** in red under it.
 
+### Finding a person
+
+Mark chose this from samples on January 2, 2027 (`find-members`). On **Residents** and **Removed**, the field "Find a person" stands over the list, as the search of the Lots page does, with "Name or lot" as its hint. The list changes while someone types, and keeps its headings. With no match there is one line: "Nobody here matches “ana”."
+
 ### Phone notifications and the Home Screen
 
 Mark chose the look of the Account page from samples on January 2, 2027 (`add-phone-notifications`), and the full pages later that day (`add-home-screen-guide`).
