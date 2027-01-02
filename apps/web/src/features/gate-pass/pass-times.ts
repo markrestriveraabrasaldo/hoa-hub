@@ -1,3 +1,4 @@
+import type { Span } from '../../lib/calendar.ts';
 import { dayAndTime, formatDay, shortDay, shortTime, wallClock } from '../../lib/dates.ts';
 import { daysText, hoursText, type Work, workOf } from './work-days.ts';
 
@@ -117,6 +118,24 @@ export function timesText(times: PassTimes): string {
 export function nextQuarter(now: Date, timeZone: string): string {
   const next = Math.ceil((now.getTime() + FORM_MS) / QUARTER_MS) * QUARTER_MS;
   return wallClock(new Date(next), timeZone);
+}
+
+/**
+ * The hours of an old pass on another day, on the clock where the HOA is. When
+ * they have begun already on that day, it starts at `earliest` and is as long.
+ */
+export function sameHours(
+  { startsAt, endsAt, timeZone }: PassTimes,
+  day: string,
+  earliest: string,
+): Span {
+  const [began = 0, ended = 0] = [startsAt, endsAt].map((at) =>
+    Date.parse(`${wallClock(new Date(at), timeZone)}Z`),
+  );
+  const usual = `${day}T${new Date(began).toISOString().slice(11, 16)}`;
+  const start = usual < earliest && day === earliest.slice(0, 10) ? earliest : usual;
+  const end = new Date(Date.parse(`${start}Z`) + ended - began).toISOString().slice(0, 16);
+  return { start, end };
 }
 
 /** The name of the HOA's time zone, for a member whose phone is on other time. */
