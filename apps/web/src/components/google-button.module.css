@@ -1,0 +1,13 @@
+/*
+ * The line and the words in the colors that Google's branding rules ask for on
+ * its light button. They belong to Google, not to our theme, so they are no tokens.
+ */
+.google button {
+  --edge: #747775;
+  --words: #1f1f1f;
+}
+
+.google svg {
+  flex: none;
+  margin-right: 2px;
+}

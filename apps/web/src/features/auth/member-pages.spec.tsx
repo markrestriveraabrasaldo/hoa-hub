@@ -177,6 +177,7 @@ describe('the join page', () => {
     await user.click(screen.getByRole('radio', { name: 'Owner' }));
     await user.click(button('Next'));
     await user.click(button('Next'));
+    expect(button('Continue with Google').querySelector('svg')).toBeInTheDocument();
     await user.click(button('Continue with Google'));
 
     await waitFor(() => {
