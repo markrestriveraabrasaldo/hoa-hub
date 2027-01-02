@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
+import { LeaveQuestion } from '../../components/leave-question.tsx';
 import { PhotoField } from '../../components/photo-field.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea } from '../../components/screen.tsx';
@@ -60,6 +61,7 @@ export function PaymentForm({ about, payment, send, sendWord }: PaymentFormProps
         sending.mutate(new FormData(event.currentTarget));
       }}
     >
+      <LeaveQuestion what="payment" isChanged={receipt !== undefined} />
       <Part title="2. Tell us what you paid">
         <TextField
           label="Amount paid"

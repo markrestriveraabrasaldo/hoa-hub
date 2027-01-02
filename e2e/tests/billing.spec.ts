@@ -67,8 +67,13 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
 
   await signIn(page, 'juan.cruz@hoa-hub.test');
   await page.getByRole('link', { name: 'Submit a payment' }).click();
-  await expect(page.getByText('GCash: 0917 000 0000')).toBeVisible();
+  await page.getByRole('button', { name: 'Copy 0917 000 0000' }).click();
+  await expect(page.getByText('Copied', { exact: true })).toBeVisible();
   await page.getByLabel('Amount paid').fill('10000000');
+  // Leaving by accident keeps what was typed.
+  await page.getByRole('link', { name: 'Back to bills' }).click();
+  await page.getByRole('button', { name: 'Stay here' }).click();
+  await expect(page.getByLabel('Amount paid')).toHaveValue('10000000');
   await pickDate(page, 'Date paid', inManila(-24).slice(0, 10));
   await page.getByLabel('Reference number').fill(reference);
   await page.getByLabel('Add receipt photo').setInputFiles({
@@ -126,6 +131,12 @@ test('an HOA Admin approves what a member paid, and reverses it when the money c
   await expect
     .poll(() => receipt.evaluate((img) => (img instanceof HTMLImageElement ? img.naturalWidth : 0)))
     .toBeGreaterThan(0);
+  await admin.getByRole('button', { name: 'See it larger' }).click();
+  const large = admin.getByRole('dialog', { name: /^Receipt from / });
+  await expect(large.getByText(`₱${typed}`)).toBeVisible();
+  await large.getByRole('button', { name: 'Zoom in' }).click();
+  await large.getByRole('button', { name: 'Zoom out' }).click();
+  await large.getByRole('button', { name: 'Close' }).click();
   await admin.getByLabel('Reference number').fill(`E2E ${String(Date.now())}`);
   await admin.getByRole('button', { name: 'Approve' }).click();
   const stamp = admin.getByText('Approved', { exact: true });

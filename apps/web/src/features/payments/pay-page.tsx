@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Sheet } from '../../components/desk.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Columns, Paper, Screen } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { PaymentForm } from './payment-form.tsx';
-import styles from './payments.module.css';
 import {
   editPayment,
   fetchPayment,
@@ -15,6 +13,7 @@ import {
   type PaymentPage,
   submitPayment,
 } from './payments-api.ts';
+import { WhereToPay } from './where-to-pay.tsx';
 
 const pathOf = (id: number): string => `/bills/payments/${String(id)}`;
 
@@ -50,14 +49,6 @@ export function PayPage() {
         }
       </Loaded>
     </Screen>
-  );
-}
-
-function WhereToPay({ hoaName, details }: { readonly hoaName: string; readonly details: string }) {
-  return (
-    <Sheet title={`1. Pay ${hoaName} outside the app`}>
-      <p className={styles.details}>{details}</p>
-    </Sheet>
   );
 }
 

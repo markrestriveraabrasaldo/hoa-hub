@@ -340,6 +340,14 @@ Mark chose this look from samples on January 2, 2027 (`add-photo-preview`).
 - **Larger.** The picture over the whole screen on Pine, with **Close** at the top left.
 - **Crop.** The same Pine screen with **Cancel**. The frame has a white line and lines on the thirds, and what is outside it is darker. At the bottom on paper are three tiles, **Whole**, **Wide** and **Square**, one line on what the shape is for, the zoom slider and the main button **Use this photo**. The place of the slider stays free with Whole, so that the photo does not jump.
 
+### Fewer mistakes with payments and forms
+
+Mark chose these looks from samples on January 2, 2027 (`prevent-lost-work-and-typos`).
+
+- **A receipt.** The same tray and print as the preview, over **Download photo**. Larger, it stands on Pine, and on paper under it is "What the member typed": amount, date paid and reference, with the values in the mono font. On a computer these are in one row.
+- **Copy.** Each number stands in a box with a 1.5px line: the words of the HOA at the top, the number under them in the mono font, and **Copy** with its icon at the right. After pressing, the button is green with a check and "Copied" for a moment. Lines without a number are text.
+- **Leaving.** A white sheet from the bottom of a phone, in the middle on a computer. "Leave this payment?", one line on what is lost, **Stay here** as the main button and **Leave** in red under it.
+
 ### Phone notifications and the Home Screen
 
 Mark chose the look of the Account page from samples on January 2, 2027 (`add-phone-notifications`), and the full pages later that day (`add-home-screen-guide`).

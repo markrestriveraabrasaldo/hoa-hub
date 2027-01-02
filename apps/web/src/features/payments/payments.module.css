@@ -46,12 +46,6 @@
 }
 
 /* Typed by an admin in a box, so its lines are kept. */
-.details {
-  margin: 0;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
 .or {
   display: flex;
   align-items: center;
@@ -66,13 +60,6 @@
   flex: 1;
   border-top: 1px solid var(--color-line);
   content: '';
-}
-
-.receipt {
-  display: block;
-  max-width: 100%;
-  max-height: 70vh;
-  object-fit: contain;
 }
 
 /* A button beside the title of a page, only as wide as its words. */

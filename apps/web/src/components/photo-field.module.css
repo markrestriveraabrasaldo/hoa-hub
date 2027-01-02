@@ -9,53 +9,6 @@
   overflow: hidden;
 }
 
-.tray {
-  display: grid;
-  grid-template-columns: minmax(0, max-content);
-  padding: 20px 16px 24px;
-  background: var(--color-tint);
-  place-content: center;
-}
-
-.print {
-  position: relative;
-  padding: 7px;
-  border: 0;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet), var(--shadow-lifted);
-  cursor: pointer;
-  transform: rotate(-1.4deg);
-}
-
-.print:focus-visible {
-  outline: 3px solid var(--color-brand);
-  outline-offset: 2px;
-}
-
-/* All of it, so that a wrong screenshot is noticed. */
-.print img {
-  display: block;
-  min-width: 44px;
-  max-width: 100%;
-  min-height: 44px;
-  max-height: 270px;
-}
-
-.larger {
-  position: absolute;
-  right: 13px;
-  bottom: 13px;
-  display: grid;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-slip);
-  color: var(--color-brand);
-  place-items: center;
-}
-
-.larger svg,
 .row svg {
   flex: none;
   fill: none;

@@ -50,6 +50,7 @@ export function CropPhoto({
   const [zoom, setZoom] = useState(1);
   const [at, setAt] = useState<Point>({ x: 0.5, y: 0.5 });
   const [problem, setProblem] = useState(false);
+  const [isCutting, setIsCutting] = useState(false);
 
   useEffect(() => {
     const measure = () => {
@@ -104,8 +105,10 @@ export function CropPhoto({
       onDone(file);
       return;
     }
+    setIsCutting(true);
     const cut = await cutOut(picture, partOf(size, area), file.name);
     if (cut === null) {
+      setIsCutting(false);
       setProblem(true);
       return;
     }
@@ -197,6 +200,7 @@ export function CropPhoto({
           />
         </label>
         <Button
+          busy={isCutting}
           onPress={() => {
             void use();
           }}

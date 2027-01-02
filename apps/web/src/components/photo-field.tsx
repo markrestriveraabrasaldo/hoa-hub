@@ -3,7 +3,7 @@ import { CropPhoto } from './crop-photo.tsx';
 import { FileField, type FileFieldProps } from './file-field.tsx';
 import { LocalPicture } from './local-picture.tsx';
 import styles from './photo-field.module.css';
-import { PhotoScreen } from './photo-screen.tsx';
+import { PhotoPrint, Tray } from './photo-print.tsx';
 import { TabIcon } from './tab-icon.tsx';
 
 const KB = 1024;
@@ -53,18 +53,29 @@ export function PhotoField({
       ) : (
         <>
           <div className={styles.chosen}>
-            <div className={styles.tray}>
+            <Tray>
               {canShow ? (
-                <Print
-                  file={picked}
-                  onBroken={() => {
-                    setBroken(picked);
-                  }}
+                <PhotoPrint
+                  title={picked.name}
+                  picture={
+                    <LocalPicture
+                      file={picked}
+                      alt="The one you chose"
+                      onError={() => {
+                        setBroken(picked);
+                      }}
+                    />
+                  }
+                  large={
+                    <div className={styles.large}>
+                      <LocalPicture file={picked} alt="The one you chose, large" />
+                    </div>
+                  }
                 />
               ) : (
                 <Paper says={isPicture ? '?' : 'PDF'} />
               )}
-            </div>
+            </Tray>
             <p className={styles.name}>
               <b>{picked.name}</b>
               <span>
@@ -131,41 +142,6 @@ export function PhotoField({
         />
       ) : null}
     </section>
-  );
-}
-
-/** The picture as a print on the table. Pressing it shows it large. */
-function Print({ file, onBroken }: { readonly file: File; readonly onBroken: () => void }) {
-  const [isLarge, setIsLarge] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        aria-label="See it larger"
-        className={styles.print}
-        onClick={() => {
-          setIsLarge(true);
-        }}
-      >
-        <LocalPicture file={file} alt="The one you chose" onError={onBroken} />
-        <span className={styles.larger}>
-          <TabIcon name="larger" />
-        </span>
-      </button>
-      {isLarge ? (
-        <PhotoScreen
-          title={file.name}
-          close="Close"
-          onClose={() => {
-            setIsLarge(false);
-          }}
-        >
-          <div className={styles.large}>
-            <LocalPicture file={file} alt="The one you chose, large" />
-          </div>
-        </PhotoScreen>
-      ) : null}
-    </>
   );
 }
 

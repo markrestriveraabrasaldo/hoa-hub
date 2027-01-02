@@ -12,6 +12,7 @@ import { formatDay } from '../../lib/dates.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import { formatAmount } from '../../lib/money.ts';
 import { ReceiptButton } from './receipt-button.tsx';
+import { ReceiptPhoto } from './receipt-photo.tsx';
 import { ReasonForm } from '../../components/reason-form.tsx';
 import { MoveSheet, ReverseSheet } from './reverse-sheet.tsx';
 import { useMoneyRefresh } from './use-money-refresh.ts';
@@ -86,7 +87,7 @@ function Review({ id }: { readonly id: string }) {
           <Sheets>
             {payment.receiptType === null ? null : (
               // A new payment on the same page must not show the last one's receipt.
-              <Receipt key={payment.id} id={payment.id} type={payment.receiptType} />
+              <Receipt key={payment.id} payment={payment} />
             )}
             <Details payment={payment} isJustApproved={payment.id === approvedId} />
             {payment.status === 'pending' ? (
@@ -109,25 +110,13 @@ function Review({ id }: { readonly id: string }) {
   );
 }
 
-function Receipt({ id, type }: { readonly id: number; readonly type: 'photo' | 'pdf' }) {
-  const photo = useQuery({
-    queryKey: ['receipt', id],
-    queryFn: () => fetchReceiptUrl(id),
-    enabled: type === 'photo',
-    // The link stops working after a minute, so it is never used again later.
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  });
-
+function Receipt({ payment }: { readonly payment: PaymentReview }) {
+  const isPhoto = payment.receiptType === 'photo';
   return (
     <Sheet title="Receipt">
-      {type === 'photo' ? (
-        <Loaded query={photo}>
-          {(url) => <img src={url} alt="Receipt from the member" className={styles.receipt} />}
-        </Loaded>
-      ) : null}
-      <ReceiptButton load={() => fetchReceiptUrl(id)}>
-        {type === 'photo' ? 'Download photo' : 'Download PDF'}
+      {isPhoto ? <ReceiptPhoto payment={payment} /> : null}
+      <ReceiptButton load={() => fetchReceiptUrl(payment.id)}>
+        {isPhoto ? 'Download photo' : 'Download PDF'}
       </ReceiptButton>
     </Sheet>
   );
