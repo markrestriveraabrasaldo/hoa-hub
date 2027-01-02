@@ -33,6 +33,8 @@ const AIR = 24;
 const HALF_A_NAME = 14;
 /** The buttons at the right side of the map, with the air around them. */
 const SIDE_BUTTONS = { width: 68, bottom: 300 };
+/** What + and − take of that. They are not in sight where fingers zoom (map-buttons.module.css). */
+const ZOOM_BUTTONS = 96;
 
 interface HoaMapProps {
   /** What the map shows, for screen readers. */
@@ -392,9 +394,11 @@ class OpenedMap {
   clearSide(isSmooth: boolean): void {
     const width = this.map.getContainer().clientWidth;
     const { top, left } = this.covered;
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    const bottom = top + SIDE_BUTTONS.bottom - (isTouch ? ZOOM_BUTTONS : 0);
     const beside = this.shapes.places
       .map(({ shape }) => this.map.project(shape.coordinates))
-      .filter(({ y }) => y > top && y < top + SIDE_BUTTONS.bottom);
+      .filter(({ y }) => y > top && y < bottom);
     const step = stepAside(
       beside.map(({ x }) => x),
       { edge: width - SIDE_BUTTONS.width, width, most: (width - left) / 4 },

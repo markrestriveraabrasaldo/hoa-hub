@@ -451,7 +451,7 @@ Ground `#E4DCC6`, roads white, lots white with a 1px `#8C8672` outline, your lot
 The published map:
 
 - It takes all the height and width that is left on the page. What belongs to it lies on it with 12 around: the search (white, 48 high, 1px `#8C8672`) at the top, and a white sheet with a Close cross for the open lot or place. On a phone the sheet is at the bottom, at most 62% of the map. From 700px of map they are one column of 324 at the left.
-- At the right, buttons of 44 on white: full screen, + and − as one, and "Where am I", which is blue while the dot shows. Where the height is too small they stand side by side.
+- At the right, buttons of 44 on white: full screen, + and − as one, and "Where am I", which is blue while the dot shows. Where the height is too small they stand side by side. On a phone or a tablet + and − are not in sight (`no-zoom-buttons-on-phones`, asked for by Mark on January 2, 2027): fingers zoom, and a screen reader or a keyboard still finds the buttons.
 - At the bottom left, white pills of 44 with an icon and words: "My home" and "Whole village", or "Whole way".
 - The person who looks is a dot in the blue of "Waiting", with a light circle as large as the position may be off.
 - A place whose icon would lie over another one is a dot of 18. Gates keep their icons first.
