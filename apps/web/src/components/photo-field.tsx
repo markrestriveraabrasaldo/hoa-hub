@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { smallerPhoto } from '../lib/smaller-photo.ts';
 import { CropPhoto } from './crop-photo.tsx';
 import { FileField, type FileFieldProps } from './file-field.tsx';
 import { LocalPicture } from './local-picture.tsx';
@@ -8,7 +9,7 @@ import { TabIcon } from './tab-icon.tsx';
 
 const KB = 1024;
 
-function sizeOf({ size }: File): string {
+function sizeOf(size: number): string {
   return size < KB * KB
     ? `${String(Math.max(1, Math.round(size / KB)))} KB`
     : `${(size / KB / KB).toFixed(1)} MB`;
@@ -20,20 +21,38 @@ function sizeOf({ size }: File): string {
  */
 export function PhotoField({
   cropHint,
+  makesSmaller = false,
   ...field
 }: FileFieldProps & {
   /** Lets the picture be cropped. It says where the wide shape is at home. */
   readonly cropHint?: string;
+  /** A large photo is made smaller on this device, and its size from before is shown. */
+  readonly makesSmaller?: boolean;
 }) {
   const { accept, picked, onPick, error } = field;
   /** Cropping again starts from all of the picture. */
   const [original, setOriginal] = useState<File>();
   const [isCropping, setIsCropping] = useState(false);
   const [broken, setBroken] = useState<File>();
+  const [sizeBefore, setSizeBefore] = useState<number>();
+  const latest = useRef<File>(undefined);
   const whole = useRef<HTMLElement>(null);
+  const makeSmaller = async (file: File): Promise<void> => {
+    const smaller = await smallerPhoto(file);
+    // Not when another one was picked, or this one removed, in the meantime.
+    if (smaller !== file && latest.current === file) {
+      setSizeBefore(file.size);
+      onPick(smaller);
+    }
+  };
   const pick = (file: File | undefined): void => {
+    latest.current = file;
     setOriginal(file);
+    setSizeBefore(undefined);
     onPick(file);
+    if (makesSmaller && file !== undefined) {
+      void makeSmaller(file);
+    }
     // What was pressed is not there any more.
     whole.current?.focus({ preventScroll: true });
   };
@@ -80,8 +99,11 @@ export function PhotoField({
               <b>{picked.name}</b>
               <span>
                 {isPicture && !canShow ? 'This picture can’t be shown here. ' : ''}
-                {sizeOf(picked)}, not sent yet
+                {sizeOf(picked.size)}, not sent yet
               </span>
+              {sizeBefore === undefined ? null : (
+                <span>Made smaller for you. It was {sizeOf(sizeBefore)}.</span>
+              )}
             </p>
             <div className={`${styles.row} ${canCrop ? styles.three : ''}`}>
               {canCrop ? (

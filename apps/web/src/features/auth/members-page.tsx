@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { DeskPage } from '../../components/desk.tsx';
 import { DrawerHint, WithDrawer } from '../../components/drawer.tsx';
 import { Group } from '../../components/group.tsx';
@@ -7,7 +8,9 @@ import { Pager, Row, RowButton, Rows } from '../../components/rows.tsx';
 import { Note } from '../../components/slip.tsx';
 import { TabIcon } from '../../components/tab-icon.tsx';
 import { IndexTabs } from '../../components/tabs.tsx';
+import { TextField } from '../../components/text-field.tsx';
 import { useOpened } from '../../hooks/use-opened.ts';
+import { useSettled } from '../../hooks/use-settled.ts';
 import { PAGE_SIZE } from '../../lib/paging.ts';
 import styles from './auth.module.css';
 import { type MemberInList, RESIDENCY_NAMES } from './member-api.ts';
@@ -40,7 +43,9 @@ export function MembersPage({ part }: { readonly part: Part }) {
 }
 
 function People({ part }: { readonly part: Part }) {
-  const { page, setPage, people } = usePeopleByPlace(part);
+  const [typed, setTyped] = useState('');
+  const search = useSettled(typed.trim());
+  const { page, setPage, people } = usePeopleByPlace(part, search);
   const actions = usePeopleActions();
   const opened = useOpened<number>();
   const today = new Date(people.dataUpdatedAt);
@@ -70,10 +75,25 @@ function People({ part }: { readonly part: Part }) {
           )
         }
       >
+        <TextField
+          label="Find a person"
+          name="search"
+          type="search"
+          autoComplete="off"
+          placeholder="Name or lot"
+          onType={(text) => {
+            setTyped(text);
+            setPage(1);
+          }}
+        />
         <Loaded query={people}>
           {({ items: shown, total, places }) => (
             <div className={styles.groups}>
-              {total === 0 ? <p className={styles.intro}>{EMPTY[part]}</p> : null}
+              {total === 0 ? (
+                <p className={styles.intro}>
+                  {search === '' ? EMPTY[part] : `Nobody here matches “${search}”.`}
+                </p>
+              ) : null}
               <PeopleByPhase
                 part={part}
                 people={shown}

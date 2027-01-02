@@ -64,6 +64,15 @@ export function visitedStatusOf(pass: VisitedPass) {
     : { look: 'closed' as const, word: 'Checked out', title: 'Checked out' };
 }
 
+/** What the backend leaves of a visitor's name 90 days after the visit. */
+const ERASED_VISITOR = 'Visitor';
+
+/** It was of use, and is over. Once the visitor is erased, nothing is left to fill a form in with. */
+export function canUseAgain(pass: VisitedPass): boolean {
+  const { look, word } = visitedStatusOf(pass);
+  return look === 'closed' && word !== PAUSED.word && pass.visitorName !== ERASED_VISITOR;
+}
+
 /** `In 2:05 PM · Out 5:10 PM`, of the last time they came. Empty when they never did. */
 export function lastVisitText(pass: VisitedPass, timeZone: string): string | null {
   const last = pass.visits.at(-1);

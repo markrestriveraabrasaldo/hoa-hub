@@ -22,6 +22,7 @@ const { db } = testDatabase;
 const setupSchema = z.object({ key: z.string(), link: z.string() });
 const backupSchema = z.object({ backupCodes: z.array(z.string()) });
 const CODE = 'auth/sign-in-code';
+const DAY = 24 * 60 * 60 * 1000;
 const NEEDED = { status: 403, body: { code: 'sign_in_code_needed' } };
 
 /** What an authenticator app shows, `ahead` half minutes from now. */
@@ -312,6 +313,46 @@ describe('the sign-in code of an admin', () => {
       const { browser } = await remembered();
       const liza = await person('Liza Tan', 'hoa_admin');
       await setUp(await signIn(liza));
+      expect(await step(await signIn(liza, browser))).toBe('enter');
+    });
+
+    it('remembers every admin who uses it, each for their own 30 days', async () => {
+      const { browser } = await remembered();
+      await db
+        .update(trustedBrowsers)
+        .set({ expiresAt: new Date(Date.now() + DAY) })
+        .where(eq(trustedBrowsers.accountId, maria.accountId));
+      const liza = await person('Liza Tan', 'hoa_admin');
+      const { key } = await setUp(await signIn(liza));
+      await forgetLastCode();
+      const answer = await enter(await signIn(liza, browser), shown(key), true);
+
+      expect(answer.cookie).not.toBe(browser);
+      expect(await step(await signIn(maria, answer.cookie))).toBeNull();
+      expect(await step(await signIn(liza, answer.cookie))).toBeNull();
+      // The cookie from before opens nothing any more.
+      expect(await step(await signIn(maria, browser))).toBe('enter');
+
+      // Hers did not get longer.
+      const [hers] = await db
+        .select()
+        .from(trustedBrowsers)
+        .where(eq(trustedBrowsers.accountId, maria.accountId));
+      expect(hers?.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + DAY);
+      expect(await db.$count(trustedBrowsers, eq(trustedBrowsers.accountId, liza.accountId))).toBe(
+        1,
+      );
+    });
+
+    it('moves nobody when the code is wrong or the box is not ticked', async () => {
+      const { browser } = await remembered();
+      const liza = await person('Liza Tan', 'hoa_admin');
+      const { key } = await setUp(await signIn(liza));
+      await forgetLastCode();
+      const cookie = await signIn(liza, browser);
+      expect((await enter(cookie, 'AAAA-AAAA', true)).status).toBe(400);
+      expect((await enter(cookie, shown(key))).status).toBe(204);
+      expect(await step(await signIn(maria, browser))).toBeNull();
       expect(await step(await signIn(liza, browser))).toBe('enter');
     });
 

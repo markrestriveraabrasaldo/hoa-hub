@@ -52,6 +52,7 @@ const WAITING = {
   referenceNumber: '1029 3847 5561',
   extraMoney: 'credit',
   hasReceipt: false,
+  receiptType: null,
   rejectionReason: null,
   reversalReason: null,
   version: 3,
@@ -298,7 +299,7 @@ describe('one payment', () => {
   it('downloads its receipt with a link asked for at that moment', async () => {
     const receipt = 'GET payments/7/receipt';
     const { user, sent } = open('/bills/payments/7', {
-      'GET payments/7': answer({ ...WAITING, hasReceipt: true }),
+      'GET payments/7': answer({ ...WAITING, hasReceipt: true, receiptType: 'pdf' }),
       [receipt]: refused(404, 'not_found', 'We couldn’t find that.'),
     });
     const button = await screen.findByRole('button', { name: 'Download receipt' });
@@ -307,6 +308,34 @@ describe('one payment', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t find that.');
     expect(sent[receipt]).toHaveLength(1);
+  });
+
+  it('shows the photo of its receipt, larger and close by', async () => {
+    const { user } = open('/bills/payments/7', {
+      'GET payments/7': answer({ ...WAITING, hasReceipt: true, receiptType: 'photo' }),
+      'GET payments/7/receipt': answer({ url: 'https://files.test/receipt.jpg' }),
+    });
+    expect(await screen.findByRole('img', { name: 'Your receipt' })).toHaveAttribute(
+      'src',
+      'https://files.test/receipt.jpg',
+    );
+    expect(screen.getByRole('button', { name: 'Download receipt' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'See it larger' }));
+    const large = within(screen.getByRole('dialog', { name: 'Your receipt' }));
+    await user.click(large.getByRole('button', { name: 'Zoom in' }));
+    expect(large.getByRole('button', { name: 'Zoom out' })).toBeVisible();
+    await user.click(large.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers a PDF only as a download', async () => {
+    open('/bills/payments/7', {
+      'GET payments/7': answer({ ...WAITING, hasReceipt: true, receiptType: 'pdf' }),
+    });
+
+    expect(await screen.findByRole('button', { name: 'Download receipt' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'See it larger' })).toBeNull();
   });
 
   it('says why it was reversed', async () => {

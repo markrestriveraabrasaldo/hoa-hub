@@ -186,6 +186,7 @@ describe('deciding on a payment', () => {
 
     expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeVisible();
     expect(screen.queryByRole('img', { name: 'Receipt from the member' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'See it larger' })).toBeNull();
   });
 
   it('rejects with a reason', async () => {

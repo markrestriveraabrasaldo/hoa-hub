@@ -314,6 +314,14 @@ describe('an opened announcement', () => {
     expect(
       await screen.findByRole('img', { name: 'Attached to this announcement' }),
     ).toHaveAttribute('src', 'https://files.example.test/two.jpg');
+
+    await user.click(screen.getByRole('button', { name: 'See it larger' }));
+    const large = within(screen.getByRole('dialog', { name: 'Photo' }));
+    expect(
+      large.getByRole('img', { name: 'Attached to this announcement, large' }),
+    ).toHaveAttribute('src', 'https://files.example.test/two.jpg');
+    await user.click(large.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('keeps the post when the link to its photo is refused', async () => {

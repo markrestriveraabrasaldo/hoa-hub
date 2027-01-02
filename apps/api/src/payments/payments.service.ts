@@ -29,7 +29,14 @@ import {
   reversals,
 } from './payments.schema.js';
 import { type CheckedReceipt, checkReceipt, receiptProblem } from './receipt-file.js';
-import { attachTo, deleteLater, ReceiptsService } from './receipts.service.js';
+import {
+  attachTo,
+  deleteLater,
+  openReceipt,
+  ReceiptsService,
+  type ReceiptType,
+  receiptTypeOf,
+} from './receipts.service.js';
 
 /** How many payments of one lot may wait for review at once. */
 const MOST_WAITING = 10;
@@ -71,6 +78,12 @@ export interface PaymentView {
   readonly submittedAt: Date;
   /** Send it back with a change, so nobody changes what they have not seen. */
   readonly version: number;
+}
+
+/** One payment of a member, with its story and what its receipt is. */
+export interface OwnPayment extends PaymentView, PaymentStory {
+  /** Empty when there is none that may still be opened. */
+  readonly receiptType: ReceiptType | null;
 }
 
 /** What members send in for their lot (manual-payment spec). */
@@ -130,7 +143,7 @@ export class PaymentsService {
     return isAdmin ? this.scope.runFor(caller, read) : this.forOwnLot(caller, lotId, read);
   }
 
-  one(caller: Caller, paymentId: number): Promise<PaymentView & PaymentStory> {
+  one(caller: Caller, paymentId: number): Promise<OwnPayment> {
     const lotId = caller.membership?.lotId ?? 0;
     return this.forOwnLot(caller, lotId, async (data) => {
       const [payment] = await selectPayments(data).where(
@@ -139,7 +152,11 @@ export class PaymentsService {
       if (payment === undefined) {
         throw new NotFoundError();
       }
-      return { ...payment, ...(await storyOf(data, paymentId)) };
+      return {
+        ...payment,
+        receiptType: receiptTypeOf(await openReceipt(data, paymentId)),
+        ...(await storyOf(data, paymentId)),
+      };
     });
   }
 

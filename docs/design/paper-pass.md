@@ -187,6 +187,8 @@ Mark chose this on December 30, 2026. Every date in the app is picked from it, n
 
 The name of the step at 13 / 700 at the left and "Step 1 of 3" muted at the right, over one bar of 5 for each step: Pine up to where you are, the leader color after it. Back is a small white button beside Next. Nothing that was typed is lost on the way.
 
+A pass that is made again opens at the second step, with a note that says which pass it was filled in from. Both dates are empty until the day is picked, so that nobody sends the wrong day by pressing on.
+
 ### Index tabs (Bills / Payments, Active / History)
 
 A row of tabs with a 4 gap, sitting on a 2px ink line. Each tab 38 tall, 7px top corners, 14 / 800. Selected: ink background, white text. Not selected: `#DDD6C2` background, ink text.
@@ -340,7 +342,12 @@ Mark chose this look from samples on January 2, 2027 (`add-photo-preview`).
 
 - **The preview.** In place of the dashed box, a box with a 1.5px line. At the top a tint tray with the picture as a print: a white edge of 7, turned by 1.4 degrees, with the shadow of something that lies on top. All of the picture shows, at most 270 high. At its corner is a round white button with two arrows for **See it larger**. Under it the name at 14 / 700 and the size with "not sent yet". Over an ink line at the bottom are **Change** and **Remove** with their icons, and **Crop** first where that is possible. A PDF is a white paper with a folded corner and a Pine label.
 - **Larger.** The picture over the whole screen on Pine, with **Close** at the top left.
+- **Made smaller.** A large photo of a receipt is made smaller on the phone. Under its name and new size is one line: "Made smaller for you. It was 12.3 MB."
 - **Crop.** The same Pine screen with **Cancel**. The frame has a white line and lines on the thirds, and what is outside it is darker. At the bottom on paper are three tiles, **Whole**, **Wide** and **Square**, one line on what the shape is for, the zoom slider and the main button **Use this photo**. The place of the slider stays free with Whole, so that the photo does not jump.
+
+### Photos that open larger
+
+Mark chose this from samples on January 2, 2027 (`clearer-photos`). The photo of an opened announcement and of a place on the map fills its place as before, and has the round white button with two arrows at its corner. A member's own receipt lies on the tray as a print. All of them open over the whole screen on Pine with **Close**, and a press there zooms in on the place that was pressed.
 
 ### Fewer mistakes with payments and forms
 
@@ -349,6 +356,10 @@ Mark chose these looks from samples on January 2, 2027 (`prevent-lost-work-and-t
 - **A receipt.** The same tray and print as the preview, over **Download photo**. Larger, it stands on Pine, and on paper under it is "What the member typed": amount, date paid and reference, with the values in the mono font. On a computer these are in one row.
 - **Copy.** Each number stands in a box with a 1.5px line: the words of the HOA at the top, the number under them in the mono font, and **Copy** with its icon at the right. After pressing, the button is green with a check and "Copied" for a moment. Lines without a number are text.
 - **Leaving.** A white sheet from the bottom of a phone, in the middle on a computer. "Leave this payment?", one line on what is lost, **Stay here** as the main button and **Leave** in red under it.
+
+### Finding a person
+
+Mark chose this from samples on January 2, 2027 (`find-members`). On **Residents** and **Removed**, the field "Find a person" stands over the list, as the search of the Lots page does, with "Name or lot" as its hint. The list changes while someone types, and keeps its headings. With no match there is one line: "Nobody here matches “ana”."
 
 ### Phone notifications and the Home Screen
 
@@ -389,6 +400,10 @@ Tabs and the side menu stay where they are, so there is always a way on. When no
 ### Opening screen
 
 Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on their outer edge. No name and no letter, because the name of the app is not decided. After 5 seconds one line comes in near the bottom: "Still starting up. This can take a minute." It is drawn in `apps/web/index.html`, before anything else has loaded.
+
+### Google button
+
+Mark chose this from a sample on January 2, 2027 (`recognizable-google-button`). "Sign in with Google" and "Continue with Google" are secondary buttons with Google's own logo at 20 before the words. The line (`#747775`) and the words (`#1f1f1f`) have the colors of Google's branding rules, and are the only ones in the app that are not tokens of the theme. The font stays ours. After a press the logo makes room for the turning circle, and the button says "Opening Google".
 
 ### App icon
 

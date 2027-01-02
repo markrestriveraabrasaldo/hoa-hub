@@ -246,7 +246,10 @@ describe('payments', () => {
         rejectionReason: null,
         version: 1,
       };
-      expect((await paymentOf(idOf(sent), ana)).body).toMatchObject(saved);
+      expect((await paymentOf(idOf(sent), ana)).body).toMatchObject({
+        ...saved,
+        receiptType: null,
+      });
       expect((await historyOf(lot5, ana)).body).toMatchObject({ total: 1, items: [saved] });
       expect((await allPayments())[0]).toMatchObject({
         hoaId: greenfield.hoaId,
@@ -267,6 +270,7 @@ describe('payments', () => {
       expect((await paymentOf(idOf(sent), ana)).body).toMatchObject({
         referenceNumber: null,
         hasReceipt: true,
+        receiptType: type === 'application/pdf' ? 'pdf' : 'photo',
       });
       const [receipt] = await allReceipts();
       expect(receipt).toMatchObject({ paymentId: idOf(sent), fileType: type, deleteAfter: null });

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { cancelPass, finishPass } from './pick-date.js';
+import { cancelPass, finishPass, inManila, pickDate } from './pick-date.js';
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/sign-in');
@@ -34,6 +34,16 @@ test('a member makes a pass for a visitor and finds it back in the list', async 
   await page.getByRole('link', { name: 'Back to passes' }).click();
   await page.getByRole('link', { name: visitor }).click();
   await expect(ticket.getByText(code)).toBeVisible();
+  await cancelPass(page);
+
+  // The same visitor another day: only the day is left to pick.
+  await page.getByRole('link', { name: 'Use again' }).click();
+  await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await pickDate(page, 'Starts', inManila(7 * 24));
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Create pass' }).click();
+  await expect(page.getByRole('heading', { name: 'Pass ready' })).toBeVisible();
+  await expect(ticket.getByRole('heading', { name: `${visitor} + 1` })).toBeVisible();
   await cancelPass(page);
 });
 

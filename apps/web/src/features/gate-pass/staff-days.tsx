@@ -3,6 +3,7 @@ import fieldStyles from '../../components/radio-field.module.css';
 import { RadioField } from '../../components/radio-field.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { fieldError } from '../../lib/form.ts';
+import type { PassDetails } from './passes-api.ts';
 import styles from './passes.module.css';
 import { DAY_NAMES, type Work } from './work-days.ts';
 
@@ -18,6 +19,16 @@ export const USUAL_PLAN: StaffPlan = {
   workTo: '18:00',
   months: 6,
 };
+
+/** The days and hours of an old pass, and the usual ones for what it does not have. */
+export function planOf({ workDays, workFrom, workTo }: PassDetails): StaffPlan {
+  return {
+    ...USUAL_PLAN,
+    ...(workDays === null ? {} : { workDays }),
+    ...(workFrom === null ? {} : { workFrom }),
+    ...(workTo === null ? {} : { workTo }),
+  };
+}
 
 /** The last day of a pass that starts today, the way the backend counts it. */
 export function lastDayOf(today: string, months: number): string {

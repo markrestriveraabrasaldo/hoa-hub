@@ -17,14 +17,14 @@ export function usePeople(group: MemberGroup, isShown = true) {
 }
 
 /** The same with the villages and phases they live in, which only an HOA has. */
-export function usePeopleByPlace(group: 'residents' | 'removed') {
+export function usePeopleByPlace(group: 'residents' | 'removed', search: string) {
   const [page, setPage] = useState(1);
   const people = useQuery({
-    queryKey: [...PEOPLE_KEY, 'by-place', group, page],
+    queryKey: [...PEOPLE_KEY, 'by-place', group, search, page],
     // Together, so that nobody moves to another heading while someone reaches for them.
     queryFn: async ({ signal, client }) => {
       const [list, places] = await Promise.all([
-        fetchMembers(group, page, signal),
+        fetchMembers(group, page, signal, search),
         client.fetchQuery(placesQuery),
       ]);
       return { ...list, places: places.items };

@@ -6,17 +6,30 @@
   place-content: center;
 }
 
-.print {
+.print,
+.flat {
   position: relative;
-  padding: 7px;
+  padding: 0;
   border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* The photo itself says how large it is. */
+.flat {
+  display: block;
+  width: 100%;
+}
+
+.print {
+  padding: 7px;
   background: var(--color-surface);
   box-shadow: var(--shadow-sheet), var(--shadow-lifted);
-  cursor: pointer;
   transform: rotate(-1.4deg);
 }
 
-.print:focus-visible {
+.print:focus-visible,
+.flat:focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 2px;
 }
@@ -53,4 +66,8 @@
   stroke-linejoin: round;
   width: 20px;
   height: 20px;
+}
+
+.flat img {
+  display: block;
 }

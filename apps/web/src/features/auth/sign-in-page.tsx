@@ -4,6 +4,7 @@ import { Button } from '../../components/button.tsx';
 import { ActionArea, Screen } from '../../components/screen.tsx';
 import { SmallPrint } from '../../components/small-print.tsx';
 import { Warning } from '../../components/slip.tsx';
+import { GoogleButton } from '../../components/google-button.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
 import { fieldError, generalError, textOf } from '../../lib/form.ts';
@@ -47,8 +48,7 @@ export function SignInPage() {
   return (
     <Screen title="Sign in" top={<Welcome />}>
       {warning === null ? null : <Warning>{warning}</Warning>}
-      <Button
-        kind="secondary"
+      <GoogleButton
         busy={google.isPending || google.isSuccess}
         onPress={() => {
           password.reset();
@@ -56,7 +56,7 @@ export function SignInPage() {
         }}
       >
         Sign in with Google
-      </Button>
+      </GoogleButton>
       <div className={styles.divider}>or with your email</div>
       <form
         className={styles.form}

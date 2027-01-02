@@ -15,7 +15,14 @@ import { methodName, stampOf } from './payment-words.ts';
 import styles from './payments.module.css';
 import { PaymentStory } from './payment-story.tsx';
 import { ReceiptButton } from './receipt-button.tsx';
-import { cancelPayment, fetchOwnReceiptUrl, fetchPayment, type Payment } from './payments-api.ts';
+import { OwnReceiptPhoto } from './receipt-photo.tsx';
+import {
+  cancelPayment,
+  fetchOwnReceiptUrl,
+  fetchPayment,
+  type OwnPayment,
+  type Payment,
+} from './payments-api.ts';
 import { useMoneyRefresh } from './use-money-refresh.ts';
 
 const TITLES = {
@@ -59,7 +66,7 @@ function titleOf(payment: Payment | undefined): string {
   return payment.reversalReason === null ? TITLES[payment.status] : 'Payment reversed';
 }
 
-function Details({ payment }: { readonly payment: Payment }) {
+function Details({ payment }: { readonly payment: OwnPayment }) {
   const { amountClaimed, amountReceived, currency } = payment;
   const { kind, word } = stampOf(payment);
   return (
@@ -80,6 +87,7 @@ function Details({ payment }: { readonly payment: Payment }) {
           { label: 'Status', value: <Stamp kind={kind}>{word}</Stamp> },
         ]}
       />
+      {payment.receiptType === 'photo' ? <OwnReceiptPhoto id={payment.id} /> : null}
       {payment.hasReceipt ? (
         <ReceiptButton load={() => fetchOwnReceiptUrl(payment.id)}>Download receipt</ReceiptButton>
       ) : null}

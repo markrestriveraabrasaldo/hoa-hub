@@ -100,7 +100,7 @@ describe('the map of a member', () => {
       [MAP]: published(),
       [PHOTO]: answer({ url: 'https://files.test/pool.jpg' }),
     });
-    openApp('/map');
+    const { user } = openApp('/map');
     await opened();
 
     tap(POOL.key);
@@ -113,6 +113,12 @@ describe('the map of a member', () => {
       'src',
       'https://files.test/pool.jpg',
     );
+
+    await user.click(panel().getByRole('button', { name: 'See it larger' }));
+    const large = within(screen.getByRole('dialog', { name: 'Big Pool' }));
+    expect(large.getByRole('img', { name: 'How Big Pool looks, large' })).toBeVisible();
+    await user.click(large.getByRole('button', { name: 'Close' }));
+    expect(panel().getByText('Shower first.')).toBeVisible();
   });
 
   it('closes what is open, to see more of the map', async () => {

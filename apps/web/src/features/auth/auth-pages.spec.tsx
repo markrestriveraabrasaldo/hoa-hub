@@ -166,16 +166,20 @@ describe('signing in with Google', () => {
   it("opens Google's page", async () => {
     const assign = vi.fn<(url: string) => void>();
     vi.stubGlobal('location', { assign });
-    stubBackend({
+    const { sent } = stubBackend({
       'POST auth/google': () => Response.json({ url: 'https://accounts.google.com/made-up' }),
     });
     const { user } = openApp('/sign-in');
 
+    expect(button('Sign in with Google').querySelector('svg')).toBeInTheDocument();
     await user.click(button('Sign in with Google'));
 
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith('https://accounts.google.com/made-up');
     });
+    // The browser is on its way, so a second press does nothing.
+    await user.click(button('Opening Google'));
+    expect(sent['POST auth/google']).toHaveLength(1);
   });
 
   it('says so when Google is unavailable, and the password form still works', async () => {
@@ -187,6 +191,7 @@ describe('signing in with Google', () => {
     const { user } = openApp('/sign-in');
     await user.click(button('Sign in with Google'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Google sign-in is unavailable.');
+    expect(button('Sign in with Google').querySelector('svg')).toBeInTheDocument();
 
     await fillInSignIn(user);
     await user.click(button('Sign in'));

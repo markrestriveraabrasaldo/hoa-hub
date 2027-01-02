@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PhotoField } from './photo-field.tsx';
 
 const LABEL = 'Add one photo';
@@ -10,7 +10,11 @@ const PARK = new File(['x'.repeat(2048)], 'park.jpg', { type: 'image/jpeg' });
 const RECEIPT = new File(['a paper'], 'bank.pdf', { type: 'application/pdf' });
 
 /** A form that keeps the file, as the real ones do. */
-function open({ canCrop = true, error }: { canCrop?: boolean; error?: string } = {}) {
+function open({
+  canCrop = true,
+  makesSmaller = false,
+  error,
+}: { canCrop?: boolean; makesSmaller?: boolean; error?: string } = {}) {
   const sent = vi.fn<(file: File | undefined) => void>();
   function Form() {
     const [picked, setPicked] = useState<File>();
@@ -25,6 +29,7 @@ function open({ canCrop = true, error }: { canCrop?: boolean; error?: string } =
           sent(file);
         }}
         error={error}
+        makesSmaller={makesSmaller}
         {...(canCrop ? { cropHint: 'Fills the notice board.' } : {})}
       />
     );
@@ -222,5 +227,70 @@ describe('cropping', () => {
     await user.click(crop().getByRole('radio', { name: 'Whole' }));
     await user.click(crop().getByRole('button', { name: 'Use this photo' }));
     expect(sent).toHaveBeenLastCalledWith(POOL);
+  });
+});
+
+/** How this browser opens a photo. */
+function opens(answer: () => Promise<object>): void {
+  vi.stubGlobal('createImageBitmap', answer);
+}
+
+describe('a large photo that is made smaller', () => {
+  const RECEIPT_PHOTO = new File(['x'.repeat(3 * 1024 * 1024)], 'slip.png', { type: 'image/png' });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is what gets sent, and says how large it was', async () => {
+    fakeCanvas(new Blob(['x'.repeat(2048)], { type: 'image/jpeg' }));
+    opens(() => Promise.resolve({ width: 3024, height: 4032, close: () => undefined }));
+    const { user, sent } = open({ canCrop: false, makesSmaller: true });
+    await user.upload(screen.getByLabelText(LABEL), RECEIPT_PHOTO);
+
+    expect(await screen.findByText('Made smaller for you. It was 3.0 MB.')).toBeVisible();
+    expect(screen.getByText('2 KB, not sent yet')).toBeVisible();
+    expect(sent.mock.lastCall?.[0]).toMatchObject({ name: 'slip.jpg', type: 'image/jpeg' });
+  });
+
+  it('stays as it was when this browser can’t open it', async () => {
+    opens(() => Promise.reject(new Error('Not a picture')));
+    const { user, sent } = open({ canCrop: false, makesSmaller: true });
+    await user.upload(screen.getByLabelText(LABEL), RECEIPT_PHOTO);
+
+    expect(await screen.findByText('3.0 MB, not sent yet')).toBeVisible();
+    expect(sent).toHaveBeenLastCalledWith(RECEIPT_PHOTO);
+  });
+
+  it('does not come back after it was removed', async () => {
+    fakeCanvas(new Blob(['small'], { type: 'image/jpeg' }));
+    let finish: ((photo: object) => void) | undefined;
+    opens(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { user, sent } = open({ canCrop: false, makesSmaller: true });
+    await user.upload(screen.getByLabelText(LABEL), RECEIPT_PHOTO);
+    await user.click(button('Remove'));
+    finish?.({ width: 3024, height: 4032, close: () => undefined });
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+
+    expect(sent).toHaveBeenLastCalledWith(undefined);
+    expect(screen.getByLabelText(LABEL)).toBeInTheDocument();
+  });
+
+  it('leaves small ones and PDFs alone', async () => {
+    const opened = vi.fn<() => Promise<object>>();
+    vi.stubGlobal('createImageBitmap', opened);
+    const { user, sent } = open({ canCrop: false, makesSmaller: true });
+    await user.upload(screen.getByLabelText(LABEL), POOL);
+    await user.upload(screen.getByLabelText('Change'), RECEIPT);
+
+    expect(opened).not.toHaveBeenCalled();
+    expect(sent).toHaveBeenLastCalledWith(RECEIPT);
   });
 });

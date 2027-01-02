@@ -124,6 +124,7 @@ const SENT = {
   referenceNumber: '30114 552',
   extraMoney: 'credit',
   hasReceipt: false,
+  receiptType: null,
   rejectionReason: null,
   reversalReason: null,
   version: 1,
