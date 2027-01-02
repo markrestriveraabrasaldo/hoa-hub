@@ -1,5 +1,5 @@
 import type { ServerResponse } from 'node:http';
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Res } from '@nestjs/common';
 import { z } from 'zod';
 import { AppConfig } from '../config/app-config.js';
 import {
@@ -82,9 +82,15 @@ export class SignInCodeController {
     @CurrentCaller() { accountId }: Caller,
     @CurrentSessionId() sessionId: number,
     @Body({ schema: enterSchema }) body: z.infer<typeof enterSchema>,
+    @Headers('cookie') cookie: string | undefined,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
-    const token = await this.signInCodes.enter({ accountId, sessionId }, body.code, body.remember);
+    const token = await this.signInCodes.enter(
+      { accountId, sessionId },
+      body.code,
+      body.remember,
+      cookie,
+    );
     if (token !== undefined) {
       // Kept from scripts and from other sites, like the session itself.
       const secure = this.config.appUrl.startsWith('https:') ? '; Secure' : '';

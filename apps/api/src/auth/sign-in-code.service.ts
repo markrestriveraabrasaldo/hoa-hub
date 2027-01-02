@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { AppConfig } from '../config/app-config.js';
 import { DATABASE, type Database } from '../database/database.js';
 import { EmailSender, type EmailMessage } from '../email/email-sender.js';
@@ -212,29 +212,21 @@ export class SignInCodeService {
     return codes;
   }
 
-  /** Opens this session. Gives the token for the browser's cookie when it should be remembered. */
+  /**
+   * Opens this session. Gives the token for the browser's cookie when it should
+   * be remembered. `cookie` is what the browser sent.
+   */
   async enter(
     { accountId, sessionId }: CodeCaller,
     code: string,
     remember: boolean,
+    cookie: string | undefined,
   ): Promise<string | undefined> {
     const token = remember ? randomBytes(TOKEN_BYTES).toString('base64url') : undefined;
     await this.use(accountId, code, async (tx) => {
       await this.pass(tx, sessionId);
       if (token !== undefined) {
-        await tx
-          .delete(trustedBrowsers)
-          .where(
-            and(
-              eq(trustedBrowsers.accountId, accountId),
-              lte(trustedBrowsers.expiresAt, sql`now()`),
-            ),
-          );
-        await tx.insert(trustedBrowsers).values({
-          accountId,
-          tokenHash: hashLinkToken(token),
-          expiresAt: sql`now() + make_interval(days => ${TRUST_DAYS})`,
-        });
+        await this.trust(tx, accountId, { token, tokenBefore: browserToken(cookie) });
       }
     });
     this.logger.event('sign_in_code_passed', { accountId });
@@ -402,6 +394,35 @@ export class SignInCodeService {
 
   private async pass(db: Pick<Database, 'update'>, sessionId: number): Promise<void> {
     await db.update(sessions).set({ codePassedAt: new Date() }).where(eq(sessions.id, sessionId));
+  }
+
+  /**
+   * A browser has one cookie, and several admins can share it. Whoever it
+   * remembered before moves to the new token, each until their own 30 days
+   * end. The token is always a new one, so nobody who knew the old one is
+   * trusted from here on.
+   */
+  private async trust(
+    tx: Transaction,
+    accountId: number,
+    { token, tokenBefore }: { readonly token: string; readonly tokenBefore: string | undefined },
+  ): Promise<void> {
+    const tokenHash = hashLinkToken(token);
+    const isOld = lte(trustedBrowsers.expiresAt, sql`now()`);
+    if (tokenBefore === undefined) {
+      await tx.delete(trustedBrowsers).where(and(eq(trustedBrowsers.accountId, accountId), isOld));
+    } else {
+      const isThisBrowser = eq(trustedBrowsers.tokenHash, hashLinkToken(tokenBefore));
+      await tx
+        .delete(trustedBrowsers)
+        .where(and(eq(trustedBrowsers.accountId, accountId), or(isOld, isThisBrowser)));
+      await tx.update(trustedBrowsers).set({ tokenHash }).where(isThisBrowser);
+    }
+    await tx.insert(trustedBrowsers).values({
+      accountId,
+      tokenHash,
+      expiresAt: sql`now() + make_interval(days => ${TRUST_DAYS})`,
+    });
   }
 
   private async isTrusted(accountId: number, token: string | undefined): Promise<boolean> {
