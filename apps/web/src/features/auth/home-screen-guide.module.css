@@ -1,0 +1,154 @@
+.page {
+  position: relative;
+  width: 100%;
+  max-width: 472px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  /* Room for the arrow under what there is to read. */
+  padding: 18px var(--size-page-padding) 96px;
+}
+
+.page.top {
+  padding-top: 72px;
+}
+
+.label {
+  margin: 0 0 6px;
+  color: var(--color-brand);
+  font-family: var(--font-mono);
+  font-size: var(--text-label-size);
+  font-weight: 500;
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+}
+
+.steps {
+  margin: 16px 0 14px;
+  padding: 2px var(--size-panel-padding);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  line-height: 1.35;
+}
+
+.steps li + li {
+  border-top: 1px solid var(--color-control-border);
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-size: var(--text-button-size);
+  font-weight: 800;
+}
+
+/* How the button looks that the step is about. */
+.look {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-tint);
+  color: var(--color-brand);
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+}
+
+.look svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.switch {
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--color-status-paid);
+}
+
+.switch::after {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--color-on-brand);
+  content: '';
+}
+
+.after {
+  margin: 0 0 8px;
+  color: var(--color-muted);
+  font-size: var(--text-body-small-size);
+  line-height: var(--text-body-small-line);
+}
+
+.later {
+  display: inline-block;
+  margin-left: -10px;
+}
+
+/* Beside the button of the browser that comes first. */
+.arrow {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-brand);
+  font-size: var(--text-button-size);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.arrow svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: point calc(3 * var(--time-settle)) var(--ease-out) 3 alternate;
+}
+
+@keyframes point {
+  from {
+    transform: translateY(-8px);
+  }
+}
+
+.arrow.behind_dots {
+  right: 20px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+/* The tip of the arrow in the middle, where the button is. */
+.arrow.bottom {
+  right: calc(50% - 15px);
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.arrow.top {
+  top: 12px;
+  right: 15px;
+}
+
+.arrow.top svg {
+  rotate: 180deg;
+}

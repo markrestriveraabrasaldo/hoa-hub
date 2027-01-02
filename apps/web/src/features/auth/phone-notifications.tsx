@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AskFirst } from '../../components/ask-first.tsx';
+import { ButtonLink } from '../../components/button.tsx';
 import { Group } from '../../components/group.tsx';
 import { Row, RowButton, Rows } from '../../components/rows.tsx';
 import { Warning } from '../../components/slip.tsx';
 import { Switch } from '../../components/switch.tsx';
 import { type IconName, TabIcon } from '../../components/tab-icon.tsx';
 import { generalError } from '../../lib/form.ts';
-import { deviceWord, isInstalledApp } from '../../lib/this-device.ts';
+import { appleName, isInstalledApp } from '../../lib/home-screen.ts';
+import { deviceWord } from '../../lib/this-device.ts';
 import account from './account.module.css';
-import { HomeScreenSteps } from './notifications-card.tsx';
+import { HOME_SCREEN_PAGE } from './home-screen-guide.tsx';
 import styles from './notifications.module.css';
 import {
   type PhoneNotifications as State,
@@ -172,7 +174,10 @@ function ThisDevice({
   if (device.canShow === 'on_home_screen') {
     return (
       <div className={styles.ask}>
-        <HomeScreenSteps />
+        <Warning word={`Not on this ${appleName()} yet`}>
+          You get no notifications until this app is on your Home Screen.
+        </Warning>
+        <ButtonLink to={HOME_SCREEN_PAGE}>Show me how</ButtonLink>
       </div>
     );
   }

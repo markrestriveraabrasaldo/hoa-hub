@@ -5,7 +5,7 @@ import { meQuery } from '../features/auth/use-me.ts';
 import { siteQuery } from '../hooks/use-site.ts';
 import { ApiError } from '../lib/api-client.ts';
 import { hoaInAddress } from '../lib/page-hoa.ts';
-import { isInstalledApp } from '../lib/this-device.ts';
+import { isInstalledApp } from '../lib/home-screen.ts';
 
 /** The home page is large, and only people who are not signed in see it (WEB-13). */
 const FrontPage = lazy(async () => ({

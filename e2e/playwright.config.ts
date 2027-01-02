@@ -30,7 +30,14 @@ export default defineConfig({
           sameSite: 'Lax',
         },
       ],
-      origins: [],
+      // Notifications are a question on a page of its own, once for each device. Its own test
+      // turns them on for a whole HOA, and every other test starts where it was asked before.
+      origins: [
+        {
+          origin: 'http://localhost:5173',
+          localStorage: [{ name: 'hoa-hub.notifications-not-now', value: 'yes' }],
+        },
+      ],
     },
   },
   // The app must work on a phone, so every test runs phone-sized first.
