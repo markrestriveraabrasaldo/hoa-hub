@@ -17,6 +17,20 @@
   flex-direction: column;
 }
 
+/*
+ * On a phone or a tablet two fingers zoom. The buttons take no room there, but stay for a screen
+ * reader, which keeps the fingers for itself, and show for a keyboard.
+ */
+@media (pointer: coarse) {
+  .zoom:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .side button,
 .back button {
   display: flex;

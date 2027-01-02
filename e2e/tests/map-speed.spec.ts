@@ -45,10 +45,8 @@ async function openSlowMap(page: Page, email: string): Promise<number> {
 /** Drags the map in a circle, and gives back the middle of the times between two pictures. */
 async function dragMap(page: Page): Promise<number> {
   // The whole map: every lot is drawn, and nothing is left out for being out of sight.
-  for (let step = 0; step < 4; step += 1) {
-    await page.getByRole('button', { name: 'Zoom out' }).click();
-    await page.waitForTimeout(500);
-  }
+  await page.getByRole('button', { name: 'Whole village' }).click();
+  await page.waitForTimeout(2000);
   const box = await page.getByRole('region', { name: 'HOA map' }).boundingBox();
   if (box === null) {
     throw new Error('The map is not on the page.');

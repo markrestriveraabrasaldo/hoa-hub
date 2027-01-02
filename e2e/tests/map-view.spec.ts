@@ -43,10 +43,8 @@ test('a member sees their home, and what they tap', async ({ page, hasTouch }) =
   );
   await expect(panel.getByText('Your home')).toBeHidden();
 
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Zoom out' }).click();
-    await expect(park).toBeInViewport({ timeout: 700 });
-  }).toPass();
+  await page.getByRole('button', { name: 'Whole village' }).click();
+  await expect(park).toBeInViewport();
   await park.click();
   await expect(panel.getByRole('heading', { name: 'Park' })).toBeVisible();
 
@@ -57,7 +55,8 @@ test('a member sees their home, and what they tap', async ({ page, hasTouch }) =
 
 test('an admin sees the dues of each lot, and who lives in one', async ({ page }) => {
   await openMap(page, 'nora.diaz@hoa-hub.test');
-  await page.getByRole('button', { name: 'Zoom in' }).click();
+  // On a phone + and − are out of sight, and still there for a keyboard or a screen reader.
+  await page.getByRole('button', { name: 'Zoom in' }).press('Enter');
   const gate = page.getByRole('button', { name: 'Main Gate' });
   // The map is still once the gate stays in one place.
   let before = await gate.boundingBox();
@@ -114,7 +113,68 @@ async function standsStill(what: Locator) {
   }).toPass();
 }
 
-test('a member sees the whole village, finds a place, and goes back home', async ({ page }) => {
+test('fingers zoom the map on a phone, and buttons do on a computer', async ({
+  page,
+  hasTouch,
+}) => {
+  await openMap(page, 'paolo.reyes@hoa-hub.test');
+  const closer = page.getByRole('button', { name: 'Zoom in' });
+  const away = page.getByRole('button', { name: 'Zoom out' });
+  const park = page.getByRole('button', { name: 'Park', exact: true });
+  await expect(park).not.toBeInViewport();
+
+  if (!hasTouch) {
+    await closer.click();
+    await expect(async () => {
+      await away.click();
+      await expect(park).toBeInViewport({ timeout: 700 });
+    }).toPass();
+    return;
+  }
+
+  // What is left of them is one dot, and that is cut off.
+  await expect(page.locator('div', { has: closer }).last()).toHaveCSS('width', '1px');
+
+  const browser = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+    browser.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+  const area = await page.getByRole('region', { name: 'HOA map' }).boundingBox();
+  if (area === null) {
+    throw new Error('The map is not on the page.');
+  }
+  const [x, y] = [area.x + area.width / 2, area.y + area.height / 2];
+  const home = page.locator('.maplibregl-marker', { hasText: 'Your home' });
+  /** How far the home is from the middle, which grows as the map comes closer. */
+  const reach = async () => {
+    const box = await home.boundingBox();
+    return box === null ? 0 : Math.hypot(box.x + box.width / 2 - x, box.y + box.height - y);
+  };
+
+  // One finger is enough to come closer: two quick taps.
+  const before = await reach();
+  for (let tap = 0; tap < 2; tap += 1) {
+    await touch('touchStart', [x, y]);
+    await touch('touchEnd');
+  }
+  await expect.poll(reach).toBeGreaterThan(before * 1.5);
+
+  // Two fingers that come together lead away from it.
+  const near = await reach();
+  await touch('touchStart', [x - 150, y], [x + 150, y]);
+  for (let step = 1; step <= 12; step += 1) {
+    await touch('touchMove', [x - 150 + step * 10, y], [x + 150 - step * 10, y]);
+  }
+  await touch('touchEnd');
+  await expect.poll(reach).toBeLessThan(near / 1.5);
+});
+
+test('a member sees the whole village, finds a place, and goes back home', async ({
+  page,
+  hasTouch,
+}) => {
   await openMap(page, 'paolo.reyes@hoa-hub.test');
   const park = page.getByRole('button', { name: 'Park', exact: true });
   const home = page.locator('.maplibregl-marker', { hasText: 'Your home' });
@@ -137,7 +197,8 @@ test('a member sees the whole village, finds a place, and goes back home', async
   await expect(home).toBeInViewport();
   await expect(panel.getByText('Your home')).toBeVisible();
   // Nothing that is pressed lies under something else.
-  for (const name of ['Full screen', 'Zoom in', 'Zoom out', 'Where am I', 'Whole village']) {
+  const zoom = hasTouch ? [] : ['Zoom in', 'Zoom out'];
+  for (const name of ['Full screen', ...zoom, 'Where am I', 'Whole village']) {
     await page.getByRole('button', { name }).click({ trial: true });
   }
 });
