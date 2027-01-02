@@ -5,7 +5,7 @@ import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
 import { DateField } from '../../components/date-field.tsx';
 import { Sheet, Sheets } from '../../components/desk.tsx';
-import { FileField } from '../../components/file-field.tsx';
+import { PhotoField } from '../../components/photo-field.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { Leaders } from '../../components/rows.tsx';
@@ -165,7 +165,8 @@ function NewPost({
         <Sheet title="What you want to say">
           <div className={styles.form}>
             <Words error={error} />
-            <FileField
+            <PhotoField
+              cropHint="Fills the notice board."
               label={photo === undefined ? 'Add one photo' : 'Choose another photo'}
               accept="image/jpeg,image/png"
               hint={PHOTO_HINT}
@@ -441,7 +442,8 @@ function EditPost({ post, today }: { readonly post: Post; readonly today: string
                 </Button>
               </div>
             ) : null}
-            <FileField
+            <PhotoField
+              cropHint="Fills the notice board."
               label={hasOldPhoto || photo !== undefined ? 'Choose another photo' : 'Add one photo'}
               accept="image/jpeg,image/png"
               hint={

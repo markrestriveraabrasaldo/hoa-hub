@@ -196,3 +196,46 @@ test('an admin posts to one block, and only a member who lives there sees it', a
     await admin.context().close();
   }
 });
+
+// add-photo-preview, task 1.4. A real browser opens, cuts and draws the picture.
+test('an admin crops a photo, and only the part in the frame is left', async ({ browser }) => {
+  await turnOn(browser);
+  const admin = await pageOf(browser, 'liza.tan');
+  await admin.goto('/announcements/new');
+  const picture = await admin.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 1000;
+    return canvas.toDataURL('image/png').replace(/^.*,/, '');
+  });
+  await admin.getByLabel('Add one photo').setInputFiles({
+    name: 'pool.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(picture, 'base64'),
+  });
+  const chosen = admin.getByRole('img', { name: 'The one you chose' });
+  const size = () =>
+    chosen.evaluate((image) =>
+      image instanceof HTMLImageElement ? [image.naturalWidth, image.naturalHeight] : [],
+    );
+  await expect.poll(size).toEqual([800, 1000]);
+
+  await admin.getByRole('button', { name: 'Crop' }).click();
+  const crop = admin.getByRole('dialog', { name: 'Crop the photo' });
+  await crop.getByText('Wide', { exact: true }).click();
+  await crop.getByRole('slider', { name: 'Zoom' }).fill('2');
+  await expect(crop.getByRole('button', { name: 'Use this photo' })).toBeInViewport({ ratio: 1 });
+  await crop.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(crop).toBeHidden();
+  await expect(admin.getByText('pool.jpg')).toBeVisible();
+  // Half of the width, in the shape of the notice board.
+  await expect.poll(size).toEqual([400, 225]);
+
+  await admin.getByRole('button', { name: 'See it larger' }).click();
+  await expect(admin.getByRole('dialog', { name: 'pool.jpg' })).toBeVisible();
+  await admin.keyboard.press('Escape');
+  await expect(admin.getByRole('dialog')).toBeHidden();
+  await admin.getByRole('button', { name: 'Remove' }).click();
+  await expect(chosen).toBeHidden();
+  await admin.context().close();
+});

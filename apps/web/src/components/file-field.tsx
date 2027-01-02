@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import styles from './file-field.module.css';
 
-interface FileFieldProps {
+export interface FileFieldProps {
   readonly label: string;
   /** The kinds of file the phone offers, such as `image/png,application/pdf`. */
   readonly accept: string;
@@ -39,8 +39,11 @@ export function FileField({ label, accept, hint, picked, onPick, error }: FileFi
           aria-invalid={error !== undefined}
           aria-describedby={error === undefined ? hintId : `${errorId} ${hintId}`}
           className={styles.input}
-          onChange={(event) => {
-            onPick(event.target.files?.[0]);
+          onChange={({ target }) => {
+            const file = target.files?.[0];
+            // The same file can be picked again, such as after canceling the crop.
+            target.value = '';
+            onPick(file);
           }}
         />
       </div>

@@ -33,6 +33,14 @@ const ICONS = {
       <path pathLength="1" d="M9 8h6M9 12h6" />
     </>
   ),
+  change: (
+    <path
+      pathLength="1"
+      d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"
+    />
+  ),
+  crop: <path pathLength="1" d="M6 2v16h16M2 6h16v16" />,
+  larger: <path pathLength="1" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />,
   corners: <path pathLength="1" d="M5 6l13-2 2 14-14 2z" />,
   folder: <path pathLength="1" d="M3 6h6l2 3h10v10H3z" />,
   gate: (

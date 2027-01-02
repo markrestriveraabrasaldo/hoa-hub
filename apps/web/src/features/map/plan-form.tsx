@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
 import { Sheet } from '../../components/desk.tsx';
+import { CropPhoto } from '../../components/crop-photo.tsx';
 import { FileField } from '../../components/file-field.tsx';
 import { fieldError } from '../../lib/form.ts';
 import type { DraftPlan } from './draft.ts';
@@ -80,7 +81,7 @@ export function PlanForm({ hoaId, plan, onAdded, onChange }: PlanFormProps) {
   );
 }
 
-/** Sends a picture as soon as it is picked. When that fails, the map stays as it was and one can try again. */
+/** Sends a picture as soon as it is picked, and a photo once it is cropped. When that fails, the map stays as it was and one can try again. */
 export function PictureField({
   hoaId,
   kind,
@@ -101,15 +102,34 @@ export function PictureField({
     onSuccess: onAdded,
   });
   const { variables: file, isPending, error } = add;
+  const [toCrop, setToCrop] = useState<File>();
   return (
     <>
+      {toCrop === undefined ? null : (
+        <CropPhoto
+          file={toCrop}
+          wideHint="Fits the sheet of the place."
+          onClose={() => {
+            setToCrop(undefined);
+          }}
+          onDone={(cropped) => {
+            setToCrop(undefined);
+            add.mutate(cropped);
+          }}
+        />
+      )}
       <FileField
         label={isPending ? 'Sending…' : label}
         accept={accept}
         hint={hint}
         picked={isPending || error !== null ? file : undefined}
         onPick={(picked) => {
-          if (picked !== undefined && !isPending) {
+          if (picked === undefined || isPending) {
+            return;
+          }
+          if (kind === 'photo') {
+            setToCrop(picked);
+          } else {
             add.mutate(picked);
           }
         }}

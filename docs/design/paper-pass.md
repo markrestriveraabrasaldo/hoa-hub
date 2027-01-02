@@ -332,6 +332,14 @@ Mark chose this look from samples on January 1, 2027 (`add-announcements`, Look 
 - **The email.** Plain text, like the other emails of the app: the title, the first 300 characters, a link to the post, and the link that stops these emails.
 - Only tokens of the theme are used. Nothing here has a color, size or time of its own.
 
+### A picture before it is sent
+
+Mark chose this look from samples on January 2, 2027 (`add-photo-preview`).
+
+- **The preview.** In place of the dashed box, a box with a 1.5px line. At the top a tint tray with the picture as a print: a white edge of 7, turned by 1.4 degrees, with the shadow of something that lies on top. All of the picture shows, at most 270 high. At its corner is a round white button with two arrows for **See it larger**. Under it the name at 14 / 700 and the size with "not sent yet". Over an ink line at the bottom are **Change** and **Remove** with their icons, and **Crop** first where that is possible. A PDF is a white paper with a folded corner and a Pine label.
+- **Larger.** The picture over the whole screen on Pine, with **Close** at the top left.
+- **Crop.** The same Pine screen with **Cancel**. The frame has a white line and lines on the thirds, and what is outside it is darker. At the bottom on paper are three tiles, **Whole**, **Wide** and **Square**, one line on what the shape is for, the zoom slider and the main button **Use this photo**. The place of the slider stays free with Whole, so that the photo does not jump.
+
 ### Phone notifications and the Home Screen
 
 Mark chose the look of the Account page from samples on January 2, 2027 (`add-phone-notifications`), and the full pages later that day (`add-home-screen-guide`).

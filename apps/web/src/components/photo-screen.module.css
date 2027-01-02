@@ -1,0 +1,58 @@
+.screen {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.screen::backdrop {
+  background: var(--color-brand);
+}
+
+.inside {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 16px 10px;
+}
+
+.close {
+  flex: none;
+  min-height: var(--size-tap-min);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-button-size);
+  font-weight: 600;
+}
+
+.close:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.title {
+  margin: 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
