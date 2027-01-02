@@ -4,7 +4,6 @@ import { type BackTo, BackLink } from './back-link.tsx';
 import { InFrame } from './in-frame.ts';
 import { PageProblem } from './page-problem.tsx';
 import { PagePerson } from './page-person.ts';
-import { PageTop } from './page-top.ts';
 import styles from './screen.module.css';
 
 interface ScreenProps {
@@ -40,7 +39,6 @@ export function Screen({
   children,
 }: ScreenProps) {
   const isInFrame = use(InFrame);
-  const pageTop = use(PageTop);
   // A page that was opened from another one has the way back instead.
   const person = use(PagePerson);
   const isSaid = use(BarSays).includes(kicker ?? '');
@@ -69,8 +67,6 @@ export function Screen({
         </header>
       )}
       <main className={styles.main}>
-        {/* A page that fills the screen, such as a map, has no room for it. */}
-        {isFull ? null : pageTop}
         <PageProblem>{children}</PageProblem>
       </main>
     </div>

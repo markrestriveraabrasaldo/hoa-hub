@@ -332,13 +332,15 @@ Mark chose this look from samples on January 1, 2027 (`add-announcements`, Look 
 - **The email.** Plain text, like the other emails of the app: the title, the first 300 characters, a link to the post, and the link that stops these emails.
 - Only tokens of the theme are used. Nothing here has a color, size or time of its own.
 
-### Phone notifications (the card and its switches)
+### Phone notifications and the Home Screen
 
-Mark chose this look from samples on January 2, 2027 (`add-phone-notifications`, Look A).
+Mark chose the look of the Account page from samples on January 2, 2027 (`add-phone-notifications`), and the full pages later that day (`add-home-screen-guide`).
 
-- **The card.** The first sheet on the first page after sign-in, above what the page is about, never over it. A group called "Notifications on this phone": the bell on its tint circle beside one sentence, a caption about the locked screen, then the main button and "Not now" under each other. On a wide screen the text and the buttons stay within 440px.
-- **On an iPhone in Safari** the same card has two numbered steps on tint in place of the main button, and "Not now".
-- **On the Account page.** A group "Notifications" above "Emails". First this phone with its switch. Then "What to tell you about" in small mono capitals, and a row with an icon and a switch for each group. Last "Turn off everywhere" with an arrow, which asks first.
+- **A page that asks one thing.** It takes the whole screen in place of the first page after sign-in, on paper with no sheet and no menu. At the top a drawing 328 by 168 in Pine lines: a phone with the app on its Home Screen, or with a notification wider than the phone. Under it the question at 28 / 800, then what it is about, and at the bottom the main button over "Not now", within reach of a thumb. On a wide screen it is a column of 472 in the middle, and the buttons come right after the text.
+- **Notifications** ("Know right away"). A line for each kind of news, with its icon on a white circle, and a small line about the locked screen.
+- **The Home Screen.** On an iPhone a red-edged slip that starts with "Without it, no notifications." Android has no slip, because there it is not true.
+- **Where to press on an iPhone.** "Add it in three steps" under small mono capitals, then a white sheet with three rows: the number on a Pine circle, what to press with the words of the iPhone in bold, and how that button looks on a tint square. An arrow with "Start here" stands at the edge of the screen where the first button is, and moves three times.
+- **On the Account page.** A group "Notifications" above "Emails". First this phone with its switch. Then "What to tell you about" in small mono capitals, and a row with an icon and a switch for each group. Last "Turn off everywhere" with an arrow, which asks first. In a browser on an iPhone it has a red-edged slip and the main button "Show me how" in place of the switch.
 - **Off and blocked.** The circle of what is off is dashed and empty. A phone that does not allow notifications has no switch. It has the crossed bell and a red-edged slip that starts with "Blocked." and says where to allow them.
 
 ### Day bar and the way of a visitor

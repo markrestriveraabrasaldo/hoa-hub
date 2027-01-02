@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { DoneSlips } from '../../components/done-slip.tsx';
 import { Problem, useProblem } from '../../components/problem.tsx';
@@ -11,8 +11,8 @@ import { ApiError } from '../../lib/api-client.ts';
 import { useOpenApp } from '../../lib/opening.ts';
 import { addressIn, hoaInAddress } from '../../lib/page-hoa.ts';
 import { FROM_NOTIFICATION } from '../../lib/phone-news.ts';
+import { AskAfterSignIn } from './ask-after-sign-in.tsx';
 import { HoaPages } from './open-hoa-pages.tsx';
-import { AskAboutNotifications } from './notifications-card.tsx';
 import { SignInCodePage } from './sign-in-code-page.tsx';
 import { meQuery } from './use-me.ts';
 
@@ -32,6 +32,8 @@ export function RequireSignIn() {
 function SignedIn() {
   const me = useQuery(meQuery);
   const problem = useProblem(me);
+  // Here, so that opening another HOA does not ask for more.
+  const [hasAsked, setHasAsked] = useState(false);
   useOpenApp(me.data !== undefined || problem !== null);
 
   // Checked before old data, so a session that ended leaves nothing on screen.
@@ -63,9 +65,15 @@ function SignedIn() {
   }
   return (
     <HoaPages me={me.data}>
-      <AskAboutNotifications me={me.data}>
+      <AskAfterSignIn
+        me={me.data}
+        hasAsked={hasAsked}
+        onAsked={() => {
+          setHasAsked(true);
+        }}
+      >
         <Outlet />
-      </AskAboutNotifications>
+      </AskAfterSignIn>
     </HoaPages>
   );
 }

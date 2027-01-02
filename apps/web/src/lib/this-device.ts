@@ -1,4 +1,5 @@
 import { ApiError } from './api-client.ts';
+import { findShareButton } from './home-screen.ts';
 
 /**
  * What the browser of this device knows about notifications (Web Push). The
@@ -15,8 +16,8 @@ export interface DeviceAddress {
 
 export interface ThisDevice {
   /**
-   * `no` for a browser that cannot do it. `on_home_screen` for an iPhone in
-   * Safari, which can once the app is on the Home Screen.
+   * `no` for a browser that cannot do it. `on_home_screen` for a browser
+   * on an iPhone, which can once the app is on the Home Screen.
    */
   readonly canShow: 'yes' | 'on_home_screen' | 'no';
   /** What the person answered to the question of the phone. `default` is no answer yet. */
@@ -30,39 +31,27 @@ export interface ThisDevice {
 const WORKER_MS = 10_000;
 /** Signing out does not wait longer than this for the browser. */
 const ENDING_MS = 3000;
-/** The first iPhones that can do it. */
-const FIRST_IOS = 16.4;
-
-/** An app that was installed opens in a window of its own. iPhones say so in their own way. */
-export function isInstalledApp(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    ('standalone' in navigator && navigator.standalone === true)
-  );
-}
 
 /** The word for it in a sentence: `this phone`, or `this device` for anything else. */
 export function deviceWord(): 'phone' | 'device' {
   return /iPhone|Android.*Mobile/.test(navigator.userAgent) ? 'phone' : 'device';
 }
 
-/** Safari on an iPhone or iPad that is new enough, and not the app on its Home Screen. */
-function needsHomeScreen(): boolean {
-  const { userAgent, maxTouchPoints } = navigator;
-  // An iPad says it is a Mac. No Mac has a screen to touch.
-  const isApple =
-    /iPhone|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
-  // Only Safari itself has a version after its own name. Other browsers there have a name of their own too.
-  const version = /Version\/(\d+\.\d+)/.exec(userAgent)?.[1];
-  const isSafari = version !== undefined && !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS/.test(userAgent);
-  return isApple && isSafari && Number(version) >= FIRST_IOS && !isInstalledApp();
+/** Whether this device can show notifications and the person has not said yes or no to them. */
+export function canAskPhone(): boolean {
+  return canShowNotifications() && Notification.permission === 'default';
+}
+
+/** A browser on an iPhone cannot. The app on its Home Screen can. */
+export function canShowNotifications(): boolean {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
 /** What this device can do now, and whether it has an address. Asks the person nothing. */
 export async function readDevice(): Promise<ThisDevice> {
   const nothing = { permission: 'default', address: null, key: null } as const;
-  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
-    return { canShow: needsHomeScreen() ? 'on_home_screen' : 'no', ...nothing };
+  if (!canShowNotifications()) {
+    return { canShow: findShareButton() === null ? 'no' : 'on_home_screen', ...nothing };
   }
   const { permission } = Notification;
   const subscription = await currentSubscription();

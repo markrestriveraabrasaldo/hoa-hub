@@ -9,10 +9,8 @@ import {
   PEDRO_ACCOUNT,
   refused,
   signedIn,
-  signedInAsAdmin,
   signedInAsGuard,
   signedInAsProductOwner,
-  signedInToEstate,
   signedInWithRole,
   stubBackend,
 } from '../../test/open-app.tsx';
@@ -40,18 +38,11 @@ function state({
   });
 }
 const button = (name: string) => screen.getByRole('button', { name });
-const card = () => screen.queryByRole('heading', { name: /^Notifications on this/ });
 const part = async () =>
   within(
     (await screen.findByRole('heading', { name: 'Notifications' })).closest('section') ??
       document.body,
   );
-
-/** The app as it opens after sign-in. */
-const openFirst = (me = signedIn, reply = state()) => {
-  const backend = stubBackend({ 'GET auth/me': me, [STATE]: reply, [TURN_ON]: done });
-  return { ...openApp('/'), ...backend };
-};
 
 const start = (onWithKey: string, isThisOn: boolean) => {
   const phone = fakePhone({ permission: 'granted', onWithKey });
@@ -81,156 +72,6 @@ const openAccount = (reply = state({ isThisOn: true, devices: 2 }), me = signedI
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-});
-
-/** Task 2.2 of add-phone-notifications. */
-describe('the card that offers notifications', () => {
-  it('Card after sign-in: is on the first page, and asks the phone only after a press', async () => {
-    const phone = fakePhone();
-    const { user, sent, replies, address } = openFirst();
-    expect(
-      await screen.findByText(/Know right away when your visitor is at the gate/),
-    ).toBeVisible();
-    expect(
-      screen.getByText('A locked screen shows what happened, never a name or an amount.'),
-    ).toBeVisible();
-    expect(address()).toBe('/bills');
-    expect(phone.asked).toBe(0);
-    expect(sent[STATE]?.[0]).toEqual({});
-
-    replies[STATE] = state({ isThisOn: true });
-    await user.click(button('Turn on notifications'));
-
-    expect(
-      await screen.findByText(
-        /Notifications are on for this phone. You can change this on your Account page./,
-      ),
-    ).toBeVisible();
-    expect(phone.asked).toBe(1);
-    expect(phone.subscribedWith).toEqual([SERVER_KEY]);
-    expect(sent[TURN_ON]).toEqual([
-      { address: FIRST_ADDRESS, p256dh: 'the-public-key', auth: 'the-auth', again: false },
-    ]);
-    await waitFor(() => {
-      expect(card()).not.toBeInTheDocument();
-    });
-  });
-
-  it('Not now: is gone, and does not come back on this device', async () => {
-    fakePhone();
-    const first = openFirst();
-    await screen.findByText(/Know right away/);
-    await first.user.click(button('Not now'));
-    expect(card()).not.toBeInTheDocument();
-    first.close();
-
-    const second = openFirst();
-    await waitFor(() => {
-      expect(second.sent[STATE]).toBeDefined();
-    });
-    expect(await screen.findByRole('heading', { name: 'Bills' })).toBeVisible();
-    expect(card()).not.toBeInTheDocument();
-  });
-
-  it('iPhone in Safari: says how to add the app to the Home Screen, with no button that cannot work', async () => {
-    otherBrowser(iPhoneSafari('18.6'));
-    openFirst();
-    expect(
-      await screen.findByText(
-        'On an iPhone, notifications work once this app is on your Home Screen.',
-      ),
-    ).toBeVisible();
-    expect(screen.getByText('Add to Home Screen')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Turn on notifications' })).toBeNull();
-    expect(button('Not now')).toBeVisible();
-  });
-
-  it('Phone says no: the card is gone for good', async () => {
-    const phone = fakePhone();
-    phone.answer = 'denied';
-    const { user, sent } = openFirst();
-    await screen.findByText(/Know right away/);
-    await user.click(button('Turn on notifications'));
-    await waitFor(() => {
-      expect(card()).not.toBeInTheDocument();
-    });
-    expect(sent[TURN_ON]).toBeUndefined();
-    expect(phone.subscribedWith).toEqual([]);
-  });
-
-  it('says so when the phone could not do it, and can be pressed again', async () => {
-    const phone = fakePhone();
-    phone.worksOnline = false;
-    const { user, sent } = openFirst();
-    await screen.findByText(/Know right away/);
-    await user.click(button('Turn on notifications'));
-    expect(await screen.findByText(/This phone could not turn notifications on/)).toBeVisible();
-    expect(sent[TURN_ON]).toBeUndefined();
-
-    phone.worksOnline = true;
-    await user.click(button('Turn on notifications'));
-    expect(await screen.findByText(/Notifications are on for this phone/)).toBeVisible();
-    expect(card()).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ['an iPhone older than iOS 16.4', iPhoneSafari('16.3')],
-    ['another browser', 'Mozilla/5.0 (X11; Linux x86_64) Old/1.0'],
-  ])(
-    'Cannot show notifications: %s gets no card, and the server is not asked',
-    async (_, agent) => {
-      otherBrowser(agent);
-      const { sent } = openFirst();
-      expect(await screen.findByRole('heading', { name: 'Bills' })).toBeVisible();
-      expect(card()).not.toBeInTheDocument();
-      expect(sent[STATE]).toBeUndefined();
-    },
-  );
-
-  it.each([
-    ['a member', signedInWithRole('hoa_member', ['dues', 'gate_passes'])],
-    ['a Product Owner', signedInAsProductOwner],
-    ['an Estate Admin', signedInToEstate('estate_admin')],
-    ['a guard of an estate', signedInToEstate('security')],
-  ])(
-    'HOA where nobody turned it on: %s gets no card, and the server is not asked',
-    async (_, me) => {
-      fakePhone();
-      const { sent } = openFirst(me);
-      await screen.findAllByRole('heading');
-      expect(card()).not.toBeInTheDocument();
-      expect(sent[STATE]).toBeUndefined();
-    },
-  );
-
-  it.each([
-    ['guard', signedInAsGuard, ['announcements'], 'Know right away when your HOA posts news.'],
-    [
-      'admin',
-      signedInAsAdmin,
-      ['visitors', 'announcements'],
-      'Know right away when your visitor is at the gate or your HOA posts news.',
-    ],
-  ])('tells a %s about what they can get', async (_, me, groups, sentence) => {
-    fakePhone();
-    openFirst(me, state({ groups }));
-    expect(await screen.findByText(sentence)).toBeVisible();
-  });
-
-  it('is on no other page', async () => {
-    fakePhone();
-    const { sent } = stubBackend({
-      'GET auth/me': signedIn,
-      [STATE]: state(),
-      'GET auth/account': answer(PEDRO_ACCOUNT),
-    });
-    openApp('/account');
-    expect(
-      await screen.findByRole('switch', { name: 'Notifications on this phone' }),
-    ).toBeVisible();
-    expect(sent[STATE]).toBeDefined();
-    expect(card()).not.toBeInTheDocument();
-  });
 });
 
 /** Task 2.4. */
@@ -346,12 +187,18 @@ describe('notifications on the account page', () => {
     expect(shown.queryByRole('switch', { name: 'Notifications on this phone' })).toBeNull();
   });
 
-  it('has the two steps for an iPhone in Safari', async () => {
-    otherBrowser(iPhoneSafari('18.6'));
-    openAccount(state());
+  it('After Not now: warns on an iPhone, and leads to the steps and back', async () => {
+    otherBrowser(iPhoneSafari('26.1'));
+    const { user } = openAccount(state());
     const shown = await part();
-    expect(shown.getByText('Add to Home Screen')).toBeVisible();
+    expect(
+      shown.getByText('You get no notifications until this app is on your Home Screen.'),
+    ).toBeVisible();
     expect(shown.queryByRole('switch', { name: 'Notifications on this phone' })).toBeNull();
+    await user.click(shown.getByRole('link', { name: 'Show me how' }));
+    expect(await screen.findByRole('heading', { name: 'Add it in three steps' })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Back to your account' }));
+    expect(await screen.findByText('How you sign in')).toBeVisible();
   });
 
   it('says what the server refused, and shows what is true', async () => {

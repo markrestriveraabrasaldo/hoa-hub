@@ -23,6 +23,7 @@ import {
   RequireNotified,
   RequireRole,
 } from './features/auth/require-role.tsx';
+import { HomeScreenPage } from './features/auth/home-screen-guide.tsx';
 import { RequireSignIn } from './features/auth/require-sign-in.tsx';
 import { ResetPasswordPage } from './features/auth/reset-password-page.tsx';
 import { SignInPage } from './features/auth/sign-in-page.tsx';
@@ -123,6 +124,8 @@ export const routes: RouteObject[] = [
         errorElement: <ProblemPage />,
         children: [
           { path: '/', element: <HomePage /> },
+          // All of the screen, because it points at a button of the browser.
+          { path: '/account/home-screen', element: <HomeScreenPage /> },
           // A draft or an earlier version of the public pages as a page, without the menu around it.
           {
             path: '/app-pages/see/:version/:page',

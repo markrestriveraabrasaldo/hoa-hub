@@ -18,6 +18,7 @@ import '../../../docs/design/tokens/evening.css';
 import './base.css';
 import { NewVersion } from './components/new-version.tsx';
 import { followTaps } from './lib/follow-taps.ts';
+import { watchForOffer } from './lib/home-screen.ts';
 import { createQueryClient } from './lib/query-client.ts';
 import { routes } from './routes.tsx';
 
@@ -27,6 +28,7 @@ if (root === null) {
 }
 
 const router = createBrowserRouter(routes);
+watchForOffer();
 followTaps((address) => void router.navigate(address));
 
 createRoot(root).render(

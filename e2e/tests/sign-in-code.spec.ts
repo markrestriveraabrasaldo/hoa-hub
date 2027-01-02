@@ -33,6 +33,10 @@ test('a new admin sets up a sign-in code, and needs it at the next sign-in', asy
     viewport: page.viewportSize(),
     storageState: { cookies: [], origins: [] },
   });
+  // The page about notifications has its own test, which turns it on for this HOA.
+  await context.addInitScript(() => {
+    localStorage.setItem('hoa-hub.notifications-not-now', 'yes');
+  });
   const theirs = await context.newPage();
   let link = '';
   await expect(async () => {

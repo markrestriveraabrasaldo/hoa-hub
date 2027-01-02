@@ -86,6 +86,7 @@ const ICONS = {
       <circle pathLength="1" cx="19" cy="12" r="1.5" />
     </>
   ),
+  plus: <path pathLength="1" d="M4 4h16v16H4zM12 8v8M8 12h8" />,
   phone: (
     <path
       pathLength="1"
@@ -101,6 +102,7 @@ const ICONS = {
   ),
   pointer: <path pathLength="1" d="M5 3l14 8-6 2-3 6z" />,
   road: <path pathLength="1" d="M7 21L10 3M17 21L14 3M12 6v2M12 12v2M12 18v2" />,
+  share: <path pathLength="1" d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2" />,
   split: <path pathLength="1" d="M4 5h16v14H4zM12 5v14M4 12h16" />,
   undo: <path pathLength="1" d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3" />,
   pass: (

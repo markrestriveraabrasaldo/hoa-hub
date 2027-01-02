@@ -51,12 +51,15 @@ function fakePhone(endpoint: string): void {
   });
 }
 
+/** A device that was not asked anything yet. */
+const NEW_DEVICE = { storageState: { cookies: [], origins: [] } };
+
 async function signIn(page: Page, name: string): Promise<void> {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(`${name}@hoa-hub.test`);
   await page.getByLabel('Password', { exact: true }).fill('hoa-hub-local-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Main' }).waitFor();
+  await page.waitForURL((url) => url.pathname !== '/sign-in');
 }
 
 /** It starts off for every HOA, until a Product Owner turns it on. */
@@ -82,16 +85,20 @@ test('a member turns notifications on, turns a group off, and signs out', async 
   test.skip(project.name !== 'phone', 'The choices of a member count for all their devices.');
   await turnOnForHoa(browser);
 
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext(NEW_DEVICE)).newPage();
   await page.addInitScript(
     fakePhone,
     `https://hoa-hub-test.notify.windows.com/${String(Date.now())}`,
   );
   await signIn(page, 'maria.lopez');
-  await expect(page.getByRole('heading', { name: 'Notifications on this phone' })).toBeVisible();
+  // It takes the place of the first page, and not a part of it.
+  const question = page.getByRole('heading', { name: 'Know right away' });
+  await expect(question).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
   await page.getByRole('button', { name: 'Turn on notifications' }).click();
   await expect(page.getByText(/Notifications are on for this phone/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Notifications on this phone' })).toBeHidden();
+  await expect(question).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
   // Within the app, because the stand-in forgets everything when a page loads again.
   await page.getByRole('link', { name: 'Account', exact: true }).click();
@@ -113,4 +120,39 @@ test('a member turns notifications on, turns a group off, and signs out', async 
   expect(signOut.postData()).toContain('hoa-hub-test.notify.windows.com');
   expect((await signOut.response())?.status()).toBe(204);
   await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+// add-home-screen-guide, task 1.6.
+test('an iPhone shows where to press, with nothing cut off', async ({ browser }, { project }) => {
+  test.skip(project.name !== 'phone', 'It is about a phone.');
+  await turnOnForHoa(browser);
+  const context = await browser.newContext({
+    ...NEW_DEVICE,
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+    // What the smallest iPhone has left beside the bars of Safari.
+    viewport: { width: 320, height: 500 },
+  });
+  const page = await context.newPage();
+  // A browser on an iPhone does not have it. The app on its Home Screen does.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'PushManager');
+  });
+  await signIn(page, 'maria.lopez');
+  await expect(page.getByText(/Without it, no notifications/)).toBeVisible();
+  const isCutOff = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+  expect(await isCutOff()).toBe(false);
+  await page.getByRole('button', { name: 'Show me how' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByText('Start here')).toBeInViewport();
+  expect(await isCutOff()).toBe(false);
+  // The arrow lies over no step, also at the end of the page.
+  const notNow = page.getByRole('button', { name: 'Not now' });
+  await notNow.scrollIntoViewIfNeeded();
+  await notNow.click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await context.close();
 });

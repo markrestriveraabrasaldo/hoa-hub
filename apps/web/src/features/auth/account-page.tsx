@@ -20,7 +20,7 @@ import { AnnouncementEmails } from './announcement-emails.tsx';
 import { OfficeDrawer, OfficeRow } from './hoa-office.tsx';
 import { ROLE_NAMES } from './invite-rows.tsx';
 import { fetchOwnDetails, fetchOwnGates } from './member-api.ts';
-import { canHaveNotifications } from './notifications-card.tsx';
+import { canHaveNotifications } from './ask-after-sign-in.tsx';
 import { PasswordDrawer } from './password-drawer.tsx';
 import { PhoneNotifications } from './phone-notifications.tsx';
 import { placeOf } from './person-text.ts';
