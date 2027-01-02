@@ -348,10 +348,6 @@ Mark chose these looks from samples on January 2, 2027 (`prevent-lost-work-and-t
 - **Copy.** Each number stands in a box with a 1.5px line: the words of the HOA at the top, the number under them in the mono font, and **Copy** with its icon at the right. After pressing, the button is green with a check and "Copied" for a moment. Lines without a number are text.
 - **Leaving.** A white sheet from the bottom of a phone, in the middle on a computer. "Leave this payment?", one line on what is lost, **Stay here** as the main button and **Leave** in red under it.
 
-### Google button
-
-Mark chose this from a sample on January 2, 2027 (`recognizable-google-button`). "Sign in with Google" and "Continue with Google" are secondary buttons with Google's own logo at 20 before the words. The line (`#747775`) and the words (`#1f1f1f`) have the colors of Google's branding rules, and are the only ones in the app that are not tokens of the theme. The font stays ours. After a press the logo makes room for the turning circle, and the button says "Opening Google".
-
 ### Phone notifications and the Home Screen
 
 Mark chose the look of the Account page from samples on January 2, 2027 (`add-phone-notifications`), and the full pages later that day (`add-home-screen-guide`).
@@ -391,6 +387,10 @@ Tabs and the side menu stay where they are, so there is always a way on. When no
 ### Opening screen
 
 Pine, with a white gate of 144 by 144 in the middle: two leaves that swing on their outer edge. No name and no letter, because the name of the app is not decided. After 5 seconds one line comes in near the bottom: "Still starting up. This can take a minute." It is drawn in `apps/web/index.html`, before anything else has loaded.
+
+### Google button
+
+Mark chose this from a sample on January 2, 2027 (`recognizable-google-button`). "Sign in with Google" and "Continue with Google" are secondary buttons with Google's own logo at 20 before the words. The line (`#747775`) and the words (`#1f1f1f`) have the colors of Google's branding rules, and are the only ones in the app that are not tokens of the theme. The font stays ours. After a press the logo makes room for the turning circle, and the button says "Opening Google".
 
 ### App icon
 
