@@ -448,3 +448,7 @@ a.post:hover {
   font-size: var(--text-caption-size);
   line-height: 1.45;
 }
+
+.search {
+  margin-bottom: 16px;
+}

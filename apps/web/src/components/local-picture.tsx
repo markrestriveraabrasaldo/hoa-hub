@@ -3,6 +3,7 @@ import { type CSSProperties, useCallback } from 'react';
 interface LocalPictureProps {
   readonly file: File;
   readonly alt: string;
+  readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
   readonly onLoad?: (picture: HTMLImageElement) => void;
   /** This browser can't open it. */
@@ -10,7 +11,7 @@ interface LocalPictureProps {
 }
 
 /** A picture that is only on this device. It has an address for as long as it is shown. */
-export function LocalPicture({ file, alt, style, onLoad, onError }: LocalPictureProps) {
+export function LocalPicture({ file, alt, className, style, onLoad, onError }: LocalPictureProps) {
   const open = useCallback(
     (image: HTMLImageElement) => {
       const url = URL.createObjectURL(file);
@@ -26,6 +27,7 @@ export function LocalPicture({ file, alt, style, onLoad, onError }: LocalPicture
       ref={open}
       alt={alt}
       draggable={false}
+      className={className}
       style={style}
       onLoad={({ currentTarget }) => {
         onLoad?.(currentTarget);

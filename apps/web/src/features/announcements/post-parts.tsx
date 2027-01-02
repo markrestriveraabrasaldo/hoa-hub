@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { Arrow } from '../../components/arrow.tsx';
 import { Button } from '../../components/button.tsx';
+import { LocalPicture } from '../../components/local-picture.tsx';
 import { CloseLook } from '../../components/close-look.tsx';
 import { Leaf } from '../../components/leaf.tsx';
 import { PhotoPrint } from '../../components/photo-print.tsx';
@@ -158,13 +159,50 @@ export function PostPhoto({
   );
 }
 
+/** The photo of a post that was not sent yet. */
+function LocalPhoto({ file }: { readonly file: File }) {
+  return (
+    <div className={styles.photoBox}>
+      <LocalPicture file={file} alt="Attached to this announcement" className={styles.photo} />
+    </div>
+  );
+}
+
+/** A card is one link as a whole. Before the post is sent there is no page to open. */
+function Whole({
+  to,
+  className,
+  children,
+}: {
+  readonly to: string | undefined;
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
+  return to === undefined ? (
+    <div className={className}>{children}</div>
+  ) : (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 /** One post on the notice board: its own sheet, with the day as a calendar leaf (Look A). */
-export function PostCard({ post, to }: { readonly post: Post; readonly to: string }) {
+export function PostCard({
+  post,
+  to,
+  photo,
+}: {
+  readonly post: Post;
+  readonly to?: string;
+  /** In place of the saved one, for a post that was not sent yet. */
+  readonly photo?: File | undefined;
+}) {
   const className = [styles.post, post.isPinned && styles.pinned, post.isNew && styles.isNew]
     .filter(Boolean)
     .join(' ');
   return (
-    <Link to={to} className={className}>
+    <Whole to={to} className={className}>
       {post.isPinned ? <span className={styles.pin} /> : null}
       <div className={styles.head}>
         <Leaf day={post.postedOn} />
@@ -175,6 +213,7 @@ export function PostCard({ post, to }: { readonly post: Post; readonly to: strin
         </div>
       </div>
       <p className={styles.text}>{post.text}</p>
+      {photo === undefined ? null : <LocalPhoto file={photo} />}
       {post.hasPhoto ? <PostPhoto id={post.id} isOpened={false} /> : null}
       <div className={styles.foot}>
         <span>
@@ -186,7 +225,7 @@ export function PostCard({ post, to }: { readonly post: Post; readonly to: strin
           Read <Arrow points="on" />
         </b>
       </div>
-    </Link>
+    </Whole>
   );
 }
 
@@ -194,7 +233,16 @@ export function PostCard({ post, to }: { readonly post: Post; readonly to: strin
  * An opened post, as a letter from the HOA office. The text is drawn as plain
  * text: a web address in it cannot be pressed, and code in it does not run.
  */
-export function PostLetter({ post, hoaName }: { readonly post: Post; readonly hoaName: string }) {
+export function PostLetter({
+  post,
+  hoaName,
+  photo,
+}: {
+  readonly post: Post;
+  readonly hoaName: string;
+  /** In place of the saved one, for a post that was not sent yet. */
+  readonly photo?: File | undefined;
+}) {
   const signed = [
     `${hoaName} HOA office`,
     `posted ${formatDay(post.postedOn)}`,
@@ -214,6 +262,7 @@ export function PostLetter({ post, hoaName }: { readonly post: Post; readonly ho
       <div className={styles.body}>
         <p>{post.text}</p>
       </div>
+      {photo === undefined ? null : <LocalPhoto file={photo} />}
       {post.hasPhoto ? <PostPhoto id={post.id} /> : null}
       <p className={styles.sign}>{signed.join(' · ')}</p>
     </article>

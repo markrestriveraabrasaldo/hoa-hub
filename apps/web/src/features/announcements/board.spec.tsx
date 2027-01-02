@@ -93,6 +93,39 @@ describe('the announcements of a member or a guard', () => {
     expect(await card('No water on Saturday')).not.toHaveTextContent('New');
   });
 
+  it('Search: finds a post by a word, and says so when there is none', async () => {
+    stubBackend({
+      'GET auth/me': signedIn,
+      [COUNT]: count(0),
+      [LIST]: page([WATER, POOL]),
+      [`${LIST}&search=pool`]: page([POOL]),
+      [`${LIST}&search=pools`]: page([]),
+    });
+    const { user } = openApp('/announcements');
+    expect(await card('No water on Saturday')).toBeVisible();
+    const field = screen.getByLabelText('Search announcements');
+
+    await user.type(field, 'pool');
+    expect(await screen.findByText('1 with “pool”.')).toBeVisible();
+    expect(screen.queryByText('No water on Saturday')).not.toBeInTheDocument();
+
+    await user.type(field, 's');
+    expect(await screen.findByText('No announcement has “pools” in it.')).toBeVisible();
+
+    // The same field all along, also while the whole list comes back.
+    await user.clear(field);
+    expect(await card('No water on Saturday')).toBeVisible();
+    expect(field).toBeInTheDocument();
+  });
+
+  it('Search: is not there while nothing was posted', async () => {
+    stubBackend({ 'GET auth/me': signedIn, [COUNT]: count(0), [LIST]: page([]) });
+    openApp('/announcements');
+
+    expect(await screen.findByText(/has not posted anything yet/)).toBeVisible();
+    expect(screen.queryByLabelText('Search announcements')).not.toBeInTheDocument();
+  });
+
   it('says which post is pinned and which is Important, and when one was edited', async () => {
     stubBackend({
       'GET auth/me': signedIn,

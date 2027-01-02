@@ -264,6 +264,52 @@ describe('the announcements of an HOA Admin', () => {
     expect(sent[SEND]).toBeUndefined();
   });
 
+  it('Preview: shows the post as residents will see it, on the list and opened, and sends nothing', async () => {
+    const { sent } = stubBackend({ 'GET auth/me': signedInAsAdmin, [FACTS]: facts() });
+    const { user } = openApp('/announcements/new');
+    await user.type(await screen.findByLabelText('Title'), 'No water on Saturday');
+
+    await user.click(button('See it first'));
+    expect(screen.getByText('Write a title and a text first.')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Text'), 'Please store water.');
+    await user.upload(screen.getByLabelText('Add one photo'), photo());
+    await user.click(screen.getByRole('switch', { name: 'Important' }));
+    await user.click(button('See it first'));
+
+    const preview = within(screen.getByRole('dialog', { name: 'What residents will see' }));
+    expect(preview.getByRole('heading', { name: 'No water on Saturday' })).toBeVisible();
+    expect(preview.getByText('Important')).toBeVisible();
+    expect(preview.getByText('Posted Jan 2, 2027')).toBeVisible();
+    expect(preview.getByAltText('Attached to this announcement')).toBeVisible();
+    // There is no page to open yet.
+    expect(preview.queryByRole('link')).not.toBeInTheDocument();
+
+    await user.click(preview.getByRole('radio', { name: 'When opened' }));
+    expect(preview.getByText(/HOA office · posted Jan 2, 2027/)).toBeVisible();
+    expect(preview.getByText('Nothing is posted yet.')).toBeVisible();
+
+    await user.click(preview.getByRole('button', { name: 'Close' }));
+    expect(screen.getByLabelText('Title')).toHaveValue('No water on Saturday');
+    expect(screen.queryByText('Write a title and a text first.')).not.toBeInTheDocument();
+    expect(sent[SEND]).toBeUndefined();
+  });
+
+  it('Search: looks in the part that is open', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [ENDED]: page([WATER]),
+      [`${ENDED}&search=pool`]: page([]),
+    });
+    const { user } = openApp('/announcements/ended');
+    expect(await card('No water on Saturday')).toBeVisible();
+
+    await user.type(screen.getByLabelText('Search announcements'), 'pool');
+
+    expect(await screen.findByText('No announcement here has “pool” in it.')).toBeVisible();
+  });
+
   it('Missing or too long: says at the field what to change', async () => {
     stubBackend({
       'GET auth/me': signedInAsAdmin,

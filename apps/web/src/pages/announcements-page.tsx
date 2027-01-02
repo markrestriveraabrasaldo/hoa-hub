@@ -90,7 +90,7 @@ export function NewAnnouncementPage() {
   }
   return (
     <DeskPage title="New announcement" summary="It goes out as soon as you post it" back={LIST}>
-      <NewPostForm />
+      <NewPostForm hoaName={me.membership.hoaName} />
     </DeskPage>
   );
 }
