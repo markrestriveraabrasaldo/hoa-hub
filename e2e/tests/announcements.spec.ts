@@ -38,6 +38,12 @@ async function post(
     await admin.getByRole('radio', { name: /Residents only/ }).check();
   }
   await expect(admin.getByText('Do not name residents.')).toBeVisible();
+  await admin.getByRole('button', { name: 'See it first' }).click();
+  const preview = admin.getByRole('dialog', { name: 'What residents will see' });
+  await expect(preview.getByRole('heading', { name: title })).toBeVisible();
+  await preview.getByRole('radio', { name: 'When opened' }).check();
+  await expect(preview.getByText(text)).toBeVisible();
+  await preview.getByRole('button', { name: 'Close' }).click();
   await admin.getByRole('button', { name: 'Post announcement' }).click();
   await admin.getByRole('button', { name: 'Post now' }).click();
   await expect(admin.getByRole('heading', { level: 2, name: title })).toBeVisible();
@@ -97,6 +103,11 @@ test('an admin posts, a member reads it, and a guard does not see a post for res
   await expect(letter.getByRole('heading', { level: 2, name: forAll })).toBeVisible();
   await expect(letter.getByText(/See https:\/\/example\.test\/stickers/)).toBeVisible();
   await expect(letter.getByRole('link')).toHaveCount(0);
+  // An older post is found by a word in it.
+  await member.getByRole('link', { name: 'Back to announcements' }).click();
+  await member.getByLabel('Search announcements').fill(`clubhouse ${stamp}`);
+  await expect(member.getByRole('link', { name: new RegExp(forResidents) })).toBeVisible();
+  await expect(member.getByRole('link', { name: new RegExp(forAll) })).toHaveCount(0);
   await member.context().close();
 
   // A guard has the one for everyone, and nothing of the one for residents.

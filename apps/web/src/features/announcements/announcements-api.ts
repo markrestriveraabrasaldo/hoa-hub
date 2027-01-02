@@ -82,9 +82,18 @@ export interface Place {
 const linkView = z.object({ hoaName: z.string(), isStopped: z.boolean() });
 export type StopLinkView = z.infer<typeof linkView>;
 
-/** One page of posts. What is on it counts as seen by the person from then on. */
-export function fetchPosts(part: 'showing' | 'ended', page: number, signal?: AbortSignal) {
-  const query = new URLSearchParams({ part, page: String(page) });
+/** One page of posts, or of those with every word of the search in them. What is on it counts as seen by the person from then on. */
+export function fetchPosts(
+  part: 'showing' | 'ended',
+  page: number,
+  search: string,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({
+    part,
+    page: String(page),
+    ...(search === '' ? {} : { search }),
+  });
   return apiGet(`announcements?${query.toString()}`, postPage, signal);
 }
 

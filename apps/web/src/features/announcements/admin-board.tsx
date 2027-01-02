@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { Arrow } from '../../components/arrow.tsx';
 import { ButtonLink } from '../../components/button.tsx';
@@ -11,6 +10,7 @@ import { formatDay } from '../../lib/dates.ts';
 import { type AdminPost, fetchPosts, type Post, POSTS_A_PAGE } from './announcements-api.ts';
 import styles from './announcements.module.css';
 import { ForWhom, NoPosts, ReaderChip } from './post-parts.tsx';
+import { PostSearch, usePostSearch } from './post-search.tsx';
 
 /** How many of the people who may see a post have seen it. A count, never names. */
 export function Seen({ admin: { seenBy } }: Pick<AdminPost, 'admin'>) {
@@ -46,10 +46,10 @@ export function endLine({ endsOn, admin }: Post): string {
 
 /** The posts of the HOA as its admins see them: what shows now, or what has ended. */
 export function AdminBoard({ part }: { readonly part: 'showing' | 'ended' }) {
-  const [page, setPage] = useState(1);
+  const { page, setPage, search, isSearching, onType } = usePostSearch();
   const posts = useQuery({
-    queryKey: ['announcements', 'list', part, page],
-    queryFn: ({ signal }) => fetchPosts(part, page, signal),
+    queryKey: ['announcements', 'list', part, search, page],
+    queryFn: ({ signal }) => fetchPosts(part, page, search, signal),
     placeholderData: keepPreviousData,
   });
   return (
@@ -61,9 +61,12 @@ export function AdminBoard({ part }: { readonly part: 'showing' | 'ended' }) {
           { to: '/announcements/ended', label: 'Ended' },
         ]}
       />
+      <PostSearch posts={posts} isSearching={isSearching} onType={onType} />
       <Loaded query={posts} shape="stubs">
         {({ items, total }) =>
-          total === 0 ? (
+          total === 0 && search !== '' ? (
+            <p className={styles.intro}>{`No announcement here has “${search}” in it.`}</p>
+          ) : total === 0 ? (
             part === 'showing' ? (
               <NoPosts
                 action={<ButtonLink to="/announcements/new">Write the first one</ButtonLink>}

@@ -126,8 +126,16 @@ export type EditInput = z.infer<typeof editSchema>;
 export const listSchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(100_000).default(1),
   part: z.enum(['showing', 'ended']).default('showing'),
+  search: z.string().trim().max(100).default(''),
 });
 export type ListInput = z.infer<typeof listSchema>;
+
+/** Matches a post whose title and text together hold every word of the search. */
+function holdsWords(search: string): SQL | undefined {
+  const words = search.split(/\s+/).filter((word) => word !== '');
+  const written = sql`lower(${announcements.title} || ' ' || ${announcements.body})`;
+  return and(...words.map((word) => sql`position(lower(${word}) in ${written}) > 0`));
+}
 
 /** A post as everyone who may see it gets it. It never says who has seen it. */
 export interface PostView {
@@ -277,7 +285,7 @@ export class AnnouncementsService implements OnModuleInit {
   }
 
   /** One page of posts, the pinned one first and then the newest. What is on it counts as seen by the caller. */
-  list(caller: Caller, { page, part }: ListInput, now = new Date()): Promise<PostList> {
+  list(caller: Caller, { page, part, search }: ListInput, now = new Date()): Promise<PostList> {
     const reader = readerOf(caller);
     const { role } = reader;
     if (part === 'ended' && role !== 'hoa_admin') {
@@ -292,6 +300,7 @@ export class AnnouncementsService implements OnModuleInit {
             ? ended(today)
             : showing(today)
           : readableBy(reader, today),
+        holdsWords(search),
       );
       const items = await readPosts(data, caller, which, today, {
         limit: POSTS_A_PAGE,

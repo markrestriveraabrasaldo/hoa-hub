@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
@@ -15,7 +15,7 @@ import { Switch } from '../../components/switch.tsx';
 import { TextArea } from '../../components/text-area.tsx';
 import { TextField } from '../../components/text-field.tsx';
 import { ApiError } from '../../lib/api-client.ts';
-import { fieldError, generalError } from '../../lib/form.ts';
+import { fieldError, generalError, textOf } from '../../lib/form.ts';
 import {
   type Audience,
   AUDIENCES,
@@ -44,6 +44,7 @@ import {
   residentsText,
 } from './places.ts';
 import { PostPhoto, readerRows } from './post-parts.tsx';
+import { Preview } from './preview.tsx';
 
 const FIELDS = ['title', 'text', 'photo', 'audience', 'places', 'endsOn'];
 const PHOTO_HINT = 'Optional. One JPEG or PNG of at most 10 MB.';
@@ -69,7 +70,7 @@ const placesQuestion = (residents: number) =>
     : `Post this to ${residentsText(residents)} now?`;
 
 /** The form of a new post, once it is known how many people it reaches and how many Important posts are left today. */
-export function NewPostForm() {
+export function NewPostForm({ hoaName }: { readonly hoaName: string }) {
   const facts = useQuery({
     queryKey: ['announcements', 'about-new'],
     queryFn: ({ signal }) => fetchNewPostFacts(signal),
@@ -84,6 +85,7 @@ export function NewPostForm() {
     <Loaded query={facts}>
       {(loaded) => (
         <NewPost
+          hoaName={hoaName}
           facts={loaded}
           places={places.data}
           placesFailed={places.isError && places.data === undefined}
@@ -96,12 +98,14 @@ export function NewPostForm() {
 }
 
 function NewPost({
+  hoaName,
   facts,
   places,
   placesFailed,
   placesBusy,
   onPlacesAgain,
 }: {
+  readonly hoaName: string;
   readonly facts: NewPostFacts;
   readonly places: PlaceChoices | undefined;
   readonly placesFailed: boolean;
@@ -120,6 +124,10 @@ function NewPost({
   const [isImportant, setIsImportant] = useState(false);
   // The button was pressed once, and the form asks whether to post it to that many people.
   const [asks, setAsks] = useState(false);
+  const page = useRef<HTMLFormElement>(null);
+  const [preview, setPreview] = useState<Post>();
+  // The preview was asked for before there was anything to show.
+  const [lacksWords, setLacksWords] = useState(false);
   const sending = useMutation({
     mutationFn: (form: FormData) => sendPost(withPhoto(form, photo)),
     onSuccess: async (id) => {
@@ -140,164 +148,211 @@ function NewPost({
   const open = places === undefined ? [] : pickable(places);
   const picked = pressed.filter((place) => open.some((one) => isSame(one, place)));
 
+  const showPreview = () => {
+    const form = new FormData(page.current ?? undefined);
+    const title = textOf(form, 'title').trim();
+    const text = textOf(form, 'text').trim();
+    const endsOn = textOf(form, 'endsOn');
+    setLacksWords(title === '' || text === '');
+    if (title !== '' && text !== '') {
+      setPreview({
+        id: 0,
+        title,
+        text,
+        // It is still on this device.
+        hasPhoto: false,
+        isPinned: false,
+        isImportant,
+        postedOn: facts.today,
+        editedOn: null,
+        endsOn: endsOn === '' ? null : endsOn,
+        isNew: true,
+        places: toPlaces === undefined ? [] : pickedNames(toPlaces, picked),
+      });
+    }
+  };
+
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!asks) {
-          sending.reset();
-          const nothing = audience === 'places' && picked.length === 0;
-          setMisses(nothing);
-          setAsks(!nothing);
-          return;
-        }
-        const form = new FormData(event.currentTarget);
-        form.set('important', String(isImportant));
-        form.set('requestKey', requestKey);
-        if (audience === 'places') {
-          form.set('places', JSON.stringify(picked));
-          form.set('guardsSee', String(guardsSee));
-        }
-        sending.mutate(form);
-      }}
-    >
-      <LeaveQuestion
-        what="announcement"
-        isChanged={photo !== undefined || isImportant || guardsSee || pressed.length > 0}
-      />
-      <Sheets>
-        <Sheet title="What you want to say">
-          <div className={styles.form}>
-            <Words error={error} />
-            <PhotoField
-              cropHint="Fills the notice board."
-              label={photo === undefined ? 'Add one photo' : 'Choose another photo'}
-              accept="image/jpeg,image/png"
-              hint={PHOTO_HINT}
-              picked={photo}
-              onPick={setPhoto}
-              error={fieldError(error, 'photo')}
-            />
-          </div>
-        </Sheet>
-        <Sheet title="How it goes out">
-          <div className={styles.form}>
-            <RadioField
-              legend="Who sees it"
-              name="audience"
-              look="list"
-              picked={audience}
-              onPick={(value) => {
-                setAudience(AUDIENCES.find((one) => one === value) ?? 'everyone');
-              }}
-              choices={[
-                {
-                  value: 'everyone',
-                  label: 'Everyone',
-                  line: `Residents, guards and admins · ${peopleText(facts.readers.everyone)}`,
-                },
-                {
-                  value: 'residents',
-                  label: 'Residents only',
-                  line: `The guards do not see it · ${peopleText(facts.readers.residents)}`,
-                },
-                ...(places !== undefined && hasPlaces(places)
-                  ? [
-                      {
-                        value: 'places',
-                        label: places.areas.length === 1 ? 'Some blocks' : 'Some phases or blocks',
-                        line: 'Only the residents who live there',
-                      },
-                    ]
-                  : []),
-              ]}
-              error={fieldError(error, 'audience')}
-            />
-            {placesFailed ? (
-              <div>
-                <p className={styles.hint}>
-                  Your phases and blocks did not load. You can still post to everyone or to all
-                  residents.
-                </p>
-                <Button kind="quiet" busy={placesBusy} onPress={onPlacesAgain}>
-                  Load them again
-                </Button>
-              </div>
-            ) : null}
-            {toPlaces === undefined ? null : (
-              <PlacesField
-                choices={toPlaces}
-                picked={picked}
-                onPick={(next) => {
-                  setPressed(next);
-                  setMisses(false);
-                  setAsks(false);
-                }}
-                guardsSee={guardsSee}
-                onGuards={setGuardsSee}
-                error={misses ? 'Choose at least one phase or block.' : fieldError(error, 'places')}
+    <>
+      <form
+        ref={page}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!asks) {
+            sending.reset();
+            const nothing = audience === 'places' && picked.length === 0;
+            setMisses(nothing);
+            setAsks(!nothing);
+            return;
+          }
+          const form = new FormData(event.currentTarget);
+          form.set('important', String(isImportant));
+          form.set('requestKey', requestKey);
+          if (audience === 'places') {
+            form.set('places', JSON.stringify(picked));
+            form.set('guardsSee', String(guardsSee));
+          }
+          sending.mutate(form);
+        }}
+      >
+        <LeaveQuestion
+          what="announcement"
+          isChanged={photo !== undefined || isImportant || guardsSee || pressed.length > 0}
+        />
+        <Sheets>
+          <Sheet title="What you want to say">
+            <div className={styles.form}>
+              <Words error={error} />
+              <PhotoField
+                cropHint="Fills the notice board."
+                label={photo === undefined ? 'Add one photo' : 'Choose another photo'}
+                accept="image/jpeg,image/png"
+                hint={PHOTO_HINT}
+                picked={photo}
+                onPick={setPhoto}
+                error={fieldError(error, 'photo')}
               />
-            )}
-            <div className={styles.switchRow}>
-              <div>
-                <p className={styles.label}>Important</p>
-                <p className={styles.hint}>
-                  {facts.importantLeft === 0
-                    ? 'Your HOA has posted 3 Important announcements today. The next one can go out tomorrow.'
-                    : `Also emailed, once, to everyone who sees it. ${String(facts.importantLeft)} of 3 left today.`}
-                </p>
-              </div>
-              {facts.importantLeft === 0 ? null : (
-                <Switch
-                  label="Important"
-                  isOn={isImportant}
-                  onSwitch={() => {
-                    setIsImportant(!isImportant);
+            </div>
+          </Sheet>
+          <Sheet title="How it goes out">
+            <div className={styles.form}>
+              <RadioField
+                legend="Who sees it"
+                name="audience"
+                look="list"
+                picked={audience}
+                onPick={(value) => {
+                  setAudience(AUDIENCES.find((one) => one === value) ?? 'everyone');
+                }}
+                choices={[
+                  {
+                    value: 'everyone',
+                    label: 'Everyone',
+                    line: `Residents, guards and admins · ${peopleText(facts.readers.everyone)}`,
+                  },
+                  {
+                    value: 'residents',
+                    label: 'Residents only',
+                    line: `The guards do not see it · ${peopleText(facts.readers.residents)}`,
+                  },
+                  ...(places !== undefined && hasPlaces(places)
+                    ? [
+                        {
+                          value: 'places',
+                          label:
+                            places.areas.length === 1 ? 'Some blocks' : 'Some phases or blocks',
+                          line: 'Only the residents who live there',
+                        },
+                      ]
+                    : []),
+                ]}
+                error={fieldError(error, 'audience')}
+              />
+              {placesFailed ? (
+                <div>
+                  <p className={styles.hint}>
+                    Your phases and blocks did not load. You can still post to everyone or to all
+                    residents.
+                  </p>
+                  <Button kind="quiet" busy={placesBusy} onPress={onPlacesAgain}>
+                    Load them again
+                  </Button>
+                </div>
+              ) : null}
+              {toPlaces === undefined ? null : (
+                <PlacesField
+                  choices={toPlaces}
+                  picked={picked}
+                  onPick={(next) => {
+                    setPressed(next);
+                    setMisses(false);
+                    setAsks(false);
                   }}
+                  guardsSee={guardsSee}
+                  onGuards={setGuardsSee}
+                  error={
+                    misses ? 'Choose at least one phase or block.' : fieldError(error, 'places')
+                  }
                 />
               )}
-            </div>
-            <EndDate today={facts.today} error={fieldError(error, 'endsOn')} />
-            <Note>
-              <b>Do not name residents.</b> Everyone you choose above can read this, and the audit
-              trail keeps who posted it.
-            </Note>
-            {warning === null ? null : <Warning>{warning}</Warning>}
-            {asks ? (
-              <AskFirst
-                question={
-                  audience === 'places'
-                    ? placesQuestion(toPlaces === undefined ? 0 : reachOf(toPlaces, picked))
-                    : `Post this to ${peopleText(facts.readers[audience])} now?`
-                }
-                yes="Post now"
-                busy={sending.isPending}
-                onNo={() => {
-                  setAsks(false);
-                }}
-              >
-                {toPlaces === undefined ? null : (
+              <div className={styles.switchRow}>
+                <div>
+                  <p className={styles.label}>Important</p>
                   <p className={styles.hint}>
-                    For <b>{placesText(pickedNames(toPlaces, picked))}</b>.{' '}
-                    {guardsSee
-                      ? `${guardsText(toPlaces.guards)} of your HOA ${toPlaces.guards === 1 ? 'sees' : 'see'} it too.`
-                      : 'Guards do not see it.'}
+                    {facts.importantLeft === 0
+                      ? 'Your HOA has posted 3 Important announcements today. The next one can go out tomorrow.'
+                      : `Also emailed, once, to everyone who sees it. ${String(facts.importantLeft)} of 3 left today.`}
                   </p>
+                </div>
+                {facts.importantLeft === 0 ? null : (
+                  <Switch
+                    label="Important"
+                    isOn={isImportant}
+                    onSwitch={() => {
+                      setIsImportant(!isImportant);
+                    }}
+                  />
                 )}
-                <p className={styles.hint}>
-                  {isImportant ? 'It is emailed at once. ' : ''}
-                  After posting you can still change the title, the text, the photo and the end
-                  date, but not who sees it or Important.
-                </p>
-              </AskFirst>
-            ) : (
-              <Button>Post announcement</Button>
-            )}
-          </div>
-        </Sheet>
-      </Sheets>
-    </form>
+              </div>
+              <EndDate today={facts.today} error={fieldError(error, 'endsOn')} />
+              <Note>
+                <b>Do not name residents.</b> Everyone you choose above can read this, and the audit
+                trail keeps who posted it.
+              </Note>
+              {warning === null ? null : <Warning>{warning}</Warning>}
+              {asks ? (
+                <AskFirst
+                  question={
+                    audience === 'places'
+                      ? placesQuestion(toPlaces === undefined ? 0 : reachOf(toPlaces, picked))
+                      : `Post this to ${peopleText(facts.readers[audience])} now?`
+                  }
+                  yes="Post now"
+                  busy={sending.isPending}
+                  onNo={() => {
+                    setAsks(false);
+                  }}
+                >
+                  {toPlaces === undefined ? null : (
+                    <p className={styles.hint}>
+                      For <b>{placesText(pickedNames(toPlaces, picked))}</b>.{' '}
+                      {guardsSee
+                        ? `${guardsText(toPlaces.guards)} of your HOA ${toPlaces.guards === 1 ? 'sees' : 'see'} it too.`
+                        : 'Guards do not see it.'}
+                    </p>
+                  )}
+                  <p className={styles.hint}>
+                    {isImportant ? 'It is emailed at once. ' : ''}
+                    After posting you can still change the title, the text, the photo and the end
+                    date, but not who sees it or Important.
+                  </p>
+                </AskFirst>
+              ) : (
+                <>
+                  {lacksWords ? <Warning>Write a title and a text first.</Warning> : null}
+                  <Button kind="secondary" onPress={showPreview}>
+                    See it first
+                  </Button>
+                  <Button>Post announcement</Button>
+                </>
+              )}
+            </div>
+          </Sheet>
+        </Sheets>
+      </form>
+      {/* Not in the form, where Enter on one of its choices would send it. */}
+      {preview === undefined ? null : (
+        <Preview
+          post={preview}
+          photo={photo}
+          hoaName={hoaName}
+          onClose={() => {
+            setPreview(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }
 

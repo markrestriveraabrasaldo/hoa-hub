@@ -467,6 +467,44 @@ describe('announcements of an HOA', () => {
       );
     });
 
+    it('Search: finds posts by words of the title or the text, and only those the reader may see', async () => {
+      await post({ title: 'No water on Saturday', text: 'The main line is repaired.' });
+      await post({
+        title: 'General assembly',
+        text: 'Bring your own WATER.',
+        audience: 'residents',
+      });
+      const old = await post({ title: 'Water tank cleaned', text: 'Done.' });
+      await end(old);
+      await post({ title: 'The pool is closed', text: '100% sure.' });
+      await send({ title: 'Water in Riverside' }, liza);
+
+      expect(await titles(juan, '?search=water')).toEqual([
+        'General assembly',
+        'No water on Saturday',
+      ]);
+      expect(await titles(rico, '?search=water')).toEqual(['No water on Saturday']);
+      expect(await titles(juan, '?search=line%20WATER')).toEqual(['No water on Saturday']);
+      expect(await titles(maria, '?part=ended&search=water')).toEqual(['Water tank cleaned']);
+      expect(await titles(juan, '?search=%25')).toEqual(['The pool is closed']);
+      expect(await list(juan, '?search=elevator')).toMatchObject({ items: [], total: 0 });
+      // What someone looks for stays between them and the list.
+      expect(JSON.stringify(testApp.logged)).not.toMatch(/elevator/);
+    });
+
+    it('Search: counts only what was listed as seen, and refuses a text that is too long', async () => {
+      await post({ title: 'No water on Saturday' });
+      await post({ title: 'The pool is closed', text: 'Until Thursday.' });
+
+      await list(juan, '?search=water');
+
+      expect(await newCount(juan)).toBe(1);
+      const long = await testApp.send('GET', `announcements?search=${'a'.repeat(101)}`, {
+        cookie: juan.cookie,
+      });
+      expect(long.status).toBe(400);
+    });
+
     it('Seen', async () => {
       const id = await post();
       await list(juan);
