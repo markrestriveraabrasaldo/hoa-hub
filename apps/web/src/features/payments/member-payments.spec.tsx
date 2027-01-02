@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { userEvent } from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   answer,
   done,
@@ -103,10 +103,28 @@ describe('paying', () => {
 
     expect(await heading('Submit payment')).toBeVisible();
     expect(address()).toBe('/bills/pay');
-    expect(await screen.findByText(/GCash: 0917 000 0000/)).toHaveTextContent('Cash: admin office');
+    expect(await screen.findByText('0917 000 0000')).toBeVisible();
+    expect(screen.getByText('Cash: admin office')).toBeVisible();
     expect(screen.getByLabelText('Amount paid')).toHaveAccessibleDescription(
       'Owed now: ₱1,500.00.',
     );
+  });
+
+  it('Copy a number: copies only the number, and says so', async () => {
+    const { user } = open('/bills/pay');
+    await user.click(await screen.findByRole('button', { name: 'Copy 0917 000 0000' }));
+    expect(await screen.findByText('0917 000 0000 is copied.')).toBeInTheDocument();
+    expect(screen.getByText('Copied')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe('09170000000');
+    expect(screen.getAllByRole('button', { name: /^Copy/ })).toHaveLength(1);
+  });
+
+  it('Cannot copy: says to do it by hand', async () => {
+    const { user } = open('/bills/pay');
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('No'));
+    await user.click(await screen.findByRole('button', { name: 'Copy 0917 000 0000' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be copied');
+    expect(screen.queryByText('Copied')).toBeNull();
   });
 
   it('says that the HOA asks for the full amount', async () => {
@@ -395,5 +413,75 @@ describe('the credit of a lot', () => {
       'GCash₱500.00sent back Dec 20, 2026 · GC-9',
     );
     expect(screen.queryByRole('button', { name: /Reverse/ })).toBeNull();
+  });
+});
+
+const question = () => screen.queryByRole('dialog', { name: 'Leave this payment?' });
+const back = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('link', { name: 'Back to bills' }));
+};
+/** Whether the tab closes without a question. */
+const closes = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+describe('leaving the form', () => {
+  it('Nothing typed: leaves at once', async () => {
+    const { user, address } = open('/bills/pay');
+    await screen.findByLabelText('Amount paid');
+    await back(user);
+    await waitFor(() => {
+      expect(address()).toBe('/bills');
+    });
+  });
+
+  it('Something typed: asks first, and staying keeps it', async () => {
+    const { user, address } = open('/bills/pay');
+    await user.type(await screen.findByLabelText('Amount paid'), '1500');
+    await back(user);
+    expect(question()).toBeVisible();
+    await press(user, 'Stay here');
+    expect(question()).toBeNull();
+    expect(address()).toBe('/bills/pay');
+    expect(screen.getByLabelText('Amount paid')).toHaveValue('1500');
+
+    await back(user);
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    expect(question()).toBeNull();
+
+    await back(user);
+    await press(user, 'Leave');
+    await waitFor(() => {
+      expect(address()).toBe('/bills');
+    });
+  });
+
+  it('Only a receipt, or only a day: asks too', async () => {
+    const { user } = open('/bills/pay');
+    await user.upload(await screen.findByLabelText('Add receipt photo'), photo());
+    await back(user);
+    expect(question()).toBeVisible();
+    await press(user, 'Stay here');
+    await press(user, 'Remove');
+    await pickDate(user, 'Date paid', '2026-12-11');
+    await back(user);
+    expect(question()).toBeVisible();
+  });
+
+  it('Typed and taken out again: leaves at once', async () => {
+    const { user, address } = open('/bills/pay');
+    const amount = await screen.findByLabelText('Amount paid');
+    await user.type(amount, '15');
+    await user.clear(amount);
+    await back(user);
+    await waitFor(() => {
+      expect(address()).toBe('/bills');
+    });
+  });
+
+  it('Closing the tab: lets the browser ask, only when something was typed', async () => {
+    const { user } = open('/bills/pay');
+    const amount = await screen.findByLabelText('Amount paid');
+    expect(closes()).toBe(true);
+    await user.type(amount, '1500');
+    expect(closes()).toBe(false);
   });
 });

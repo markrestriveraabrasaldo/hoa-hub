@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -97,6 +97,8 @@ describe('the payments to review', () => {
   });
 });
 
+const largeReceipt = () => screen.getByRole('img', { name: 'Receipt from the member, large' });
+
 describe('deciding on a payment', () => {
   it('gives a payment approved earlier its small stamp', async () => {
     open('/payments/7', { [REVIEW]: answer({ ...PAYMENT, status: 'approved' }) });
@@ -150,6 +152,32 @@ describe('deciding on a payment', () => {
         referenceNumber: 'CASH',
         note: 'Paid at the office',
       });
+    });
+  });
+
+  it('Receipt larger: shows it over what the member typed, and zooms in', async () => {
+    const { user } = open('/payments/7', { [REVIEW]: answer(PHOTO) });
+    await user.click(await screen.findByRole('button', { name: 'See it larger' }));
+    const large = within(screen.getByRole('dialog', { name: /^Receipt from / }));
+    expect(large.getByText('Amount').nextSibling).toHaveTextContent('₱1,500.00');
+    expect(large.getByText('Date paid')).toBeVisible();
+    expect(large.getByText('Reference').nextSibling).toHaveTextContent('None');
+
+    await user.click(large.getByRole('button', { name: 'Zoom in' }));
+    await user.click(large.getByRole('button', { name: 'Zoom out' }));
+    expect(large.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    await user.click(large.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Receipt link that ended: asks for a new one, and only once', async () => {
+    const { user, sent } = open('/payments/7', { [REVIEW]: answer(PHOTO) });
+    await user.click(await screen.findByRole('button', { name: 'See it larger' }));
+    const asked = sent['GET payment-reviews/7/receipt']?.length ?? 0;
+    fireEvent.error(largeReceipt());
+    fireEvent.error(largeReceipt());
+    await waitFor(() => {
+      expect(sent['GET payment-reviews/7/receipt']).toHaveLength(asked + 1);
     });
   });
 

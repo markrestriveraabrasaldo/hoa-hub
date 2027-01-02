@@ -5,6 +5,7 @@ import { AskFirst } from '../../components/ask-first.tsx';
 import { Button } from '../../components/button.tsx';
 import { DateField } from '../../components/date-field.tsx';
 import { Sheet, Sheets } from '../../components/desk.tsx';
+import { LeaveQuestion } from '../../components/leave-question.tsx';
 import { PhotoField } from '../../components/photo-field.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
@@ -161,6 +162,10 @@ function NewPost({
         sending.mutate(form);
       }}
     >
+      <LeaveQuestion
+        what="announcement"
+        isChanged={photo !== undefined || isImportant || guardsSee || pressed.length > 0}
+      />
       <Sheets>
         <Sheet title="What you want to say">
           <div className={styles.form}>
@@ -424,6 +429,7 @@ function EditPost({ post, today }: { readonly post: Post; readonly today: string
         saving.mutate(new FormData(event.currentTarget));
       }}
     >
+      <LeaveQuestion what="announcement" isChanged={photo !== undefined || removesPhoto} />
       <Sheets>
         <Sheet title="What it says">
           <div className={styles.form}>

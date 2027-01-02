@@ -289,6 +289,26 @@ describe('the announcements of an HOA Admin', () => {
     expect(address()).toBe('/announcements/new');
   });
 
+  it('Leaving the form: asks when something was typed or switched on', async () => {
+    stubBackend({
+      'GET auth/me': signedInAsAdmin,
+      [FACTS]: facts(),
+      [SHOWING]: page([WATER]),
+    });
+    const { user, address } = openApp('/announcements/new');
+    await user.click(await screen.findByRole('switch', { name: 'Important' }));
+    await user.click(screen.getByRole('link', { name: 'Back to announcements' }));
+    expect(screen.getByRole('dialog', { name: 'Leave this announcement?' })).toBeVisible();
+    await user.click(button('Stay here'));
+    expect(address()).toBe('/announcements/new');
+
+    await user.click(screen.getByRole('switch', { name: 'Important' }));
+    await user.click(screen.getByRole('link', { name: 'Back to announcements' }));
+    await waitFor(() => {
+      expect(address()).toBe('/announcements');
+    });
+  });
+
   it('Photo that is too big: refuses it in the form, before anything is uploaded', async () => {
     const { sent } = stubBackend({ 'GET auth/me': signedInAsAdmin, [FACTS]: facts() });
     const { user } = openApp('/announcements/new');
