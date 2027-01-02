@@ -67,6 +67,8 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
 
   await signIn(page, 'juan.cruz@hoa-hub.test');
   await page.getByRole('link', { name: 'Submit a payment' }).click();
+  // The browser without a window, as on CI, has nobody to ask and refuses to copy by itself.
+  await page.context().grantPermissions(['clipboard-write']);
   await page.getByRole('button', { name: 'Copy 0917 000 0000' }).click();
   await expect(page.getByText('Copied', { exact: true })).toBeVisible();
   await page.getByLabel('Amount paid').fill('10000000');
