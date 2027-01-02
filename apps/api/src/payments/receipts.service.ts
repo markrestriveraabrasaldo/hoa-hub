@@ -128,6 +128,18 @@ export async function openReceipt(data: HoaData, paymentId: number) {
     : undefined;
 }
 
+/** What the app does with it: a photo can be shown, and a PDF is a download. */
+export type ReceiptType = 'photo' | 'pdf';
+
+export function receiptTypeOf(
+  receipt: { readonly fileType: string } | undefined,
+): ReceiptType | null {
+  if (receipt === undefined) {
+    return null;
+  }
+  return receipt.fileType === 'application/pdf' ? 'pdf' : 'photo';
+}
+
 /** Gives a stored receipt to a payment, in place of the one it had. */
 export async function attachTo(
   data: HoaData,

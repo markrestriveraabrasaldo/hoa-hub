@@ -12,6 +12,23 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
+/** A picture of several MB, as a phone makes them: dots of any color, which do not get small in a PNG. */
+async function largePhoto(page: Page): Promise<Buffer> {
+  const address = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1000;
+    canvas.height = 1000;
+    const pen = canvas.getContext('2d');
+    const dots = new ImageData(canvas.width, canvas.height);
+    dots.data.forEach((_, at) => {
+      dots.data[at] = at % 4 === 3 ? 255 : Math.random() * 255;
+    });
+    pen?.putImageData(dots, 0, 0);
+    return canvas.toDataURL('image/png');
+  });
+  return Buffer.from(address.split(',')[1] ?? '', 'base64');
+}
+
 test('an HOA Admin charges a lot, and its member sees the bill', async ({
   page,
   browser,
@@ -81,10 +98,17 @@ test('a member sends a payment with a photo, corrects it and takes it back', asy
   await page.getByLabel('Add receipt photo').setInputFiles({
     name: 'receipt.png',
     mimeType: 'image/png',
-    buffer: await page.screenshot(),
+    buffer: await largePhoto(page),
   });
+  await expect(page.getByText(/^Made smaller for you/)).toBeVisible();
   await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sent for review' })).toBeVisible();
+
+  // The member sees what they sent, and can look at it closely.
+  await page.getByRole('button', { name: 'See it larger' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByLabel('Amount paid').fill('9000000');

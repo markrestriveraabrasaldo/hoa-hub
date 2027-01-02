@@ -338,7 +338,12 @@ Mark chose this look from samples on January 2, 2027 (`add-photo-preview`).
 
 - **The preview.** In place of the dashed box, a box with a 1.5px line. At the top a tint tray with the picture as a print: a white edge of 7, turned by 1.4 degrees, with the shadow of something that lies on top. All of the picture shows, at most 270 high. At its corner is a round white button with two arrows for **See it larger**. Under it the name at 14 / 700 and the size with "not sent yet". Over an ink line at the bottom are **Change** and **Remove** with their icons, and **Crop** first where that is possible. A PDF is a white paper with a folded corner and a Pine label.
 - **Larger.** The picture over the whole screen on Pine, with **Close** at the top left.
+- **Made smaller.** A large photo of a receipt is made smaller on the phone. Under its name and new size is one line: "Made smaller for you. It was 12.3 MB."
 - **Crop.** The same Pine screen with **Cancel**. The frame has a white line and lines on the thirds, and what is outside it is darker. At the bottom on paper are three tiles, **Whole**, **Wide** and **Square**, one line on what the shape is for, the zoom slider and the main button **Use this photo**. The place of the slider stays free with Whole, so that the photo does not jump.
+
+### Photos that open larger
+
+Mark chose this from samples on January 2, 2027 (`clearer-photos`). The photo of an opened announcement and of a place on the map fills its place as before, and has the round white button with two arrows at its corner. A member's own receipt lies on the tray as a print. All of them open over the whole screen on Pine with **Close**, and a press there zooms in on the place that was pressed.
 
 ### Fewer mistakes with payments and forms
 

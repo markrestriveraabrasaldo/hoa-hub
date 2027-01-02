@@ -14,6 +14,7 @@ export function PhotoPrint({
   picture,
   large,
   under,
+  look = 'print',
 }: {
   /** What the large one is called. */
   readonly title: string;
@@ -21,6 +22,8 @@ export function PhotoPrint({
   readonly large: ReactNode;
   /** What to compare the large one with. */
   readonly under?: ReactNode;
+  /** `flat` for a photo that is part of a page or a card already. */
+  readonly look?: 'print' | 'flat';
 }) {
   const [isLarge, setIsLarge] = useState(false);
   return (
@@ -28,7 +31,7 @@ export function PhotoPrint({
       <button
         type="button"
         aria-label="See it larger"
-        className={styles.print}
+        className={styles[look]}
         onClick={() => {
           setIsLarge(true);
         }}
