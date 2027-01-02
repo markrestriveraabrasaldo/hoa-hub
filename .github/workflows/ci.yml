@@ -43,7 +43,8 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # A private repository gets a machine with 2 cores instead of 4, so the tests run one at a time.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
 
