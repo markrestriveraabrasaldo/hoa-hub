@@ -588,6 +588,16 @@ it('adds a photo to a place, keeps what was typed meanwhile, and takes it off', 
     screen.getByLabelText('Add a photo (optional)'),
     file('gate.jpg', 'image/jpeg'),
   );
+  // Nothing is sent before the crop page is done with it.
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(waiting).toHaveLength(0);
+  await user.upload(
+    screen.getByLabelText('Add a photo (optional)'),
+    file('gate.jpg', 'image/jpeg'),
+  );
+  const crop = within(screen.getByRole('dialog', { name: 'Crop the photo' }));
+  await user.click(crop.getByRole('button', { name: 'Use this photo' }));
+  expect(waiting).toHaveLength(1);
   await user.type(screen.getByLabelText('Name'), 'North Gate');
   waiting[0]?.(Response.json({ fileKey: PHOTO_FILE, width: 40, height: 20 }));
 

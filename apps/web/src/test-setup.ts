@@ -15,6 +15,10 @@ window.matchMedia = (media) =>
     removeListener: () => undefined,
   });
 
+// Nor can it show a file that is only on this device.
+URL.createObjectURL = () => 'blob:picture';
+URL.revokeObjectURL = () => undefined;
+
 // Remove what each test rendered, so tests never see each other's screens (TEST-9).
 afterEach(() => {
   cleanup();

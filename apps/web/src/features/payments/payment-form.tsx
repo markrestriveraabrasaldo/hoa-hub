@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/button.tsx';
 import { ChoiceField } from '../../components/choice-field.tsx';
-import { FileField } from '../../components/file-field.tsx';
+import { PhotoField } from '../../components/photo-field.tsx';
 import { RadioField } from '../../components/radio-field.tsx';
 import { ActionArea } from '../../components/screen.tsx';
 import { Warning } from '../../components/slip.tsx';
@@ -95,7 +95,7 @@ export function PaymentForm({ about, payment, send, sendWord }: PaymentFormProps
         </div>
       </Part>
       <Part title="3. Proof: one is enough">
-        <FileField
+        <PhotoField
           label={payment?.hasReceipt === true ? 'Replace receipt photo' : 'Add receipt photo'}
           accept="image/jpeg,image/png,application/pdf"
           hint="JPG, PNG or PDF, up to 10 MB"
