@@ -10,6 +10,8 @@ import {
   useState,
 } from 'react';
 import { useSearchParams } from 'react-router';
+import { CloseLook } from '../../components/close-look.tsx';
+import { PhotoPrint } from '../../components/photo-print.tsx';
 import { ButtonLink } from '../../components/button.tsx';
 import { Loaded } from '../../components/loaded.tsx';
 import { Stamp } from '../../components/rows.tsx';
@@ -314,7 +316,11 @@ function PlaceSheet({ hoaId, place }: { readonly hoaId: number; readonly place: 
 
 function PlacePhoto({ hoaId, place }: { readonly hoaId: number; readonly place: PublishedPlace }) {
   const [isBroken, setBroken] = useState(false);
-  const { data: url, isError } = useQuery({
+  const {
+    data: url,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['map', 'place-photo', hoaId, place.key],
     queryFn: ({ signal }) => placePhotoLink(hoaId, place.key, signal),
     // An address works for a minute, so each time the place opens it is asked for anew.
@@ -325,13 +331,26 @@ function PlacePhoto({ hoaId, place }: { readonly hoaId: number; readonly place: 
     return <p className={styles.line}>The photo could not be shown.</p>;
   }
   return url === undefined ? null : (
-    <img
-      src={url}
-      alt={`How ${place.name} looks`}
-      className={styles.photo}
-      onError={() => {
-        setBroken(true);
-      }}
+    <PhotoPrint
+      look="flat"
+      title={place.name}
+      picture={
+        <img
+          src={url}
+          alt={`How ${place.name} looks`}
+          className={styles.photo}
+          onError={() => {
+            setBroken(true);
+          }}
+        />
+      }
+      large={
+        <CloseLook
+          url={url}
+          alt={`How ${place.name} looks, large`}
+          onExpired={() => void refetch()}
+        />
+      }
     />
   );
 }

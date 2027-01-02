@@ -219,6 +219,8 @@ export type Payment = z.infer<typeof payment>;
 const ownPayment = payment.extend({
   timeZone: z.string(),
   recordedByAdmin: z.boolean(),
+  /** Empty when there is no receipt to open. */
+  receiptType: z.enum(['photo', 'pdf']).nullable(),
   submittedAt: z.iso.datetime(),
   reviewedAt: z.iso.datetime().nullable(),
   cancelledAt: z.iso.datetime().nullable(),

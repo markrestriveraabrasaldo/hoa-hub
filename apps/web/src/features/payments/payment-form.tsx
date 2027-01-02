@@ -100,7 +100,8 @@ export function PaymentForm({ about, payment, send, sendWord }: PaymentFormProps
         <PhotoField
           label={payment?.hasReceipt === true ? 'Replace receipt photo' : 'Add receipt photo'}
           accept="image/jpeg,image/png,application/pdf"
-          hint="JPG, PNG or PDF, up to 10 MB"
+          makesSmaller
+          hint="JPG, PNG or PDF. A large photo is made smaller for you."
           picked={receipt}
           onPick={setReceipt}
           error={fieldError(error, 'receipt')}

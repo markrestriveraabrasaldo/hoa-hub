@@ -3,7 +3,9 @@ import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { Arrow } from '../../components/arrow.tsx';
 import { Button } from '../../components/button.tsx';
+import { CloseLook } from '../../components/close-look.tsx';
 import { Leaf } from '../../components/leaf.tsx';
+import { PhotoPrint } from '../../components/photo-print.tsx';
 import { formatDay } from '../../lib/dates.ts';
 import { fetchPhotoUrl, type Post } from './announcements-api.ts';
 import styles from './announcements.module.css';
@@ -89,11 +91,11 @@ export function ReaderChip({ admin }: Pick<Post, 'admin'>) {
  */
 export function PostPhoto({
   id,
-  canRetry = true,
+  isOpened = true,
 }: {
   readonly id: number;
   /** Not on a card of the list, which is one link as a whole. The opened post has the button. */
-  readonly canRetry?: boolean;
+  readonly isOpened?: boolean;
 }) {
   const link = useQuery({
     queryKey: ['announcements', 'photo', id],
@@ -108,7 +110,7 @@ export function PostPhoto({
       <div className={styles.photoBox}>
         <div className={styles.noPhoto}>
           <p>The photo did not load.</p>
-          {canRetry ? (
+          {isOpened ? (
             <Button
               kind="secondary"
               busy={link.isFetching}
@@ -124,17 +126,33 @@ export function PostPhoto({
       </div>
     );
   }
+  const picture = (
+    <img
+      src={link.data}
+      alt="Attached to this announcement"
+      className={styles.photo}
+      onError={() => {
+        setFailed(link.data);
+      }}
+    />
+  );
   return (
     <div className={styles.photoBox}>
-      {link.data === undefined ? null : (
-        <img
-          src={link.data}
-          alt="Attached to this announcement"
-          className={styles.photo}
-          onError={() => {
-            setFailed(link.data);
-          }}
+      {link.data === undefined ? null : isOpened ? (
+        <PhotoPrint
+          look="flat"
+          title="Photo"
+          picture={picture}
+          large={
+            <CloseLook
+              url={link.data}
+              alt="Attached to this announcement, large"
+              onExpired={() => void link.refetch()}
+            />
+          }
         />
+      ) : (
+        picture
       )}
     </div>
   );
@@ -157,7 +175,7 @@ export function PostCard({ post, to }: { readonly post: Post; readonly to: strin
         </div>
       </div>
       <p className={styles.text}>{post.text}</p>
-      {post.hasPhoto ? <PostPhoto id={post.id} canRetry={false} /> : null}
+      {post.hasPhoto ? <PostPhoto id={post.id} isOpened={false} /> : null}
       <div className={styles.foot}>
         <span>
           {post.editedOn === null

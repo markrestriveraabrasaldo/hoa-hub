@@ -30,7 +30,14 @@ import {
   referenceUsed,
   submittedBy,
 } from './payments.service.js';
-import { deleteLater, deleteNow, openReceipt, ReceiptsService } from './receipts.service.js';
+import {
+  deleteLater,
+  deleteNow,
+  openReceipt,
+  ReceiptsService,
+  type ReceiptType,
+  receiptTypeOf,
+} from './receipts.service.js';
 import { askForCredit } from './refunds.service.js';
 
 /** What an admin types for a payment that has no reference number, together with a note. */
@@ -63,7 +70,7 @@ export interface PaymentReview extends PaymentView, LotMoney {
   /** Empty when the person's details were erased. */
   readonly submittedBy: string | null;
   readonly note: string | null;
-  readonly receiptType: 'photo' | 'pdf' | null;
+  readonly receiptType: ReceiptType | null;
   readonly possiblyReused: readonly ReusedReceipt[];
 }
 
@@ -137,7 +144,7 @@ export class ReviewsService {
       return {
         ...payment,
         ...(await moneyOf(data, payment.lot.id)),
-        receiptType: receipt === undefined ? null : typeName(receipt.fileType),
+        receiptType: receiptTypeOf(receipt),
         possiblyReused: await reusedBy(data, paymentId),
       };
     });
@@ -297,10 +304,6 @@ export async function checkTyped(
   if (await referenceIsUsed(data, reference, paymentId)) {
     throw referenceUsed();
   }
-}
-
-function typeName(fileType: string): 'photo' | 'pdf' {
-  return fileType === 'application/pdf' ? 'pdf' : 'photo';
 }
 
 /** Earlier payments with the identical receipt, or with the one it looks most like. */

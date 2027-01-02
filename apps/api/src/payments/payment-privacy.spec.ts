@@ -129,6 +129,9 @@ describe('who sees payments and receipts', () => {
   describe('a receipt', () => {
     it('opens for a member of the lot, until the payment is approved', async () => {
       expect(testApp.files.open(urlOf(await receiptOf(ana)))).toEqual(photo);
+      expect((await get(`payments/${String(paymentId)}`, ana)).body).toMatchObject({
+        receiptType: 'photo',
+      });
 
       await post(`payments/${String(paymentId)}/approve`, maria, {
         version: 1,
@@ -138,6 +141,7 @@ describe('who sees payments and receipts', () => {
       expect((await receiptOf(ana)).status).toBe(404);
       expect((await get(`payments/${String(paymentId)}`, ana)).body).toMatchObject({
         hasReceipt: false,
+        receiptType: null,
       });
     });
 
@@ -146,6 +150,7 @@ describe('who sees payments and receipts', () => {
 
       expect(refused.status).toBe(404);
       expect(refused.body).toEqual((await get('payments/999999/receipt', ben)).body);
+      expect((await get(`payments/${String(paymentId)}`, ben)).status).toBe(404);
     });
 
     it('is refused for guards, other admins and someone who is signed out', async () => {
